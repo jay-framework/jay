@@ -6,7 +6,7 @@ import { scanProductionPluginRoutes } from '@jay-framework/production-build';
 import type { JayRoute } from '@jay-framework/stack-route-scanner';
 
 /**
- * DL#240 — a dev-only project page must not shadow a plugin's production route in the build.
+ * DL#241 — a dev-only project page must not shadow a plugin's production route in the build.
  * Before the fix, the build passed every project route (dev-only included) to scanPluginRoutes,
  * which drops a plugin route whose path a project route already has, so a dev-only `/settings`
  * page silently removed a plugin's production `/settings`.

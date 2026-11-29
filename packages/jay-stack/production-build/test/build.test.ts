@@ -459,7 +459,7 @@ describe('error pages (DL#218)', () => {
     });
 });
 
-describe('dev-only project pages (DL#240)', () => {
+describe('dev-only project pages (DL#241)', () => {
     async function listFilesRecursively(dir: string): Promise<string[]> {
         const entries = await fs.readdir(dir, { withFileTypes: true });
         const nested = await Promise.all(

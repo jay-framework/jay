@@ -276,7 +276,7 @@ function dedentYaml(text: string): string {
     return lines.map((l) => l.slice(minIndent)).join('\n');
 }
 
-/** The `<head>` meta that marks a project page as dev-server only (DL#240). */
+/** The `<head>` meta that marks a project page as dev-server only (DL#241). */
 export const DEV_ONLY_META_SELECTOR = 'meta[name="jay-dev-only"]';
 
 interface PageHeadInfo {
@@ -290,7 +290,7 @@ interface PageHeadInfo {
  * - static props/params from headless script tag YAML bodies (DL#156), replacing the
  *   deprecated <script type="application/jay-params"> mechanism (DL#113). All headless YAML
  *   bodies merge into a single params object for route matching;
- * - the dev-only marker `<meta name="jay-dev-only">` (DL#240). Only `<head>` counts; the
+ * - the dev-only marker `<meta name="jay-dev-only">` (DL#241). Only `<head>` counts; the
  *   `content` value is checked by `jay-stack validate`, not here.
  */
 async function parsePageHead(jayHtmlPath: string): Promise<PageHeadInfo> {

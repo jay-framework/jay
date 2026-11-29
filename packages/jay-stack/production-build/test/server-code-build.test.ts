@@ -67,7 +67,7 @@ describe('discoverServerEntries', () => {
         );
     });
 
-    it('does not compile the page module of a dev-only project page (DL#240)', async () => {
+    it('does not compile the page module of a dev-only project page (DL#241)', async () => {
         const { entries } = await discoverServerEntries(
             projectRoot,
             path.join(projectRoot, 'src/pages'),
@@ -76,7 +76,7 @@ describe('discoverServerEntries', () => {
         expect(Object.keys(entries.pages)).not.toContain('pages/preview/page');
     });
 
-    it('still returns the dev-only route so the build can log its exclusion (DL#240)', async () => {
+    it('still returns the dev-only route so the build can log its exclusion (DL#241)', async () => {
         const { routes } = await discoverServerEntries(
             projectRoot,
             path.join(projectRoot, 'src/pages'),

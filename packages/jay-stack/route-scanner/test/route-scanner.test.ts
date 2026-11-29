@@ -333,7 +333,7 @@ function resolveFixture(relativePath: string): string {
     return path.resolve('test/fixtures/' + relativePath);
 }
 
-describe('dev-only project pages (DL#240)', () => {
+describe('dev-only project pages (DL#241)', () => {
     const options: ScanFilesOptions = { jayHtmlFilename: 'page.jay-html', compFilename: 'page.ts' };
 
     it('marks a page with <meta name="jay-dev-only"> in <head> as devOnly', async () => {

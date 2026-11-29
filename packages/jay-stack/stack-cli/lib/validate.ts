@@ -610,7 +610,7 @@ function checkPageComponentExport(jayHtmlPath: string): string | null {
     );
 }
 
-// --- DL#240 — dev-only page marker checks ---
+// --- DL#241 — dev-only page marker checks ---
 
 /**
  * `DEV-ONLY-INVALID-CONTENT` and `DEV-ONLY-MARKER-NOT-IN-HEAD`. The route scanner treats the mere
@@ -2263,7 +2263,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                 });
             }
 
-            // DL#240 — dev-only marker must be valid and inside <head>
+            // DL#241 — dev-only marker must be valid and inside <head>
             for (const message of checkDevOnlyMarker(content)) {
                 errors.push({ file: relativePath, message, stage: 'parse' });
             }
@@ -2571,7 +2571,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
     // Resolution is by status (exact → family), so `5xx` covers every 500-class response and `404`
     // the most common 4xx. A site that accepts the plain-text fallback suppresses the nudge via `.jay`
     // `validations: { allow-no-error-pages: true }` — a project-tree concern, not a single page's markup.
-    // One scan shared by the error-page nudge and the DL#240 dev-only checks. The dev-only checks run
+    // One scan shared by the error-page nudge and the DL#241 dev-only checks. The dev-only checks run
     // regardless of `allow-no-error-pages`.
     const scanResult: ScanResult = fs.existsSync(scanDir)
         ? await scanRoutes(scanDir, { jayHtmlFilename: 'page.jay-html', compFilename: 'page.ts' })

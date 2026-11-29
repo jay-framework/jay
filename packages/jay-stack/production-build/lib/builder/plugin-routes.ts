@@ -12,7 +12,7 @@ import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 
 /**
- * Plugin routes for the production build (DL#240). A dev-only project page does not exist in
+ * Plugin routes for the production build (DL#241). A dev-only project page does not exist in
  * production, so it must not take precedence over (and silently remove) a plugin's production
  * route at the same path. The dev server keeps plain {@link scanPluginRoutes} precedence.
  */

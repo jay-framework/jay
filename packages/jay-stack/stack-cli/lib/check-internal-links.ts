@@ -28,17 +28,17 @@ export interface LinkFinding {
 }
 
 export interface RouteOracle {
-    /** Concrete production URLs: static pages + fully-inferred DL#156 static overrides (DL#240: no dev-only pages). */
+    /** Concrete production URLs: static pages + fully-inferred DL#156 static overrides (DL#241: no dev-only pages). */
     staticUrls: Set<string>;
     /** Production matchers for routes with ≥1 unresolved dynamic segment — a match means "defer to Check 2". */
     dynamicMatchers: RegExp[];
-    /** DL#240 — concrete URLs produced only by dev-only pages (`<meta name="jay-dev-only">`). */
+    /** DL#241 — concrete URLs produced only by dev-only pages (`<meta name="jay-dev-only">`). */
     devOnlyStaticUrls: Set<string>;
-    /** DL#240 — dynamic-route matchers of dev-only pages. */
+    /** DL#241 — dynamic-route matchers of dev-only pages. */
     devOnlyDynamicMatchers: RegExp[];
     /** Resolved absolute page-file path → its own concrete URL (for self-link detection). All routes. */
     selfUrlByPath: Map<string, string>;
-    /** DL#240 — resolved absolute page-file paths of dev-only pages, keyed like {@link selfUrlByPath}. */
+    /** DL#241 — resolved absolute page-file paths of dev-only pages, keyed like {@link selfUrlByPath}. */
     devOnlyJayHtmlPaths: Set<string>;
 }
 
@@ -126,7 +126,7 @@ export async function buildRouteOracle(pagesBase: string): Promise<RouteOracle> 
     return oracle;
 }
 
-/** Add one route to the oracle, partitioned on DL#240 `devOnly`. */
+/** Add one route to the oracle, partitioned on DL#241 `devOnly`. */
 function addRouteToOracle(oracle: RouteOracle, route: JayRoute): void {
     const staticUrls = route.devOnly ? oracle.devOnlyStaticUrls : oracle.staticUrls;
     const dynamicMatchers = route.devOnly ? oracle.devOnlyDynamicMatchers : oracle.dynamicMatchers;
@@ -143,7 +143,7 @@ function addRouteToOracle(oracle: RouteOracle, route: JayRoute): void {
     }
 }
 
-/** DL#240 — how a link target resolves: in production, only to a dev-only page, or nowhere. */
+/** DL#241 — how a link target resolves: in production, only to a dev-only page, or nowhere. */
 type TargetResolution = 'production' | 'devOnly' | 'none';
 
 function resolveTarget(
@@ -399,7 +399,7 @@ export function checkInternalLinks(options: CheckInternalLinksOptions): LinkFind
 
             const resolution = resolveTarget(oracle, assetUrls, target);
 
-            // DL#240 — a production page linking to a page that exists only in the dev server.
+            // DL#241 — a production page linking to a page that exists only in the dev server.
             if (resolution === 'devOnly' && !linkingPageIsDevOnly) {
                 if (allowBroken) continue;
                 findings.push({

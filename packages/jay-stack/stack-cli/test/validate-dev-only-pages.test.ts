@@ -10,7 +10,7 @@ import {
     type RouteOracle,
 } from '../lib/check-internal-links';
 
-// DL#240 — dev-only project pages (`<meta name="jay-dev-only">` in a page's <head>). Five validate
+// DL#241 — dev-only project pages (`<meta name="jay-dev-only">` in a page's <head>). Five validate
 // rules; every message starts with its rule code. Tests assert on returned findings only.
 
 const fixture = path.resolve('./test/fixtures/validate/dev-only-pages');
@@ -32,7 +32,7 @@ function linkedFromProdMessage(target: string): string {
     );
 }
 
-describe('buildRouteOracle — dev-only partition (DL#240)', () => {
+describe('buildRouteOracle — dev-only partition (DL#241)', () => {
     it('keeps dev-only routes out of the production URL set and matchers', async () => {
         const oracle = await buildRouteOracle(path.join(fixture, 'pages'));
 
@@ -56,7 +56,7 @@ describe('buildRouteOracle — dev-only partition (DL#240)', () => {
     });
 });
 
-describe('checkInternalLinks — DEV-ONLY-LINKED-FROM-PROD (DL#240)', () => {
+describe('checkInternalLinks — DEV-ONLY-LINKED-FROM-PROD (DL#241)', () => {
     const projectRoot = '/project';
     const oracle: RouteOracle = {
         staticUrls: new Set(['/', '/about']),
@@ -143,7 +143,7 @@ describe('checkInternalLinks — DEV-ONLY-LINKED-FROM-PROD (DL#240)', () => {
     });
 });
 
-describe('validateJayFiles — dev-only page rules (DL#240)', () => {
+describe('validateJayFiles — dev-only page rules (DL#241)', () => {
     let result: Awaited<ReturnType<typeof validateJayFiles>>;
 
     beforeAll(async () => {
@@ -206,7 +206,7 @@ describe('validateJayFiles — dev-only page rules (DL#240)', () => {
     });
 });
 
-describe('validateJayFiles — DEV-ONLY-SHADOWS-PLUGIN-ROUTE (DL#240)', () => {
+describe('validateJayFiles — DEV-ONLY-SHADOWS-PLUGIN-ROUTE (DL#241)', () => {
     let projectRoot: string;
 
     async function writeFile(relativePath: string, content: string) {

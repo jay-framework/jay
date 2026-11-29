@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import path from 'path';
 import fs from 'fs';
 
-// DL#240 — agents generating tooling pages must be able to discover the dev-only marker, its
+// DL#241 — agents generating tooling pages must be able to discover the dev-only marker, its
 // limits, and every validate rule from the agent-kit they are given.
 
 const kit = path.resolve('./agent-kit-template');
@@ -16,7 +16,7 @@ const RULE_CODES = [
     'DEV-ONLY-SHADOWS-PLUGIN-ROUTE',
 ];
 
-describe('agent-kit — dev-only project pages (DL#240)', () => {
+describe('agent-kit — dev-only project pages (DL#241)', () => {
     it('documents the marker, its restart caveat, and what still ships in designer/routing.md', () => {
         const guide = read('designer/routing.md');
         expect(guide.includes('## Dev-Only Pages')).toBe(true);
