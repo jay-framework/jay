@@ -1515,7 +1515,7 @@ describe('action runtime hardening warnings (DL#234)', () => {
     });
 });
 
-describe('scroll-lock TS scan (DL#239)', () => {
+describe('scroll-lock TS scan (DL#244)', () => {
     const FOCUS_GUIDE = 'agent-kit/designer/focus-and-dialogs.md';
 
     async function writeComponent(line: string): Promise<string> {
@@ -1562,7 +1562,7 @@ describe('scroll-lock TS scan (DL#239)', () => {
     });
 
     /**
-     * Fixture project: test/fixtures/validate/focus-dialogs (DL#239 Appendix A). Its package.json lists
+     * Fixture project: test/fixtures/validate/focus-dialogs (DL#244 Appendix A). Its package.json lists
      * @jay-framework/a11y-validator as a devDependency; scanPlugins resolves `<name>/plugin.yaml` with
      * require.resolve from the fixture dir, which walks up to the monorepo root node_modules, where the
      * workspace package is symlinked. The plugin runs from its built dist, so build a11y-validator first.

@@ -2,7 +2,7 @@ import type { JayHtmlValidationContext } from '@jay-framework/compiler-shared';
 import { allElements, tagOf } from '../dom.js';
 
 /**
- * One separately parsed piece of page CSS, with the label a finding uses to point at it (DL#239
+ * One separately parsed piece of page CSS, with the label a finding uses to point at it (DL#244
  * "Location format"). `reportsLines` is false when postcss line numbers would not match the file.
  */
 export interface CssSource {

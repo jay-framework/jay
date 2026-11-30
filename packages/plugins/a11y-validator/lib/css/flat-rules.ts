@@ -15,7 +15,7 @@ export interface FlatRule {
 }
 
 /**
- * Parses one source and flattens nesting (DL#239): `&` is replaced by each parent selector, a nested
+ * Parses one source and flattens nesting (DL#244): `&` is replaced by each parent selector, a nested
  * selector without `&` gets an implicit `& ` prefix, lists are cross-multiplied, and rules inside
  * at-rules are kept as if unconditional. Unparseable CSS yields no rules (rules never fire on it).
  */

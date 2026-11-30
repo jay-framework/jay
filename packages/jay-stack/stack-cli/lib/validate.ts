@@ -623,7 +623,7 @@ const DOM_SUPPRESS_COMMENT = 'jay-dom: allow';
 const A11Y_VALIDATOR_PACKAGE = '@jay-framework/a11y-validator';
 const FOCUS_GUIDE_SUFFIX = ' See agent-kit/designer/focus-and-dialogs.md';
 
-/** DL#239 — TS patterns with their own message; the guide pointer is added only when a11y-validator ships it. */
+/** DL#244 — TS patterns with their own message; the guide pointer is added only when a11y-validator ships it. */
 const SCROLL_LOCK_PATTERNS: Array<{
     pattern: RegExp;
     message: (match: string, guideSuffix: string) => string;
@@ -2020,7 +2020,7 @@ async function runProjectValidators(
 
 export async function validateJayFiles(options: ValidateOptions = {}): Promise<ValidationResult> {
     const projectRoot = options.projectRoot ?? process.cwd();
-    // One plugin scan per run, shared by the TS scan and both plugin passes (DL#239).
+    // One plugin scan per run, shared by the TS scan and both plugin passes (DL#244).
     const scannedPlugins = await scanPlugins({ projectRoot, includeDevDeps: true });
     const hasA11yValidator = [...scannedPlugins.values()].some(
         (p) => p.packageName === A11Y_VALIDATOR_PACKAGE,
