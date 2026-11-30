@@ -251,7 +251,7 @@ describe('design-tokens validator', () => {
         expect(findings).toEqual([]);
     });
 
-    // DL#238: the reduced-motion check moved to design-reduced-motion, and a fade is not movement.
+    // DL#243: the reduced-motion check moved to design-reduced-motion, and a fade is not movement.
     it('does not report reduced motion for a fade (moved to design-reduced-motion)', async () => {
         const ctx = makeContext(`<html><body>
             <style>.fade { transition: opacity 300ms; }</style>

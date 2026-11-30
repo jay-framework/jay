@@ -1,4 +1,4 @@
-# Design Log #238 — Reduced-motion validation (stop teaching the blanket reset)
+# Design Log #243 — Reduced-motion validation (stop teaching the blanket reset)
 
 Status: **[Implemented]**. Builds on DL#145 (plugin validators), DL#151 (design-system validator), DL#188 (viewport-height validator — same shape), DL#232 (project-level validators).
 

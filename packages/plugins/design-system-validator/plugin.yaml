@@ -58,11 +58,11 @@ validators:
 
   - name: design-reduced-motion
     handler: validateReducedMotion
-    description: Flags page motion that ignores prefers-reduced-motion (ungated transforms, smooth scroll, scroll-driven animations, view transitions) and the blanket "*" reset (DL#238)
+    description: Flags page motion that ignores prefers-reduced-motion (ungated transforms, smooth scroll, scroll-driven animations, view transitions) and the blanket "*" reset (DL#243)
 
   - name: color-scheme
     handler: validateColorScheme
-    description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#241)
+    description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#246)
 
   - name: design-media-dimensions
     handler: validateMediaDimensions
@@ -79,4 +79,4 @@ validators:
 projectValidators:
   - name: reduced-motion-js
     handler: validateReducedMotionJs
-    description: Flags src files that call scroll*({ behavior 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#238)
+    description: Flags src files that call scroll*({ behavior 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#243)

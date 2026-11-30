@@ -90,11 +90,11 @@ function transformKept(transformSelector: string, resetSelector: string): JayHtm
     };
 }
 
-describe('validateReducedMotion (DL#238)', () => {
+describe('validateReducedMotion (DL#243)', () => {
     describe('reduced-motion/missing', () => {
         /**
          * Bug: the reduced-motion check only ran when DESIGN.md had animation tokens.
-         * Found in: DL#238 Problem 2 (design-tokens.ts validateTokens returns [] without DESIGN.md).
+         * Found in: DL#243 Problem 2 (design-tokens.ts validateTokens returns [] without DESIGN.md).
          * Expected: a transform transition on a page without DESIGN.md is reported.
          * Actual: nothing is checked.
          */
@@ -112,7 +112,7 @@ describe('validateReducedMotion (DL#238)', () => {
 
         /**
          * Bug: an opacity fade was reported as missing reduced motion.
-         * Found in: DL#238 Problem 2 (old design-tokens.test.ts expected a warning for a fade).
+         * Found in: DL#243 Problem 2 (old design-tokens.test.ts expected a warning for a fade).
          * Expected: fades are not movement, no warning.
          */
         it('should not warn on an opacity fade', async () => {
