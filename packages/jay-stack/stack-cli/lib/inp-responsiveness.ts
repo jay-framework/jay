@@ -23,13 +23,19 @@ interface Finding {
     message: string;
 }
 
-/** Reads the page's `.ts` next to a jay-html file and returns INP warnings for it. */
-export function checkInpResponsiveness(jayHtmlPath: string): string[] {
+/**
+ * The component `.ts` a jay-html file uses: `<name>.ts` next to it, else `page.ts` in its folder.
+ * Several jay-html files can share one `page.ts`, so callers scan each path once.
+ */
+export function findInpComponentFile(jayHtmlPath: string): string | undefined {
     const dirname = path.dirname(jayHtmlPath);
     const basename = path.basename(jayHtmlPath, '.jay-html');
     const candidates = [path.join(dirname, `${basename}.ts`), path.join(dirname, 'page.ts')];
-    const componentPath = candidates.find((p) => fs.existsSync(p));
-    if (!componentPath) return [];
+    return candidates.find((p) => fs.existsSync(p));
+}
+
+/** INP warnings for one component `.ts` file. */
+export function checkInpResponsiveness(componentPath: string): string[] {
     try {
         return findInpWarnings(
             fs.readFileSync(componentPath, 'utf-8'),
@@ -233,12 +239,25 @@ const ARROW_PARAMS = /^(?:\([^]*?\)|[A-Za-z_$][\w$]*)/;
 function findArrowBody(masked: string, start: number): Span | undefined {
     if (!ARROW_PARAMS.test(masked.slice(start))) return undefined;
     const paramsEnd = masked[start] === '(' ? findClosingBracket(masked, start) + 1 : start;
-    const arrow = masked.indexOf('=>', paramsEnd);
-    if (arrow < 0) return undefined;
+    const arrow = findArrowAfterReturnType(masked, paramsEnd);
+    if (arrow === undefined) return undefined;
     const bodyStart = arrow + 2 + /^\s*/.exec(masked.slice(arrow + 2))![0].length;
     if (masked[bodyStart] === '{')
         return { start: bodyStart, end: findClosingBracket(masked, bodyStart) };
     return { start: bodyStart, end: findExpressionEnd(masked, bodyStart) };
+}
+
+/** The constructor's `=>`, skipping any `=>` inside a return type such as `: { render: () => {} }`. */
+function findArrowAfterReturnType(masked: string, from: number): number | undefined {
+    let depth = 0;
+    for (let i = from; i < masked.length; i++) {
+        const char = masked[i];
+        if (depth === 0 && masked.startsWith('=>', i)) return i;
+        if ('([{<'.includes(char)) depth++;
+        else if (')]}'.includes(char) || (char === '>' && masked[i - 1] !== '=')) depth--;
+        else if (char === ';') return undefined;
+    }
+    return undefined;
 }
 
 function findExpressionEnd(masked: string, start: number): number {
@@ -331,7 +350,8 @@ class SourceMasker {
     private lastCodeChar = '';
 
     constructor(private readonly source: string) {
-        this.out = [...source];
+        // One slot per UTF-16 unit, matching `source[i]`; spreading would merge surrogate pairs.
+        this.out = source.split('');
     }
 
     mask(): string {

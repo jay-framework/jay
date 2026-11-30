@@ -97,5 +97,5 @@ What is scanned: the page's `.ts` file (`<name>.ts` next to the jay-html, or `pa
 only the function passed to each `.withInteractive(...)` call — an inline function, or a name
 resolved to a `function` or `const`/`let`/`var` in the same file. An expression-bodied arrow
 (`const Page = (p, refs) => wire(refs)`) ends at the first `;` or line break outside brackets. jay-html
-templates, helpers outside the constructor, constructors imported from another file and headless
-plugin components are **not** scanned. A clean validate does not prove a fast page.
+templates, helpers outside the constructor, constructors imported from another file, generic arrow
+constructors (`const Page = <T,>(p: T, refs) => …`) and headless plugin components are **not** scanned. A clean validate does not prove a fast page.

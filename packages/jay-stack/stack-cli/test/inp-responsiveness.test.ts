@@ -226,6 +226,23 @@ describe('inp/blocking-dialog', () => {
         expect(findInpWarnings(src, 'page.ts')).toEqual([dialogWarning(2, 'alert')]);
     });
 
+    /**
+     * Bug: a function-valued const with an object type in its return type was never scanned — the
+     * `=>` inside the return type was taken for the constructor's arrow.
+     * Found in: independent review of PR #219 (findArrowBody).
+     * Expected: one blocking-dialog warning. Actual: no warning.
+     */
+    it('flags alert( in an arrow constructor with an object return type', () => {
+        const src = [
+            'const Page = (props: P, refs: R): { render: () => {} } => {', // 1
+            "    refs.done.onclick(() => alert('done'));", // 2
+            '    return { render: () => ({}) };',
+            '};',
+            'export const page = makeJayStackComponent().withInteractive(Page);',
+        ].join('\n');
+        expect(findInpWarnings(src, 'page.ts')).toEqual([dialogWarning(2, 'alert')]);
+    });
+
     it('scans nothing when the file has no withInteractive', () => {
         const src = "function renderFast() { confirm('x'); setTimeout(r, 0); }";
         expect(findInpWarnings(src, 'page.ts')).toEqual([]);
@@ -276,6 +293,33 @@ describe('maskSource', () => {
     });
 });
 
+/**
+ * Bug: the masker copied the source by code point but indexed it by UTF-16 unit, so every
+ * character outside the Basic Multilingual Plane (emoji) shifted the masking by one.
+ * Found in: independent review of PR #219 (SourceMasker constructor).
+ * Expected: masked text keeps the source length, strings after emoji stay masked, and a call after
+ * an emoji comment is still found. Actual: shorter output, a false warning and a missed one.
+ */
+describe('maskSource with characters outside the BMP', () => {
+    it('keeps the length of a source that contains emoji', () => {
+        const source = "const done = '✅ Saved 🎉🎉'; // 🎉 note\nconst t = `🎉 ${x}`;";
+        expect(maskSource(source).length).toEqual(source.length);
+    });
+
+    it('does not report alert( inside a string that follows emoji', () => {
+        const body = [
+            "const done = '✅ Saved 🎉🎉🎉🎉🎉🎉';",
+            "const help = 'alert(s) are disabled';",
+        ];
+        expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([]);
+    });
+
+    it('reports confirm( on the line after an emoji comment', () => {
+        const body = ['// 🎉🎉🎉🎉🎉🎉 celebrate', "confirm('Discard?');"];
+        expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([dialogWarning(4, 'confirm')]);
+    });
+});
+
 describe('real fake-shop product page', () => {
     const pagePath = path.resolve(
         __dirname,
@@ -310,6 +354,23 @@ describe('jay-stack validate integration', () => {
             dialogWarning(4, 'confirm'),
             timeoutWarning(5),
         ]);
+    });
+});
+
+/**
+ * Bug: every .jay-html in a folder falls back to the same page.ts, so a shared page.ts was scanned
+ * once per jay-html and each INP warning was reported several times.
+ * Found in: independent review of PR #219 (validate.ts INP call).
+ * Expected: each warning once. Actual: once per jay-html file in the folder.
+ */
+describe('jay-stack validate with two jay-html files sharing one page.ts', () => {
+    it('reports each INP warning once', async () => {
+        const fixtures = path.resolve(__dirname, 'fixtures/inp-responsiveness');
+        const result = await validateJayFiles({ path: path.join(fixtures, 'shared-page-ts') });
+        const inpWarnings = result.warnings
+            .map((w) => w.message)
+            .filter((message) => message.includes(' — inp/'));
+        expect(inpWarnings).toEqual([dialogWarning(4, 'confirm'), timeoutWarning(5)]);
     });
 });
 
