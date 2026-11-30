@@ -318,25 +318,25 @@ Implemented on branch `ai-web-mistakes/04-swipe-gestures`, stacked on `ai-web-mi
 
 ### Final rule ids and suppression
 
-| Rule | Where | Suppression |
-|---|---|---|
-| `SWIPE-SNAP-OVERSCROLL` | a11y-validator `lib/validators/swipe-rules.ts` | `a11y: { allow-snap-overscroll: true }` |
-| `SWIPE-SNAP-BLOCKED` | same | `a11y: { allow-snap-blocked: true }` |
-| `SWIPE-CAROUSEL-KEYBOARD` (A no keyboard path, B no name, C role description without role) | same | `a11y: { allow-carousel-keyboard: true }` |
-| `SWIPE-TOUCH-LISTENER` | stack-cli `lib/validate.ts` `checkTouchListeners` (exported), run next to `checkDirectDocumentAccess` | `// jay-gesture: allow` on the same line |
+| Rule                                                                                       | Where                                                                                                 | Suppression                               |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `SWIPE-SNAP-OVERSCROLL`                                                                    | a11y-validator `lib/validators/swipe-rules.ts`                                                        | `a11y: { allow-snap-overscroll: true }`   |
+| `SWIPE-SNAP-BLOCKED`                                                                       | same                                                                                                  | `a11y: { allow-snap-blocked: true }`      |
+| `SWIPE-CAROUSEL-KEYBOARD` (A no keyboard path, B no name, C role description without role) | same                                                                                                  | `a11y: { allow-carousel-keyboard: true }` |
+| `SWIPE-TOUCH-LISTENER`                                                                     | stack-cli `lib/validate.ts` `checkTouchListeners` (exported), run next to `checkDirectDocumentAccess` | `// jay-gesture: allow` on the same line  |
 
 All warnings. Messages start with `[SWIPE-…]`; suggestions name the key and end with `See: agent-kit/designer/swipe-gestures.md` exactly once (the a11y-patterns suffix is not appended). `checkDirectDocumentAccess` and `checkTouchListeners` share a new `readComponentSource` helper (same `<basename>.ts` / `page.ts` scope).
 
 ### Reviewer notes folded in
 
-| Note | Result |
-|---|---|
-| Tests 9–16 state their FULL expected finding lists | They assert the whole `validate()` array with `toEqual` (all a11y rules, not only swipe ones). A nameless, role-less, unreachable carousel `div` gives exactly **B, C, A** in that order (test 14) |
-| If Chromium chaining isn't observed, record "not observed" | The demo computes and prints `observed` / `not observed`; it was **observed** (outer page moved 248–252 px on the bad track, 0 on the fixed one) |
-| Remove `s` from Trigger C's tag list | Generic list is `div span b i u small bdi bdo data pre`; test "Trigger C list excludes <s>" |
-| Define Message A with no selector | When the region is found only by `aria-roledescription="carousel"`, A names the element: ``Swipe region <div aria-roledescription="carousel"> cannot be reached by keyboard …``; with a selector it names `` `.gallery` `` |
-| Normalise whitespace in selector comparison | `normalizeSelector` collapses whitespace and spaces combinators (`.w   >\n .track` = `.w > .track`); used for OVERSCROLL matching and in messages |
-| Optional @media case | Test 7b: snap rule top level, `overscroll-behavior-x` only inside `@media` → no finding (identical selector text across at-rules, like 7a) |
+| Note                                                       | Result                                                                                                                                                                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tests 9–16 state their FULL expected finding lists         | They assert the whole `validate()` array with `toEqual` (all a11y rules, not only swipe ones). A nameless, role-less, unreachable carousel `div` gives exactly **B, C, A** in that order (test 14)                       |
+| If Chromium chaining isn't observed, record "not observed" | The demo computes and prints `observed` / `not observed`; it was **observed** (outer page moved 248–252 px on the bad track, 0 on the fixed one)                                                                         |
+| Remove `s` from Trigger C's tag list                       | Generic list is `div span b i u small bdi bdo data pre`; test "Trigger C list excludes <s>"                                                                                                                              |
+| Define Message A with no selector                          | When the region is found only by `aria-roledescription="carousel"`, A names the element: `Swipe region <div aria-roledescription="carousel"> cannot be reached by keyboard …`; with a selector it names `` `.gallery` `` |
+| Normalise whitespace in selector comparison                | `normalizeSelector` collapses whitespace and spaces combinators (`.w   >\n .track` = `.w > .track`); used for OVERSCROLL matching and in messages                                                                        |
+| Optional @media case                                       | Test 7b: snap rule top level, `overscroll-behavior-x` only inside `@media` → no finding (identical selector text across at-rules, like 7a)                                                                               |
 
 ### Deviations
 
@@ -345,7 +345,7 @@ All warnings. Messages start with `[SWIPE-…]`; suggestions name the key and en
 3. **fake-shop fixed:** `src/pages/ui-demo` `.carousel-track` had a true `SWIPE-SNAP-OVERSCROLL`; `overscroll-behavior-x: contain` was added. fake-shop, design-system-demo and smoke-test now have no `SWIPE-` findings.
 4. **ui-kit `scroll-carousel.md` keeps `scroll-behavior: smooth`** (reduced motion is DL#238's line, in another stream); only the swipe changes were made.
 5. **No CHANGELOG entry:** the jay repo has no CHANGELOG files. No version bumps.
-6. **WebKit snap check:** the design said `scrollBy({left: 40})` lands on the *nearest* slide offset; WebKit snapped **forward** to the next slide (336, scroll direction), which is still a snap. The demo asserts "lands on a slide offset" and prints which one.
+6. **WebKit snap check:** the design said `scrollBy({left: 40})` lands on the _nearest_ slide offset; WebKit snapped **forward** to the next slide (336, scroll direction), which is still a snap. The demo asserts "lands on a slide offset" and prints which one.
 
 ### Tests
 
@@ -360,9 +360,9 @@ All warnings. Messages start with `[SWIPE-…]`; suggestions name the key and en
 
 ### Demos (workspace root)
 
-| Video | Result |
-|---|---|
-| `04-swipe-gestures-chromium-20261123.webm` — Playwright Chromium, `devices['Pixel 7']`, trusted `Input.synthesizeScrollGesture` (touch) | **PASSED.** `overscroll-behavior-x` bad `auto` / fixed `contain`; over-swipe at the end of the bad track: scroll chaining **observed** (outer `<main>` moved ~250 px); fixed track: outer did not move, track stayed at its end; a mid-track swipe settled on a slide offset (336) |
+| Video                                                                                                                                                          | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `04-swipe-gestures-chromium-20261123.webm` — Playwright Chromium, `devices['Pixel 7']`, trusted `Input.synthesizeScrollGesture` (touch)                        | **PASSED.** `overscroll-behavior-x` bad `auto` / fixed `contain`; over-swipe at the end of the bad track: scroll chaining **observed** (outer `<main>` moved ~250 px); fixed track: outer did not move, track stayed at its end; a mid-track swipe settled on a slide offset (336)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `04-swipe-gestures-webkit-20261123.webm` — Playwright WebKit, `devices['iPhone 13']`, labelled "snap + keyboard behaviour, not touch physics, not real Safari" | **Partly FAILED.** Snap: `scrollBy(40)` → 336, a slide offset (passed). Tab did **not** reach "Next" (WebKit Tab-to-buttons default); the `next.focus()` fallback was used and logged; `:focus-visible` true, outline `solid` (passed). **Enter on "Next" → `scrollLeft` 320, not the slide-2 offset 336: FAILED.** The ui-kit carousel scrolls by the track's `clientWidth` (320) while the slide pitch is 336 (slide + 16 px gap), and WebKit did not re-snap after the programmatic smooth scroll (Chromium does). Bad carousel: no focusable element inside and no prev/next control around it (passed). The `scrollBy` amount is ui-kit runtime behaviour, out of this log's scope ("Carousel component … Unchanged"); reported for a follow-up |
 
 Real back-navigation on a device or trackpad was not recorded (out of scope, as designed).
