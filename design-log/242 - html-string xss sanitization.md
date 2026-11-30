@@ -1,4 +1,4 @@
-# 237 - html-string XSS sanitization
+# 242 - html-string XSS sanitization
 
 **Status:** [Implemented] — approved at design review; implemented on the `ai-web-mistakes/09-xss-sanitization` branch (see Implementation Results).
 **Context:** "Top 10 things AI gets wrong in web dev", point #9 — DOM XSS & HTML sanitization.
@@ -168,7 +168,7 @@ Example page with a contract `bio: html-string` and `title: string`, both given 
 
 ## Implementation Results
 
-**Approved decisions applied:** `sanitizeHtml` hook kept and documented as unwired, not a defence; `RAW-HTML-SINK` is a warning; slow-phase escaping shipped as a security bug fix with CHANGELOG entries under `## Unreleased` (no version change); `// jay-validations: RAW-HTML-SINK <reason>` with the reason required; no default sanitizer; `INLINE-EVENT-HANDLER` (error) is owned here — the INP log (#244) drops its duplicate rule and its guide points to `developer/html-safety.md`.
+**Approved decisions applied:** `sanitizeHtml` hook kept and documented as unwired, not a defence; `RAW-HTML-SINK` is a warning; slow-phase escaping shipped as a security bug fix with CHANGELOG entries under `## Unreleased` (no version change); `// jay-validations: RAW-HTML-SINK <reason>` with the reason required; no default sanitizer; `INLINE-EVENT-HANDLER` (error) is owned here — the INP log (#249) drops its duplicate rule and its guide points to `developer/html-safety.md`.
 
 ### What shipped
 
@@ -191,7 +191,7 @@ Example page with a contract `bio: html-string` and `title: string`, both given 
 
 ### Tests
 
-- New: 22 tests — slow render 5 (`Slow value escaping (DL#237)`), validate 15 (`test/validate-html-safety.test.ts`, fixtures `test/fixtures/validate/html-safety/`), data-files 2. Red first: the two slow-render bug tests and 9 validator tests failed before the fix (the quote-in-attribute, html-string-raw and compile tests are regression guards that already held, as Problem row 6b predicted). **22/22 green.**
+- New: 22 tests — slow render 5 (`Slow value escaping (DL#242)`), validate 15 (`test/validate-html-safety.test.ts`, fixtures `test/fixtures/validate/html-safety/`), data-files 2. Red first: the two slow-render bug tests and 9 validator tests failed before the fix (the quote-in-attribute, html-string-raw and compile tests are regression guards that already held, as Problem row 6b predicted). **22/22 green.**
 - Package suites: compiler-jay-html 774/774 (incl. all existing `slow-render/*` and DL#133 entity fixtures, unchanged); stack-cli 228/228; data-files 25/25.
 - `yarn confirm`: rebuild and type check passed; tests passed in 60 packages. `dev-server` ran 811/811 assertions green but `hydration.test.ts` failed on `afterAll` hook timeouts (10 s browser/server close); a different set of hooks timed out on an isolated rerun, with machine load average 57–84 from parallel work — teardown flakiness under load, not an assertion failure. The 11 packages confirm then skipped were run one by one: all green (stack-cli 228, a11y 75, agent-skills 10, data-files 25, design-system 160, editing-policy 79, markdown 35, seo 66, design-system-demo 9, fake-shop 9, smoke-test 80). Format: prettier run on the changed files.
 

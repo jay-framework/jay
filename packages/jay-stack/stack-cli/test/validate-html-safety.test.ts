@@ -10,7 +10,7 @@ import {
 } from '../lib/validate-html-safety';
 import { validateJayFiles } from '../lib/validate';
 
-// DL#237 — html-safety validate rules. Expected messages are the rule's specified wording.
+// DL#242 — html-safety validate rules. Expected messages are the rule's specified wording.
 
 const fixturesDir = path.resolve(__dirname, './fixtures/validate/html-safety');
 const GUIDE = 'See agent-kit/developer/html-safety.md.';

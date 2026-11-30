@@ -2278,7 +2278,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                 warnings.push({ file: relativePath, message: msg });
             }
 
-            // DL#237 — html-safety rules
+            // DL#242 — html-safety rules
             const htmlSafety = checkHtmlSafety(parsedFile.val!, jayFile);
             for (const msg of htmlSafety.warnings)
                 warnings.push({ file: relativePath, message: msg });

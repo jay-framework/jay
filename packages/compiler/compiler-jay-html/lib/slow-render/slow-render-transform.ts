@@ -87,7 +87,7 @@ interface PhaseInfo {
     trackBy?: string;
     /** For enum-typed properties, the list of enum value names (e.g., ["PHYSICAL", "DIGITAL"]) */
     enumValues?: string[];
-    /** The contract dataType — html-string values are inlined raw, everything else is escaped (DL#237). */
+    /** The contract dataType — html-string values are inlined raw, everything else is escaped (DL#242). */
     dataType?: JayType;
 }
 
@@ -243,7 +243,7 @@ function hasBindings(text: string): boolean {
 }
 
 /**
- * DL#237 — how resolved slow values are written back into the pre-rendered jay-html.
+ * DL#242 — how resolved slow values are written back into the pre-rendered jay-html.
  * - `text`: the input is raw text (entities still encoded), so each resolved non-html-string value is
  *   HTML-escaped; html-string values and the literal text are left as-is.
  * - `attribute`: the input is the decoded attribute value, so values are returned unescaped and the

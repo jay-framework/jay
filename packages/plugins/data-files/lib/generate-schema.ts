@@ -94,7 +94,7 @@ function tagToYaml(tag: InferredTag, indent: number): string {
 
 export interface GeneratedSchema {
     yaml: string;
-    /** DL#237 — one warning per field inferred as html-string (raw HTML). */
+    /** DL#242 — one warning per field inferred as html-string (raw HTML). */
     warnings: string[];
 }
 

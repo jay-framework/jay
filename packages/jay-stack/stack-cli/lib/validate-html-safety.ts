@@ -1,5 +1,5 @@
 /**
- * DL#237 — html-safety validate rules.
+ * DL#242 — html-safety validate rules.
  *
  * - `HTML-STRING-TRUST` (warning): a jay-html text binding resolves to an `html-string` contract tag.
  * - `RAW-HTML-SINK` (warning): a raw HTML DOM sink in the component `.ts` beside the jay-html.

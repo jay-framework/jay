@@ -194,12 +194,12 @@ describe('Slow Render Transform', () => {
      * Bug: slow-phase bindings were spliced into the pre-rendered jay-html as raw text, so a plain
      * `string` slow value containing markup became live HTML, and a literal `&amp;` in an attribute
      * with a slow binding was decoded to a bare `&`.
-     * Found in: design-log/237 - html-string xss sanitization.md (Problem rows 6, 6b, 6d)
+     * Found in: design-log/242 - html-string xss sanitization.md (Problem rows 6, 6b, 6d)
      * Expected: non-html-string slow text is escaped; slow attribute values escape `&` and `"` once;
      *   html-string slow text stays raw (trusted markup).
      * Actual: `<img src=x onerror=alert(1)>` was emitted as an element; `A &amp; {name}` became `A & x<y`.
      */
-    describe('Slow value escaping (DL#237)', () => {
+    describe('Slow value escaping (DL#242)', () => {
         it('escapes a plain string slow value containing markup', async () => {
             await runSlowRenderTest('slow-string-markup-escaped');
         });
@@ -250,7 +250,7 @@ describe('Slow Render Transform', () => {
         /**
          * Bug: node-html-parser `setAttribute` re-serializes every attribute of the element through
          * `quoteAttribute`, which drops all backslashes.
-         * Found in: design-log/237 - html-string xss sanitization.md (Problem row 6b, round-6 review)
+         * Found in: design-log/242 - html-string xss sanitization.md (Problem row 6b, round-6 review)
          * Expected: backslashes in the slow value and in the element's literal attributes are kept.
          * Actual: `title="C:\docs\a.txt"` became `C:docsa.txt` and `pattern="\d+"` became `d+`.
          */

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **html-safety validate rules (DL#237).** `jay-stack validate` reports:
+- **html-safety validate rules (DL#242).** `jay-stack validate` reports:
   - `HTML-STRING-TRUST` (warning) — a jay-html text binding resolves to an `html-string` contract tag
     (rendered as raw HTML; Jay sanitizes it nowhere). Suppress per page with
     `jay-stack: { allow-html-string: ["<key>.<tag path>"] }` or `jay-validations="HTML-STRING-TRUST"` on the

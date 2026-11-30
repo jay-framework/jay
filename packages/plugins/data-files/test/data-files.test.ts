@@ -174,7 +174,7 @@ describe('resolveReferences', () => {
     });
 });
 
-// DL#237 — inferring html-string (raw HTML) from a value starting with `<` is announced, not silent.
+// DL#242 — inferring html-string (raw HTML) from a value starting with `<` is announced, not silent.
 describe('generateSchema html-string inference warning', () => {
     const inferredWarning = (field: string) =>
         `data.yaml: field ${field} was inferred as html-string (raw HTML) because its value starts with <. ` +
