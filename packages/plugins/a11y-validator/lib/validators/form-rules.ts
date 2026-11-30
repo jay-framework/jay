@@ -7,7 +7,7 @@ import { autocompleteTypoFix, isValidAutocomplete, tokensOf } from './autocomple
 import { describeElement, hasAccessibleName, makeFormIndex, type FormIndex } from './form-index.js';
 
 /**
- * DL#240 — form hints, autocomplete and error association (R1–R9, DOM). Every message starts with
+ * DL#245 — form hints, autocomplete and error association (R1–R9, DOM). Every message starts with
  * `[a11y/<rule-id>]` and every suggestion names the forms guide; suppression is `a11y: { allow-<rule-id>: true }`.
  */
 

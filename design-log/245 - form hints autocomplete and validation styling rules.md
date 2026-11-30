@@ -1,4 +1,4 @@
-# Design Log #240 — Form hints, autocomplete and validation-styling rules
+# Design Log #245 — Form hints, autocomplete and validation-styling rules
 
 **Status:** [Implemented]
 **Owner package:** `@jay-framework/a11y-validator` (+ its plugin agent-kit guide).
@@ -573,7 +573,7 @@ If a browser shows no difference between bad and good for a rule, the video and 
 
 ## Implementation Results
 
-Implemented on branch `ai-web-mistakes/03-form-validation`, stacked on `ai-web-mistakes/01-focus-inert` (DL#239, merged first). Reuses DL#239's CSS parsing (`lib/css/flat-rules.ts`, `lib/css/css-sources.ts`, `lib/dom.ts`); `postcss` / `postcss-selector-parser` were already added by DL#239.
+Implemented on branch `ai-web-mistakes/03-form-validation`, stacked on `ai-web-mistakes/01-focus-inert` (DL#244, merged first). Reuses DL#244's CSS parsing (`lib/css/flat-rules.ts`, `lib/css/css-sources.ts`, `lib/dom.ts`); `postcss` / `postcss-selector-parser` were already added by DL#244.
 
 ### Final rule ids (message prefix `[a11y/<id>]`, suppression `a11y: { allow-<id>: true }`)
 
@@ -601,7 +601,7 @@ Implemented on branch `ai-web-mistakes/03-form-validation`, stacked on `ai-web-m
 | R10–R11 (CSS) | `lib/validators/form-css-rules.ts` (postcss + postcss-selector-parser, no regex on CSS) |
 | R1 replacing the generic label error | `a11y-validator.ts` `checkLabel` takes an `unlabelledFinding` callback; with `allow-placeholder-as-label` the generic error comes back (T4) |
 | CSS source markers (core, P0a) | `compiler-jay-html/lib/jay-target/jay-html-parser.ts`: `/* jay:head-style */` before each head `<style>`, `/* jay:@import <path> */` … `/* jay:end-@import <path> */` around each inlined import (replaces `/* @import <path> */`) |
-| Marker-aware source splitting (shared) | `lib/css/css-sources.ts` now walks `External CSS` / `jay:head-style` / `jay:@import` / `jay:end-@import` with a stack; DL#239 labels (`style#1`, `./a.css`, `head style`, `css`) and DL#240 names (`styles/form.css`, `<head> <style>`, `page CSS`) are two formatters over one `CssOrigin` |
+| Marker-aware source splitting (shared) | `lib/css/css-sources.ts` now walks `External CSS` / `jay:head-style` / `jay:@import` / `jay:end-@import` with a stack; DL#244 labels (`style#1`, `./a.css`, `head style`, `css`) and DL#245 names (`styles/form.css`, `<head> <style>`, `page CSS`) are two formatters over one `CssOrigin` |
 | Guide | `a11y-validator/agent-kit/designer/forms-and-autofill.md` (plugin agent-kit, per approval); one-line pointer in framework `validation-guide.md`; `a11y-patterns.md` §Form Labels links it (and its own examples now carry `autocomplete="email"`) |
 
 ### Reviewer notes folded in
@@ -620,14 +620,14 @@ Implemented on branch `ai-web-mistakes/03-form-validation`, stacked on `ai-web-m
 2. **fake-shop fixed, not suppressed** (P4): `src/pages/upload` had two real `placeholder-format-hint` findings (`e.g. Ceramic Vase`, `e.g. Spring Collection`); the examples moved into linked hints above the fields. fake-shop now has no `[a11y/…]` findings. design-system-demo and smoke-test: none.
 3. **DL#166 tests updated deliberately:** three legacy fixtures used `id="name"` / `id="country"`, which R6 now (correctly) flags; their ids became `field` / `region` so they keep testing only the label rule.
 4. **No CHANGELOG entry:** the jay repo has no CHANGELOG files (`git ls-files | grep -i changelog` is empty); nothing was created. No version was bumped.
-5. **Head `<style>` now has its own source in real runs.** With `jay:head-style`, DL#239's "mixed linked + head CSS" fallback (`<href> + head style`, no line) no longer occurs for parser output; head CSS is labelled `head style`. The fallback stays for hand-built CSS (DL#239 test 26h).
-6. Body `<style>` is not read by R10/R11 (as designed, §6), although DL#239's focus rules do read it.
+5. **Head `<style>` now has its own source in real runs.** With `jay:head-style`, DL#244's "mixed linked + head CSS" fallback (`<href> + head style`, no line) no longer occurs for parser output; head CSS is labelled `head style`. The fallback stays for hand-built CSS (DL#244 test 26h).
+6. Body `<style>` is not read by R10/R11 (as designed, §6), although DL#244's focus rules do read it.
 
 ### Tests
 
-- a11y-validator `test/validators/form-rules.test.ts`: 76 tests (all §Tests rows, grouped; at least one exact `toEqual` per rule). **Red first:** 55 failed / 20 passed (the 20 are no-finding guard rows) before any rule was wired. After: 76/76. Package: 196/196 (incl. DL#239's 45 and the updated DL#166 tests).
+- a11y-validator `test/validators/form-rules.test.ts`: 76 tests (all §Tests rows, grouped; at least one exact `toEqual` per rule). **Red first:** 55 failed / 20 passed (the 20 are no-finding guard rows) before any rule was wired. After: 76/76. Package: 196/196 (incl. DL#244's 45 and the updated DL#166 tests).
 - compiler-jay-html: new exact marker test red first, then green; package 770 passed, 4 skipped (pre-existing skips). No existing test asserted the old `/* @import … */` text.
-- `yarn confirm`: `rebuild` and `build:check-types` passed. `test` stopped on `@jay-framework/dev-server` hydration **timeouts** (`Hook timed out in 10000ms`, different tests than the DL#239 run; the machine was loaded by parallel streams), which aborted 11 packages. 3,836 tests passed before the abort, 0 assertion failures. Re-run individually: dev-server 811/811, stack-cli 218/218, a11y-validator 196/196, agent-skills 10/10, data-files 23/23, design-system-validator 160/160, editing-policy 79/79, markdown 35/35, seo-validator 66/66, design-system-demo 9/9, fake-shop 9/9, smoke-test 80/80. `yarn format` clean.
+- `yarn confirm`: `rebuild` and `build:check-types` passed. `test` stopped on `@jay-framework/dev-server` hydration **timeouts** (`Hook timed out in 10000ms`, different tests than the DL#244 run; the machine was loaded by parallel streams), which aborted 11 packages. 3,836 tests passed before the abort, 0 assertion failures. Re-run individually: dev-server 811/811, stack-cli 218/218, a11y-validator 196/196, agent-skills 10/10, data-files 23/23, design-system-validator 160/160, editing-policy 79/79, markdown 35/35, seo-validator 66/66, design-system-demo 9/9, fake-shop 9/9, smoke-test 80/80. `yarn format` clean.
 
 ### Demo pages (`jay-stack validate`, one page per run, outside the repo)
 
@@ -660,7 +660,7 @@ Videos at the workspace root. Chrome = installed Google Chrome 157 via Playwrigh
 
 Validation: R1–R11. Guide: `forms-and-autofill.md` (plugin) + framework pointer. Framework feature: none (the CSS source markers are a compiler comment change for locating findings).
 
-**Follow-up (found by the DL#243 `yarn confirm`):** the final `yarn format` of this log's confirm run reformatted the two new CSS fixtures (`test/fixtures/css-test/imported.css`, `with-import.css`) to multi-line CSS after the tests had run, so the exact marker test failed on the next run. The expected string now matches the formatted fixtures; the markers it pins are unchanged. compiler-jay-html `css-extraction.test.ts` 14/14 again.
+**Follow-up (found by the DL#248 `yarn confirm`):** the final `yarn format` of this log's confirm run reformatted the two new CSS fixtures (`test/fixtures/css-test/imported.css`, `with-import.css`) to multi-line CSS after the tests had run, so the exact marker test failed on the next run. The expected string now matches the formatted fixtures; the markers it pins are unchanged. compiler-jay-html `css-extraction.test.ts` 14/14 again.
 
 
 **Update 2026-11-24 (QA agent): the cells marked TODO are not failures; they are blocked on permissions. Re-attempt:** Accessibility and Automation now work from iTerm (System Events, Safari and VoiceOver AppleScript all answered), but `screencapture` still fails with "could not create image from display" even when run in an iTerm window, so **Screen Recording is still not effective** for iTerm (most likely iTerm must be fully quit and relaunched after the grant, or the grant is on a different app entry). No video could be recorded, so every Safari, VoiceOver and native-autofill cell above stays TODO. No Safari My Card, Keychain entry or QA-site data was created, so nothing needs deleting.

@@ -1,4 +1,4 @@
-/** The HTML autofill grammar (DL#240 §2), case-insensitive. */
+/** The HTML autofill grammar (DL#245 §2), case-insensitive. */
 
 const FIELD_NAMES = new Set(
     (

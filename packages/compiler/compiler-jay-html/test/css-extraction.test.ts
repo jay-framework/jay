@@ -132,10 +132,10 @@ describe('CSS extraction', () => {
     });
 
     /**
-     * DL#240 §4: every CSS source is marked so validators can name the file a rule came from:
+     * DL#245 §4: every CSS source is marked so validators can name the file a rule came from:
      * head <style> gets `jay:head-style`, an inlined @import gets `jay:@import` / `jay:end-@import`.
      */
-    it('should mark head styles and the start and end of inlined imports (DL#240)', async () => {
+    it('should mark head styles and the start and end of inlined imports (DL#245)', async () => {
         const jayFile = await parseJayFile(
             jayFileWith(
                 TEST_YAML,

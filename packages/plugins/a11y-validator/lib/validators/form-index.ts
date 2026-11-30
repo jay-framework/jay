@@ -1,7 +1,7 @@
 import { allElements, hasAncestor, staticAttribute, tagOf } from '../dom.js';
 import { tokensOf } from './autocomplete.js';
 
-/** One pass over the page body: document order, static ids and label texts (DL#240). */
+/** One pass over the page body: document order, static ids and label texts (DL#245). */
 export interface FormIndex {
     elements: any[];
     position: Map<any, number>;
@@ -71,7 +71,7 @@ function ordinalOf(el: any, index: FormIndex): number {
 }
 
 /**
- * The located element of DL#240 §4: name, else id, else label text, else placeholder (unless the
+ * The located element of DL#245 §4: name, else id, else label text, else placeholder (unless the
  * message already quotes it), else the ordinal among elements of the same tag. `type` is always shown.
  */
 export function describeElement(el: any, index: FormIndex, { usePlaceholder = true } = {}): string {

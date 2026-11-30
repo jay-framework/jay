@@ -6,7 +6,7 @@ import type {
     JayHtmlValidationFinding,
 } from '@jay-framework/compiler-shared';
 
-/** DL#240 — form hints, autocomplete and validation-styling rules. Row numbers follow the DL's §Tests table. */
+/** DL#245 — form hints, autocomplete and validation-styling rules. Row numbers follow the DL's §Tests table. */
 
 const TAIL = (rule: string) =>
     ` Suppress with a11y: { allow-${rule}: true } in <script type="application/jay-validations">.` +
@@ -452,7 +452,7 @@ describe('R6 autocomplete-missing', () => {
 
     /**
      * Bug: "name" matched as a word anywhere, so `productName` got autocomplete="name".
-     * Found in: fake-shop src/pages/upload (validate run during DL#240 implementation).
+     * Found in: fake-shop src/pages/upload (validate run during DL#245 implementation).
      * Expected: the §3 row is "full name / name (alone)" — only `name` / `fullName` match.
      * Actual: `<input id="productName">` was reported as an identity field.
      */

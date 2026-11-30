@@ -2,7 +2,7 @@ import type { JayHtmlValidationContext } from '@jay-framework/compiler-shared';
 import { allElements, tagOf } from '../dom.js';
 
 /**
- * One separately parsed piece of page CSS and where it came from (DL#239 location format, DL#240
+ * One separately parsed piece of page CSS and where it came from (DL#244 location format, DL#245
  * `jay:` source markers). `reportsLines` is false when postcss lines would not match the file.
  */
 export interface CssSource {
@@ -67,7 +67,7 @@ export function collectPageCssSources(ctx: JayHtmlValidationContext): CssSource[
 
 /**
  * Without a `jay:head-style` marker, head `<style>` text is appended to the last linked file with no
- * boundary. When the head carries styles, that last source names both and drops its lines (DL#239).
+ * boundary. When the head carries styles, that last source names both and drops its lines (DL#244).
  */
 function markLegacyHeadStyle(sources: CssSource[], ctx: JayHtmlValidationContext): CssSource[] {
     const hasHeadStyle = (ctx.head?.styles ?? []).some((style) => style.trim() !== '');
@@ -96,7 +96,7 @@ function bodyStyleSources(body: any): CssSource[] {
         }));
 }
 
-/** DL#239 label: `style#1`, `./a.css`, `./a.css + head style`, `head style`, `css`. */
+/** DL#244 label: `style#1`, `./a.css`, `./a.css + head style`, `head style`, `css`. */
 export function focusSourceLabel(origin: CssOrigin): string {
     switch (origin.kind) {
         case 'external':
@@ -113,13 +113,13 @@ export function focusSourceLabel(origin: CssOrigin): string {
     }
 }
 
-/** `[<source> line <n>]`, or `[<source>]` when the line is unknown or unreliable (DL#239). */
+/** `[<source> line <n>]`, or `[<source>]` when the line is unknown or unreliable (DL#244). */
 export function locationPrefix(source: CssSource, line: number | undefined): string {
     const label = focusSourceLabel(source.origin);
     return source.reportsLines && line !== undefined ? `[${label} line ${line}]` : `[${label}]`;
 }
 
-/** DL#240 file name: `styles/form.css`, `<head> <style>`, `page CSS`. */
+/** DL#245 file name: `styles/form.css`, `<head> <style>`, `page CSS`. */
 export function formSourceName(origin: CssOrigin): string {
     switch (origin.kind) {
         case 'external':
