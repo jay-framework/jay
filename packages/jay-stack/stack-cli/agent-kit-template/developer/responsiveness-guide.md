@@ -75,7 +75,8 @@ return { render: () => ({ confirmOpen: confirmOpen() }) };
 `onclick="..."` in jay-html bypasses Jay refs: no component owns the handler, it runs outside the
 reactive batch, and it is an XSS sink. Add `ref="..."` and handle the event in the interactive
 constructor (see [component-refs.md](component-refs.md)). `jay-stack validate` reports these
-attributes as **INLINE-EVENT-HANDLER**.
+attributes as **INLINE-EVENT-HANDLER** (an error; the rule and its suppression are in
+[html-safety.md](html-safety.md)).
 
 ## 6. Long lists
 
@@ -90,7 +91,7 @@ attributes as **INLINE-EVENT-HANDLER**.
 | `inp/blocking-dialog`                       | `alert(` / `confirm(` / `prompt(`, bare or `window.`                      | `// jay-inp: allow` on the same line                   |
 | `inp/settimeout-zero-yield`                 | `setTimeout(fn, 0)` with an explicit `0`                                  | `// jay-inp: allow` on the same line                   |
 | `content-visibility-without-intrinsic-size` | `content-visibility: auto` without `contain-intrinsic-*` in the same rule | `seo: { allow-content-visibility-without-size: true }` |
-| `INLINE-EVENT-HANDLER`                      | `on*=` attributes in jay-html                                             | see the validation guide                               |
+| `INLINE-EVENT-HANDLER`                      | `on*=` attributes in jay-html                                             | see [html-safety.md](html-safety.md)                   |
 
 What is scanned: the page's `.ts` file (`<name>.ts` next to the jay-html, or `page.ts`), and in it
 only the function passed to each `.withInteractive(...)` call — an inline function, or a name
