@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **Scroll-lock validate warning (DL#244).** `jay-stack validate` warns `body-style-overflow` on
-  `document.body.style.overflow` / `document.documentElement.style.overflow` in a component `.ts`. Use
+  `document.body.style.overflow` / `document.documentElement.style.overflow` (also `overflowX` /
+  `overflowY`, `style['overflow…']` and `style.setProperty('overflow…', …)`) in a component `.ts`. Use
   `<dialog>.showModal()` with CSS `html:has(dialog:modal) { overflow: hidden }`. Suppress one line with
   `// jay-dom: allow`. The message points at `agent-kit/designer/focus-and-dialogs.md` when
   `@jay-framework/a11y-validator` is installed.

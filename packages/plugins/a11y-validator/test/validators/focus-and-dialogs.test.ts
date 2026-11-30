@@ -29,7 +29,8 @@ function cssContext(css: string): JayHtmlValidationContext {
 const RULE_MESSAGES: Record<string, RegExp> = {
     'custom-modal': /is a hand-rolled (modal|dialog)\./,
     'dialog-name': /^<dialog> has no accessible name\./,
-    'outline-without-focus-visible': /removes the focus outline with no :focus-visible replacement/,
+    'outline-without-focus-visible':
+        /removes the focus outline (with no :focus-visible replacement|and its :focus-visible rule does not restore a visible indicator)/,
     'outline-none-unconditional':
         /removes (focus outlines everywhere|the focus outline\. Move the style)/,
     'autofocus-outside-dialog': /^autofocus outside a dialog moves focus/,
@@ -506,5 +507,75 @@ describe('DL#244 pre-merge review follow-ups', () => {
             const found = await findingsFor(makeContext(html), 'dialog-name');
             expect({ html, count: found.length }).toEqual({ html, count: 1 });
         }
+    });
+});
+
+describe('DL#244 review round 2 follow-ups', () => {
+    /**
+     * Bug: a transparent :focus-visible outline counts as a visible indicator.
+     * Expected: `.btn:focus` is reported — `outline: 2px solid transparent` draws nothing visible.
+     * Actual: no finding.
+     */
+    it('outline-without-focus-visible does not accept a transparent outline as a replacement', async () => {
+        const found = await findingsFor(
+            cssContext(
+                '.btn:focus{outline:none} .btn:focus-visible{outline:2px solid transparent}',
+            ),
+            'outline-without-focus-visible',
+        );
+        expect(found).toHaveLength(1);
+    });
+
+    /**
+     * Bug: when a :focus-visible rule exists but draws no ring, the message says there is no replacement.
+     * Expected: the message says the :focus-visible rule does not restore a visible indicator.
+     * Actual: "... with no :focus-visible replacement ...".
+     */
+    it('outline-without-focus-visible says the :focus-visible rule does not restore an indicator', async () => {
+        const found = await findingsFor(
+            cssContext('.btn:focus { outline: none }\n.btn:focus-visible { outline-color: blue }'),
+            'outline-without-focus-visible',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '[css line 1] .btn:focus removes the focus outline and its :focus-visible rule does not restore a visible indicator. Keyboard users lose track of focus.',
+        ]);
+    });
+
+    /**
+     * Bug: a multi-token or padded role is not recognised as a dialog role.
+     * Expected: custom-modal fires for role="dialog alertdialog" and role=" dialog" (ARIA uses the first token).
+     * Actual: no finding.
+     */
+    it('custom-modal uses the first trimmed token of role', async () => {
+        for (const html of [
+            '<div role="dialog alertdialog"><p>x</p></div>',
+            '<div role=" dialog"><p>x</p></div>',
+        ]) {
+            const found = await findingsFor(makeContext(html), 'custom-modal');
+            expect({ html, count: found.length }).toEqual({ html, count: 1 });
+        }
+    });
+
+    it('custom-modal gives the non-modal message for role="dialog" aria-modal="false"', async () => {
+        const found = await findingsFor(
+            makeContext('<div role="dialog" aria-modal="false"><p>x</p></div>'),
+            'custom-modal',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '<div role="dialog"> is a hand-rolled dialog. Use <dialog> + show(), or the popover attribute.',
+        ]);
+    });
+
+    /**
+     * Bug: a hidden input is treated as a focusable anchor.
+     * Expected: `input[type=hidden] { outline: none }` gives no finding — hidden inputs never take focus.
+     * Actual: "removes focus outlines everywhere".
+     */
+    it('outline-none-unconditional ignores input[type=hidden]', async () => {
+        const found = await findingsFor(
+            cssContext('input[type=hidden] { outline: none }'),
+            'outline-none-unconditional',
+        );
+        expect(found).toEqual([]);
     });
 });

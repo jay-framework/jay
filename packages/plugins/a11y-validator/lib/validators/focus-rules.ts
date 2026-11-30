@@ -66,7 +66,7 @@ function checkCustomModals(elements: any[], report: Report): void {
         const tag = tagOf(el);
         if (tag === 'dialog' || hasAttribute(el, 'popover')) continue;
         const ariaModal = staticAttribute(el, 'aria-modal')?.toLowerCase();
-        const role = staticAttribute(el, 'role')?.toLowerCase();
+        const role = primaryRole(el);
         const hasModalFlag = ariaModal === 'true';
         const hasDialogRole = role !== undefined && DIALOG_ROLES.has(role);
         if (!hasModalFlag && !hasDialogRole) continue;
@@ -83,6 +83,12 @@ function checkCustomModals(elements: any[], report: Report): void {
             attribute: hasModalFlag ? 'aria-modal' : 'role',
         });
     }
+}
+
+/** ARIA uses the first recognised token of `role`; the first token is taken here. */
+function primaryRole(el: any): string | undefined {
+    const tokens = (staticAttribute(el, 'role') ?? '').trim().toLowerCase().split(/\s+/);
+    return tokens[0] || undefined;
 }
 
 // --- dialog-name ----------------------------------------------------------------------------
@@ -201,8 +207,15 @@ function hasBoxShadow(rule: FlatRule): boolean {
 }
 
 function hasVisibleIndicator(rule: FlatRule): boolean {
+    return hasVisibleOutline(rule) || hasBoxShadow(rule);
+}
+
+/** An outline that draws something: not removed, and not coloured `transparent`. */
+function hasVisibleOutline(rule: FlatRule): boolean {
     const outline = lastDeclaration(rule.declarations, OUTLINE_PROPERTIES);
-    return (outline !== undefined && !isNoOutline(outline.value)) || hasBoxShadow(rule);
+    if (outline === undefined || isNoOutline(outline.value)) return false;
+    const color = lastDeclaration(rule.declarations, ['outline', 'outline-color']);
+    return !(color && valueTokens(color.value).includes('transparent'));
 }
 
 const INVISIBLE_BORDER = /^(none|hidden|0)$/i;
@@ -231,9 +244,21 @@ function removesBorder(rule: FlatRule): boolean {
 
 /** Keys of compounds that get a visible `:focus-visible` indicator somewhere in the page CSS. */
 function focusVisibleKeys(rules: FlatRule[]): Set<string> {
+    return focusVisibleKeysWhere(rules, hasVisibleIndicator);
+}
+
+/** Keys of compounds with any `:focus-visible` rule, visible or not. */
+function anyFocusVisibleKeys(rules: FlatRule[]): Set<string> {
+    return focusVisibleKeysWhere(rules, () => true);
+}
+
+function focusVisibleKeysWhere(
+    rules: FlatRule[],
+    accept: (rule: FlatRule) => boolean,
+): Set<string> {
     const keys = new Set<string>();
     for (const rule of rules) {
-        if (!hasVisibleIndicator(rule)) continue;
+        if (!accept(rule)) continue;
         for (const selector of rule.selectors) {
             const compound = lastCompound(selector);
             if (compound && hasPseudo(compound, ':focus-visible')) {
@@ -256,15 +281,20 @@ function isOffendingFocusCompound(compound: Compound): boolean {
 
 function checkOutlineWithoutFocusVisible(rules: FlatRule[], report: Report): void {
     const replacements = focusVisibleKeys(rules);
+    const focusVisibleRules = anyFocusVisibleKeys(rules);
     for (const rule of rules) {
         if (!removesOutline(rule.declarations) || hasBoxShadow(rule) || hasVisibleBorder(rule))
             continue;
         for (const selector of rule.selectors) {
             const compound = lastCompound(selector);
             if (!compound || !isOffendingFocusCompound(compound)) continue;
-            if (hasReplacement(replacements, compoundKey(compound, ':focus'))) continue;
+            const key = compoundKey(compound, ':focus');
+            if (hasReplacement(replacements, key)) continue;
+            const problem = hasReplacement(focusVisibleRules, key)
+                ? 'and its :focus-visible rule does not restore a visible indicator'
+                : 'with no :focus-visible replacement';
             report('outline-without-focus-visible', {
-                message: `${locationPrefix(rule.source, rule.line)} ${selector} removes the focus outline with no :focus-visible replacement. Keyboard users lose track of focus.`,
+                message: `${locationPrefix(rule.source, rule.line)} ${selector} removes the focus outline ${problem}. Keyboard users lose track of focus.`,
                 suggestion: `Use ${selector.replace(/:focus\b(?!-)/, ':focus:not(:focus-visible)')} to hide the ring only for pointer focus, or add a matching :focus-visible rule with an outline of at least 3:1 contrast.`,
             });
         }
@@ -275,9 +305,9 @@ function checkOutlineWithoutFocusVisible(rules: FlatRule[], report: Report): voi
 
 const ANCHOR_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea']);
 
-/** Exactly one anchor (focusable tag, `[tabindex]` or `*`), no other tag, no pseudo-class. */
+/** Exactly one anchor (focusable tag, `[tabindex]` or `*`), no other tag, no pseudo-class, not `[type=hidden]`. */
 function isAnchoredCompound(compound: Compound): boolean {
-    if (hasAnyPseudo(compound)) return false;
+    if (hasAnyPseudo(compound) || targetsHiddenInput(compound)) return false;
     let anchors = 0;
     for (const node of compound) {
         if (node.type === 'tag') {
@@ -290,6 +320,16 @@ function isAnchoredCompound(compound: Compound): boolean {
         }
     }
     return anchors === 1;
+}
+
+/** `[type=hidden]` inputs never take focus. */
+function targetsHiddenInput(compound: Compound): boolean {
+    return compound.some(
+        (node) =>
+            node.type === 'attribute' &&
+            node.attribute.toLowerCase() === 'type' &&
+            (node.value ?? '').toLowerCase() === 'hidden',
+    );
 }
 
 /**

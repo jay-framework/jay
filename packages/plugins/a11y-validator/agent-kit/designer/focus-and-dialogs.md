@@ -137,7 +137,7 @@ The ring needs **at least 3:1 contrast** against the colour next to it (WCAG 1.4
 
 ### `custom-modal`
 
-`<div aria-modal="true">`, `role="dialog"` or `role="alertdialog"` on an element that is not a `<dialog>`. A hand-rolled modal does not contain focus, ignores Escape and leaves the background interactive. Fix: use `<dialog>` + `showModal()` (modal) or `<dialog>` + `show()` / `popover` (non-modal). Dynamic values (`role="{kind}"`) are not checked.
+`<div aria-modal="true">`, `role="dialog"` or `role="alertdialog"` (the first token of `role`, as ARIA reads it) on an element that is not a `<dialog>`. A hand-rolled modal does not contain focus, ignores Escape and leaves the background interactive. Fix: use `<dialog>` + `showModal()` (modal) or `<dialog>` + `show()` / `popover` (non-modal). Dynamic values (`role="{kind}"`) are not checked.
 
 ### `dialog-name`
 
@@ -145,7 +145,7 @@ A `<dialog>` with no `aria-label` / `aria-labelledby`. A heading inside does **n
 
 ### `outline-without-focus-visible`
 
-A `:focus` rule removes the outline (`outline: none | 0`, `outline-style: none`) and nothing replaces it: no `box-shadow` or visible border in the same rule, and no `:focus-visible` rule with a visible outline for the same selector (a bare `:focus-visible` covers all). Fix: `:focus:not(:focus-visible)`, or add the `:focus-visible` rule. The message starts with where the rule is: `[style#1 line 3]` (first body `<style>`), `[./styles.css line 12]`, or `[head style]`.
+A `:focus` rule removes the outline (`outline: none | 0`, `outline-style: none`) and nothing replaces it: no `box-shadow` or visible border in the same rule, and no `:focus-visible` rule with a visible outline for the same selector (a bare `:focus-visible` covers all). A `transparent` outline is not visible. Only a full `border` (or `border-width` / `border-style` / `border-color`) counts as an indicator; side borders such as `border-bottom` do not. If the `:focus-visible` rule exists but draws no ring (only `outline-color`, say), the message says it "does not restore a visible indicator". Fix: `:focus:not(:focus-visible)`, or add the `:focus-visible` rule. The message starts with where the rule is: `[style#1 line 3]` (first body `<style>`), `[./styles.css line 12]`, or `[head style]`.
 
 ### `outline-none-unconditional`
 
@@ -155,8 +155,14 @@ A `:focus` rule removes the outline (`outline: none | 0`, `outline-style: none`)
 
 `autofocus` outside a `<dialog>`/`[popover]` moves focus on page load, so screen-reader users skip everything before it. Allowed: a single `autofocus` on the form field the page exists for (a search page). Inside a dialog or popover, `autofocus` applies when it opens — that is the right place for it.
 
+For a deliberate skip target (a `tabindex="-1"` heading that should take focus on load), suppress the rule for that page with `a11y: { allow-autofocus-outside-dialog: true }` in `<script type="application/jay-validations">`. Better: move focus from code with a ref (`refs.heading.exec$((el) => el.focus())`), which needs no suppression.
+
 ### `body-style-overflow` (reported by `jay-stack validate` on `page.ts`)
 
-`document.body.style.overflow` / `document.documentElement.style.overflow` in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-dom: allow` on the same line.
+`document.body.style.overflow` (also `overflowX` / `overflowY`, `style['overflow']`, `style.setProperty('overflow' | 'overflow-x' | 'overflow-y', …)`), on `body` or `documentElement`, in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-dom: allow` on the same line.
 
-The scan is a line-level text match. It does **not** detect `style.setProperty('overflow', …)`, `Object.assign(document.body.style, …)`, or toggling a class that sets `overflow` — those still break the same way, so do not use them either.
+The scan is a line-level text match. It does **not** detect `Object.assign(document.body.style, …)`, or toggling a class that sets `overflow` — those still break the same way, so do not use them either.
+
+## Known limits of the CSS checks
+
+- Selectors wrapped in `:where()` / `:is()` are not unwrapped: `:where(button):focus { outline: none }` is not matched against `button:focus-visible`, and `:is(button) { outline: none }` is not seen as an unconditional removal. Write the plain selector.
