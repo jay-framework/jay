@@ -434,7 +434,7 @@ function checkLabel(
         parent = parent.parentNode;
     }
 
-    // DL#240 R1: a placeholder-only field gets the placeholder-specific finding instead.
+    // DL#245 R1: a placeholder-only field gets the placeholder-specific finding instead.
     const replacement = unlabelledFinding(el);
     if (replacement) {
         findings.push(replacement);

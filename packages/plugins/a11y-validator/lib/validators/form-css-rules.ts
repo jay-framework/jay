@@ -7,7 +7,7 @@ import { collectPageCssSources, formSourceName, type CssSource } from '../css/cs
 import { flattenAll, type CssDeclaration, type FlatRule } from '../css/flat-rules.js';
 import { formFinding, isFormRuleSuppressed, type FormFindingSpec } from './form-rules.js';
 
-/** DL#240 R10 (`css-invalid-early`) and R11 (`css-autofill-color-only`), on the page's `ctx.css`. */
+/** DL#245 R10 (`css-invalid-early`) and R11 (`css-autofill-color-only`), on the page's `ctx.css`. */
 export function checkFormCssRules(ctx: JayHtmlValidationContext): JayHtmlValidationFinding[] {
     const rules = flattenAll(collectPageCssSources(ctx));
     const findings: JayHtmlValidationFinding[] = [];
@@ -79,7 +79,7 @@ function isFormLevel(compound: Compound): boolean {
     return compound.some((n) => n.type === 'tag' && FORM_LEVEL_TAGS.has(n.value.toLowerCase()));
 }
 
-/** True when `selector` styles `:invalid` with no "user has interacted" gate (DL#240 R10). */
+/** True when `selector` styles `:invalid` with no "user has interacted" gate (DL#245 R10). */
 function hasUngatedInvalid(selector: selectorParser.Selector, outerGated: boolean): boolean {
     const compounds = compoundsOf(selector);
     let gated = outerGated;
