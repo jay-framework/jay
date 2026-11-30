@@ -33,7 +33,7 @@ const check = (css: string, body = DEFAULT_BODY, overrides = {}) =>
         makeContext(`<html><head><style>${css}</style></head>${body}</html>`, overrides),
     );
 
-describe('validateHiddenRoot (DL#242)', () => {
+describe('validateHiddenRoot (DL#247)', () => {
     it('body opacity 0', async () => {
         expect(await check('body { opacity: 0; }')).toEqual([cssFinding('body', 'opacity', '0')]);
     });

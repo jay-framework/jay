@@ -29,7 +29,7 @@ const page = (body: string, css = '') =>
 const check = (body: string, css = '', overrides = {}) =>
     validateMediaDimensions(makeContext(page(body, css), overrides));
 
-describe('validateMediaDimensions (DL#242)', () => {
+describe('validateMediaDimensions (DL#247)', () => {
     it('warns on an unsized video', async () => {
         expect(await check('<video src="/v.mp4"></video>')).toEqual([videoFinding]);
     });

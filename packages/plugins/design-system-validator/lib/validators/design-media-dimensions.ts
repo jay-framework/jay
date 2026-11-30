@@ -3,7 +3,7 @@ import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framewor
 import { resolveCascade, resolveCascadeByBreakpoint, type ResolvedStyle } from '../css-cascade.js';
 
 /**
- * DL#242 Rule 1 — `<video>`/`<iframe>` without reserved space start at 300x150 and shift the layout.
+ * DL#247 Rule 1 — `<video>`/`<iframe>` without reserved space start at 300x150 and shift the layout.
  * Runs on pages **and** component files: each file is validated against its own body and CSS.
  */
 

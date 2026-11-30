@@ -5,7 +5,7 @@ import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framewor
 import { isPageFile } from './page-file.js';
 
 /**
- * DL#242 Rule 2 — anti-flicker: the page root (html/:root/body, or a direct child of body) hidden with
+ * DL#247 Rule 2 — anti-flicker: the page root (html/:root/body, or a direct child of body) hidden with
  * base-level `opacity: 0` or `visibility: hidden` until a script reveals it. Pages only.
  */
 

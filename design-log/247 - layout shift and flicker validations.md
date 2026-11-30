@@ -1,4 +1,4 @@
-# DL#242 — Layout shift (CLS) and flicker validations
+# DL#247 — Layout shift (CLS) and flicker validations
 
 Status: **[Implemented]** — see Implementation Results.
 
@@ -300,7 +300,7 @@ No example app loads `design-system-validator` (plugins come from `src/plugins/`
 
 ## Implementation Results
 
-Status after implementation: **[Implemented]**. Branch stacked on the dark-mode branch (DL#241, which includes DL#238), merged in first.
+Status after implementation: **[Implemented]**. Branch stacked on the dark-mode branch (DL#246, which includes DL#243), merged in first.
 
 ### What landed
 
@@ -310,7 +310,7 @@ Status after implementation: **[Implemented]**. Branch stacked on the dark-mode 
 | Rule 2 `design-hidden-root`            | `lib/validators/design-hidden-root.ts` (own postcss walk + selector parser, no cascade)                                                                                     |
 | Rule 3 `design-view-transition-expect` | `lib/validators/design-view-transition-expect.ts`                                                                                                                           |
 | Registration                           | `plugin.yaml` (three entries), `lib/tools.ts` (not `lib/index.ts`)                                                                                                          |
-| Shared                                 | `isPageFile` from `lib/validators/page-file.ts` (added by DL#241)                                                                                                           |
+| Shared                                 | `isPageFile` from `lib/validators/page-file.ts` (added by DL#246)                                                                                                           |
 | Guides                                 | new `agent-kit/designer/layout-stability.md`; three keys in `validation-guide.md`                                                                                           |
 | Tests                                  | `design-media-dimensions.test.ts` (19), `design-hidden-root.test.ts` (27), `design-view-transition-expect.test.ts` (8), shared helper `test/validators/cls-test-context.ts` |
 
@@ -325,7 +325,7 @@ Status after implementation: **[Implemented]**. Branch stacked on the dark-mode 
 
 ### Deviations
 
-- **Demo on fake-shop, not design-system-demo.** After DL#238 fake-shop loads `design-system-validator`, so no `package.json` change was needed. A transient `src/pages/cls-demo/page.jay-html` was used and removed after recording (not committed).
+- **Demo on fake-shop, not design-system-demo.** After DL#243 fake-shop loads `design-system-validator`, so no `package.json` change was needed. A transient `src/pages/cls-demo/page.jay-html` was used and removed after recording (not committed).
 - **Slow video instead of CDP throttling.** CDP throttling (400 ms / 400 kbit/s) made the unbundled dev-server modules time out. The demo holds only the `.mp4` request instead (`page.route`, 9 s), so the text paints first and the metadata arrives late, which reproduces the same jump.
 - **Demo video sized by `max-width: 100%`, not a fixed width.** With `width: 480px` the 300x150 → 16:9 change was too small to measure (CLS 0.014); the article's case is an unsized video, so the bad page has no width.
 - **Finding: the anti-flicker snippet hides the shift from the CLS metric.** With `body { opacity: 0 }` lifted at 2 s, Chrome reported **no** `layout-shift` entries, although the text under the video moved 329 px. The same page without the snippet reports CLS **0.135**. So the baseline shows the move in px and the reported CLS side by side. This supports Rule 2: the snippet also hides a real problem from field metrics.
@@ -337,7 +337,7 @@ Status after implementation: **[Implemented]**. Branch stacked on the dark-mode 
 
 - Red first: 53/53 new tests failed before registration; design-system-validator now **290/290**. Existing design-system-validator tests unchanged and green; seo-validator untouched.
 - `jay-stack validate` on fake-shop: the three new rules report no issues on the existing pages.
-- Demo page before the fix: `design-media-dimensions` (video, iframe), `design-hidden-root` (`body`), `design-view-transition-expect`, plus DL#238's `reduced-motion/view-transition`. After the guide's fixes (`width`/`height` attributes with `height: auto`, no opacity snippet, `<link rel="expect" href="#main-content" blocking="render">`, view transition inside `no-preference`): none of these warnings.
+- Demo page before the fix: `design-media-dimensions` (video, iframe), `design-hidden-root` (`body`), `design-view-transition-expect`, plus DL#243's `reduced-motion/view-transition`. After the guide's fixes (`width`/`height` attributes with `height: auto`, no opacity snippet, `<link rel="expect" href="#main-content" blocking="render">`, view transition inside `no-preference`): none of these warnings.
 - Browser (Playwright):
 
   | Run          | body opacity at +500 ms | Text moved when metadata arrived | Reported CLS                                |

@@ -3,7 +3,7 @@ import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framewor
 import { isPageFile } from './page-file.js';
 
 /**
- * DL#242 Rule 3 — a cross-document view transition without `<link rel="expect" blocking="render">` can
+ * DL#247 Rule 3 — a cross-document view transition without `<link rel="expect" blocking="render">` can
  * start before the above-the-fold content is parsed, so it pops in. Pages only.
  */
 

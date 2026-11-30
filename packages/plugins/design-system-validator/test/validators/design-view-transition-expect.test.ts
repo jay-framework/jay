@@ -23,7 +23,7 @@ const check = (css: string, overrides = {}) =>
         makeContext(`<html><head><style>${css}</style></head><body></body></html>`, overrides),
     );
 
-describe('validateViewTransitionExpect (DL#242)', () => {
+describe('validateViewTransitionExpect (DL#247)', () => {
     it('warns without an expect link', async () => {
         expect(await check(ENABLED)).toEqual([finding]);
     });
