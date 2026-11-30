@@ -12,7 +12,7 @@ import { CSS_NAMED_COLORS } from './css-color-keywords.js';
 import { isPageFile } from './page-file.js';
 
 /**
- * DL#241 — dark-theme pages must declare color-scheme (meta + property) so native controls follow the
+ * DL#246 — dark-theme pages must declare color-scheme (meta + property) so native controls follow the
  * theme. Every rule fires only on a dark-capable page; light-only pages never get a finding.
  */
 

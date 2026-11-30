@@ -462,7 +462,7 @@ Findings are written `rule-id(detail)`.
 
 ## Implementation Results
 
-Status after implementation: **[Implemented]**. Branch stacked on the reduced-motion branch (DL#238), merged in first.
+Status after implementation: **[Implemented]**. Branch stacked on the reduced-motion branch (DL#243), merged in first.
 
 ### What landed
 
@@ -483,8 +483,8 @@ Status after implementation: **[Implemented]**. Branch stacked on the reduced-mo
 
 ### Deviations
 
-- **Demo on fake-shop, not a scratch `create-jay` project.** After DL#238 fake-shop already loads `design-system-validator`, so a transient `src/pages/dark-demo/page.jay-html` was used and removed after recording (not committed). The DL's video name `dark-mode-validators-<date>.webm` became `06-dark-mode-…` to match the workspace naming.
-- **Example agent-kits are not regenerated** in this log (the DL does not ask for it); the committed fake-shop copy will gain `dark-mode-patterns.md` on its next `yarn agent-kit`. The copy path is the same one that delivered `reduced-motion.md` in DL#238, which covers the "file exists after `jay-stack agent-kit`" check.
+- **Demo on fake-shop, not a scratch `create-jay` project.** After DL#243 fake-shop already loads `design-system-validator`, so a transient `src/pages/dark-demo/page.jay-html` was used and removed after recording (not committed). The DL's video name `dark-mode-validators-<date>.webm` became `06-dark-mode-…` to match the workspace naming.
+- **Example agent-kits are not regenerated** in this log (the DL does not ask for it); the committed fake-shop copy will gain `dark-mode-patterns.md` on its next `yarn agent-kit`. The copy path is the same one that delivered `reduced-motion.md` in DL#243, which covers the "file exists after `jay-stack agent-kit`" check.
 - A `light-dark-without-color-scheme` check also skips when the meta is dynamic (a binding may enable dark), matching the meta rules' "dynamic → no findings".
 - No CHANGELOG entry: the plugin has no CHANGELOG file.
 

@@ -62,7 +62,7 @@ validators:
 
   - name: color-scheme
     handler: validateColorScheme
-    description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#241)
+    description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#246)
 
 projectValidators:
   - name: reduced-motion-js

@@ -96,7 +96,7 @@ function fixedControl(
     };
 }
 
-describe('validateColorScheme (DL#241)', () => {
+describe('validateColorScheme (DL#246)', () => {
     describe('meta rules', () => {
         it('1: light-only page gets nothing', async () => {
             expect(await run('01-light-only', undefined)).toEqual([]);
