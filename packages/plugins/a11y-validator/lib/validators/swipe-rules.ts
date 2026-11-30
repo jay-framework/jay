@@ -8,7 +8,7 @@ import { flattenAll, lastDeclaration, type FlatRule } from '../css/flat-rules.js
 import { allElements, hasAncestor, hasAttribute, staticAttribute, tagOf } from '../dom.js';
 
 /**
- * DL#243 — swipe and touch gestures: SWIPE-SNAP-OVERSCROLL, SWIPE-SNAP-BLOCKED and
+ * DL#248 — swipe and touch gestures: SWIPE-SNAP-OVERSCROLL, SWIPE-SNAP-BLOCKED and
  * SWIPE-CAROUSEL-KEYBOARD (the TS listener rule lives in stack-cli). All warnings; every message
  * starts with its rule id and every suggestion names its suppression key and the swipe guide.
  */

@@ -7,7 +7,7 @@ import type {
     JayHtmlHeadMeta,
 } from '@jay-framework/compiler-shared';
 
-/** DL#243 — swipe and touch gesture validations. Row numbers follow the design log's P0 table. */
+/** DL#248 — swipe and touch gesture validations. Row numbers follow the design log's P0 table. */
 
 const GUIDE = '\nSee: agent-kit/designer/swipe-gestures.md';
 
@@ -209,7 +209,7 @@ describe('SWIPE-CAROUSEL-KEYBOARD (full finding lists)', () => {
 
     /**
      * Bug: a conditionally disabled button (`disabled="atStart"`, a Jay condition) counted as disabled.
-     * Found in: fake-shop src/pages/ui-demo and ui-kit scroll-carousel.md Pattern 1 (DL#243 verification run).
+     * Found in: fake-shop src/pages/ui-demo and ui-kit scroll-carousel.md Pattern 1 (DL#248 verification run).
      * Expected: only a static `disabled` / `disabled=""` / `disabled="disabled"` removes the control.
      * Actual: the guide's own prev/next buttons raised Keyboard A.
      */

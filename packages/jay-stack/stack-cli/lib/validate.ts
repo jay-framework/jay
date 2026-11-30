@@ -696,7 +696,7 @@ export function checkDirectDocumentAccess(
     return warnings;
 }
 
-// --- Touch gesture listener check (DL#243) ---
+// --- Touch gesture listener check (DL#248) ---
 
 const TOUCH_LISTENER_PATTERNS = [
     /addEventListener\(\s*['"`]touch(start|move|end|cancel)['"`]/,

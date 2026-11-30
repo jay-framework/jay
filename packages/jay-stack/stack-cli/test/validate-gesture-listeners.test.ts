@@ -4,7 +4,7 @@ import os from 'os';
 import { promises as fsp } from 'fs';
 import { checkDirectDocumentAccess, checkTouchListeners } from '../lib/validate';
 
-/** DL#243 — SWIPE-TOUCH-LISTENER line scan (rows 22–30 of the design log). */
+/** DL#248 — SWIPE-TOUCH-LISTENER line scan (rows 22–30 of the design log). */
 
 const TAIL =
     ' — build swipes with CSS scroll-snap, or pointer events for drag. ' +
@@ -23,7 +23,7 @@ async function component(lines: string[], basename = 'page'): Promise<string> {
     return path.join(dir, `${basename}.jay-html`);
 }
 
-describe('checkTouchListeners (DL#243)', () => {
+describe('checkTouchListeners (DL#248)', () => {
     it('22: addEventListener touchmove, with its line', async () => {
         const file = await component([
             'const x = 1;',

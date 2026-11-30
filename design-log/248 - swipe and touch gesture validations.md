@@ -314,7 +314,7 @@ Q1 (suppression token), Q2 (`auto`) and Q3 (emulated WebKit) are settled above. 
 
 ## Implementation Results
 
-Implemented on branch `ai-web-mistakes/04-swipe-gestures`, stacked on `ai-web-mistakes/03-form-validation` (which contains DL#239 and DL#240). Reuses their CSS layer (`lib/css/flat-rules.ts`, `lib/css/css-sources.ts` with the `jay:` source markers, `lib/dom.ts`); `postcss` / `postcss-selector-parser` were already dependencies (no version change).
+Implemented on branch `ai-web-mistakes/04-swipe-gestures`, stacked on `ai-web-mistakes/03-form-validation` (which contains DL#244 and DL#245). Reuses their CSS layer (`lib/css/flat-rules.ts`, `lib/css/css-sources.ts` with the `jay:` source markers, `lib/dom.ts`); `postcss` / `postcss-selector-parser` were already dependencies (no version change).
 
 ### Final rule ids and suppression
 
@@ -343,7 +343,7 @@ All warnings. Messages start with `[SWIPE-…]`; suggestions name the key and en
 1. **Message B suggestion** was "Same suggestion tail" in the design; B's fix text is `Add an aria-label (or aria-labelledby) that names the carousel.` + the shared suppression tail (A's "add buttons" fix does not fix a missing name).
 2. **Conditionally disabled buttons count as controls (bug found in verification).** The first implementation treated any `disabled` attribute as disabled, so the guide's own Pattern 1 (`disabled="atStart"`, a Jay condition) and fake-shop's `ui-demo` carousel raised Keyboard A. A bug-reproduction test was written red first; now only `disabled` / `disabled=""` / `disabled="disabled"` disable a control.
 3. **fake-shop fixed:** `src/pages/ui-demo` `.carousel-track` had a true `SWIPE-SNAP-OVERSCROLL`; `overscroll-behavior-x: contain` was added. fake-shop, design-system-demo and smoke-test now have no `SWIPE-` findings.
-4. **ui-kit `scroll-carousel.md` keeps `scroll-behavior: smooth`** (reduced motion is DL#238's line, in another stream); only the swipe changes were made.
+4. **ui-kit `scroll-carousel.md` keeps `scroll-behavior: smooth`** (reduced motion is DL#243's line, in another stream); only the swipe changes were made.
 5. **No CHANGELOG entry:** the jay repo has no CHANGELOG files. No version bumps.
 6. **WebKit snap check:** the design said `scrollBy({left: 40})` lands on the _nearest_ slide offset; WebKit snapped **forward** to the next slide (336, scroll direction), which is still a snap. The demo asserts "lands on a slide offset" and prints which one.
 
@@ -351,7 +351,7 @@ All warnings. Messages start with `[SWIPE-…]`; suggestions name the key and en
 
 - a11y-validator `test/validators/swipe-gestures.test.ts`: 40 tests (rows 1–21a + reviewer rows + bug reproduction). **Red first:** 21 failed / 18 passed (the passing ones are no-finding guards); the bug-reproduction test was red before its fix. After: 40/40. Package: 236/236.
 - stack-cli `test/validate-gesture-listeners.test.ts`: rows 22–30, all 9 red first (`checkTouchListeners is not a function`), then 9/9. Package: 227/227.
-- `yarn confirm`: `rebuild` and `build:check-types` passed; `test` failed on compiler-jay-html's DL#240 marker test, because the previous log's final `yarn format` had reformatted its CSS fixtures (fixed on the DL#240 branch and merged here, see DL#240 follow-up). Full `yarn test` re-run afterwards: **72/72 packages, 4,770 passed, 0 failed**. `yarn format` clean.
+- `yarn confirm`: `rebuild` and `build:check-types` passed; `test` failed on compiler-jay-html's DL#245 marker test, because the previous log's final `yarn format` had reformatted its CSS fixtures (fixed on the DL#245 branch and merged here, see DL#245 follow-up). Full `yarn test` re-run afterwards: **72/72 packages, 4,770 passed, 0 failed**. `yarn format` clean.
 
 ### Verification
 
