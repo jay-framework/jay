@@ -85,9 +85,13 @@ function isMethodDeclaration(masked: string, match: RegExpExecArray): boolean {
 }
 
 function previousCodeChar(text: string, index: number): string {
+    return text[previousCodeIndex(text, index)] ?? '';
+}
+
+function previousCodeIndex(text: string, index: number): number {
     let i = index - 1;
     while (i >= 0 && /\s/.test(text[i])) i--;
-    return i >= 0 ? text[i] : '';
+    return i;
 }
 
 const SET_TIMEOUT_CALL = /(?<![\w$])setTimeout\s*\(/g;
@@ -188,9 +192,36 @@ function findFunctionValueBody(masked: string, valueStart: number): Span | undef
 function findFunctionBody(masked: string, from: number): Span | undefined {
     const paramsOpen = masked.indexOf('(', from);
     if (paramsOpen < 0) return undefined;
-    const bodyOpen = masked.indexOf('{', findClosingBracket(masked, paramsOpen));
-    if (bodyOpen < 0) return undefined;
+    const bodyOpen = findBodyOpenAfterReturnType(
+        masked,
+        findClosingBracket(masked, paramsOpen) + 1,
+    );
+    if (bodyOpen === undefined) return undefined;
     return { start: bodyOpen, end: findClosingBracket(masked, bodyOpen) };
+}
+
+/**
+ * The body's `{` after a parameter list, skipping a return-type annotation such as
+ * `: { render: () => {} }` or `: Ret<{ a: number }>`. A `{` right after `:`, `|`, `&`, `,` or `=>`
+ * starts an object type, not the body.
+ */
+function findBodyOpenAfterReturnType(masked: string, from: number): number | undefined {
+    let depth = 0;
+    for (let i = from; i < masked.length; i++) {
+        const char = masked[i];
+        if (char === '{' && depth === 0 && !startsObjectType(masked, i)) return i;
+        if ('([{<'.includes(char)) depth++;
+        else if (')]}'.includes(char) || (char === '>' && masked[i - 1] !== '=')) depth--;
+        else if (char === ';') return undefined;
+    }
+    return undefined;
+}
+
+function startsObjectType(masked: string, braceIndex: number): boolean {
+    const previousIndex = previousCodeIndex(masked, braceIndex);
+    const previous = masked[previousIndex] ?? '';
+    if (':|&,'.includes(previous)) return true;
+    return previous === '>' && masked[previousIndex - 1] === '=';
 }
 
 const ARROW_PARAMS = /^(?:\([^]*?\)|[A-Za-z_$][\w$]*)/;

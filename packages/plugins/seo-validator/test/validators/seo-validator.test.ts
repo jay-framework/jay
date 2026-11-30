@@ -750,7 +750,7 @@ describe('content-visibility-without-intrinsic-size', () => {
     function expected(selector: string) {
         return {
             severity: 'warning',
-            message: `${selector} uses content-visibility: auto without contain-intrinsic-size — scrollbar jumps and layout shift`,
+            message: `content-visibility-without-intrinsic-size: ${selector} uses content-visibility: auto without contain-intrinsic-size — scrollbar jumps and layout shift`,
             suggestion:
                 'Add contain-intrinsic-size: auto <px>. ' +
                 'Suppress with seo: { allow-content-visibility-without-size: true } in <script type="application/jay-validations">. ' +

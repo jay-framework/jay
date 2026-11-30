@@ -19,7 +19,7 @@ export function findContentVisibilityWithoutSize(css: string): JayHtmlValidation
         .filter((rule) => declaresAutoWithoutSize(rule.declarations))
         .map((rule) => ({
             severity: 'warning',
-            message: `${rule.selector} uses content-visibility: auto without contain-intrinsic-size — scrollbar jumps and layout shift`,
+            message: `content-visibility-without-intrinsic-size: ${rule.selector} uses content-visibility: auto without contain-intrinsic-size — scrollbar jumps and layout shift`,
             suggestion:
                 'Add contain-intrinsic-size: auto <px>. ' +
                 `Suppress with seo: { ${CONTENT_VISIBILITY_SUPPRESS_KEY}: true } in <script type="application/jay-validations">. ` +

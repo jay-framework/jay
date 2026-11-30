@@ -198,6 +198,34 @@ describe('inp/blocking-dialog', () => {
         expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([]);
     });
 
+    /**
+     * Bug: a function constructor with an object type in its return type was never scanned —
+     * the return type's `{` was taken for the function body.
+     * Found in: independent review of PR #219 (findFunctionBody).
+     * Expected: one blocking-dialog warning each. Actual: no warning.
+     */
+    it('flags alert( in a function constructor with an object return type', () => {
+        const src = [
+            'function Inter(props: P, refs: R): { render: () => {} } {', // 1
+            "    refs.done.onclick(() => alert('done'));", // 2
+            '    return { render: () => ({}) };',
+            '}',
+            'export const page = makeJayStackComponent().withInteractive(Inter);',
+        ].join('\n');
+        expect(findInpWarnings(src, 'page.ts')).toEqual([dialogWarning(2, 'alert')]);
+    });
+
+    it('flags alert( in a function constructor with a generic object return type', () => {
+        const src = [
+            'function Inter(props: P, refs: R): Ret<{ a: number }> {', // 1
+            "    refs.done.onclick(() => alert('done'));", // 2
+            '    return { render: () => ({}) };',
+            '}',
+            'export const page = makeJayStackComponent().withInteractive(Inter);',
+        ].join('\n');
+        expect(findInpWarnings(src, 'page.ts')).toEqual([dialogWarning(2, 'alert')]);
+    });
+
     it('scans nothing when the file has no withInteractive', () => {
         const src = "function renderFast() { confirm('x'); setTimeout(r, 0); }";
         expect(findInpWarnings(src, 'page.ts')).toEqual([]);
