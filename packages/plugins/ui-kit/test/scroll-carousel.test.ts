@@ -11,7 +11,7 @@ function fakeTrack() {
     return { clientWidth: 300, scrollBy: vi.fn() };
 }
 
-describe('scrollCarouselBy (DL#238)', () => {
+describe('scrollCarouselBy (DL#243)', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("should scroll with behavior 'instant' when reduced motion is preferred", () => {
