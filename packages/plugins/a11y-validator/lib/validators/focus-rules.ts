@@ -28,7 +28,7 @@ import {
 } from '../dom.js';
 
 /**
- * DL#239 — keyboard focus, inert and dialogs. Five warnings; each is suppressible per page with
+ * DL#244 — keyboard focus, inert and dialogs. Five warnings; each is suppressible per page with
  * `a11y: { allow-<rule-id>: true }` in `<script type="application/jay-validations">`.
  */
 

@@ -7,7 +7,7 @@ import type {
     JayHtmlHeadMeta,
 } from '@jay-framework/compiler-shared';
 
-/** DL#239 — keyboard focus, inert and dialogs. Test numbers follow the design log's table. */
+/** DL#244 — keyboard focus, inert and dialogs. Test numbers follow the design log's table. */
 
 const FOCUS_GUIDE = 'agent-kit/designer/focus-and-dialogs.md';
 
@@ -48,7 +48,7 @@ async function focusFindings(ctx: JayHtmlValidationContext): Promise<JayHtmlVali
     return findings.filter((f) => Object.values(RULE_MESSAGES).some((re) => re.test(f.message)));
 }
 
-describe('DL#239 custom-modal', () => {
+describe('DL#244 custom-modal', () => {
     it('1: flags role="dialog" aria-modal="true" on a div once, with the modal message and guide', async () => {
         const found = await findingsFor(
             makeContext('<div role="dialog" aria-modal="true"><h2>x</h2></div>'),
@@ -113,7 +113,7 @@ describe('DL#239 custom-modal', () => {
     });
 });
 
-describe('DL#239 dialog-name', () => {
+describe('DL#244 dialog-name', () => {
     it('6: flags a <dialog> with no accessible name', async () => {
         const found = await findingsFor(makeContext('<dialog><p>x</p></dialog>'), 'dialog-name');
         expect(found).toHaveLength(1);
@@ -148,7 +148,7 @@ describe('DL#239 dialog-name', () => {
     });
 });
 
-describe('DL#239 outline-without-focus-visible', () => {
+describe('DL#244 outline-without-focus-visible', () => {
     it('9: flags .btn:focus { outline: none } with a location prefix', async () => {
         const found = await findingsFor(
             cssContext('.btn:focus{outline:none}'),
@@ -295,7 +295,7 @@ describe('DL#239 outline-without-focus-visible', () => {
     });
 });
 
-describe('DL#239 outline-none-unconditional', () => {
+describe('DL#244 outline-none-unconditional', () => {
     it('20: flags button { outline: none }', async () => {
         const found = await findingsFor(
             cssContext('button{outline:none}'),
@@ -368,7 +368,7 @@ describe('DL#239 outline-none-unconditional', () => {
     });
 });
 
-describe('DL#239 autofocus-outside-dialog', () => {
+describe('DL#244 autofocus-outside-dialog', () => {
     it('23: two autofocus inputs fire', async () => {
         const found = await findingsFor(
             makeContext('<input autofocus aria-label="a"><input autofocus aria-label="b">'),
