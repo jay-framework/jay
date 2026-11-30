@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Scroll-lock validate warning (DL#244).** `jay-stack validate` warns `body-style-overflow` on
+  `document.body.style.overflow` / `document.documentElement.style.overflow` in a component `.ts`. Use
+  `<dialog>.showModal()` with CSS `html:has(dialog:modal) { overflow: hidden }`. Suppress one line with
+  `// jay-dom: allow`. The message points at `agent-kit/designer/focus-and-dialogs.md` when
+  `@jay-framework/a11y-validator` is installed.
+- `checkDirectDocumentAccess` is now exported and takes a second argument,
+  `checkDirectDocumentAccess(jayHtmlPath, { hasA11yValidator })`.
 - **INP responsiveness validate rules (DL#249).** `jay-stack validate` warns on code in a page's
   interactive constructor (the function passed to `.withInteractive(...)` in `<name>.ts` / `page.ts`):
   - `inp/blocking-dialog` — `alert(` / `confirm(` / `prompt(` (bare or `window.`), which block the main

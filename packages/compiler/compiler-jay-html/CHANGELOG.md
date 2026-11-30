@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `parseHeadMeta` now fills the new optional `JayHtmlHeadMeta.styles` with the text of each non-empty
+  `<style>` in `<head>` (DL#244), so plugin validators can read head CSS. No emitted-output change.
 - **Security fix (DL#242):** slow-phase rendering now escapes resolved values. A slow text binding whose
   contract type is not `html-string` is HTML-escaped (`&`, `<`, `>`), so markup in a plain `string` no longer
   becomes live HTML in the pre-rendered page. Slow attribute values escape `&` and `"` once, so a literal

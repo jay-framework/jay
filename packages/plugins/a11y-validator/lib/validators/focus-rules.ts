@@ -64,7 +64,7 @@ const DIALOG_ROLES = new Set(['dialog', 'alertdialog']);
 function checkCustomModals(elements: any[], report: Report): void {
     for (const el of elements) {
         const tag = tagOf(el);
-        if (tag === 'dialog') continue;
+        if (tag === 'dialog' || hasAttribute(el, 'popover')) continue;
         const ariaModal = staticAttribute(el, 'aria-modal')?.toLowerCase();
         const role = staticAttribute(el, 'role')?.toLowerCase();
         const hasModalFlag = ariaModal === 'true';
@@ -90,7 +90,7 @@ function checkCustomModals(elements: any[], report: Report): void {
 function checkDialogNames(elements: any[], report: Report): void {
     for (const el of elements) {
         if (tagOf(el) !== 'dialog') continue;
-        if (hasAttribute(el, 'aria-label') || hasAttribute(el, 'aria-labelledby')) continue;
+        if (hasNameAttribute(el, 'aria-label') || hasNameAttribute(el, 'aria-labelledby')) continue;
         report('dialog-name', {
             message:
                 '<dialog> has no accessible name. Add aria-labelledby pointing at its heading.',
@@ -99,6 +99,12 @@ function checkDialogNames(elements: any[], report: Report): void {
             element: '<dialog>',
         });
     }
+}
+
+/** Present and not blank; a bound value (`{…}`) counts, as it cannot be checked statically. */
+function hasNameAttribute(el: any, name: string): boolean {
+    if (isDynamicAttribute(el, name)) return true;
+    return (staticAttribute(el, name) ?? '').trim() !== '';
 }
 
 // --- autofocus-outside-dialog ---------------------------------------------------------------
@@ -146,8 +152,7 @@ function checkInlineOutline(elements: any[], report: Report): void {
     for (const el of elements) {
         const style = staticAttribute(el, 'style');
         if (!style || !isFocusableByDefault(el)) continue;
-        const rule = { declarations: parseInlineStyle(style) } as FlatRule;
-        if (!removesOutline(rule)) continue;
+        if (!removesOutline(parseInlineStyle(style))) continue;
         const tag = tagOf(el);
         report('outline-none-unconditional', {
             message: `<${tag} style="${style}"> removes the focus outline. Move the style to CSS and add a :focus-visible outline.`,
@@ -161,49 +166,61 @@ function checkInlineOutline(elements: any[], report: Report): void {
 
 // --- CSS declaration predicates --------------------------------------------------------------
 
-const OUTLINE_PROPERTIES = ['outline', 'outline-style'];
+const OUTLINE_PROPERTIES = ['outline', 'outline-style', 'outline-width'];
 
-function isNoneOrZero(value: string): boolean {
-    const normalized = value
+/** `0`, `0px`, `-0.0em`, `0%` … */
+const ZERO_LENGTH = /^[+-]?(0+\.?0*|\.0+)([a-z]+|%)?$/;
+
+function valueTokens(value: string): string[] {
+    return value
         .replace(/!important/i, '')
         .trim()
-        .toLowerCase();
-    return normalized === '0' || normalized.split(/\s+/).includes('none');
+        .toLowerCase()
+        .split(/\s+/);
 }
 
-function removingOutline(rule: FlatRule): CssDeclaration | undefined {
-    const decl = lastDeclaration(rule, OUTLINE_PROPERTIES);
-    return decl && isNoneOrZero(decl.value) ? decl : undefined;
+/** An outline value that draws nothing: `none` (style) or a zero width, alone or in the shorthand. */
+function isNoOutline(value: string): boolean {
+    return valueTokens(value).some((token) => token === 'none' || ZERO_LENGTH.test(token));
 }
 
-function removesOutline(rule: FlatRule): boolean {
-    return removingOutline(rule) !== undefined;
+function removingOutline(declarations: CssDeclaration[]): CssDeclaration | undefined {
+    const decl = lastDeclaration(declarations, OUTLINE_PROPERTIES);
+    return decl && isNoOutline(decl.value) ? decl : undefined;
+}
+
+function removesOutline(declarations: CssDeclaration[]): boolean {
+    return removingOutline(declarations) !== undefined;
 }
 
 function hasBoxShadow(rule: FlatRule): boolean {
-    const decl = lastDeclaration(rule, ['box-shadow']);
-    return decl !== undefined && !isNoneOrZero(decl.value);
+    const decl = lastDeclaration(rule.declarations, ['box-shadow']);
+    if (decl === undefined) return false;
+    const tokens = valueTokens(decl.value);
+    return !(tokens.length === 1 && (tokens[0] === 'none' || ZERO_LENGTH.test(tokens[0])));
 }
 
 function hasVisibleIndicator(rule: FlatRule): boolean {
-    const outline = lastDeclaration(rule, OUTLINE_PROPERTIES);
-    return (outline !== undefined && !isNoneOrZero(outline.value)) || hasBoxShadow(rule);
+    const outline = lastDeclaration(rule.declarations, OUTLINE_PROPERTIES);
+    return (outline !== undefined && !isNoOutline(outline.value)) || hasBoxShadow(rule);
 }
 
 const INVISIBLE_BORDER = /^(none|hidden|0)$/i;
 
 function hasVisibleBorder(rule: FlatRule): boolean {
     const isVisible = (property: string) => {
-        const decl = lastDeclaration(rule, [property]);
+        const decl = lastDeclaration(rule.declarations, [property]);
         return decl !== undefined && !INVISIBLE_BORDER.test(decl.value.trim());
     };
     if (isVisible('border') || isVisible('border-width') || isVisible('border-style')) return true;
-    return lastDeclaration(rule, ['border-color']) !== undefined && !removesBorder(rule);
+    return (
+        lastDeclaration(rule.declarations, ['border-color']) !== undefined && !removesBorder(rule)
+    );
 }
 
 function removesBorder(rule: FlatRule): boolean {
-    const border = lastDeclaration(rule, ['border']);
-    const width = lastDeclaration(rule, ['border-width']);
+    const border = lastDeclaration(rule.declarations, ['border']);
+    const width = lastDeclaration(rule.declarations, ['border-width']);
     return (
         (border !== undefined && INVISIBLE_BORDER.test(border.value.trim())) ||
         (width !== undefined && width.value.trim() === '0')
@@ -240,7 +257,8 @@ function isOffendingFocusCompound(compound: Compound): boolean {
 function checkOutlineWithoutFocusVisible(rules: FlatRule[], report: Report): void {
     const replacements = focusVisibleKeys(rules);
     for (const rule of rules) {
-        if (!removesOutline(rule) || hasBoxShadow(rule) || hasVisibleBorder(rule)) continue;
+        if (!removesOutline(rule.declarations) || hasBoxShadow(rule) || hasVisibleBorder(rule))
+            continue;
         for (const selector of rule.selectors) {
             const compound = lastCompound(selector);
             if (!compound || !isOffendingFocusCompound(compound)) continue;
@@ -274,12 +292,19 @@ function isAnchoredCompound(compound: Compound): boolean {
     return anchors === 1;
 }
 
+/**
+ * A selector that styles a focus state (`:focus`, `:focus-visible`) belongs to the other rule.
+ * `:focus-within` is not one: `form:focus-within button` removes the ring exactly when it shows.
+ */
+const FOCUS_STYLE = /:focus(?!-within)(?![\w-])|:focus-visible/;
+
 function checkOutlineNoneUnconditional(rules: FlatRule[], report: Report): void {
     const replacements = focusVisibleKeys(rules);
     for (const rule of rules) {
-        const decl = removingOutline(rule);
-        if (!decl || rule.selectors.some((s) => /:focus/.test(s))) continue;
+        const decl = removingOutline(rule.declarations);
+        if (!decl) continue;
         for (const selector of rule.selectors) {
+            if (FOCUS_STYLE.test(selector)) continue;
             const compound = lastCompound(selector);
             if (!compound || !isAnchoredCompound(compound)) continue;
             if (hasReplacement(replacements, compoundKey(compound))) continue;

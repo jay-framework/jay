@@ -419,3 +419,92 @@ describe('DL#244 autofocus-outside-dialog', () => {
         expect(await findingsFor(ctx, 'autofocus-outside-dialog')).toEqual([]);
     });
 });
+
+describe('DL#244 pre-merge review follow-ups', () => {
+    /**
+     * Bug: a [popover] element with role="dialog" is reported by custom-modal.
+     * Expected: no finding — the popover attribute is exactly what the message recommends.
+     * Actual: "is a hand-rolled dialog. Use <dialog> + show(), or the popover attribute."
+     */
+    it('custom-modal does not flag a [popover] with role="dialog"', async () => {
+        const ctx = makeContext(
+            '<div popover id="filters" role="dialog" aria-label="Filters"><p>x</p></div>',
+        );
+        expect(await findingsFor(ctx, 'custom-modal')).toEqual([]);
+    });
+
+    /**
+     * Bug: a :focus-visible selector elsewhere in the list hides an unconditional `button` removal.
+     * Expected: one finding for `button`.
+     * Actual: no finding (the whole rule was skipped because one selector mentions :focus).
+     */
+    it('outline-none-unconditional checks each selector of a list separately', async () => {
+        const found = await findingsFor(
+            cssContext('button, .x:focus-visible { outline: none }'),
+            'outline-none-unconditional',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '[css line 1] button { outline: none } removes focus outlines everywhere.',
+        ]);
+    });
+
+    /**
+     * Bug: :focus-within in an ancestor compound is treated as a focus style.
+     * Expected: `form:focus-within button { outline: none }` fires — it removes the ring exactly when the button is focused.
+     * Actual: no finding (the /:focus/ test matched :focus-within).
+     */
+    it('outline-none-unconditional does not treat :focus-within as a focus style', async () => {
+        const found = await findingsFor(
+            cssContext('form:focus-within button { outline: none }'),
+            'outline-none-unconditional',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '[css line 1] form:focus-within button { outline: none } removes focus outlines everywhere.',
+        ]);
+    });
+
+    /**
+     * Bug: zero lengths other than a bare `0`, and outline-width: 0, are not seen as removing the outline.
+     * Expected: each of these fires outline-none-unconditional once.
+     * Actual: no finding.
+     */
+    it('outline-none-unconditional treats any zero length and outline-width: 0 as removal', async () => {
+        for (const css of [
+            'button{outline:0px}',
+            'button{outline:0em solid}',
+            'button{outline:0.0rem}',
+            'button{outline-width:0}',
+        ]) {
+            const found = await findingsFor(cssContext(css), 'outline-none-unconditional');
+            expect({ css, count: found.length }).toEqual({ css, count: 1 });
+        }
+    });
+
+    /**
+     * Bug: hasNegatedPseudo used a substring test, so `:focus-visible` inside an attribute value counted.
+     * Expected: `a:focus:not([data-x=":focus-visible"])` is an offending :focus rule.
+     * Actual: no finding (treated as `:focus:not(:focus-visible)`).
+     */
+    it('outline-without-focus-visible compares parsed :not() arguments', async () => {
+        const found = await findingsFor(
+            cssContext('a:focus:not([data-x=":focus-visible"]) { outline: none }'),
+            'outline-without-focus-visible',
+        );
+        expect(found).toHaveLength(1);
+    });
+
+    /**
+     * Bug: an empty or whitespace-only aria-label counts as an accessible name.
+     * Expected: dialog-name fires for aria-label="" and aria-label="   ".
+     * Actual: no finding.
+     */
+    it('dialog-name does not accept an empty or whitespace aria-label', async () => {
+        for (const html of [
+            '<dialog aria-label=""></dialog>',
+            '<dialog aria-label="   "></dialog>',
+        ]) {
+            const found = await findingsFor(makeContext(html), 'dialog-name');
+            expect({ html, count: found.length }).toEqual({ html, count: 1 });
+        }
+    });
+});

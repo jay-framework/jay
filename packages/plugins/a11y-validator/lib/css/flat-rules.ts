@@ -77,8 +77,11 @@ function ownDeclarations(node: ChildNode): CssDeclaration[] {
 }
 
 /** The last declaration of any of `properties` in the rule (the one that wins in the cascade). */
-export function lastDeclaration(rule: FlatRule, properties: string[]): CssDeclaration | undefined {
-    return [...rule.declarations].reverse().find((d) => properties.includes(d.property));
+export function lastDeclaration(
+    declarations: CssDeclaration[],
+    properties: string[],
+): CssDeclaration | undefined {
+    return [...declarations].reverse().find((d) => properties.includes(d.property));
 }
 
 /** Parses a `style=""` value as a declaration list. Unparseable → empty. */

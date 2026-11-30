@@ -158,3 +158,5 @@ A `:focus` rule removes the outline (`outline: none | 0`, `outline-style: none`)
 ### `body-style-overflow` (reported by `jay-stack validate` on `page.ts`)
 
 `document.body.style.overflow` / `document.documentElement.style.overflow` in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-dom: allow` on the same line.
+
+The scan is a line-level text match. It does **not** detect `style.setProperty('overflow', …)`, `Object.assign(document.body.style, …)`, or toggling a class that sets `overflow` — those still break the same way, so do not use them either.
