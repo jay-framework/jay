@@ -1,4 +1,4 @@
-# 244 - INP responsiveness validations
+# 249 - INP responsiveness validations
 
 **Status:** [Implemented] — 3 warnings + guides; `inp/inline-event-handler` dropped (see Implementation Results).
 
@@ -314,7 +314,7 @@ Guides: new `developer/responsiveness-guide.md`; `## content-visibility` in `des
 
 ### Deviations from the Design
 
-1. **`inp/inline-event-handler` dropped** (decided at approval). Design Log #237 owns one error rule, `INLINE-EVENT-HANDLER`, for `on*=` attributes, so a second warning would duplicate it. The responsiveness guide explains why inline handlers hurt and names `INLINE-EVENT-HANDLER`. The jay-html walk, its tests and the `allow-inline-handlers` key are not built.
+1. **`inp/inline-event-handler` dropped** (decided at approval). Design Log #242 owns one error rule, `INLINE-EVENT-HANDLER`, for `on*=` attributes, so a second warning would duplicate it. The responsiveness guide explains why inline handlers hurt and names `INLINE-EVENT-HANDLER`. The jay-html walk, its tests and the `allow-inline-handlers` key are not built.
 2. **No shared-scanner refactor of `checkDirectDocumentAccess`.** It stays byte-for-byte unchanged, to avoid conflicts with other branches that edit `validate.ts`. The INP rules live in a new module; `validate.ts` gains one import and one call next to the DOM check. The file lookup (`<basename>.ts` or `page.ts`) is repeated in the new module — a small duplication, accepted.
 3. **DOM-access regression guard** is an integration test through `validateJayFiles` (fixture `test/fixtures/inp-responsiveness/page-warnings`) that asserts the DOM warning text exactly, next to the two INP warnings.
 4. **Real-page test** reads the real fake-shop `products/[slug]/page.ts` and plants `confirm(` in memory, not in a copied fixture file. It also asserts the page as committed gives 0 warnings.

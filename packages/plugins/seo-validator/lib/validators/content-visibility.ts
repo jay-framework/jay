@@ -1,7 +1,7 @@
 import type { JayHtmlValidationFinding } from '@jay-framework/compiler-shared';
 
 /**
- * `content-visibility: auto` without `contain-intrinsic-size` (Design Log #244):
+ * `content-visibility: auto` without `contain-intrinsic-size` (Design Log #249):
  * skipped content collapses to 0px, so the scrollbar jumps and layout shifts.
  */
 

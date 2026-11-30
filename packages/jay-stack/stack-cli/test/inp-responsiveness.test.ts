@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'fs';
 import { findInpWarnings, maskSource } from '../lib/inp-responsiveness';
 import { validateJayFiles } from '../lib/validate';
 
-/** Design Log #244 — INP responsiveness validations (TS rules). */
+/** Design Log #249 — INP responsiveness validations (TS rules). */
 
 const GUIDE = 'See agent-kit/developer/responsiveness-guide.md';
 const SUPPRESS = 'Suppress with // jay-inp: allow on the same line.';
@@ -237,7 +237,7 @@ describe('guide pointers', () => {
     });
 });
 
-/** Round-3 review follow-ups (Design Log #244, Implementation Results). */
+/** Round-3 review follow-ups (Design Log #249, Implementation Results). */
 describe('round-3 review follow-ups', () => {
     /**
      * Bug: `return /'/` was read as division, so `'` opened a string and hid the rest of the line.

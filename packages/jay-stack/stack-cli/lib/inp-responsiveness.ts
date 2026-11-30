@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs';
 
 /**
- * INP responsiveness checks on a page's interactive constructor (Design Log #244).
+ * INP responsiveness checks on a page's interactive constructor (Design Log #249).
  *
  * No TypeScript AST: `maskSource` blanks comments and string / template / regex text
  * (offsets and newlines kept), then balanced-bracket matching finds the constructor body

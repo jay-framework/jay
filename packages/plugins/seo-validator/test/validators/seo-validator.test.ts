@@ -733,7 +733,7 @@ describe('seo-validator', () => {
     });
 });
 
-/** Design Log #244 — content-visibility: auto needs contain-intrinsic-size. */
+/** Design Log #249 — content-visibility: auto needs contain-intrinsic-size. */
 describe('content-visibility-without-intrinsic-size', () => {
     function cssFindings(css: string, suppressed = false) {
         const ctx: JayHtmlValidationContext = {
