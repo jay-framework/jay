@@ -20,4 +20,5 @@ examples/**/lib/**/*.jay-html.ts
 # check-build-output tests read (not generated output). Re-include it despite the
 # global `build` rule above. Scoped tightly so generated fixture build/ dirs stay ignored.
 !**/test/fixtures/validate/build-output/build/
-!**/test/fixtures/validate/build-output/build/**
+!**/test/fixtures/validate/build-output/build/**# The dev-only validation fixture needs a production /blog/[slug] route and a dev-only /blog/preview override.
+!packages/jay-stack/stack-cli/test/fixtures/validate/dev-only-pages/pages/blog/

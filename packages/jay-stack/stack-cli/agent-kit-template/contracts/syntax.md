@@ -34,6 +34,8 @@ tags:
 
 Data types: `string` (default), `html-string`, `number`, `boolean`, `date`.
 
+> `html-string` is rendered as raw HTML and Jay never sanitizes it. Use it only for trusted markup or markup sanitized at the source on the server — see [html-safety.md](../developer/html-safety.md).
+
 ### `variant` — Conditionals (enum or boolean)
 
 ```yaml
@@ -143,6 +145,9 @@ props:
     type: boolean
     default: 'true'
 ```
+
+A usage that omits a prop renders with its `default` (coerced to the prop's type), so
+`<jay:button>` without `variant` gets the contract's default variant.
 
 ## Params — URL route segments
 

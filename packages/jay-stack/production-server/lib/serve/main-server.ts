@@ -9,7 +9,9 @@ import { fetchPageRequest } from './fetch-page-handler';
 import { renderErrorPage } from './render-error-page';
 import {
     isActionRequest,
+    isActionResultRequest,
     fetchActionRequest,
+    fetchActionResultRequest,
     registerActionsFromManifest,
 } from './fetch-action-handler';
 import { fetchStaticFile } from './fetch-static-handler';
@@ -25,6 +27,16 @@ export interface MainServerOptions {
     testMode?: boolean;
     /** Cap on a JSON action request body in UTF-8 bytes (DL#234; default 1 MiB) */
     actionBodyLimitBytes?: number;
+    /** Long-request poll budget in ms (DL#239); absent → off */
+    actionPollAfterMs?: number;
+    /** Max wait (ms) for the refresh of an `expired` instance (DL#226/#240); default 2000. */
+    staleWaitMs?: number;
+    /** Max wait (ms) of a render-on-miss before 503 (DL#227/#240); default 8000. */
+    missTimeoutMs?: number;
+    /** Max concurrent slow renders (DL#227/#240); default 5. */
+    slowRenderConcurrency?: number;
+    /** Emit the `jay-freshness` response header (DL#226/#240); default true. */
+    freshnessHeader?: boolean;
 }
 
 function toFetchRequest(req: http.IncomingMessage): Request {
@@ -75,7 +87,10 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
     const backendDir = path.join(buildDir, 'backend');
     const frontendDir = path.join(buildDir, 'frontend');
     const artifacts = new FilesystemArtifactStore(backendDir);
-    const renderer = new InstanceRenderer(artifacts);
+    const renderer = new InstanceRenderer(artifacts, {
+        concurrency: options.slowRenderConcurrency,
+        missTimeoutMs: options.missTimeoutMs,
+    });
 
     const manifest = await artifacts.readManifest();
     logger.important(
@@ -117,10 +132,19 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                 return;
             }
 
+            if (isActionResultRequest(url.pathname)) {
+                const response = await fetchActionResultRequest(toFetchRequest(req), undefined, {
+                    actionPollAfterMs: options.actionPollAfterMs,
+                });
+                await pipeFetchResponse(response, res);
+                return;
+            }
+
             if (isActionRequest(url.pathname)) {
                 const fetchReq = toFetchRequest(req);
                 const response = await fetchActionRequest(fetchReq, undefined, {
                     actionBodyLimitBytes: options.actionBodyLimitBytes,
+                    actionPollAfterMs: options.actionPollAfterMs,
                 });
                 await pipeFetchResponse(response, res);
                 return;
@@ -178,6 +202,11 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                 staticBaseUrl,
                 cookies,
                 renderer,
+                {
+                    actionPollAfterMs: options.actionPollAfterMs,
+                    staleWaitMs: options.staleWaitMs,
+                    freshnessHeader: options.freshnessHeader,
+                },
             );
             await pipeFetchResponse(response, res);
         } catch (err: any) {
