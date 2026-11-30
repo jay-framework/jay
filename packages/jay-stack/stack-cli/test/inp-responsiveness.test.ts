@@ -173,6 +173,31 @@ describe('inp/blocking-dialog', () => {
         expect(findInpWarnings(src, 'page.ts')).toEqual([dialogWarning(2, 'confirm')]);
     });
 
+    /**
+     * Bug: a dialog in a ternary's "then" branch was read as a method declaration, because the
+     * declaration check let `: ...` run on to the next `{` anywhere in the file.
+     * Found in: independent review of PR #219 (DECLARATION_AFTER_PARAMS).
+     * Expected: one blocking-dialog warning each. Actual: no warning.
+     */
+    it('flags confirm( in the then-branch of a ternary', () => {
+        const body = ["const ok = dirty ? confirm('Discard?') : true;", 'if (ok) { go(); }'];
+        expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([dialogWarning(3, 'confirm')]);
+    });
+
+    it('flags confirm( in a ternary whose else-branch is an object literal', () => {
+        const body = ["const choice = ok ? confirm('a') : { a: 1 };"];
+        expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([dialogWarning(3, 'confirm')]);
+    });
+
+    it('still ignores a method declaration named confirm with a return type', () => {
+        const body = [
+            'const dialog = {',
+            "    confirm(message: string): boolean { return message !== ''; },",
+            '};',
+        ];
+        expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([]);
+    });
+
     it('scans nothing when the file has no withInteractive', () => {
         const src = "function renderFast() { confirm('x'); setTimeout(r, 0); }";
         expect(findInpWarnings(src, 'page.ts')).toEqual([]);

@@ -58,15 +58,14 @@ export function findInpWarnings(source: string, componentFileName: string): stri
 // --- Rules ---
 
 const DIALOG_CALL = /(?<![\w.$])(?:window\.)?(?:alert|confirm|prompt)\s*\(/g;
-const DECLARATION_AFTER_PARAMS = /^\s*(?::[^{]*)?\{/;
+/** `) {` or `): ReturnType {` on the same statement — a method declaration, not a call. */
+const DECLARATION_AFTER_PARAMS = /^\s*(?::[^{;\n]*)?\{/;
+/** After one of these, a name can only start an expression (`ok ? confirm(…)`, `= confirm(…)`). */
+const EXPRESSION_OPERATORS = new Set([...'?:=(&|!+-*/%<>[']);
 
 function findBlockingDialogs(masked: string, span: Span): Finding[] {
     return matchesInSpan(masked, span, DIALOG_CALL)
-        .filter((match) => {
-            const openParen = match.index + match[0].length - 1;
-            const closeParen = findClosingBracket(masked, openParen);
-            return !DECLARATION_AFTER_PARAMS.test(masked.slice(closeParen + 1));
-        })
+        .filter((match) => !isMethodDeclaration(masked, match))
         .map((match) => {
             const callee = match[0].replace(/\s*\($/, '');
             return {
@@ -76,6 +75,19 @@ function findBlockingDialogs(masked: string, span: Span): Finding[] {
                     `use an in-app dialog driven by ViewState. ${SUPPRESS_HINT} ${GUIDE_POINTER}`,
             };
         });
+}
+
+function isMethodDeclaration(masked: string, match: RegExpExecArray): boolean {
+    if (EXPRESSION_OPERATORS.has(previousCodeChar(masked, match.index))) return false;
+    const openParen = match.index + match[0].length - 1;
+    const closeParen = findClosingBracket(masked, openParen);
+    return DECLARATION_AFTER_PARAMS.test(masked.slice(closeParen + 1));
+}
+
+function previousCodeChar(text: string, index: number): string {
+    let i = index - 1;
+    while (i >= 0 && /\s/.test(text[i])) i--;
+    return i >= 0 ? text[i] : '';
 }
 
 const SET_TIMEOUT_CALL = /(?<![\w$])setTimeout\s*\(/g;
