@@ -72,7 +72,7 @@ function findBlockingDialogs(masked: string, span: Span): Finding[] {
             return {
                 index: match.index,
                 message:
-                    `"${callee}(" blocks the main thread and hurts INP; ` +
+                    `inp/blocking-dialog: "${callee}(" blocks the main thread and hurts INP; ` +
                     `use an in-app dialog driven by ViewState. ${SUPPRESS_HINT} ${GUIDE_POINTER}`,
             };
         });
@@ -91,7 +91,7 @@ function findZeroTimeouts(masked: string, span: Span): Finding[] {
         .map((match) => ({
             index: match.index,
             message:
-                'setTimeout(…, 0) queues behind all other tasks; ' +
+                'inp/settimeout-zero-yield: setTimeout(…, 0) queues behind all other tasks; ' +
                 `yield with scheduler.yield() (with fallback). ${SUPPRESS_HINT} ${GUIDE_POINTER}`,
         }));
 }
@@ -136,12 +136,13 @@ export function findInteractiveSpans(masked: string): Span[] {
 }
 
 function findNamedFunctionSpan(masked: string, name: string): Span | undefined {
-    const declaration = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*[<(]`).exec(masked);
+    const escapedName = name.replace(/\$/g, '\\$');
+    const declaration = new RegExp(`(?:async\\s+)?function\\s+${escapedName}\\s*[<(]`).exec(masked);
     if (declaration) {
         const body = findFunctionBody(masked, declaration.index + declaration[0].length - 1);
         return body && { start: declaration.index, end: body.end };
     }
-    const variable = new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).exec(masked);
+    const variable = new RegExp(`\\b(?:const|let|var)\\s+${escapedName}(?![\\w$])`).exec(masked);
     if (!variable) return undefined;
     const valueStart = findInitializerStart(masked, variable.index + variable[0].length);
     if (valueStart === undefined) return undefined;
@@ -321,10 +322,19 @@ class SourceMasker {
     }
 
     private slashStartsRegex(): boolean {
+        if (this.followsPostfixIncrement()) return false;
         if (this.lastCodeChar === '' || REGEX_PRECEDERS.has(this.lastCodeChar)) return true;
         const before = this.source.slice(Math.max(0, this.i - 12), this.i);
         const word = /([A-Za-z_$][\w$]*)\s*$/.exec(before)?.[1];
         return word !== undefined && KEYWORDS_BEFORE_EXPRESSION.has(word);
+    }
+
+    /** `a++ / 2` and `a-- / 2` divide: a postfix `++`/`--` ends an operand. */
+    private followsPostfixIncrement(): boolean {
+        let end = this.i - 1;
+        while (end >= 0 && /\s/.test(this.source[end])) end--;
+        const operator = this.source.slice(end - 1, end + 1);
+        return operator === '++' || operator === '--';
     }
 
     private stepTemplateText(): void {

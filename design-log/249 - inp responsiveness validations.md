@@ -352,3 +352,17 @@ Applied after the first implementation commit; behaviour changes went red first.
 | 7   | Line numbers after masking                        | Test: multi-line block comment and multi-line template before `confirm(` → reported at the right line (passes; the masker keeps newlines)                                                                                                                            |
 
 Tests after the follow-ups: stack-cli new file 35/35; seo-validator 78/78.
+
+### Pre-merge review follow-ups
+
+An independent review before the PR found two bugs and one usability gap. Each bug got a reproduction test that failed first.
+
+| #   | Finding                                                                                                                                            | Result                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `a++ / 2; confirm('x');` — the `/` after a postfix `++`/`--` was read as a regex start, so the rest of the line was masked and the call was missed | Bug fixed: a `/` right after `++` or `--` (ignoring whitespace) is division. Two tests (`++`, `--`) red → green            |
+| 2   | `withInteractive($Page)` — the name went into a RegExp unescaped and never resolved                                                                | Bug fixed: `$` is escaped and the name end uses `(?![\w$])` instead of `\b`. Test red → green                              |
+| 3   | Messages did not name their rule, so an agent could not match a warning to the guide's table                                                       | Messages now start with the rule id (`inp/blocking-dialog: …`, `inp/settimeout-zero-yield: …`), like the html-safety rules |
+
+Left as documented limits (warnings, heuristic by design): `globalThis.`/`self.` dialogs and `setTimeout(fn)` / non-literal zero delays are not flagged; `obj.setTimeout(fn, 0)` is; a ternary followed by an object literal (`ok ? confirm() : {}`) is missed; suppression must be on the call's first line; the CSS rule checks one rule at a time and does not descend into native CSS nesting.
+
+Tests after the follow-ups: `stack-cli` 303/303 (INP file 38/38); `yarn build:check-types` passes.

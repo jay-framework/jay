@@ -11,14 +11,14 @@ const SUPPRESS = 'Suppress with // jay-inp: allow on the same line.';
 
 function dialogWarning(line: number, callee: string): string {
     return (
-        `page.ts:${line} — "${callee}(" blocks the main thread and hurts INP; ` +
+        `page.ts:${line} — inp/blocking-dialog: "${callee}(" blocks the main thread and hurts INP; ` +
         `use an in-app dialog driven by ViewState. ${SUPPRESS} ${GUIDE}`
     );
 }
 
 function timeoutWarning(line: number): string {
     return (
-        `page.ts:${line} — setTimeout(…, 0) queues behind all other tasks; ` +
+        `page.ts:${line} — inp/settimeout-zero-yield: setTimeout(…, 0) queues behind all other tasks; ` +
         `yield with scheduler.yield() (with fallback). ${SUPPRESS} ${GUIDE}`
     );
 }
@@ -138,6 +138,39 @@ describe('inp/blocking-dialog', () => {
     it('ignores confirm( inside a regex literal and a nested template', () => {
         const body = ['const ok = /confirm\\(/.test(s);', 'const t = `${ `confirm(` }`;'];
         expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([]);
+    });
+
+    /**
+     * Bug: a division after a postfix ++/-- was read as the start of a regex literal, so the masker
+     * blanked the rest of the line and hid a real dialog call.
+     * Found in: independent review of the INP branch (masker regex-preceder set).
+     * Expected: one blocking-dialog warning. Actual: no warning.
+     */
+    it('flags confirm( after a division that follows a postfix ++', () => {
+        const body = ['let a = 1;', "a++ / 2; confirm('x'); const y = 3 / 4;"];
+        expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([dialogWarning(4, 'confirm')]);
+    });
+
+    it('flags confirm( after a division that follows a postfix --', () => {
+        const body = ['let a = 1;', "a-- / 2; confirm('x');"];
+        expect(findInpWarnings(namedPage(body), 'page.ts')).toEqual([dialogWarning(4, 'confirm')]);
+    });
+
+    /**
+     * Bug: a constructor name containing `$` was put into a RegExp unescaped, so it never resolved
+     * and the constructor was not scanned.
+     * Found in: independent review of the INP branch (findNamedFunctionSpan).
+     * Expected: one blocking-dialog warning. Actual: no warning.
+     */
+    it('flags confirm( in a constructor whose name contains $', () => {
+        const src = [
+            'function $Page(props, refs) {', // 1
+            "    refs.save.onclick(() => confirm('x'));", // 2
+            '    return { render: () => ({}) };',
+            '}',
+            'export const page = makeJayStackComponent().withInteractive($Page);',
+        ].join('\n');
+        expect(findInpWarnings(src, 'page.ts')).toEqual([dialogWarning(2, 'confirm')]);
     });
 
     it('scans nothing when the file has no withInteractive', () => {
