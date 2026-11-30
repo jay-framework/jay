@@ -3,7 +3,7 @@ import { join } from 'path';
 import type { ProjectValidatorFn, ProjectValidationFinding } from '@jay-framework/compiler-shared';
 
 /**
- * DL#238 — JS motion that ignores prefers-reduced-motion (`behavior: 'smooth'`, `element.animate(`).
+ * DL#243 — JS motion that ignores prefers-reduced-motion (`behavior: 'smooth'`, `element.animate(`).
  * File-level: a file that mentions `prefers-reduced-motion` passes, so the fix and the escape hatch are
  * the same thing. Not suppressible by key.
  */

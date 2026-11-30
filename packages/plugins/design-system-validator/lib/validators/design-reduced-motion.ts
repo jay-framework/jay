@@ -8,7 +8,7 @@ import postcss, {
 import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framework/compiler-shared';
 
 /**
- * DL#238 — reduced-motion checks on page CSS.
+ * DL#243 — reduced-motion checks on page CSS.
  *
  * Only **movement** counts (transform, scroll, scroll-driven and view transitions). Opacity/colour fades
  * never trigger a rule. Each declaration is reported by at most one rule; findings come in rule-table
@@ -205,7 +205,7 @@ function isZeroDuration(value: string): boolean {
     return value.split(',').every((part) => /^\s*0(\.0+)?m?s?\s*$/i.test(part));
 }
 
-/** A transition/animation declaration that moves (DL#238 movement table). */
+/** A transition/animation declaration that moves (DL#243 movement table). */
 function isMovement(decl: Declaration, sheet: Stylesheet): boolean {
     if (isInReduce(decl)) return false;
     const rule = ruleOf(decl);
