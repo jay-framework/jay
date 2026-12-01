@@ -20,6 +20,18 @@ export interface JayHtmlHeadMeta {
         href: TemplatePart[];
         [key: string]: any;
     }>;
+    /** Non-empty head `<style>` texts, in order (they are also merged into the context's `css`). */
+    styles?: string[];
+}
+
+/**
+ * The head metadata a page serves: title, meta and links. `styles` exists only for validation,
+ * so it stays out of build artifacts and the server cache (DL #244).
+ */
+export function servedHeadMeta(headMeta: JayHtmlHeadMeta | undefined): JayHtmlHeadMeta | undefined {
+    if (!headMeta) return undefined;
+    const { title, meta, links } = headMeta;
+    return title ? { title, meta, links } : { meta, links };
 }
 
 export interface JayHtmlValidationContext {

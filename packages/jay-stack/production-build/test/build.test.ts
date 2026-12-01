@@ -99,6 +99,22 @@ describe('build artifacts', () => {
 });
 
 describe('route manifest', () => {
+    /**
+     * Bug: head `<style>` text leaks into built route entries.
+     * Found in: DL #244 pre-merge review — `parseHeadMeta` adds `styles` (validation only) and the
+     *   build copied the whole `headMeta` into each route / error-page entry.
+     * Expected: stored head metadata holds only what the build serves (title, meta, links).
+     * Actual: `headMeta.styles` carries the page's `<style>` text into route-manifest.json.
+     */
+    it('should not store head style text in route head metadata', () => {
+        const home = findRoute('/home');
+        expect(home.headMeta).toBeDefined();
+        expect(home.headMeta).not.toHaveProperty('styles');
+        for (const entry of Object.values(manifest.errorPages ?? {})) {
+            expect(entry.headMeta ?? {}).not.toHaveProperty('styles');
+        }
+    });
+
     it('includes index page route', async () => {
         const instances = await instancesOf('');
         expect(instances.length).toBe(1);
