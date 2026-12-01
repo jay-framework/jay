@@ -15,6 +15,7 @@ import {
 } from '@jay-framework/compiler-shared';
 import { getLogger } from '@jay-framework/logger';
 import { parse } from './expression-parser.cjs';
+import { escapeForGrammar } from '../jay-target/string-literal-escaping';
 
 /** DL#193 Capability A: the author-facing sigil for parent-scope access. */
 const PARENT_TOKEN = '$parent';
@@ -343,13 +344,23 @@ function getExpressionHelp(startRule: string): string {
     }
 }
 
+/**
+ * Callers pre-escape grammar input with `escapeForGrammar` (DL#250); only these rules receive raw
+ * text, so only they are escaped here — every value is escaped exactly once.
+ */
+const RULES_WITH_RAW_INPUT = new Set(['reactDynamicText', 'templateParts']);
+
+function escapeFallbackText(expression: string, startRule: string): string {
+    return RULES_WITH_RAW_INPUT.has(startRule) ? escapeForGrammar(expression) : expression;
+}
+
 function getFallbackForRule(
     startRule: string,
     expression: string,
     message: string,
 ): RenderFragment | Accessor {
     const validations = [message];
-    const escaped = expression.replace(/'/g, "\\'");
+    const escaped = escapeFallbackText(expression, startRule);
     switch (startRule) {
         case 'conditionFunc':
             return new RenderFragment('vs => false', Imports.none(), validations);
@@ -420,6 +431,7 @@ function doParse(
             dp: Imports.for(Import.dynamicProperty),
             ba: Imports.for(Import.booleanAttribute),
             cx: Imports.for(Import.classNames),
+            escapeForGrammar,
             startRule,
         });
     } catch (e) {
@@ -469,28 +481,8 @@ export function parseTextExpression(expression: string, vars: Variables): Render
     return doParse(expression, 'dynamicText', vars);
 }
 
-function unescapeBackslash(jsCode) {
-    return jsCode.replace(/\\(.)/g, (match, char) => {
-        if (char === '\\') {
-            return '\\'; // Retain a single backslash for '\\'
-        }
-        switch (char) {
-            case 't':
-                return '\t'; // Tab
-            case 'n':
-                return '\n'; // Newline
-            case 'r':
-                return '\r'; // Carriage return
-            default:
-                return char; // Leave other escaped characters as is
-        }
-    });
-}
-
 export function parseReactTextExpression(expression: string, vars: Variables): RenderFragment {
-    return guardReactParentBinding(
-        doParse(expression, 'reactDynamicText', vars).map((_) => unescapeBackslash(_)),
-    );
+    return guardReactParentBinding(doParse(expression, 'reactDynamicText', vars));
 }
 
 export function parseBooleanAttributeExpression(

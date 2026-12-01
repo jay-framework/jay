@@ -5,7 +5,11 @@ import postcss, {
     type Node,
     type Rule,
 } from 'postcss';
-import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framework/compiler-shared';
+import type {
+    JayHtmlValidationContext,
+    JayHtmlValidatorFn,
+    JayHtmlValidationFinding,
+} from '@jay-framework/compiler-shared';
 
 /**
  * DL#243 — reduced-motion checks on page CSS.
@@ -32,13 +36,14 @@ const MOVEMENT_PROPERTIES = new Set(['transform', 'translate', 'scale', 'rotate'
 const STATE_PSEUDO_SUFFIX = /(:(hover|focus|focus-visible|active))+$/;
 
 export const validateReducedMotion: JayHtmlValidatorFn = (ctx) => {
-    if (!ctx.css) return [];
     if (!ctx.filePath.includes('/pages/') && !ctx.filePath.startsWith('src/pages/')) return [];
+    const css = pageCss(ctx);
+    if (!css.trim()) return [];
 
     const overrides = ctx.validationOverrides?.['design-system'];
     const enabled = (rule: RuleKey) => overrides?.[SUPPRESS_KEYS[rule]] !== true;
 
-    const sheet = analyzeStylesheet(postcss.parse(ctx.css));
+    const sheet = analyzeStylesheet(postcss.parse(css));
     const findings: JayHtmlValidationFinding[] = [];
     if (enabled('missing')) findings.push(...checkMissing(sheet));
     if (enabled('blanketReset')) findings.push(...checkBlanketReset(sheet));
@@ -48,6 +53,14 @@ export const validateReducedMotion: JayHtmlValidatorFn = (ctx) => {
     if (enabled('transformKept')) findings.push(...checkTransformKept(sheet));
     return findings;
 };
+
+/** `ctx.css` (linked + head CSS) followed by every body `<style>`, which `ctx.css` does not include. */
+function pageCss(ctx: JayHtmlValidationContext): string {
+    const bodyStyles: string[] = (ctx.body?.querySelectorAll?.('style') ?? []).map(
+        (style: { text: string }) => style.text,
+    );
+    return [ctx.css ?? '', ...bodyStyles].join('\n');
+}
 
 // ── Stylesheet model ─────────────────────────────────────────────────────────────────────────────
 

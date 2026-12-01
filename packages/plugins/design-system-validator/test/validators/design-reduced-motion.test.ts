@@ -281,4 +281,35 @@ describe('validateReducedMotion (DL#243)', () => {
             expect(await validateReducedMotion(ctx)).toEqual([]);
         });
     });
+
+    describe('body <style> blocks', () => {
+        function bodyOf(fixture: string) {
+            const html = readFileSync(resolve(FIXTURES, `${fixture}.jay-html`), 'utf-8');
+            return parse(html).querySelector('body');
+        }
+
+        /**
+         * Bug: body <style> blocks are not part of ctx.css, so the validator never saw them.
+         * Found in: merge of main into 02 (a11y-validator fixed the same gap with collectCssSources).
+         * Expected: an ungated smooth scroll in a body <style> warns like one in <head>.
+         * Actual: no findings (and an empty ctx.css returned early).
+         */
+        it('should warn on ungated smooth scroll in a body <style>', async () => {
+            const ctx = makeContext('smooth-scroll-no-preference', {
+                css: '',
+                body: bodyOf('body-style-smooth-scroll'),
+            });
+            expect(await validateReducedMotion(ctx)).toEqual([smoothScroll('.track')]);
+        });
+
+        /**
+         * Bug: a reduced-motion block in a body <style> was ignored.
+         * Expected: head movement gated by a body <style> reduce override gives no missing warning.
+         * Actual: reduced-motion/missing.
+         */
+        it('should count a reduced-motion block in a body <style>', async () => {
+            const ctx = makeContext('body-style-gate', { body: bodyOf('body-style-gate') });
+            expect(await validateReducedMotion(ctx)).toEqual([]);
+        });
+    });
 });

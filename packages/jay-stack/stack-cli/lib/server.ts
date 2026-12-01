@@ -4,7 +4,12 @@ import { mkDevServer } from '@jay-framework/dev-server';
 import getPort from 'get-port';
 import path from 'path';
 import fs from 'fs';
-import { loadConfig, getConfigWithDefaults, resolveActionBodyLimitBytes } from './config';
+import {
+    loadConfig,
+    getConfigWithDefaults,
+    resolveActionBodyLimitBytes,
+    resolveActionPollAfterMs,
+} from './config';
 import { generatePageDefinitionFiles } from './generate-page-definition-files';
 import { generateContractDefinitionFiles } from './generate-contract-definition-files';
 import { getLogger, type LogLevel } from '@jay-framework/logger';
@@ -57,13 +62,14 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
     const { server, viteServer, routes, service, errorPageHandler } = await mkDevServer({
         pagesRootFolder: path.resolve(resolvedConfig.devServer.pagesBase),
         projectRootFolder: process.cwd(),
-        publicBaseUrlPath: '/',
+        publicBaseUrlPath: resolvedConfig.devServer.base ?? '/',
         jayRollupConfig: jayOptions,
         logLevel: options.logLevel,
         httpServer,
         allowedHosts: resolvedConfig.devServer.allowedHosts,
         sourceEditing: resolvedConfig.devServer.sourceEditing,
         actionBodyLimitBytes: resolveActionBodyLimitBytes(config),
+        actionPollAfterMs: resolveActionPollAfterMs(config),
     });
 
     app.use(server);

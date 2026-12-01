@@ -482,3 +482,14 @@ Status after implementation: **[Implemented]**.
 - design-system-validator: **194/194** (incl. 33 `design-reduced-motion`, 2 `reduced-motion-js`, the rewritten fade test in `design-tokens`).
 - ui-kit: **7/7** (incl. 2 `scroll-carousel`).
 - `yarn confirm`: rebuild and type check green; the test step stopped on `dev-server/test/hydration.test.ts` ("Hook timed out in 10000ms", all its 735 tests pass, the file fails on hook timeouts under heavy machine load; this package is not touched here), which also skipped the format step and 11 packages' tests. Re-run separately: stack-cli 213/213, a11y-validator 75/75, agent-skills 10/10, data-files 23/23, design-system-validator 194/194, editing-policy 79/79, markdown 35/35, seo-validator 66/66, design-system-demo 9/9, fake-shop 9/9, smoke-test 80/80. `yarn format` run separately (formatting-only follow-up commit).
+
+### Merge of `main` (2026-12-01)
+
+`main` (23 commits, incl. DL#217/#219/#220/#223/#224 and DL#238 plugin themes) merged into this branch.
+
+- **Conflicts:** `index.md` (main's table + the 243 row); `tools.ts` / `plugin.yaml` (main's `plugin-theme-usage` / `plugin-themes` kept, ours appended); ui-kit `scroll-carousel.md` and fake-shop `ui-demo/page.jay-html` keep main's `overscroll-behavior-x: contain` (DL#248) and drop only the ungated `scroll-behavior: smooth` (it stays in the `no-preference` block).
+- **Bug fixed — body `<style>` ignored.** `ctx.css` holds linked and head CSS only; body `<style>` blocks were never checked, and a page with only body CSS returned early. `design-reduced-motion` now appends every body `<style>` to the parsed CSS (one cascade, source order). The a11y-validator helper `collectCssSources` is not importable here (separate plugin, no dependency), so a 5-line local reader is used. Red-first tests: 2 (`body <style> blocks`).
+- **Checked, not bugs:** colour/other functions (`listItems` removes `fn(...)` before splitting on commas, and no rule reads colour values); case (all props/values lower-cased; no attribute reads); component tags and element walks (none — the rules read CSS only); `:where()`/`:is()` (`rule.selectors` splits only top-level commas; selectors are matched as exact strings).
+- **Severities:** all seven rules are warnings; none fails `jay-stack validate`.
+- **Changelogs:** `## Unreleased` entries added for design-system-validator and ui-kit (new files) and stack-cli. This replaces the earlier "no CHANGELOG" note.
+- Tests: design-system-validator 201/201.
