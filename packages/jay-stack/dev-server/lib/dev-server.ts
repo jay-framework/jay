@@ -1926,7 +1926,27 @@ function setupSlowRenderCacheInvalidation(
         }
     };
 
-    vite.watcher.on('change', (changedPath) => {
+    // A file replaced by delete + recreate arrives as `unlink` + `add`, not `change` — always on
+    // macOS (fsevents), and elsewhere when the gap exceeds chokidar's atomic window (DL#250).
+    vite.watcher.on('change', invalidateForWatchedFile);
+    vite.watcher.on('add', invalidateForWatchedFile);
+    vite.watcher.on('unlink', (removedPath) => {
+        keepLinkedFileWatched(removedPath);
+        invalidateForWatchedFile(removedPath);
+    });
+
+    return watchLinkedFiles;
+
+    /**
+     * The node-fs watcher (Linux/Windows) closes a single-file watch when the file is removed;
+     * re-adding watches its parent folder for the name, so a recreated linked file reports `add`.
+     */
+    function keepLinkedFileWatched(removedPath: string) {
+        if (watchedFiles.has(removedPath)) vite.watcher.add(removedPath);
+    }
+
+    /** Invalidates caches and reloads affected pages when a source file is changed, added or removed. */
+    function invalidateForWatchedFile(changedPath: string) {
         // Perf (DL#224): a change to a .ts / .d.ts / .jay-contract can alter a component's analyzed
         // exported types — directly, or transitively via an imported type. The analyzeExportedTypes
         // cache keys on the analyzed file's own mtime, which catches a direct edit but not a transitive
@@ -2007,7 +2027,5 @@ function setupSlowRenderCacheInvalidation(
             });
             return;
         }
-    });
-
-    return watchLinkedFiles;
+    }
 }
