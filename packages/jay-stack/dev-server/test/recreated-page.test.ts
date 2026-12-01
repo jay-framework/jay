@@ -14,12 +14,15 @@ import { JayRollupConfig } from '@jay-framework/vite-plugin';
 import path from 'path';
 import fs from 'fs';
 import http from 'node:http';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 
 // @vitest-environment node
 
-// Longer than chokidar's atomic window, so the replace arrives as unlink + add on every platform.
-const WATCHER_SETTLE_MS = 1000;
+// Gap between delete and recreate: longer than chokidar's atomic window, so the replace arrives
+// as unlink + add on every platform.
+const DELETE_TO_RECREATE_GAP_MS = 1000;
+// Upper bound for the watcher + async cache invalidation to land; assertions poll until then.
+const SETTLE_TIMEOUT_MS = 10000;
 const TEST_TIMEOUT_MS = 40000;
 
 interface FixtureLayout {
@@ -53,12 +56,15 @@ describe('dev server: deleted and recreated source file (DL#250)', () => {
             const pagePath = path.join(server.pagesDir, 'page.jay-html');
             const original = fs.readFileSync(pagePath, 'utf-8');
             fs.unlinkSync(pagePath);
-            await waitForWatcher();
-            expect(await fetchHeading(server.url)).not.toBe('Static Page');
+            await waitForGap();
+            const whileDeleted = await fetch(`${server.url}/`);
+            expect(whileDeleted.status).not.toBe(200);
+            expect(headingOf(await whileDeleted.text())).not.toBe('Static Page');
 
             fs.writeFileSync(pagePath, original.replace('Static Page', 'Recreated Page'));
-            await waitForWatcher();
-            expect(await fetchHeading(server.url)).toBe('Recreated Page');
+            await eventually(async () =>
+                expect(await fetchHeading(server!.url)).toBe('Recreated Page'),
+            );
         },
         TEST_TIMEOUT_MS,
     );
@@ -73,11 +79,16 @@ describe('dev server: deleted and recreated source file (DL#250)', () => {
                 source.replace('Hello Dynamic', 'Hello Recreated'),
             );
 
-            expect(await fetchHeading(server.url)).toBe('Hello Recreated');
+            await eventually(async () =>
+                expect(await fetchHeading(server!.url)).toBe('Hello Recreated'),
+            );
         },
         TEST_TIMEOUT_MS,
     );
 
+    // Not a red-before-fix test on macOS: there the watch on the removed CSS survives and Vite's own
+    // `add` handling refreshes the CSS. It guards the re-watch after `unlink` (keepLinkedFileWatched)
+    // on the node-fs watcher (Linux CI), where the watch is dropped on removal (DL#250).
     it(
         'should serve the new CSS after a linked CSS file outside the pages root is deleted and recreated',
         async () => {
@@ -92,8 +103,10 @@ describe('dev server: deleted and recreated source file (DL#250)', () => {
                 css.replace('color: red', 'color: blue'),
             );
 
+            await eventually(async () =>
+                expect(await fetchStylesheetHref(server!.url)).not.toBe(originalCssHref),
+            );
             const recreatedCssHref = await fetchStylesheetHref(server.url);
-            expect(recreatedCssHref).not.toBe(originalCssHref);
             const recreatedCss = await fetchText(server.url + recreatedCssHref);
             expect(recreatedCss).toMatch(/color:\s*blue/);
             expect(recreatedCss).not.toMatch(/color:\s*red/);
@@ -142,13 +155,16 @@ function copyFixtureToTempDir(fixtureName: string): string {
 async function replaceFile(filePath: string, edit: (content: string) => string): Promise<void> {
     const original = fs.readFileSync(filePath, 'utf-8');
     fs.unlinkSync(filePath);
-    await waitForWatcher();
+    await waitForGap();
     fs.writeFileSync(filePath, edit(original));
-    await waitForWatcher();
 }
 
-function waitForWatcher(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, WATCHER_SETTLE_MS));
+function waitForGap(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, DELETE_TO_RECREATE_GAP_MS));
+}
+
+function eventually(assertion: () => Promise<void>): Promise<void> {
+    return vi.waitFor(assertion, { timeout: SETTLE_TIMEOUT_MS, interval: 200 });
 }
 
 async function fetchText(url: string): Promise<string> {
@@ -156,7 +172,10 @@ async function fetchText(url: string): Promise<string> {
 }
 
 async function fetchHeading(url: string): Promise<string | undefined> {
-    const html = await fetchText(`${url}/`);
+    return headingOf(await fetchText(`${url}/`));
+}
+
+function headingOf(html: string): string | undefined {
     return html.match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1];
 }
 
