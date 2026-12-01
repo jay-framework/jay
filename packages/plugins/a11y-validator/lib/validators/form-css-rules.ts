@@ -3,13 +3,13 @@ import type {
     JayHtmlValidationFinding,
 } from '@jay-framework/compiler-shared';
 import selectorParser from 'postcss-selector-parser';
-import { collectPageCssSources, formSourceName, type CssSource } from '../css/css-sources.js';
+import { collectCssSources, formSourceName, type CssSource } from '../css/css-sources.js';
 import { flattenAll, valueTokens, type CssDeclaration, type FlatRule } from '../css/flat-rules.js';
 import { formFinding, isFormRuleSuppressed, type FormFindingSpec } from './form-rules.js';
 
-/** DL#245 R10 (`css-invalid-early`) and R11 (`css-autofill-color-only`), on the page's `ctx.css`. */
+/** DL#245 R10 (`css-invalid-early`) and R11 (`css-autofill-color-only`), on the page's `ctx.css` and body `<style>` elements. */
 export function checkFormCssRules(ctx: JayHtmlValidationContext): JayHtmlValidationFinding[] {
-    const rules = flattenAll(collectPageCssSources(ctx));
+    const rules = flattenAll(collectCssSources(ctx));
     const findings: JayHtmlValidationFinding[] = [];
     const report = (spec: FormFindingSpec) => {
         if (!isFormRuleSuppressed(ctx, spec.rule)) findings.push(formFinding(spec));

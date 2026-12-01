@@ -42,3 +42,12 @@ export function hasAncestor(el: any, matches: (ancestor: any) => boolean): boole
     }
     return false;
 }
+
+/**
+ * A component tag (`<jay:Field>`, `<my-widget>`, `<Counter>`): its attributes are props, and what it
+ * renders is not in this file. Native HTML tags are lower-case with no `:` or `-`.
+ */
+export function isComponentTag(el: any): boolean {
+    const raw: string = el?.rawTagName ?? '';
+    return raw.includes(':') || raw.includes('-') || /^[A-Z]/.test(raw);
+}

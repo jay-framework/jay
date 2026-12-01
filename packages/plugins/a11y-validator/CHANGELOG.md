@@ -10,10 +10,14 @@
     `username-autocomplete`, `error-not-associated`, and in page CSS `css-invalid-early` (`:invalid`
     styled before the user types) and `css-autofill-color-only` (`:autofill` signalled by colour only).
     CSS findings name the file the rule came from, including `@import`ed files and plugin stylesheets.
+    The CSS rules also read `<style>` elements in the body.
   - **Consumer impact:** existing pages that passed before can now fail validate. An input with only a
     `placeholder` and no label fails `placeholder-as-label` — add a `<label for>` or `aria-label`. An
     `aria-describedby` naming a missing id fails `describedby-missing-id` — add the id or drop the token.
+    It is a warning, not an error, when the page has a component tag, headless imports or a bound id (any
+    of these may render the id), and component tags themselves are not checked.
     An unknown `autocomplete` token fails `autocomplete-invalid` — use a token from the HTML autofill list.
+    An empty `autocomplete=""` is accepted as not set (it is treated like a missing attribute).
     A `type="password"` field with no `autocomplete` fails `password-autocomplete` — add
     `autocomplete="current-password"` or `"new-password"`. To defer a fix, suppress the rule for that page
     with `a11y: { allow-<rule-id>: true }`.
