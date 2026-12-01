@@ -3,6 +3,7 @@ import {
     readFileAndGenerateServerElementFile,
     readFixtureServerElementFile,
     readFileAndGenerateElementHydrateFile,
+    readFileAndGenerateElementFile,
 } from '../test-utils/file-utils';
 
 describe('generate jay-html server element', () => {
@@ -23,6 +24,25 @@ describe('generate jay-html server element', () => {
             expect(await prettify(serverFile.val)).toEqual(
                 await readFixtureServerElementFile(folder),
             );
+        });
+
+        /**
+         * Bug: an invalid binding expression in an attribute crashes the SSR compile.
+         * Found in: review of the string-escaping fix (pre-existing on main).
+         * Expected: the server target reports the parse failure as a validation, the same message
+         *   the element target reports for the same binding.
+         * Actual: `TypeError: doParse(...) is not a function or its return value is not iterable` —
+         *   the `template` parse fallback is a bare RenderFragment, not the `[fragment, isDynamic]` tuple.
+         */
+        it('reports an invalid attribute binding as a validation instead of throwing', async () => {
+            const folder = 'basics/invalid-attribute-binding';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(elementFile.validations).toHaveLength(1);
+            expect(elementFile.validations[0]).toMatch(
+                /^Failed to parse expression \[\{title \^= 'x'\}\]/,
+            );
+            expect(serverFile.validations).toEqual(elementFile.validations);
         });
 
         it('for composite with dynamic text', async () => {
