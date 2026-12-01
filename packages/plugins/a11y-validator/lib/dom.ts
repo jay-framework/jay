@@ -18,8 +18,11 @@ export function allElements(root: any): any[] {
     return result;
 }
 
+/** HTML attribute names are case-insensitive (`AutoComplete` is `autocomplete`). */
 export function hasAttribute(el: any, name: string): boolean {
-    return el?.attributes ? name in el.attributes : false;
+    if (!el?.attributes) return false;
+    const wanted = name.toLowerCase();
+    return Object.keys(el.attributes).some((key) => key.toLowerCase() === wanted);
 }
 
 /** The static attribute value, or undefined when absent or bound to an expression (`{…}`). */

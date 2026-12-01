@@ -124,6 +124,8 @@ input:autofill {
 }
 ```
 
+What counts as a non-colour cue: a `box-shadow` other than `none`, a `border`/`outline` width or style, `text-decoration` or `font-weight` with a real value (not `none`/`normal`), and a `background-image` or `background` shorthand that draws an image (`url(...)`, a gradient). A `background` shorthand with only a colour (`background: #ff0`) is colour only.
+
 Declarations for the same selector are merged across the page CSS before the check. Known gap: the `box-shadow: 0 0 0 1000px white inset` hack that hides the autofill background passes the rule, but it hides the autofill state instead of signalling it.
 
 ## 10. Where findings point

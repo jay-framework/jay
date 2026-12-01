@@ -2,13 +2,21 @@
 
 ## Unreleased
 
-- **Form hints, autocomplete and validation styling rules (DL#245).** New warnings, each suppressible
-  per page with `a11y: { allow-<rule-id>: true }`: `placeholder-as-label`, `placeholder-format-hint`,
-  `describedby-missing-id`, `hint-below-field`, `autocomplete-invalid`, `autocomplete-missing`,
-  `username-autocomplete`, `password-autocomplete`, `error-not-associated`, and in page CSS
-  `css-invalid-early` (`:invalid` styled before the user types) and `css-autofill-color-only`
-  (`:autofill` signalled by colour only). CSS findings name the file the rule came from, including
-  `@import`ed files and plugin stylesheets. New guide: `agent-kit/designer/forms-and-autofill.md`.
+- **Form hints, autocomplete and validation styling rules (DL#245).** Each rule can be suppressed per
+  page with `a11y: { allow-<rule-id>: true }`. New guide: `agent-kit/designer/forms-and-autofill.md`.
+  - New **errors** (they fail `jay-stack validate`): `placeholder-as-label`, `describedby-missing-id`,
+    `autocomplete-invalid`, `password-autocomplete`.
+  - New **warnings**: `placeholder-format-hint`, `hint-below-field`, `autocomplete-missing`,
+    `username-autocomplete`, `error-not-associated`, and in page CSS `css-invalid-early` (`:invalid`
+    styled before the user types) and `css-autofill-color-only` (`:autofill` signalled by colour only).
+    CSS findings name the file the rule came from, including `@import`ed files and plugin stylesheets.
+  - **Consumer impact:** existing pages that passed before can now fail validate. An input with only a
+    `placeholder` and no label fails `placeholder-as-label` — add a `<label for>` or `aria-label`. An
+    `aria-describedby` naming a missing id fails `describedby-missing-id` — add the id or drop the token.
+    An unknown `autocomplete` token fails `autocomplete-invalid` — use a token from the HTML autofill list.
+    A `type="password"` field with no `autocomplete` fails `password-autocomplete` — add
+    `autocomplete="current-password"` or `"new-password"`. To defer a fix, suppress the rule for that page
+    with `a11y: { allow-<rule-id>: true }`.
 - **Keyboard focus, inert and dialogs rules (DL#244).** New warnings, each suppressible per page with
   `a11y: { allow-<rule-id>: true }` in `<script type="application/jay-validations">`:
   - `custom-modal` — `aria-modal="true"` or `role="dialog"` / `role="alertdialog"` on an element that is

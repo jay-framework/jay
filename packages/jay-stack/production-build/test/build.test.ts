@@ -37,6 +37,11 @@ async function instancesOf(pattern: string): Promise<InstanceEntry[]> {
     return instances;
 }
 
+async function cssFilesUnder(dir: string): Promise<string[]> {
+    const entries = await fs.readdir(dir, { recursive: true });
+    return entries.filter((name) => name.endsWith('.css')).map((name) => path.join(dir, name));
+}
+
 beforeAll(async () => {
     setDevLogger(createDevLogger('silent'));
     await fs.rm(buildRoot, { recursive: true, force: true });
@@ -87,6 +92,18 @@ describe('build artifacts', () => {
             .then(() => true)
             .catch(() => false);
         expect(actionExists).toBe(true);
+    });
+
+    /**
+     * DL#245 review follow-up: the `jay:head-style` / `jay:@import` CSS source-marker comments
+     * exist only for validation; the minified production CSS must not ship them.
+     */
+    it('strips jay source-marker comments from shipped CSS', async () => {
+        const cssFiles = await cssFilesUnder(frontendDir);
+        expect(cssFiles.length).toBeGreaterThan(0);
+        for (const file of cssFiles) {
+            expect(await fs.readFile(file, 'utf-8')).not.toMatch(/\/\*\s*jay:/);
+        }
     });
 
     it('builds shared client chunks', async () => {

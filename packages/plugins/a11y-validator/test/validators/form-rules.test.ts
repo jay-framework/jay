@@ -423,6 +423,20 @@ describe('R6 autocomplete-missing', () => {
         ]);
     });
 
+    /**
+     * Bug: hasAttribute looked up the raw attribute key case-sensitively, so AutoComplete="EMAIL"
+     * was not seen. Found in: pre-merge review of DL#245.
+     * Expected: no autocomplete-missing. Actual: a false finding.
+     */
+    it('should read the autocomplete attribute case-insensitively', async () => {
+        expect(
+            await messages(
+                '<label for=e>E</label><input id=e type=email AutoComplete="EMAIL">',
+                'autocomplete-missing',
+            ),
+        ).toEqual([]);
+    });
+
     async function suggestedToken(html: string): Promise<string[]> {
         return (await rule(makeContext(html), 'autocomplete-missing')).map(
             (f) => /Add autocomplete="([^"]+)"/.exec(f.suggestion ?? '')?.[1] ?? '?',
@@ -789,6 +803,32 @@ describe('R10 css-invalid-early', () => {
             expect(await cssMessages(css, 'css-invalid-early')).toEqual([]);
         }
     });
+    /**
+     * Bug: isGate only looked at top-level compound nodes, so a state class inside :where()/:is()
+     * was not seen as a gate. Found in: pre-merge review of DL#245.
+     * Expected: no finding (every :is() branch is a gate). Actual: css-invalid-early fired.
+     */
+    it('should treat a gate inside :where() or :is() as gated', async () => {
+        for (const css of [
+            ':where(.submitted) input:invalid{border-color:red}',
+            ':is(.submitted,.touched) input:invalid{border-color:red}',
+        ]) {
+            expect(await cssMessages(css, 'css-invalid-early')).toEqual([]);
+        }
+    });
+
+    /**
+     * Decision (DL#245 review follow-up): an :is() list gates only when every branch is a gate.
+     * Expected: one finding, because the .card branch is ungated.
+     */
+    it('should fire when only some :is() branches are gates', async () => {
+        expect(
+            await cssMessages(
+                ':is(.submitted,.card) input:invalid{color:red}',
+                'css-invalid-early',
+            ),
+        ).toHaveLength(1);
+    });
 });
 
 describe('R11 css-autofill-color-only', () => {
@@ -886,6 +926,30 @@ describe('R11 css-autofill-color-only', () => {
             '/* External CSS: a.css */\ninput:autofill{border-color:blue}\n/* jay:head-style */\ninput:autofill{box-shadow:inset 0 0 0 2px blue}', // T72
             'input:autofill{outline:2px solid blue}', // T74
             'input:-webkit-autofill{-webkit-box-shadow:inset 0 0 0 2px blue}', // T76
+        ]) {
+            expect(await cssMessages(css, 'css-autofill-color-only')).toEqual([]);
+        }
+    });
+    /**
+     * Bug: isNonColourCue counted font-weight/background-image with any value (even normal/none)
+     * as a cue, and treated the background shorthand as neither colour nor cue.
+     * Found in: pre-merge review of DL#245.
+     * Expected: each rule warns. Actual: no finding.
+     */
+    it('should warn when the only "cue" is a reset value or a colour-only background shorthand', async () => {
+        for (const css of [
+            'input:autofill{color:blue;font-weight:normal}',
+            'input:autofill{color:blue;background-image:none}',
+            'input:autofill{background:#ff0}',
+        ]) {
+            expect(await cssMessages(css, 'css-autofill-color-only')).toHaveLength(1);
+        }
+    });
+
+    it('should count a background shorthand with an image as a non-colour cue', async () => {
+        for (const css of [
+            'input:autofill{color:blue;background:#ff0 url(tick.svg) no-repeat right}',
+            'input:autofill{background:linear-gradient(#ff0,#fff)}',
         ]) {
             expect(await cssMessages(css, 'css-autofill-color-only')).toEqual([]);
         }

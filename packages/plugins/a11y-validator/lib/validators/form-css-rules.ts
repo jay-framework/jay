@@ -62,12 +62,27 @@ function pseudoName(node: selectorParser.Node): string | undefined {
     return node.type === 'pseudo' ? node.value.toLowerCase() : undefined;
 }
 
+/**
+ * A gate inside `:is()` / `:where()` counts only when every branch of the list is gated, so
+ * `:is(.submitted, .card) input:invalid` still fires for the `.card` branch (DL#245 review follow-up).
+ */
 function isGate(node: selectorParser.Node): boolean {
+    const pseudo = pseudoName(node);
+    if (pseudo === ':is' || pseudo === ':where')
+        return everyBranchGated(node as selectorParser.Pseudo);
     if (node.type === 'class') return STATE_CLASSES.has(node.value);
     if (node.type !== 'attribute') return false;
     const name = node.attribute.toLowerCase();
     return (
         name === 'aria-invalid' || STATE_DATA_ATTRIBUTES.has(name) || name.startsWith('data-user-')
+    );
+}
+
+function everyBranchGated(pseudo: selectorParser.Pseudo): boolean {
+    const branches = (pseudo.nodes ?? []) as selectorParser.Selector[];
+    return (
+        branches.length > 0 &&
+        branches.every((branch) => compoundsOf(branch).some((compound) => compound.some(isGate)))
     );
 }
 
@@ -144,11 +159,19 @@ function shorthandHasWidthOrStyle(value: string): boolean {
     return valueTokens(value).some((token) => WIDTH_OR_STYLE_TOKEN.test(token));
 }
 
+const BACKGROUND_IMAGE_TOKEN = /\b(url|(repeating-)?(linear|radial|conic)-gradient|image-set)\(/i;
+const NO_CUE_VALUES = new Set([...RESET_VALUES, 'normal']);
+
+function hasBackgroundImage(value: string): boolean {
+    return BACKGROUND_IMAGE_TOKEN.test(value);
+}
+
 function isColourOnly({ property, value }: CssDeclaration): boolean {
     if (
         ['color', 'background-color', 'outline-color', '-webkit-text-fill-color'].includes(property)
     )
         return true;
+    if (property === 'background') return !hasBackgroundImage(value);
     if (/^border(-[a-z]+)*-color$/.test(property)) return true;
     if (BORDER_SIDE.test(property) || property === 'outline')
         return !shorthandHasWidthOrStyle(value);
@@ -156,8 +179,9 @@ function isColourOnly({ property, value }: CssDeclaration): boolean {
 }
 
 function isNonColourCue({ property, value }: CssDeclaration): boolean {
-    if (['box-shadow', '-webkit-box-shadow'].includes(property))
-        return value.toLowerCase() !== 'none';
+    const lowerValue = value.toLowerCase();
+    if (['box-shadow', '-webkit-box-shadow'].includes(property)) return lowerValue !== 'none';
+    if (property === 'background') return hasBackgroundImage(value);
     if (
         [
             'background-image',
@@ -167,7 +191,7 @@ function isNonColourCue({ property, value }: CssDeclaration): boolean {
             'font-weight',
         ].includes(property)
     ) {
-        return true;
+        return !NO_CUE_VALUES.has(lowerValue);
     }
     if (/^border(-[a-z]+)*-(width|style)$/.test(property)) return true;
     if (BORDER_SIDE.test(property) || property === 'outline')
