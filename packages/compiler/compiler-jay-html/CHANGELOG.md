@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Page CSS now marks where each part came from (DL#245): head `<style>` text starts with
+  `/* jay:head-style */`, and an inlined `@import` is wrapped in `/* jay:@import <path> */` …
+  `/* jay:end-@import <path> */` (was a single `/* @import <path> */`). Comments only; no style change.
 - **Fix (DL#250):** static values in jay-html are now escaped correctly in the generated code for the
   element, hydrate, SSR, sandbox bridge and React targets. A `'` in a component prop or an `input value`
   (`heading="the product's"`) no longer produces code that fails to compile, and backslashes are no longer

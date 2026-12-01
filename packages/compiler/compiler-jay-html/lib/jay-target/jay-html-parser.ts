@@ -1185,7 +1185,7 @@ async function extractCss(
     for (const style of styleTags) {
         const cssContent = style.text.trim();
         if (cssContent) {
-            cssParts.push(cssContent);
+            cssParts.push(`/* jay:head-style */\n${cssContent}`);
         }
     }
 

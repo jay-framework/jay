@@ -7,6 +7,7 @@ import {
     flattenAll,
     lastDeclaration,
     parseInlineStyle,
+    valueTokens,
     type CssDeclaration,
     type FlatRule,
 } from '../css/flat-rules.js';
@@ -176,20 +177,6 @@ const OUTLINE_PROPERTIES = ['outline', 'outline-style', 'outline-width'];
 
 /** `0`, `0px`, `-0.0em`, `0%` … */
 const ZERO_LENGTH = /^[+-]?(0+\.?0*|\.0+)([a-z]+|%)?$/;
-
-const INNERMOST_PARENTHESES = /\([^()]*\)/g;
-
-/**
- * Top-level tokens of a declaration value. Function arguments are dropped (`rgb(0 0 0)` → `rgb`):
- * the lone zeros inside a space-separated colour are not zero widths.
- */
-function valueTokens(value: string): string[] {
-    let topLevel = value.replace(/!important/i, '').toLowerCase();
-    while (INNERMOST_PARENTHESES.test(topLevel)) {
-        topLevel = topLevel.replace(INNERMOST_PARENTHESES, '');
-    }
-    return topLevel.trim().split(/\s+/);
-}
 
 /** An outline value that draws nothing: `none` (style) or a zero width, alone or in the shorthand. */
 function isNoOutline(value: string): boolean {

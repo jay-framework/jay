@@ -125,7 +125,7 @@ describe('plugin styles in page CSS (DL#238)', () => {
 
         expect(jayFile.validations).toEqual([]);
         expect(jayFile.val).toBeDefined();
-        expect(jayFile.val.css).toEqual('.local { margin: 0; }');
+        expect(jayFile.val.css).toEqual('/* jay:head-style */\n.local { margin: 0; }');
         expect(warn).toHaveBeenCalledWith(
             `[jay] plugin "broken-ds" styles file not found: ${path.join(projectRoot, 'src/plugins/broken-ds/missing.css')} — skipped`,
         );
