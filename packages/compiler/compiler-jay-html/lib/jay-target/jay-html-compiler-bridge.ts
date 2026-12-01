@@ -32,7 +32,6 @@ import { processImportedComponents } from './jay-html-compile-imports';
 import {
     filterContentNodes,
     isValidationError,
-    escapeForGrammar,
     validateForEachAccessor,
 } from './jay-html-compiler-shared';
 import {
