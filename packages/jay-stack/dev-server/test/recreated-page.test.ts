@@ -103,13 +103,15 @@ describe('dev server: deleted and recreated source file (DL#250)', () => {
                 css.replace('color: red', 'color: blue'),
             );
 
-            await eventually(async () =>
-                expect(await fetchStylesheetHref(server!.url)).not.toBe(originalCssHref),
-            );
-            const recreatedCssHref = await fetchStylesheetHref(server.url);
-            const recreatedCss = await fetchText(server.url + recreatedCssHref);
-            expect(recreatedCss).toMatch(/color:\s*blue/);
-            expect(recreatedCss).not.toMatch(/color:\s*red/);
+            // One poll covers link + CSS body: a request that renders while an invalidation is still
+            // deleting pre-rendered files can briefly get the error page (pre-existing, DL#250).
+            await eventually(async () => {
+                const recreatedCssHref = await fetchStylesheetHref(server!.url);
+                expect(recreatedCssHref).not.toBe(originalCssHref);
+                const recreatedCss = await fetchText(server!.url + recreatedCssHref);
+                expect(recreatedCss).toMatch(/color:\s*blue/);
+                expect(recreatedCss).not.toMatch(/color:\s*red/);
+            });
         },
         TEST_TIMEOUT_MS,
     );

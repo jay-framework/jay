@@ -1945,11 +1945,11 @@ function setupSlowRenderCacheInvalidation(
         if (watchedFiles.has(removedPath)) vite.watcher.add(removedPath);
     }
 
-    /** Invalidates caches and reloads affected pages when a source file is changed, added or removed. */
     function logInvalidationFailure(error: unknown) {
         getLogger().error(`[SlowRender] Cache invalidation failed: ${error}`);
     }
 
+    /** Invalidates caches and reloads affected pages when a source file is changed, added or removed. */
     function invalidateForWatchedFile(changedPath: string) {
         // Perf (DL#224): a change to a .ts / .d.ts / .jay-contract can alter a component's analyzed
         // exported types — directly, or transitively via an imported type. The analyzeExportedTypes
