@@ -172,6 +172,20 @@ describe('SWIPE-SNAP-OVERSCROLL', () => {
         }
     });
 
+    /**
+     * Bug: a multi-item `:where(.t, .u)` was not unwrapped, so `.t` did not match it.
+     * Found in: final review of DL#248 (swipe-rules.ts selectorKey, now selectorKeys).
+     * Expected: each single-compound item matches its plain selector → no warning.
+     * Actual: `.t` was reported as missing overscroll-behavior-x.
+     */
+    it('should match each item of a multi-item :where()/:is() list', async () => {
+        const html = `<div><button type="button">Next</button><div class="t">${IMAGES}</div></div>`;
+        for (const wrapper of [':where', ':is']) {
+            const css = `.t{scroll-snap-type:x mandatory;overflow-x:auto} ${wrapper}(.t, .u){overscroll-behavior-x:contain}`;
+            expect(await swipe(makeContext(html, undefined, css))).toEqual([]);
+        }
+    });
+
     it('descendant forms are not the same selector and still warn', async () => {
         const html = `<div class="carousel"><button type="button">Next</button><div class="track">${IMAGES}</div></div>`;
         const css = `.track { ${SNAP} } .carousel .track { overscroll-behavior-x: contain }`;
@@ -238,6 +252,37 @@ describe('SWIPE-CAROUSEL-KEYBOARD (full finding lists)', () => {
     it('12a: tabindex="-1" on the container does not count', async () => {
         const html = `<div><div class="gallery" tabindex="-1" role="region" aria-label="Gallery">${IMAGES}</div></div>`;
         expect(await run(html)).toEqual([keyboardA('`.gallery`')]);
+    });
+
+    /**
+     * Bug: a link slide with tabindex="-1" counted as keyboard-reachable.
+     * Found in: final review of DL#248 (swipe-rules.ts isKeyboardReachable).
+     * Expected: a negative tabindex takes the element out of the tab order → Message A.
+     * Actual: no warning, because the href check ran regardless of tabindex.
+     */
+    it('should not count an element with a negative tabindex as keyboard-reachable', async () => {
+        const html = '<section><div class="t"><a href="/" tabindex="-1">x</a></div></section>';
+        const trackCss = '.t{scroll-snap-type:x mandatory;overscroll-behavior-x:contain}';
+        expect(await validate(makeContext(html, undefined, trackCss))).toEqual([keyboardA('`.t`')]);
+    });
+
+    /**
+     * Bug: a hidden, disabled or aria-hidden sibling button counted as a prev/next control.
+     * Found in: final review of DL#248 (swipe-rules.ts isPrevNextControl / isKeyboardReachable).
+     * Expected: none of these is a keyboard path → Message A.
+     * Actual: `hidden` and `aria-hidden="true"` buttons passed.
+     */
+    it('should not count a hidden, disabled or aria-hidden sibling button as a keyboard path', async () => {
+        for (const attribute of ['hidden', 'disabled', 'aria-hidden="true"']) {
+            const button = `<button type="button" ${attribute}>Next</button>`;
+            expect(await run(gallery(IMAGES, button))).toEqual([keyboardA('`.gallery`')]);
+        }
+    });
+
+    it('a bound tabindex cannot be judged and is treated as reachable', async () => {
+        expect(await run(gallery('<a href="/1" tabindex="{t}">One</a>'))).toEqual([]);
+        const html = `<div><div class="gallery" tabindex="{t}" role="region" aria-label="Gallery">${IMAGES}</div></div>`;
+        expect(await run(html)).toEqual([]);
     });
 
     it('12b: only a disabled sibling button', async () => {

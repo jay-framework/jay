@@ -3,10 +3,8 @@
 ## Unreleased
 
 - **Touch listener validate warning (DL#248).** `jay-stack validate` warns `swipe-touch-listener` on
-  `addEventListener('touchstart'|…)` and `ontouch*` handlers in a component `.ts`; build swipes with
+  `addEventListener('touchstart'|…)`, `ontouch*` ref handlers and `.ontouch* =` assignments in a component `.ts`; build swipes with
   CSS scroll-snap or pointer events. Comments and strings are ignored. Suppress one line with `// jay-gesture: allow`.
-- A component `.ts` shared by several jay-html files (one `page.ts` per folder) is now read once and
-  its DOM-access, INP and touch-listener warnings are reported once per run.
 - **Scroll-lock validate warning (DL#244).** `jay-stack validate` warns `body-style-overflow` on
   `document.body.style.overflow` / `document.documentElement.style.overflow` (also `overflowX` /
   `overflowY`, `style['overflow…']` and `style.setProperty('overflow…', …)`) in a component `.ts`. Use

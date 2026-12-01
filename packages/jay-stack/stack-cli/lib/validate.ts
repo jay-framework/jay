@@ -785,6 +785,7 @@ export function checkDirectDocumentAccess(
 const TOUCH_LISTENER_CALLS = [
     /addEventListener\(\s*['"`]/g,
     /\.ontouch(start|move|end|cancel)\$?\(/g,
+    /\.ontouch(start|move|end|cancel)\s*=(?!=)/g,
 ];
 /** Checked on the original text at a masked `addEventListener(` match, whose event name is blanked. */
 const TOUCH_EVENT_ARGUMENT = /addEventListener\(\s*['"`]touch(start|move|end|cancel)['"`]/y;

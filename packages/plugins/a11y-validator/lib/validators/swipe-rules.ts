@@ -6,7 +6,14 @@ import selectorParser from 'postcss-selector-parser';
 import { collectCssSources } from '../css/css-sources.js';
 import { lastCompound } from '../css/selectors.js';
 import { flattenAll, lastDeclaration, valueTokens, type FlatRule } from '../css/flat-rules.js';
-import { allElements, hasAttribute, isComponentTag, staticAttribute, tagOf } from '../dom.js';
+import {
+    allElements,
+    hasAttribute,
+    isComponentTag,
+    isDynamicAttribute,
+    staticAttribute,
+    tagOf,
+} from '../dom.js';
 
 /**
  * DL#248 — swipe and touch gestures: SWIPE-SNAP-OVERSCROLL, SWIPE-SNAP-BLOCKED and
@@ -73,34 +80,35 @@ function containsHorizontalOverscroll(rule: FlatRule): boolean {
 }
 
 /**
- * The selector as a comparison key: whitespace normalised and a whole-selector `:where(X)` /
- * `:is(X)` unwrapped when X is a single compound. Descendant forms (`.carousel .track`) stay distinct.
+ * The selector as comparison keys: whitespace normalised and a whole-selector `:where(…)` /
+ * `:is(…)` unwrapped into one key per item when every item is a single compound.
+ * Descendant forms (`.carousel .track`) stay distinct.
  */
-export function selectorKey(selector: string): string {
+export function selectorKeys(selector: string): string[] {
     const compound = lastCompound(selector);
     const wrapper = compound?.length === 1 ? compound[0] : undefined;
     if (
         wrapper &&
         selectorParser.isPseudo(wrapper) &&
         [':where', ':is'].includes(wrapper.value.toLowerCase()) &&
-        wrapper.nodes.length === 1 &&
+        wrapper.nodes.length > 0 &&
         normalizeSelector(String(wrapper)) === normalizeSelector(selector) &&
-        !wrapper.nodes[0].nodes.some((n) => n.type === 'combinator')
+        wrapper.nodes.every((item) => !item.nodes.some((n) => n.type === 'combinator'))
     ) {
-        return selectorKey(String(wrapper.nodes[0]));
+        return wrapper.nodes.flatMap((item) => selectorKeys(String(item)));
     }
-    return normalizeSelector(selector);
+    return [normalizeSelector(selector)];
 }
 
 function checkOverscroll(snapRules: FlatRule[], allRules: FlatRule[]): SwipeFinding[] {
     const contained = new Set(
         allRules
             .filter(containsHorizontalOverscroll)
-            .flatMap((rule) => rule.selectors.map(selectorKey)),
+            .flatMap((rule) => rule.selectors.flatMap(selectorKeys)),
     );
     return snapRules.flatMap((rule) =>
         rule.selectors
-            .filter((selector) => !contained.has(selectorKey(selector)))
+            .filter((selector) => !selectorKeys(selector).every((key) => contained.has(key)))
             .map(normalizeSelector)
             .map((selector) => ({
                 key: 'allow-snap-overscroll' as const,
@@ -204,7 +212,10 @@ function matches(el: any, selector: SimpleSelector): boolean {
 }
 
 function isKeyboardReachable(el: any): boolean {
+    if (isOutOfTabOrder(el)) return false;
     const tag = tagOf(el);
+    // A bound `tabindex="{t}"` cannot be judged statically, so it counts as reachable.
+    if (isDynamicAttribute(el, 'tabindex')) return true;
     const tabindex = staticAttribute(el, 'tabindex');
     if (tabindex !== undefined && /^\s*\d+\s*$/.test(tabindex)) return true;
     if ((tag === 'a' || tag === 'area') && hasAttribute(el, 'href')) return true;
@@ -234,7 +245,16 @@ function firstElementChild(el: any): any {
     return elementChildren(el)[0];
 }
 
+/** A static negative tabindex, `hidden` or `aria-hidden="true"`; bound values may be false and do not count. */
+function isOutOfTabOrder(el: any): boolean {
+    const tabindex = staticAttribute(el, 'tabindex');
+    if (tabindex !== undefined && /^\s*-\d+\s*$/.test(tabindex)) return true;
+    if (staticAttribute(el, 'hidden') !== undefined) return true;
+    return (staticAttribute(el, 'aria-hidden') ?? '').trim().toLowerCase() === 'true';
+}
+
 function isPrevNextControl(el: any): boolean {
+    if (isOutOfTabOrder(el)) return false;
     if (tagOf(el) === 'button') return !isStaticallyDisabled(el);
     return tagOf(el) === 'a' && hasAttribute(el, 'href');
 }

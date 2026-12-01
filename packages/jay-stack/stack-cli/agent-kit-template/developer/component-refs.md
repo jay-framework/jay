@@ -144,7 +144,7 @@ Refs are the **only supported path** from TypeScript to elements Jay renders. Di
 
 - **Swipes** (tabs, carousels, galleries, swipe-to-dismiss): build them with CSS scroll snap in jay-html (`scroll-snap-type: x mandatory; overscroll-behavior-x: contain`), not touch listeners. React to the outcome with `scrollend` on the track ref. See `agent-kit/designer/swipe-gestures.md` (shipped by `@jay-framework/a11y-validator`).
 - **Real drags** (slider thumbs, resizers, drag-and-drop): pointer events on the ref — `onpointerdown` → `setPointerCapture` → `onpointermove` / `onpointerup` on the same ref — with `touch-action: none` on **that** element only, so the page still scrolls elsewhere.
-- **No touch listeners.** `jay-stack validate` warns (`swipe-touch-listener`) on `addEventListener('touchstart' | 'touchmove' | 'touchend' | 'touchcancel', …)` and on `ontouch*` ref handlers in page and component `.ts` files (not in comments or strings). `{ passive: true }` does not silence it. For a genuine multi-touch need (pinch), suppress with `// jay-gesture: allow` on the same line. It is a separate token from `// jay-dom: allow`.
+- **No touch listeners.** `jay-stack validate` warns (`swipe-touch-listener`) on `addEventListener('touchstart' | 'touchmove' | 'touchend' | 'touchcancel', …)` on `ontouch*` ref handlers, and on `el.ontouch* = …` assignments in page and component `.ts` files (not in comments or strings). `{ passive: true }` does not silence it. For a genuine multi-touch need (pinch), suppress with `// jay-gesture: allow` on the same line. It is a separate token from `// jay-dom: allow`.
 
 ## Root ref pattern — replacing `document.addEventListener`
 

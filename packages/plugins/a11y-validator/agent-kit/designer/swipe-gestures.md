@@ -45,7 +45,7 @@ At the end of a horizontal scroller, an over-swipe chains to the page — and on
 }
 ```
 
-Only `contain` or `none` on the x/inline axis counts (`overscroll-behavior-x`, `overscroll-behavior-inline`, or the first value of the `overscroll-behavior` shorthand); `auto` is the default and still warns. The validator matches the **same selector**: each item of a selector list counts, and `:where(.track)` / `:is(.track)` count as `.track`, but a descendant form such as `.carousel .track` is a different selector and does not. Vertical snap is not checked.
+Only `contain` or `none` on the x/inline axis counts (`overscroll-behavior-x`, `overscroll-behavior-inline`, or the first value of the `overscroll-behavior` shorthand); `auto` is the default and still warns. The validator matches the **same selector**: each item of a selector list counts, and `:where(.track)` / `:is(.track)` count as `.track` (and `:where(.track, .other)` counts for each item), but a descendant form such as `.carousel .track` is a different selector and does not. Vertical snap is not checked.
 
 ## 3. Don't block the swipe (`SWIPE-SNAP-BLOCKED`)
 
@@ -59,6 +59,8 @@ Every swipe region needs a keyboard path:
 - real prev/next `<button>`s that scroll the track (ui-kit `scroll-carousel` `prev`/`next` refs), placed next to the track or in a wrapper next to it that holds only the controls. A button in a section with other content (an "Add to cart" in the product info) does not count; a bare sibling button does, because the validator cannot tell an "Add to cart" button from a "Next" button — so check it yourself; or
 - `tabindex="0"` + `aria-label` on the track, so arrow keys scroll it; or
 - slides that contain links or other focusable controls.
+
+An element with a negative `tabindex`, `hidden`, `aria-hidden="true"` or a static `disabled` is not a keyboard path. A bound `tabindex="{…}"` cannot be judged and counts as reachable.
 
 Name the carousel and give it a role. `aria-roledescription` is ignored on an element whose role is generic (`div`, `span`, …), so add `role="region"` (or `"group"`):
 

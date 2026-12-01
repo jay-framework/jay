@@ -114,6 +114,26 @@ describe('checkTouchListeners (DL#248)', () => {
         expect(checkTouchListeners(file)).toEqual([]);
     });
 
+    /**
+     * Bug: a touch handler set by property assignment was not flagged.
+     * Found in: final review of DL#248 (validate.ts TOUCH_LISTENER_CALLS).
+     * Expected: `el.ontouchstart = ...` warns; `==` / `===` comparisons do not.
+     * Actual: 0 warnings for the assignment.
+     */
+    it('should warn on an ontouch* property assignment but not on a comparison', async () => {
+        const file = await component([
+            'el.ontouchstart = (e) => {};',
+            'el.ontouchend=onEnd;',
+            'if (el.ontouchmove == null) {}',
+            'if (el.ontouchcancel === handler) {}',
+            "const s = 'el.ontouchmove = x';",
+        ]);
+        expect(checkTouchListeners(file)).toEqual([
+            warning('page.ts', 1, '.ontouchstart ='),
+            warning('page.ts', 2, '.ontouchend='),
+        ]);
+    });
+
     it('a real listener after a comment on the same file is still reported', async () => {
         const file = await component([
             '// swipe handling',
