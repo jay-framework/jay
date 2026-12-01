@@ -458,8 +458,7 @@ function conditionOf(el: any): string | undefined {
 function looksLikeErrorElement(el: any): boolean {
     const condition = conditionOf(el);
     if (condition === undefined || condition.trim().startsWith('!')) return false;
-    const bindings = (el.text ?? '').match(/\{[^}]*\}/g)?.join(' ') ?? '';
-    return errorIdentifiers(`${condition} ${bindings}`).length > 0;
+    return errorIdentifiers(`${condition} ${bindingsOf(el)}`).length > 0;
 }
 
 function onlyControlNear(el: any): any {
@@ -472,11 +471,37 @@ function onlyControlNear(el: any): any {
     return undefined;
 }
 
+/** An error outside every `<form>` is page- or form-level, not the error of a field inside one. */
+function isOtherFormsError(errorEl: any, control: any): boolean {
+    const isForm = (node: any) => tagOf(node) === 'form';
+    return !hasAncestor(errorEl, isForm) && hasAncestor(control, isForm);
+}
+
+/**
+ * The control already points at its own existing error element, so a nearby conditional is not its
+ * error. A describedby target that is only a hint does not count (T103 must still fire).
+ */
+function describesOwnError(control: any, errorEl: any, index: FormIndex): boolean {
+    return tokensOf(staticAttribute(control, 'aria-describedby') ?? '').some((id) => {
+        const target = index.elementById.get(id);
+        return target !== undefined && target !== errorEl && namesAnError(target, id);
+    });
+}
+
+function namesAnError(el: any, id: string): boolean {
+    return errorIdentifiers(`${id} ${bindingsOf(el)}`).length > 0;
+}
+
+function bindingsOf(el: any): string {
+    return (el.text ?? '').match(/\{[^}]*\}/g)?.join(' ') ?? '';
+}
+
 function checkErrorAssociation(index: FormIndex, report: Report): void {
     for (const errorEl of index.elements) {
         if (!looksLikeErrorElement(errorEl)) continue;
         const control = onlyControlNear(errorEl);
-        if (!control) continue;
+        if (!control || isOtherFormsError(errorEl, control)) continue;
+        if (describesOwnError(control, errorEl, index)) continue;
         const errorId = staticAttribute(errorEl, 'id');
         const describedBy = tokensOf(staticAttribute(control, 'aria-describedby') ?? '');
         const missing: string[] = [];

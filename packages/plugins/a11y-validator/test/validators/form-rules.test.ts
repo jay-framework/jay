@@ -1152,3 +1152,94 @@ describe('pre-merge review round 2 — error-level false positives', () => {
         ]);
     });
 });
+
+describe('pre-merge review round 3 — false positives', () => {
+    /**
+     * Bug: autocomplete-invalid rejects the WHATWG contact field tel-local-prefix.
+     * Found in: DL #245 review round 3, autocomplete.ts CONTACT_FIELD_NAMES.
+     * Expected: no finding — tel-local-prefix is in the HTML autofill contact-field list.
+     * Actual: an autocomplete-invalid error.
+     */
+    it('should accept autocomplete="tel-local-prefix"', async () => {
+        expect(
+            await messages(
+                '<label for=a>x</label><input id=a type=tel autocomplete="tel-local-prefix">',
+                'autocomplete-invalid',
+            ),
+        ).toEqual([]);
+    });
+
+    /**
+     * Bug: autocomplete-invalid rejects the WHATWG contact field tel-local-suffix.
+     * Found in: DL #245 review round 3, autocomplete.ts CONTACT_FIELD_NAMES.
+     * Expected: no finding, alone or after a section and a contact modifier.
+     * Actual: an autocomplete-invalid error.
+     */
+    it('should accept autocomplete="tel-local-suffix" with and without modifiers', async () => {
+        for (const value of ['tel-local-suffix', 'section-x home tel-local-suffix']) {
+            expect(
+                await messages(
+                    `<label for=a>x</label><input id=a type=tel autocomplete="${value}">`,
+                    'autocomplete-invalid',
+                ),
+            ).toEqual([]);
+        }
+    });
+
+    const LOAD_ERROR_PAGE =
+        '<div><p role="alert" if="contact.loadError">{contact.loadError}</p><form><label for="contact-email">Email</label>' +
+        '<input id="contact-email" type="email" autocomplete="email" aria-describedby="contact-email-error">' +
+        '<span id="contact-email-error">{contact.email.error}</span></form></div>';
+
+    /**
+     * Bug: error-not-associated pairs a page-level load error with a form field.
+     * Found in: DL #245 review round 3, running the rules on the wix-forms guide.
+     * Expected: no finding — the <p> is a form-wide error and the field already has its own error.
+     * Actual: a warning that the <p> is the unlinked error for <input id="contact-email">.
+     */
+    it('should not pair a form-wide load error with a field (guide snippet)', async () => {
+        expect(await messages(LOAD_ERROR_PAGE, 'error-not-associated')).toEqual([]);
+    });
+
+    /**
+     * Bug: error-not-associated ignores that the field's aria-describedby already resolves to its error.
+     * Found in: DL #245 review round 3.
+     * Expected: no finding when the control already points at an existing error element (T103 covers
+     * a describedby that points only at a hint, which must still warn).
+     * Actual: a warning for the conditional <p>.
+     */
+    it('should not pair an error with a field whose aria-describedby already resolves to an error', async () => {
+        expect(
+            await messages(
+                '<div><p if="loadError">{loadError}</p><input id="a" aria-label="A" aria-describedby="a-err"><span id="a-err">{aError}</span></div>',
+                'error-not-associated',
+            ),
+        ).toEqual([]);
+    });
+
+    /**
+     * Bug: error-not-associated pairs an error outside any <form> with a field inside one.
+     * Found in: DL #245 review round 3.
+     * Expected: no finding — an error outside the form is not that field's error.
+     * Actual: a warning for the <p>.
+     */
+    it('should not pair an error outside a form with a field inside a form', async () => {
+        expect(
+            await messages(
+                '<div><p if="loadError">{loadError}</p><form><input id="a" aria-label="A"></form></div>',
+                'error-not-associated',
+            ),
+        ).toEqual([]);
+    });
+
+    it('still warns for an unlinked error next to a field inside a form', async () => {
+        expect(
+            await messages(
+                '<form><div><input id="a" aria-label="A"><span if="aError">{aError}</span></div></form>',
+                'error-not-associated',
+            ),
+        ).toEqual([
+            '[a11y/error-not-associated] <span> (1st span in the file) looks like the error for <input id="a"> but is not linked: missing an id listed in its aria-describedby and an aria-invalid attribute (WCAG 3.3.1, 4.1.2)',
+        ]);
+    });
+});

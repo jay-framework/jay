@@ -21,6 +21,9 @@
     A `type="password"` field with no `autocomplete` fails `password-autocomplete` — add
     `autocomplete="current-password"` or `"new-password"`. To defer a fix, suppress the rule for that page
     with `a11y: { allow-<rule-id>: true }`.
+  - `autocomplete-invalid` accepts every HTML contact field, including `tel-local-prefix` and
+    `tel-local-suffix`. `error-not-associated` no longer pairs a form-wide error (outside the `<form>`,
+    or next to a field already described by its own error element) with a field.
 - **Keyboard focus, inert and dialogs rules (DL#244).** New warnings, each suppressible per page with
   `a11y: { allow-<rule-id>: true }` in `<script type="application/jay-validations">`:
   - `custom-modal` — `aria-modal="true"` or `role="dialog"` / `role="alertdialog"` on an element that is
