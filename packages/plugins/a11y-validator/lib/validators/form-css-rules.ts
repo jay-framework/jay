@@ -4,7 +4,7 @@ import type {
 } from '@jay-framework/compiler-shared';
 import selectorParser from 'postcss-selector-parser';
 import { collectPageCssSources, formSourceName, type CssSource } from '../css/css-sources.js';
-import { flattenAll, type CssDeclaration, type FlatRule } from '../css/flat-rules.js';
+import { flattenAll, valueTokens, type CssDeclaration, type FlatRule } from '../css/flat-rules.js';
 import { formFinding, isFormRuleSuppressed, type FormFindingSpec } from './form-rules.js';
 
 /** DL#245 R10 (`css-invalid-early`) and R11 (`css-autofill-color-only`), on the page's `ctx.css`. */
@@ -141,7 +141,7 @@ interface MergedRule {
 }
 
 function shorthandHasWidthOrStyle(value: string): boolean {
-    return value.split(/\s+(?![^(]*\))/).some((token) => WIDTH_OR_STYLE_TOKEN.test(token));
+    return valueTokens(value).some((token) => WIDTH_OR_STYLE_TOKEN.test(token));
 }
 
 function isColourOnly({ property, value }: CssDeclaration): boolean {

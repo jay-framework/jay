@@ -32,7 +32,18 @@ export function hasAnyPseudo(compound: Compound): boolean {
 /** `:not(<inner>)` at the top level of the compound, e.g. `:not(:focus-visible)`. */
 export function hasNegatedPseudo(compound: Compound, inner: string): boolean {
     return compound.some(
-        (n) => n.type === 'pseudo' && n.value.toLowerCase() === ':not' && String(n).includes(inner),
+        (n) =>
+            selectorParser.isPseudo(n) &&
+            n.value.toLowerCase() === ':not' &&
+            n.nodes.some((argument) => isLonePseudo(argument, inner)),
+    );
+}
+
+/** A `:not()` argument that is exactly the pseudo-class `name` (comments ignored). */
+function isLonePseudo(argument: selectorParser.Selector, name: string): boolean {
+    const nodes = argument.nodes.filter((n) => n.type !== 'comment');
+    return (
+        nodes.length === 1 && nodes[0].type === 'pseudo' && nodes[0].value.toLowerCase() === name
     );
 }
 

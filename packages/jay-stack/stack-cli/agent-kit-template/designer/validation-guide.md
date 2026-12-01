@@ -156,15 +156,18 @@ viewport-height containers — see `jay-html-styling.md`), `allow-custom-breakpo
 The core `jay-stack validate` emits four warnings that nudge you to reuse UI through design-system elements
 (see `design-system-guide.md`). Suppress the legitimate case:
 
-| Rule                                               | How to suppress                                                                                                                           |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `REGION-NOT-LINKED`                                | `jay-validations="REGION-NOT-LINKED"` on the `application/jay-headless` import, or `jay-stack: allow-inline-region: [Contract]`           |
-| `REGION-OVERRIDE-NON-CONTENT`                      | `jay-validations="REGION-OVERRIDE-NON-CONTENT"` on the import                                                                             |
-| `COMPONENT-NO-TEMPLATE`                            | `jay-stack: allow-no-template: [Contract]`                                                                                                |
-| `NO-DESIGN-SYSTEM`                                 | `jay-stack: allow-no-design-system: true`                                                                                                 |
-| Broken / degenerate internal link (DL#210)         | `jay-stack: allow-broken-links: true` (per-page — suppresses broken + `#`/empty link errors; does **not** affect TODO or fragment checks) |
-| Self-link warning (DL#210 v2)                      | `jay-allow-self-link` attribute on the specific `<a>` (per-anchor, not per-page)                                                          |
-| Missing `#fragment` anchor / TODO link (DL#210 v2) | Not suppressible — fix the anchor id, or replace the `todo:` href                                                                         |
+| Rule                                               | How to suppress                                                                                                                               |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REGION-NOT-LINKED`                                | `jay-validations="REGION-NOT-LINKED"` on the `application/jay-headless` import, or `jay-stack: allow-inline-region: [Contract]`               |
+| `REGION-OVERRIDE-NON-CONTENT`                      | `jay-validations="REGION-OVERRIDE-NON-CONTENT"` on the import                                                                                 |
+| `COMPONENT-NO-TEMPLATE`                            | `jay-stack: allow-no-template: [Contract]`                                                                                                    |
+| `NO-DESIGN-SYSTEM`                                 | `jay-stack: allow-no-design-system: true`                                                                                                     |
+| Broken / degenerate internal link (DL#210)         | `jay-stack: allow-broken-links: true` (per-page — suppresses broken + `#`/empty link errors; does **not** affect TODO or fragment checks)     |
+| Self-link warning (DL#210 v2)                      | `jay-allow-self-link` attribute on the specific `<a>` (per-anchor, not per-page)                                                              |
+| `HTML-STRING-TRUST` (warning)                      | `jay-stack: allow-html-string: ["<key>.<tag path>"]`, or `jay-validations="HTML-STRING-TRUST"` on the import — see `developer/html-safety.md` |
+| `INLINE-EVENT-HANDLER` (error)                     | `jay-stack: allow-inline-handler: ["<element>@<attr>"]` — see `developer/html-safety.md`                                                      |
+| `JAVASCRIPT-URL` (error)                           | `jay-stack: allow-javascript-url: ["<exact value>"]` — see `developer/html-safety.md`                                                         |
+| Missing `#fragment` anchor / TODO link (DL#210 v2) | Not suppressible — fix the anchor id, or replace the `todo:` href                                                                             |
 
 ```html
 <script type="application/jay-validations">
@@ -174,6 +177,29 @@ The core `jay-stack validate` emits four warnings that nudge you to reuse UI thr
     allow-no-design-system: true
 </script>
 ```
+
+### Dev-only page errors
+
+Pages marked `<meta name="jay-dev-only" />` (see "Dev-Only Pages" in `routing.md`) have five
+errors. Each message starts with its code.
+
+| Code                            | Meaning                                                              | Fix                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `DEV-ONLY-LINKED-FROM-PROD`     | A production page links to a URL only a dev-only page produces       | Remove the link or mark the linking page dev-only (`allow-broken-links: true` suppresses) |
+| `DEV-ONLY-ERROR-PAGE`           | The marker is on an error page (`404/`, `5xx/`, ...) — it is ignored | Remove the marker; error pages always ship                                                |
+| `DEV-ONLY-INVALID-CONTENT`      | `content` is something other than `"true"`                           | Use `content="true"` or no `content`; delete the tag to make the page public              |
+| `DEV-ONLY-MARKER-NOT-IN-HEAD`   | The marker is outside `<head>` — it is ignored and the page ships    | Move it into `<head>`                                                                     |
+| `DEV-ONLY-SHADOWS-PLUGIN-ROUTE` | A dev-only page has the path of a plugin route                       | Move the page to a free path (dev would serve it, production the plugin's route)          |
+
+### Responsiveness (INP) warnings
+
+See `../developer/responsiveness-guide.md` for the fixes.
+
+| Rule                                                                                     | Where                    | How to suppress                                        |
+| ---------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------ |
+| `inp/blocking-dialog` (`alert(` / `confirm(` / `prompt(` in the interactive constructor) | page `.ts`               | `// jay-inp: allow` on the same line                   |
+| `inp/settimeout-zero-yield` (`setTimeout(fn, 0)` in the interactive constructor)         | page `.ts`               | `// jay-inp: allow` on the same line                   |
+| `content-visibility-without-intrinsic-size`                                              | page CSS (seo-validator) | `seo: { allow-content-visibility-without-size: true }` |
 
 ### When you can't suppress
 

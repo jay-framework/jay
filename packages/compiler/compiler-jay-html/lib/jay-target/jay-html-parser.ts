@@ -35,6 +35,12 @@ import {
 import { SourceFileFormat } from '@jay-framework/compiler-shared';
 import { JayImportLink, JayImportName } from '@jay-framework/compiler-shared';
 import { JayYamlStructure } from './jay-yaml-structure';
+import {
+    assemblePageCss,
+    collectUsedPluginNames,
+    loadPluginStyleParts,
+    resolveNestedCssImports,
+} from './page-css';
 import { Contract, ContractTag, RenderingPhase } from '../contract';
 import { ERROR_CONTRACT, ERROR_CONTRACT_MODULE, isBuiltInErrorContract } from '../contract';
 
@@ -712,6 +718,7 @@ async function parseHeadlessImports(
         // (kebab) contract name; for a local component `contract=` is a file path, so derive the tag
         // name from the loaded contract's name (DL#196).
         let contractTagName: string = contractAttr;
+        let pluginName: string | undefined;
 
         try {
             if (isBuiltInErrorContract(pluginAttr, contractAttr)) {
@@ -742,8 +749,13 @@ async function parseHeadlessImports(
                 const isNpmPackage = resolveResult.val.isNpmPackage;
                 const packageName = resolveResult.val.packageName;
 
-                // For NPM packages, use the package name; for local plugins, use relative path
-                if (isNpmPackage && packageName) {
+                // A plugin contract without `component:` ships only a contract + templates (e.g. a
+                // design-system plugin): a no-code structural passthrough, like the plugin-less form.
+                if (!name) {
+                    structural = true;
+                    module = '';
+                } else if (isNpmPackage && packageName) {
+                    // For NPM packages, use the package name; for local plugins, use relative path
                     module = packageName; // e.g. "example-jay-mood-tracker-plugin"
                 } else {
                     module = path.relative(filePath, absoluteComponentPath);
@@ -763,6 +775,8 @@ async function parseHeadlessImports(
                 loadedContract = contractResult.val.contract;
                 contractFile = contractResult.val.contractPath;
                 contractMetadata = contractResult.val.metadata;
+                if (structural) name = pascalCase(loadedContract.name);
+                pluginName = pluginAttr;
             } else {
                 // DL#196 — local (plugin-less) component from the components folder. `contract=` is a
                 // file path; `src=` present ⇒ coded (resolve the single exported component); absent ⇒
@@ -908,6 +922,7 @@ async function parseHeadlessImports(
                     headlessProps,
                     ...(structural && { structural }),
                     ...(templateAttr && { template: templateAttr }),
+                    ...(pluginName && { pluginName }),
                     ...(suppressedValidations.length && { suppressedValidations }),
                 });
             });
@@ -1114,28 +1129,9 @@ function parseValidationOverrides(
 }
 
 interface ExtractCssResult {
-    css: string | undefined;
+    /** Page CSS parts (linked files, then `<head><style>`), unjoined so imports can be hoisted. */
+    cssParts: string[];
     linkedCssFiles: string[];
-}
-
-function resolveNestedCssImports(css: string, cssDir: string, visited?: Set<string>): string {
-    if (!css.includes('@import')) return css;
-    const seen = visited ?? new Set<string>();
-
-    return css.replace(/@import\s+(?:url\(\s*)?['"]([^'"]+)['"]\s*\)?;?/g, (match, importPath) => {
-        if (importPath.startsWith('http') || importPath.startsWith('//')) return match;
-        const resolved = path.resolve(cssDir, importPath);
-        if (seen.has(resolved)) return `/* circular import: ${importPath} */`;
-        seen.add(resolved);
-        try {
-            const imported = fsSync.readFileSync(resolved, 'utf-8');
-            // DL#245: start and end markers, so validators can name the file each rule came from.
-            const inlined = resolveNestedCssImports(imported, path.dirname(resolved), seen);
-            return `/* jay:@import ${importPath} */\n${inlined}\n/* jay:end-@import ${importPath} */`;
-        } catch {
-            return `/* @import not found: ${importPath} */`;
-        }
-    });
 }
 
 async function extractCss(
@@ -1165,6 +1161,7 @@ async function extractCss(
                 const cssFilePath = path.resolve(filePath, href);
                 linkedCssFiles.push(cssFilePath);
 
+                // A hand link to a stylesheet a used plugin already ships in `styles` (DL#238).
                 if (skipPaths?.has(cssFilePath)) continue;
 
                 try {
@@ -1192,8 +1189,7 @@ async function extractCss(
         }
     }
 
-    const css = cssParts.length > 0 ? cssParts.join('\n\n') : undefined;
-    return new WithValidations({ css, linkedCssFiles }, validations);
+    return new WithValidations({ cssParts, linkedCssFiles }, validations);
 }
 
 /**
@@ -1386,7 +1382,12 @@ export async function parseJayFile(
         ]),
     ];
 
-    const cssResult = await extractCss(root, filePath);
+    const pluginStyleParts = loadPluginStyleParts(
+        projectRoot,
+        collectUsedPluginNames(allHeadlessImports),
+    );
+    const pluginStylePaths = pluginStyleParts.map((_) => _.path);
+    const cssResult = await extractCss(root, filePath, new Set(pluginStylePaths));
     // Exclude CSS links from head links if CSS extraction is enabled (we have a file path)
     const excludeCssLinks = !!filePath;
     const headLinks = parseHeadLinks(root, excludeCssLinks);
@@ -1399,11 +1400,14 @@ export async function parseJayFile(
 
     if (validations.length > 0) return new WithValidations(undefined, validations);
 
-    let css = cssResult.val?.css;
-    if (css) {
-        detectCssNameCollisions(css, validations);
-    }
-    const allLinkedCssFiles = cssResult.val?.linkedCssFiles || [];
+    const pageCssParts = cssResult.val?.cssParts ?? [];
+    // Collisions are checked on the page's own CSS: a theme-vs-page clash is a validate warning
+    // (DS-THEME-NAME-CLASH), never a compile failure (DL#238).
+    if (pageCssParts.length > 0) detectCssNameCollisions(pageCssParts.join('\n\n'), validations);
+    const css = assemblePageCss([...pluginStyleParts.map((_) => _.css), ...pageCssParts]);
+    const allLinkedCssFiles = [
+        ...new Set([...(cssResult.val?.linkedCssFiles ?? []), ...pluginStylePaths]),
+    ];
     const allLinkedComponentFiles: string[] = [];
 
     // Extract trackBy information from contracts for deep merge

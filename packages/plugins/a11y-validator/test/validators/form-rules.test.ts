@@ -818,6 +818,37 @@ describe('R11 css-autofill-color-only', () => {
         }
     });
 
+    /**
+     * Bug: a whitespace split with a one-level parenthesis lookahead breaks a nested colour function
+     * apart, so the lone `0` inside `rgb(0 0 0 / var(--a))` was read as a border width.
+     * Found in: merging main (DL #244 fixed the same class of bug with valueTokens()).
+     * Expected: colour-only shorthand fires. Actual: no finding.
+     */
+    it('fires on a colour-only shorthand whose colour nests a function', async () => {
+        expect(
+            await cssMessages(
+                'input:autofill{border:rgb(0 0 0 / var(--a))}',
+                'css-autofill-color-only',
+            ),
+        ).toHaveLength(1);
+    });
+
+    /**
+     * Bug: plugin stylesheets (DL#238 "Plugin CSS: <plugin>/<file>" part headers) were not a known
+     * source marker, so their rules were reported as "page CSS".
+     * Expected: the finding names the plugin file. Actual: "in page CSS".
+     */
+    it('names a plugin stylesheet as the source', async () => {
+        expect(
+            await cssMessages(
+                '/* Plugin CSS: my-theme/theme.css */\ninput:autofill{border-color:blue}\n\n/* External CSS: a.css */\n.x{}',
+                'css-autofill-color-only',
+            ),
+        ).toEqual([
+            '[a11y/css-autofill-color-only] selector "input:autofill" in my-theme/theme.css signals autofill with colour only (WCAG 1.4.1)',
+        ]);
+    });
+
     it('T49: one finding per selector in a list', async () => {
         expect(
             await cssMessages(
