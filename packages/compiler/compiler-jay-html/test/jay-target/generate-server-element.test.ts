@@ -40,7 +40,7 @@ describe('generate jay-html server element', () => {
             const serverFile = await readFileAndGenerateServerElementFile(folder);
             expect(elementFile.validations).toHaveLength(1);
             expect(elementFile.validations[0]).toMatch(
-                /^Failed to parse expression \[\{title \^= 'x'\}\]/,
+                /^Failed to parse expression \[\{title \^= \\'x\\'\}\]/,
             );
             expect(serverFile.validations).toEqual(elementFile.validations);
         });
