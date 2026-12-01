@@ -1,0 +1,11 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+<div style="font-family: 'Open Sans'; color: {title}">{title}</div>
+</body>
+</html>

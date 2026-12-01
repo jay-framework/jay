@@ -58,7 +58,7 @@ import {
     isValidationError,
     mergeContractStubRefs,
     resolveHeadlessImport,
-    textEscape,
+    escapeForGrammar,
     validateForEachAccessor,
     findHtmlStringBindings,
 } from './jay-html-compiler-shared';
@@ -1024,7 +1024,7 @@ function renderHydrateElementContent(
     let textFragment: RenderFragment | null = null;
     const dataJayDynamic = element.getAttribute('data-jay-dynamic');
     if (dataJayDynamic) {
-        const rendered = parseTextExpression(textEscape(dataJayDynamic), variables);
+        const rendered = parseTextExpression(escapeForGrammar(dataJayDynamic), variables);
         if (rendered.imports.has(Import.dynamicText)) {
             textFragment = rendered;
         }
@@ -1038,7 +1038,7 @@ function renderHydrateElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const rendered = parseTextExpression(textEscape(text), variables);
+        const rendered = parseTextExpression(escapeForGrammar(text), variables);
         if (rendered.imports.has(Import.dynamicText)) {
             textFragment = rendered;
         }
@@ -1237,7 +1237,7 @@ function renderHydrateElementContent(
             if (child.nodeType === NodeType.TEXT_NODE) {
                 const text = (child as Node & { innerText?: string }).innerText || '';
                 if (/\{[^}]+\}/.test(text)) {
-                    const rendered = parseTextExpression(textEscape(text), variables);
+                    const rendered = parseTextExpression(escapeForGrammar(text), variables);
                     if (rendered.imports.has(Import.dynamicText)) {
                         const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
                         childParts.push(

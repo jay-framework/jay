@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fix (DL#250):** static values in jay-html are now escaped correctly in the generated code for the
+  element, hydrate, SSR, sandbox bridge and React targets. A `'` in a component prop or an `input value`
+  (`heading="the product's"`) no longer produces code that fails to compile, and backslashes are no longer
+  dropped. A backtick in a mixed template (``"{title}`s"``) and a quoted CSS string in a style
+  (`font-family: 'Open Sans'; color: {c}`) now compile. SSR static attributes encode `&` and `"`. React
+  static attributes containing `'` or `&` are emitted as `{"…"}`, so JSX does not decode them a second time,
+  and React static style values are emitted as JS string literals.
 - **Security fix (DL#242):** slow-phase rendering now escapes resolved values. A slow text binding whose
   contract type is not `html-string` is HTML-escaped (`&`, `<`, `>`), so markup in a plain `string` no longer
   becomes live HTML in the pre-rendered page. Slow attribute values escape `&` and `"` once, so a literal
