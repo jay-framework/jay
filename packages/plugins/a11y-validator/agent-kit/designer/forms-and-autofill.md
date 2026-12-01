@@ -13,7 +13,7 @@ Every finding starts with `[a11y/<rule-id>]`. To keep a deliberate pattern on on
 
 ## 1. Label every field — a placeholder is not a label (`placeholder-as-label`)
 
-A placeholder disappears as soon as the user types, has low contrast and is not a reliable accessible name.
+A placeholder disappears as soon as the user types, has low contrast and is not a reliable accessible name. A `title` does not fix it: it shows only on hover, so a field named only by `title` and `placeholder` still fails this rule.
 
 ```html
 <!-- ❌ -->
@@ -51,7 +51,7 @@ Give the error a static id, list it in the field's `aria-describedby`, and bind 
 <span id="zip-err" if="zipError">{zipError}</span>
 ```
 
-Every `aria-describedby` token must be a static id in the same file. A bound id (`id="{hintId}"`) does not count.
+Every `aria-describedby` token must be a static id in the same file. A bound id (`id="{hintId}"`) does not count. A missing id is an **error** only when the file can prove it is absent. When the page uses a component tag (`<jay:Hint>`), has headless imports, or has any bound id, a missing id is a **warning** instead, because that markup may render it. Check the rendered page. The rule checks native HTML elements only: `aria-describedby` on a component tag is a prop and is not checked.
 
 ## 4. Style `:user-invalid`, not `:invalid` (`css-invalid-early`)
 
@@ -89,7 +89,7 @@ Use `novalidate` only when you render your own messages. Then: validate on submi
 | Street / city / postal code / country | `street-address` / `address-level2` / `postal-code` / `country-name` (input) or `country` (select of codes) |
 | Card number / expiry / CVC            | `cc-number` / `cc-exp` / `cc-csc`                                                                           |
 
-Prefix with `shipping` or `billing`, and `section-<name>` to separate two addresses on one page: `autocomplete="shipping postal-code"`. `home`/`work`/`mobile` go only before contact tokens (`work email`, `mobile tel`). Common typos: `phone` → `tel`, `zip` → `postal-code`, `firstname` → `given-name`, `nope`/`false` → `off`. On `<form>` only `on`/`off` are valid. `autocomplete="off"` is fine when autofill is truly unwanted (it satisfies `autocomplete-missing`).
+Prefix with `shipping` or `billing`, and `section-<name>` to separate two addresses on one page: `autocomplete="shipping postal-code"`. `home`/`work`/`mobile` go only before contact tokens (`work email`, `mobile tel`). Common typos: `phone` → `tel`, `zip` → `postal-code`, `firstname` → `given-name`, `nope`/`false` → `off`. On `<form>` only `on`/`off` are valid. `autocomplete="off"` is fine when autofill is truly unwanted (it satisfies `autocomplete-missing`). An empty or whitespace-only `autocomplete=""` counts as not set: it is not `autocomplete-invalid`, but `autocomplete-missing` and `password-autocomplete` treat it like a missing attribute.
 
 ## 7. Sign-in and sign-up (`password-autocomplete`, `username-autocomplete`)
 
@@ -124,8 +124,10 @@ input:autofill {
 }
 ```
 
+What counts as a non-colour cue: a `box-shadow` other than `none`, a `border`/`outline` width or style, `text-decoration` or `font-weight` with a real value (not `none`/`normal`), and a `background-image` or `background` shorthand that draws an image (`url(...)`, a gradient). A `background` shorthand with only a colour (`background: #ff0`) is colour only.
+
 Declarations for the same selector are merged across the page CSS before the check. Known gap: the `box-shadow: 0 0 0 1000px white inset` hack that hides the autofill background passes the rule, but it hides the autofill state instead of signalling it.
 
 ## 10. Where findings point
 
-CSS findings name the source: a linked file (`styles/form.css`), an `@import`ed file, `<head> <style>`, or `page CSS`.
+CSS findings name the source: a linked file (`styles/form.css`), an `@import`ed file, `<head> <style>`, a `<style>` in the body (`<body> <style> #1`), or `page CSS`.

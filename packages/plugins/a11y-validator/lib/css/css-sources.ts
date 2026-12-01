@@ -14,6 +14,8 @@ export interface CssSource {
 export type CssOrigin =
     | { kind: 'external'; file: string }
     | { kind: 'import'; file: string }
+    /** A used plugin's stylesheet (DL#238), named `<plugin>/<file>`. */
+    | { kind: 'plugin'; file: string }
     | { kind: 'head' }
     /** The last linked file with head `<style>` appended and no `jay:head-style` boundary (legacy input). */
     | { kind: 'external-and-head'; file: string }
@@ -21,7 +23,7 @@ export type CssOrigin =
     | { kind: 'body-style'; index: number };
 
 const MARKER =
-    /\/\* (?:External CSS: (?<external>.+?)|(?<head>jay:head-style)|jay:@import (?<push>.+?)|jay:end-@import (?<pop>.+?)) \*\/\n?/g;
+    /\/\* (?:External CSS: (?<external>.+?)|Plugin CSS: (?<plugin>.+?)|(?<head>jay:head-style)|jay:@import (?<push>.+?)|jay:end-@import (?<pop>.+?)) \*\/\n?/g;
 
 /** `ctx.css` split at its source markers, plus every body `<style>` (not part of `ctx.css`). */
 export function collectCssSources(ctx: JayHtmlValidationContext): CssSource[] {
@@ -47,11 +49,9 @@ export function collectPageCssSources(ctx: JayHtmlValidationContext): CssSource[
     };
     for (const marker of css.matchAll(MARKER)) {
         flush(marker.index!);
-        const { external, head, push, pop } = marker.groups!;
-        if (external !== undefined || head !== undefined) {
-            stack = [
-                external !== undefined ? { kind: 'external', file: external } : { kind: 'head' },
-            ];
+        const { external, plugin, head, push, pop } = marker.groups!;
+        if (external !== undefined || plugin !== undefined || head !== undefined) {
+            stack = [topLevelOrigin(external, plugin)];
             piecesSinceTopLevel = 0;
         } else if (push !== undefined) {
             stack.push({ kind: 'import', file: push });
@@ -63,6 +63,12 @@ export function collectPageCssSources(ctx: JayHtmlValidationContext): CssSource[
     }
     flush(css.length);
     return markLegacyHeadStyle(sources, ctx);
+}
+
+function topLevelOrigin(external?: string, plugin?: string): CssOrigin {
+    if (external !== undefined) return { kind: 'external', file: external };
+    if (plugin !== undefined) return { kind: 'plugin', file: plugin };
+    return { kind: 'head' };
 }
 
 /**
@@ -101,6 +107,7 @@ export function focusSourceLabel(origin: CssOrigin): string {
     switch (origin.kind) {
         case 'external':
         case 'import':
+        case 'plugin':
             return origin.file;
         case 'external-and-head':
             return `${origin.file} + head style`;
@@ -124,6 +131,7 @@ export function formSourceName(origin: CssOrigin): string {
     switch (origin.kind) {
         case 'external':
         case 'import':
+        case 'plugin':
         case 'external-and-head':
             return origin.file;
         case 'head':

@@ -3,9 +3,16 @@ import type {
     JayHtmlValidationFinding,
 } from '@jay-framework/compiler-shared';
 import selectorParser from 'postcss-selector-parser';
-import { collectPageCssSources } from '../css/css-sources.js';
-import { flattenAll, lastDeclaration, type FlatRule } from '../css/flat-rules.js';
-import { allElements, hasAncestor, hasAttribute, staticAttribute, tagOf } from '../dom.js';
+import { collectCssSources } from '../css/css-sources.js';
+import { flattenAll, lastDeclaration, valueTokens, type FlatRule } from '../css/flat-rules.js';
+import {
+    allElements,
+    hasAncestor,
+    hasAttribute,
+    isComponentTag,
+    staticAttribute,
+    tagOf,
+} from '../dom.js';
 
 /**
  * DL#248 — swipe and touch gestures: SWIPE-SNAP-OVERSCROLL, SWIPE-SNAP-BLOCKED and
@@ -22,8 +29,8 @@ interface SwipeFinding {
 }
 
 export function checkSwipeGestures(ctx: JayHtmlValidationContext): JayHtmlValidationFinding[] {
-    const snapRules = flattenAll(collectPageCssSources(ctx)).filter(isHorizontalSnap);
-    const allRules = flattenAll(collectPageCssSources(ctx));
+    const allRules = flattenAll(collectCssSources(ctx));
+    const snapRules = allRules.filter(isHorizontalSnap);
     const found = [
         ...checkOverscroll(snapRules, allRules),
         ...checkBlocked(snapRules),
@@ -49,10 +56,8 @@ export function normalizeSelector(selector: string): string {
 }
 
 function isHorizontalSnap(rule: FlatRule): boolean {
-    const axis = lastDeclaration(rule, ['scroll-snap-type'])
-        ?.value.trim()
-        .split(/\s+/)[0]
-        ?.toLowerCase();
+    const declaration = lastDeclaration(rule.declarations, ['scroll-snap-type']);
+    const axis = declaration ? valueTokens(declaration.value)[0] : undefined;
     return axis === 'x' || axis === 'inline' || axis === 'both';
 }
 
@@ -67,7 +72,9 @@ const OVERSCROLL_PROPERTIES = [
 function checkOverscroll(snapRules: FlatRule[], allRules: FlatRule[]): SwipeFinding[] {
     const contained = new Set(
         allRules
-            .filter((rule) => lastDeclaration(rule, OVERSCROLL_PROPERTIES) !== undefined)
+            .filter(
+                (rule) => lastDeclaration(rule.declarations, OVERSCROLL_PROPERTIES) !== undefined,
+            )
             .flatMap((rule) => rule.selectors.map(normalizeSelector)),
     );
     return snapRules.flatMap((rule) =>
@@ -88,9 +95,9 @@ const HORIZONTAL_PAN = new Set(['pan-x', 'pan-left', 'pan-right']);
 const NOT_SCROLLING = new Set(['visible', 'clip']);
 
 function blockingTouchAction(rule: FlatRule): string | undefined {
-    const value = lastDeclaration(rule, ['touch-action'])?.value.trim();
+    const value = lastDeclaration(rule.declarations, ['touch-action'])?.value.trim();
     if (!value) return undefined;
-    const tokens = value.toLowerCase().split(/\s+/);
+    const tokens = valueTokens(value);
     if (tokens.includes('auto') || tokens.includes('manipulation')) return undefined;
     return tokens.some((t) => HORIZONTAL_PAN.has(t)) ? undefined : value;
 }
@@ -99,7 +106,7 @@ function blockingTouchAction(rule: FlatRule): string | undefined {
 function effectiveOverflow(rule: FlatRule): { x?: string; y?: string } {
     const axes: { x?: string; y?: string } = {};
     for (const { property, value } of rule.declarations) {
-        const tokens = value.trim().toLowerCase().split(/\s+/);
+        const tokens = valueTokens(value);
         if (property === 'overflow') {
             axes.x = tokens[0];
             axes.y = tokens[1] ?? tokens[0];
@@ -250,7 +257,7 @@ function isCarouselRole(el: any): boolean {
 }
 
 function checkCarouselKeyboard(body: any, snapRules: FlatRule[]): SwipeFinding[] {
-    const elements = allElements(body);
+    const elements = allElements(body).filter((el) => !isComponentTag(el));
     const regions = carouselRegions(elements, snapRules);
     const tail = { key: 'allow-carousel-keyboard' as const };
     return elements.flatMap((el) => {

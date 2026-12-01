@@ -1556,6 +1556,41 @@ describe('scroll-lock TS scan (DL#244)', () => {
         expect(checkDirectDocumentAccess(jayHtml, { hasA11yValidator: true })).toEqual([]);
     });
 
+    /**
+     * Bug: the scroll-lock scan only matched `.style.overflow`.
+     * Expected: overflowX/overflowY, style['overflow'] and style.setProperty('overflow…') on body and
+     * documentElement each give one scroll-lock warning.
+     * Actual: no warning.
+     */
+    it('warns on overflowX/Y, bracket access and setProperty on body and documentElement', async () => {
+        const lines = [
+            "document.body.style.overflowY = 'hidden';",
+            "document.documentElement.style.overflowX = 'hidden';",
+            "document.body.style['overflow'] = 'hidden';",
+            'document.documentElement.style["overflow-y"] = "hidden";',
+            "document.body.style.setProperty('overflow', 'hidden');",
+            "document.documentElement.style.setProperty('overflow-y', 'hidden');",
+        ];
+        for (const line of lines) {
+            const jayHtml = await writeComponent(line);
+            const warnings = checkDirectDocumentAccess(jayHtml, { hasA11yValidator: false });
+            expect({
+                line,
+                scrollLock: warnings.filter((w) => /Scroll lock via/.test(w)).length,
+            }).toEqual({
+                line,
+                scrollLock: 1,
+            });
+        }
+    });
+
+    it('suppresses the extended scroll-lock forms with // jay-dom: allow', async () => {
+        const jayHtml = await writeComponent(
+            "document.body.style.setProperty('overflow-y', 'hidden'); // jay-dom: allow",
+        );
+        expect(checkDirectDocumentAccess(jayHtml, { hasA11yValidator: true })).toEqual([]);
+    });
+
     it('30: does not warn on popstate listeners (rejected rule; documentation-only guard)', async () => {
         const jayHtml = await writeComponent("window.addEventListener('popstate', close);");
         expect(checkDirectDocumentAccess(jayHtml, { hasA11yValidator: true })).toEqual([]);

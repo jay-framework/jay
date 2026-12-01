@@ -422,3 +422,27 @@ describe('21a: message and guide format', () => {
         }
     });
 });
+
+describe('merge with main (DL#244/#245 helpers)', () => {
+    /**
+     * Bug: snap rules in a body `<style>` were ignored.
+     * Found in: DL#248 Implementation Results (merge with main).
+     * Expected: the body style's horizontal snap rule is checked like ctx.css (collectCssSources).
+     * Actual: collectPageCssSources read only ctx.css, so no finding.
+     */
+    it('should check snap rules in a body <style>', async () => {
+        const html = `<div><style>.track { ${SNAP} }</style>${TRACK}</div>`;
+        expect(await swipe(makeContext(html))).toEqual([overscroll('.track')]);
+    });
+
+    /**
+     * Bug: a component tag's aria-roledescription prop was treated as a native attribute.
+     * Found in: DL#248 Implementation Results (merge with main, isComponentTag).
+     * Expected: <jay:Slides aria-roledescription="carousel"> is skipped; its markup is not in this file.
+     * Actual: B (no name) and C (no role) fired on the component tag.
+     */
+    it('should skip component tags for carousel name and role checks', async () => {
+        const html = '<div><jay:Slides aria-roledescription="carousel"></jay:Slides></div>';
+        expect(await swipe(makeContext(html))).toEqual([]);
+    });
+});

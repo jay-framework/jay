@@ -29,7 +29,8 @@ function cssContext(css: string): JayHtmlValidationContext {
 const RULE_MESSAGES: Record<string, RegExp> = {
     'custom-modal': /is a hand-rolled (modal|dialog)\./,
     'dialog-name': /^<dialog> has no accessible name\./,
-    'outline-without-focus-visible': /removes the focus outline with no :focus-visible replacement/,
+    'outline-without-focus-visible':
+        /removes the focus outline (with no :focus-visible replacement|and its :focus-visible rule does not restore a visible indicator)/,
     'outline-none-unconditional':
         /removes (focus outlines everywhere|the focus outline\. Move the style)/,
     'autofocus-outside-dialog': /^autofocus outside a dialog moves focus/,
@@ -417,5 +418,238 @@ describe('DL#244 autofocus-outside-dialog', () => {
             '<input autofocus="{focusSearch}" aria-label="a"><input autofocus aria-label="b">',
         );
         expect(await findingsFor(ctx, 'autofocus-outside-dialog')).toEqual([]);
+    });
+});
+
+describe('DL#244 pre-merge review follow-ups', () => {
+    /**
+     * Bug: a [popover] element with role="dialog" is reported by custom-modal.
+     * Expected: no finding — the popover attribute is exactly what the message recommends.
+     * Actual: "is a hand-rolled dialog. Use <dialog> + show(), or the popover attribute."
+     */
+    it('custom-modal does not flag a [popover] with role="dialog"', async () => {
+        const ctx = makeContext(
+            '<div popover id="filters" role="dialog" aria-label="Filters"><p>x</p></div>',
+        );
+        expect(await findingsFor(ctx, 'custom-modal')).toEqual([]);
+    });
+
+    /**
+     * Bug: a :focus-visible selector elsewhere in the list hides an unconditional `button` removal.
+     * Expected: one finding for `button`.
+     * Actual: no finding (the whole rule was skipped because one selector mentions :focus).
+     */
+    it('outline-none-unconditional checks each selector of a list separately', async () => {
+        const found = await findingsFor(
+            cssContext('button, .x:focus-visible { outline: none }'),
+            'outline-none-unconditional',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '[css line 1] button { outline: none } removes focus outlines everywhere.',
+        ]);
+    });
+
+    /**
+     * Bug: :focus-within in an ancestor compound is treated as a focus style.
+     * Expected: `form:focus-within button { outline: none }` fires — it removes the ring exactly when the button is focused.
+     * Actual: no finding (the /:focus/ test matched :focus-within).
+     */
+    it('outline-none-unconditional does not treat :focus-within as a focus style', async () => {
+        const found = await findingsFor(
+            cssContext('form:focus-within button { outline: none }'),
+            'outline-none-unconditional',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '[css line 1] form:focus-within button { outline: none } removes focus outlines everywhere.',
+        ]);
+    });
+
+    /**
+     * Bug: zero lengths other than a bare `0`, and outline-width: 0, are not seen as removing the outline.
+     * Expected: each of these fires outline-none-unconditional once.
+     * Actual: no finding.
+     */
+    it('outline-none-unconditional treats any zero length and outline-width: 0 as removal', async () => {
+        for (const css of [
+            'button{outline:0px}',
+            'button{outline:0em solid}',
+            'button{outline:0.0rem}',
+            'button{outline-width:0}',
+        ]) {
+            const found = await findingsFor(cssContext(css), 'outline-none-unconditional');
+            expect({ css, count: found.length }).toEqual({ css, count: 1 });
+        }
+    });
+
+    /**
+     * Bug: hasNegatedPseudo used a substring test, so `:focus-visible` inside an attribute value counted.
+     * Expected: `a:focus:not([data-x=":focus-visible"])` is an offending :focus rule.
+     * Actual: no finding (treated as `:focus:not(:focus-visible)`).
+     */
+    it('outline-without-focus-visible compares parsed :not() arguments', async () => {
+        const found = await findingsFor(
+            cssContext('a:focus:not([data-x=":focus-visible"]) { outline: none }'),
+            'outline-without-focus-visible',
+        );
+        expect(found).toHaveLength(1);
+    });
+
+    /**
+     * Bug: an empty or whitespace-only aria-label counts as an accessible name.
+     * Expected: dialog-name fires for aria-label="" and aria-label="   ".
+     * Actual: no finding.
+     */
+    it('dialog-name does not accept an empty or whitespace aria-label', async () => {
+        for (const html of [
+            '<dialog aria-label=""></dialog>',
+            '<dialog aria-label="   "></dialog>',
+        ]) {
+            const found = await findingsFor(makeContext(html), 'dialog-name');
+            expect({ html, count: found.length }).toEqual({ html, count: 1 });
+        }
+    });
+});
+
+describe('DL#244 review round 2 follow-ups', () => {
+    /**
+     * Bug: a transparent :focus-visible outline counts as a visible indicator.
+     * Expected: `.btn:focus` is reported — `outline: 2px solid transparent` draws nothing visible.
+     * Actual: no finding.
+     */
+    it('outline-without-focus-visible does not accept a transparent outline as a replacement', async () => {
+        const found = await findingsFor(
+            cssContext(
+                '.btn:focus{outline:none} .btn:focus-visible{outline:2px solid transparent}',
+            ),
+            'outline-without-focus-visible',
+        );
+        expect(found).toHaveLength(1);
+    });
+
+    /**
+     * Bug: when a :focus-visible rule exists but draws no ring, the message says there is no replacement.
+     * Expected: the message says the :focus-visible rule does not restore a visible indicator.
+     * Actual: "... with no :focus-visible replacement ...".
+     */
+    it('outline-without-focus-visible says the :focus-visible rule does not restore an indicator', async () => {
+        const found = await findingsFor(
+            cssContext('.btn:focus { outline: none }\n.btn:focus-visible { outline-color: blue }'),
+            'outline-without-focus-visible',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '[css line 1] .btn:focus removes the focus outline and its :focus-visible rule does not restore a visible indicator. Keyboard users lose track of focus.',
+        ]);
+    });
+
+    /**
+     * Bug: a multi-token or padded role is not recognised as a dialog role.
+     * Expected: custom-modal fires for role="dialog alertdialog" and role=" dialog" (ARIA uses the first token).
+     * Actual: no finding.
+     */
+    it('custom-modal uses the first trimmed token of role', async () => {
+        for (const html of [
+            '<div role="dialog alertdialog"><p>x</p></div>',
+            '<div role=" dialog"><p>x</p></div>',
+        ]) {
+            const found = await findingsFor(makeContext(html), 'custom-modal');
+            expect({ html, count: found.length }).toEqual({ html, count: 1 });
+        }
+    });
+
+    it('custom-modal gives the non-modal message for role="dialog" aria-modal="false"', async () => {
+        const found = await findingsFor(
+            makeContext('<div role="dialog" aria-modal="false"><p>x</p></div>'),
+            'custom-modal',
+        );
+        expect(found.map((f) => f.message)).toEqual([
+            '<div role="dialog"> is a hand-rolled dialog. Use <dialog> + show(), or the popover attribute.',
+        ]);
+    });
+
+    /**
+     * Bug: a hidden input is treated as a focusable anchor.
+     * Expected: `input[type=hidden] { outline: none }` gives no finding — hidden inputs never take focus.
+     * Actual: "removes focus outlines everywhere".
+     */
+    it('outline-none-unconditional ignores input[type=hidden]', async () => {
+        const found = await findingsFor(
+            cssContext('input[type=hidden] { outline: none }'),
+            'outline-none-unconditional',
+        );
+        expect(found).toEqual([]);
+    });
+});
+
+describe('DL#244 review round 3 follow-ups (R4.1)', () => {
+    const COLOUR_FUNCTION_OUTLINES = [
+        '2px solid rgb(0 0 0)',
+        '2px solid hsl(0 0% 50%)',
+        '2px solid oklch(0.6 0 0)',
+    ];
+
+    /**
+     * Bug: the outline shorthand is split on whitespace and any zero token counts as a zero width,
+     * so the lone zeros inside a space-separated colour function read as "outline removed".
+     * Expected: a :focus-visible outline coloured with rgb()/hsl()/oklch() is a replacement — no finding.
+     * Actual: "removes the focus outline and its :focus-visible rule does not restore a visible indicator".
+     */
+    it('a :focus-visible outline with a colour function is a replacement', async () => {
+        for (const outline of COLOUR_FUNCTION_OUTLINES) {
+            const ctx = cssContext(
+                `button:focus{outline:none} button:focus-visible{outline:${outline}}`,
+            );
+            expect(await findingsFor(ctx, 'outline-without-focus-visible')).toEqual([]);
+        }
+    });
+
+    /**
+     * Bug: same zero-token split, on the `focusVisibleKeys` set used by outline-none-unconditional.
+     * Expected: `button{outline:none}` with a colour-function :focus-visible outline gives no finding.
+     * Actual: "removes focus outlines everywhere".
+     */
+    it('outline-none-unconditional accepts a colour-function :focus-visible outline', async () => {
+        for (const outline of COLOUR_FUNCTION_OUTLINES) {
+            const ctx = cssContext(`button{outline:none} button:focus-visible{outline:${outline}}`);
+            expect(await findingsFor(ctx, 'outline-none-unconditional')).toEqual([]);
+        }
+    });
+
+    /**
+     * Bug: the colour-function zero split would equally make `outline: 2px solid rgb(0 0 0)` on
+     * :focus read as a removal.
+     * Expected: an outline coloured with a colour function on :focus removes nothing — no finding.
+     * Actual: "removes the focus outline with no :focus-visible replacement".
+     */
+    it('a :focus outline with a colour function is not a removal', async () => {
+        const ctx = cssContext('button:focus{outline:2px solid rgb(0 0 0)}');
+        expect(await findingsFor(ctx, 'outline-without-focus-visible')).toEqual([]);
+    });
+
+    /** Guard: only a top-level `transparent` colour hides the outline, not one inside color-mix(). */
+    it('transparent inside a colour function does not make the outline transparent', async () => {
+        const ctx = cssContext(
+            'button:focus{outline:none} button:focus-visible{outline:2px solid color-mix(in srgb, red 50%, transparent)}',
+        );
+        expect(await findingsFor(ctx, 'outline-without-focus-visible')).toEqual([]);
+    });
+
+    /**
+     * Bug: `border: 0px` / `border-width: 0px` on :focus are not recognised as zero widths
+     * (only a bare `0` is), so they count as a replacement indicator.
+     * Expected: no visible indicator — one finding.
+     * Actual: no finding.
+     */
+    it('a zero-width border is not a replacement indicator', async () => {
+        for (const border of ['border:0px', 'border-width:0px']) {
+            const ctx = cssContext(`button:focus{outline:none;${border}}`);
+            expect(await findingsFor(ctx, 'outline-without-focus-visible')).toHaveLength(1);
+        }
+    });
+
+    it('outline: 0 and outline: 0px solid red still remove the outline', async () => {
+        for (const outline of ['0', '0px solid red']) {
+            const ctx = cssContext(`button:focus{outline:${outline}}`);
+            expect(await findingsFor(ctx, 'outline-without-focus-visible')).toHaveLength(1);
+        }
     });
 });

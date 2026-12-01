@@ -159,7 +159,7 @@ describe('CSS extraction', () => {
                 '.imported {\n  color: blue;\n}\n' +
                 '\n/* jay:end-@import ./imported.css */\n' +
                 '.after {\n  color: red;\n}\n' +
-                '\n\n' +
+                '\n' +
                 '/* jay:head-style */\n' +
                 '.custom { font-weight: bold; }',
         );

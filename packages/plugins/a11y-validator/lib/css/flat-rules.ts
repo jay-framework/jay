@@ -77,8 +77,11 @@ function ownDeclarations(node: ChildNode): CssDeclaration[] {
 }
 
 /** The last declaration of any of `properties` in the rule (the one that wins in the cascade). */
-export function lastDeclaration(rule: FlatRule, properties: string[]): CssDeclaration | undefined {
-    return [...rule.declarations].reverse().find((d) => properties.includes(d.property));
+export function lastDeclaration(
+    declarations: CssDeclaration[],
+    properties: string[],
+): CssDeclaration | undefined {
+    return [...declarations].reverse().find((d) => properties.includes(d.property));
 }
 
 /** Parses a `style=""` value as a declaration list. Unparseable → empty. */
@@ -89,4 +92,18 @@ export function parseInlineStyle(style: string): CssDeclaration[] {
         reportsLines: false,
     };
     return flattenRules(source)[0]?.declarations ?? [];
+}
+
+const INNERMOST_PARENTHESES = /\([^()]*\)/g;
+
+/**
+ * Top-level tokens of a declaration value. Function arguments are dropped (`rgb(0 0 0)` → `rgb`):
+ * the lone zeros inside a space-separated colour are not zero widths.
+ */
+export function valueTokens(value: string): string[] {
+    let topLevel = value.replace(/!important/i, '').toLowerCase();
+    while (INNERMOST_PARENTHESES.test(topLevel)) {
+        topLevel = topLevel.replace(INNERMOST_PARENTHESES, '');
+    }
+    return topLevel.trim().split(/\s+/);
 }

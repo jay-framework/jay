@@ -12,7 +12,10 @@ const FIELD_NAMES = new Set(
 );
 
 const CONTACT_FIELD_NAMES = new Set(
-    'tel tel-country-code tel-national tel-area-code tel-local tel-extension email impp'.split(' '),
+    (
+        'tel tel-country-code tel-national tel-area-code tel-local tel-local-prefix tel-local-suffix ' +
+        'tel-extension email impp'
+    ).split(' '),
 );
 
 const ADDRESS_MODIFIERS = new Set(['shipping', 'billing']);

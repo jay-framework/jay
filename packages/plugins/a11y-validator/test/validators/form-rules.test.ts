@@ -45,7 +45,10 @@ async function cssMessages(css: string, id: string): Promise<string[]> {
 const formRuleIds = (findings: JayHtmlValidationFinding[]) =>
     findings.map((f) => /^\[a11y\/([a-z-]+)\]/.exec(f.message)?.[1] ?? 'generic').sort();
 
-const GENERIC_NO_LABEL = /^<input> has no associated label/;
+const USERNAME_ON_EMAIL =
+    '[a11y/username-autocomplete] <input type="email" name="email"> is the sign-in name for the password field but has no autocomplete="username" (WCAG 1.3.5)';
+
+const GENERIC_NO_LABEL = '<input> has no associated label (WCAG 1.3.1)';
 
 describe('R1 placeholder-as-label', () => {
     it('T1: replaces the generic no-label error, exact finding', async () => {
@@ -69,8 +72,8 @@ describe('R1 placeholder-as-label', () => {
             '<input type="text" id="n" placeholder="Name">',
             'placeholder-as-label',
         );
-        expect(message).toMatch(
-            /^\[a11y\/placeholder-as-label\] <input type="text" id="n"> with placeholder "Name"/,
+        expect(message).toEqual(
+            '[a11y/placeholder-as-label] <input type="text" id="n"> with placeholder "Name" has no label — the placeholder disappears on typing and is not a reliable name (WCAG 1.3.1, 3.3.2)',
         );
     });
 
@@ -81,7 +84,7 @@ describe('R1 placeholder-as-label', () => {
             }),
         );
         expect(findings).toHaveLength(1);
-        expect(findings[0].message).toMatch(GENERIC_NO_LABEL);
+        expect(findings[0].message).toEqual(GENERIC_NO_LABEL);
     });
 
     it('T104: textarea ordinal', async () => {
@@ -89,8 +92,8 @@ describe('R1 placeholder-as-label', () => {
             '<textarea placeholder="Notes"></textarea>',
             'placeholder-as-label',
         );
-        expect(message).toMatch(
-            /^\[a11y\/placeholder-as-label\] <textarea> \(1st textarea in the file\) with placeholder "Notes"/,
+        expect(message).toEqual(
+            '[a11y/placeholder-as-label] <textarea> (1st textarea in the file) with placeholder "Notes" has no label — the placeholder disappears on typing and is not a reliable name (WCAG 1.3.1, 3.3.2)',
         );
     });
 });
@@ -101,8 +104,8 @@ describe('R2 placeholder-format-hint', () => {
             '<label>City <input type="text" placeholder="e.g. Paris"></label>',
             'placeholder-format-hint',
         );
-        expect(message).toMatch(
-            /^\[a11y\/placeholder-format-hint\] <input type="text"> labelled "City"/,
+        expect(message).toEqual(
+            '[a11y/placeholder-format-hint] <input type="text"> labelled "City" puts a format or rule hint in its placeholder "e.g. Paris" — it disappears on typing (WCAG 3.3.2)',
         );
     });
 
@@ -202,13 +205,15 @@ describe('R3 describedby-missing-id', () => {
         ).toEqual([]);
     });
 
-    it('T14: a bound id does not count as present', async () => {
+    it('T14: a bound id does not count as present (reported as a warning)', async () => {
         expect(
             await messages(
                 '<input aria-label="E" aria-describedby="h"><p id="{hintId}">x</p>',
                 'describedby-missing-id',
             ),
-        ).toHaveLength(1);
+        ).toEqual([
+            '[a11y/describedby-missing-id] <input> labelled "E" has aria-describedby "h" but no element with id "h" exists in this file — it may be rendered by a component or a bound id the validator cannot see (WCAG 1.3.1)',
+        ]);
     });
 
     it('T96: names only the missing token', async () => {
@@ -216,7 +221,9 @@ describe('R3 describedby-missing-id', () => {
             '<p id="h1">x</p><input aria-label="E" aria-describedby="h1 missing">',
             'describedby-missing-id',
         );
-        expect(message).toMatch(/aria-describedby "missing" but no element with id "missing"/);
+        expect(message).toEqual(
+            '[a11y/describedby-missing-id] <input> labelled "E" has aria-describedby "missing" but no element with id "missing" exists in this file (WCAG 1.3.1)',
+        );
     });
 });
 
@@ -423,6 +430,20 @@ describe('R6 autocomplete-missing', () => {
         ]);
     });
 
+    /**
+     * Bug: hasAttribute looked up the raw attribute key case-sensitively, so AutoComplete="EMAIL"
+     * was not seen. Found in: pre-merge review of DL#245.
+     * Expected: no autocomplete-missing. Actual: a false finding.
+     */
+    it('should read the autocomplete attribute case-insensitively', async () => {
+        expect(
+            await messages(
+                '<label for=e>E</label><input id=e type=email AutoComplete="EMAIL">',
+                'autocomplete-missing',
+            ),
+        ).toEqual([]);
+    });
+
     async function suggestedToken(html: string): Promise<string[]> {
         return (await rule(makeContext(html), 'autocomplete-missing')).map(
             (f) => /Add autocomplete="([^"]+)"/.exec(f.suggestion ?? '')?.[1] ?? '?',
@@ -568,10 +589,12 @@ describe('R8 username-autocomplete', () => {
         expect(formRuleIds(findings)).toEqual(['autocomplete-missing', 'username-autocomplete']);
         expect(
             findings.find((f) => f.message.startsWith('[a11y/autocomplete-missing]'))?.message,
-        ).toMatch(/name="name"/);
+        ).toEqual(
+            '[a11y/autocomplete-missing] <input name="name"> looks like an identity or contact field but has no autocomplete (WCAG 1.3.5)',
+        );
         expect(
             findings.find((f) => f.message.startsWith('[a11y/username-autocomplete]'))?.message,
-        ).toMatch(/name="email"/);
+        ).toEqual(USERNAME_ON_EMAIL);
     });
 
     it('T27: no form — nearest preceding input in document order', async () => {
@@ -588,7 +611,7 @@ describe('R8 username-autocomplete', () => {
             '<label for="p">Password</label><input id="p" type="password" autocomplete="current-password"></div>';
         const found = await messages(html, 'username-autocomplete');
         expect(found).toHaveLength(1);
-        expect(found[0]).toMatch(/name="email"/);
+        expect(found[0]).toEqual(USERNAME_ON_EMAIL);
     });
 
     it('T98: deny-listed candidate only → no R8', async () => {
@@ -789,6 +812,32 @@ describe('R10 css-invalid-early', () => {
             expect(await cssMessages(css, 'css-invalid-early')).toEqual([]);
         }
     });
+    /**
+     * Bug: isGate only looked at top-level compound nodes, so a state class inside :where()/:is()
+     * was not seen as a gate. Found in: pre-merge review of DL#245.
+     * Expected: no finding (every :is() branch is a gate). Actual: css-invalid-early fired.
+     */
+    it('should treat a gate inside :where() or :is() as gated', async () => {
+        for (const css of [
+            ':where(.submitted) input:invalid{border-color:red}',
+            ':is(.submitted,.touched) input:invalid{border-color:red}',
+        ]) {
+            expect(await cssMessages(css, 'css-invalid-early')).toEqual([]);
+        }
+    });
+
+    /**
+     * Decision (DL#245 review follow-up): an :is() list gates only when every branch is a gate.
+     * Expected: one finding, because the .card branch is ungated.
+     */
+    it('should fire when only some :is() branches are gates', async () => {
+        expect(
+            await cssMessages(
+                ':is(.submitted,.card) input:invalid{color:red}',
+                'css-invalid-early',
+            ),
+        ).toHaveLength(1);
+    });
 });
 
 describe('R11 css-autofill-color-only', () => {
@@ -816,6 +865,37 @@ describe('R11 css-autofill-color-only', () => {
         ]) {
             expect(await cssMessages(css, 'css-autofill-color-only')).toHaveLength(1);
         }
+    });
+
+    /**
+     * Bug: a whitespace split with a one-level parenthesis lookahead breaks a nested colour function
+     * apart, so the lone `0` inside `rgb(0 0 0 / var(--a))` was read as a border width.
+     * Found in: merging main (DL #244 fixed the same class of bug with valueTokens()).
+     * Expected: colour-only shorthand fires. Actual: no finding.
+     */
+    it('fires on a colour-only shorthand whose colour nests a function', async () => {
+        expect(
+            await cssMessages(
+                'input:autofill{border:rgb(0 0 0 / var(--a))}',
+                'css-autofill-color-only',
+            ),
+        ).toHaveLength(1);
+    });
+
+    /**
+     * Bug: plugin stylesheets (DL#238 "Plugin CSS: <plugin>/<file>" part headers) were not a known
+     * source marker, so their rules were reported as "page CSS".
+     * Expected: the finding names the plugin file. Actual: "in page CSS".
+     */
+    it('names a plugin stylesheet as the source', async () => {
+        expect(
+            await cssMessages(
+                '/* Plugin CSS: my-theme/theme.css */\ninput:autofill{border-color:blue}\n\n/* External CSS: a.css */\n.x{}',
+                'css-autofill-color-only',
+            ),
+        ).toEqual([
+            '[a11y/css-autofill-color-only] selector "input:autofill" in my-theme/theme.css signals autofill with colour only (WCAG 1.4.1)',
+        ]);
     });
 
     it('T49: one finding per selector in a list', async () => {
@@ -859,6 +939,30 @@ describe('R11 css-autofill-color-only', () => {
             expect(await cssMessages(css, 'css-autofill-color-only')).toEqual([]);
         }
     });
+    /**
+     * Bug: isNonColourCue counted font-weight/background-image with any value (even normal/none)
+     * as a cue, and treated the background shorthand as neither colour nor cue.
+     * Found in: pre-merge review of DL#245.
+     * Expected: each rule warns. Actual: no finding.
+     */
+    it('should warn when the only "cue" is a reset value or a colour-only background shorthand', async () => {
+        for (const css of [
+            'input:autofill{color:blue;font-weight:normal}',
+            'input:autofill{color:blue;background-image:none}',
+            'input:autofill{background:#ff0}',
+        ]) {
+            expect(await cssMessages(css, 'css-autofill-color-only')).toHaveLength(1);
+        }
+    });
+
+    it('should count a background shorthand with an image as a non-colour cue', async () => {
+        for (const css of [
+            'input:autofill{color:blue;background:#ff0 url(tick.svg) no-repeat right}',
+            'input:autofill{background:linear-gradient(#ff0,#fff)}',
+        ]) {
+            expect(await cssMessages(css, 'css-autofill-color-only')).toEqual([]);
+        }
+    });
 });
 
 describe('suppression and guide (T62 / T63)', () => {
@@ -890,4 +994,252 @@ describe('suppression and guide (T62 / T63)', () => {
             expect(await rule(makeContext(html, css, { [`allow-${id}`]: true }), id)).toEqual([]);
         });
     }
+});
+
+describe('pre-merge review round 2 — error-level false positives', () => {
+    const UNSEEN_ID = (el: string, token: string) =>
+        `[a11y/describedby-missing-id] ${el} has aria-describedby "${token}" but no element with id "${token}" exists in this file — it may be rendered by a component or a bound id the validator cannot see (WCAG 1.3.1)`;
+    const UNSEEN_ID_FIX = (token: string) =>
+        `Check that the rendered page has an element with id="${token}", or add id="${token}" to the hint or error element here.` +
+        TAIL('describedby-missing-id');
+
+    /**
+     * Bug: describedby-missing-id checks component tags as if they were native elements.
+     * Found in: DL #245 review round 2, form-rules.ts checkDescribedByIds.
+     * Expected: no finding — a component's attributes are props, not DOM attributes.
+     * Actual: an error for <jay:Field aria-describedby="nope">.
+     */
+    it('should not check aria-describedby on component tags', async () => {
+        expect(
+            await messages(
+                '<jay:Field placeholder="Name" aria-describedby="nope"></jay:Field>',
+                'describedby-missing-id',
+            ),
+        ).toEqual([]);
+    });
+
+    /**
+     * Bug: describedby-missing-id is an error when a component on the page may render the id.
+     * Found in: DL #245 review round 2.
+     * Expected: a warning (same rule id) saying the id may be rendered by a component.
+     * Actual: an error that fails `jay-stack validate`.
+     */
+    it('should warn, not error, on a missing id when the page uses a jay: component', async () => {
+        const found = await rule(
+            makeContext(
+                '<label for="a">A</label><input id="a" aria-describedby="hint"><jay:Hint></jay:Hint>',
+            ),
+            'describedby-missing-id',
+        );
+        expect(found).toEqual([
+            {
+                severity: 'warning',
+                message: UNSEEN_ID('<input id="a">', 'hint'),
+                suggestion: UNSEEN_ID_FIX('hint'),
+                element: '<input>',
+                attribute: 'aria-describedby',
+            },
+        ]);
+    });
+
+    /**
+     * Bug: describedby-missing-id is an error when a headless component may render the id.
+     * Found in: DL #245 review round 2.
+     * Expected: a warning. Actual: an error.
+     */
+    it('should warn, not error, on a missing id when the page has headless imports', async () => {
+        const ctx = makeContext('<label for="a">A</label><input id="a" aria-describedby="hint">');
+        ctx.headlessImports = [{ key: 'forms', contractName: 'form' }];
+        expect((await rule(ctx, 'describedby-missing-id')).map((f) => f.severity)).toEqual([
+            'warning',
+        ]);
+    });
+
+    /**
+     * Bug: describedby-missing-id is an error when a bound id may produce the token.
+     * Found in: DL #245 review round 2.
+     * Expected: a warning, because `{fieldId}-hint` can render as `a-hint`.
+     * Actual: an error.
+     */
+    it('should warn, not error, on a missing id when the file has a bound id', async () => {
+        const found = await rule(
+            makeContext(
+                '<p id="{fieldId}-hint">x</p><input aria-label="A" aria-describedby="a-hint">',
+            ),
+            'describedby-missing-id',
+        );
+        expect(found.map((f) => [f.severity, f.message])).toEqual([
+            ['warning', UNSEEN_ID('<input> labelled "A"', 'a-hint')],
+        ]);
+    });
+
+    /**
+     * Bug: placeholder-as-label tells a field with a title that it "has no label".
+     * Found in: DL #245 review round 2, a11y-validator.ts checkLabel.
+     * Expected: an error whose message says the only name comes from title/placeholder.
+     * Actual: "... has no label — ...", which is untrue (title gives it a name).
+     */
+    it('should describe a title-named field accurately in placeholder-as-label', async () => {
+        expect(
+            await messages(
+                '<input type="text" title="Name" placeholder="Name">',
+                'placeholder-as-label',
+            ),
+        ).toEqual([
+            '[a11y/placeholder-as-label] <input type="text"> (1st input in the file) with placeholder "Name" has no visible label — its only name comes from title "Name" and the placeholder, which are not shown as a label (the title appears only on hover, the placeholder disappears on typing) (WCAG 1.3.1, 3.3.2)',
+        ]);
+    });
+
+    /**
+     * Bug: autocomplete="" is reported as an invalid token.
+     * Found in: DL #245 review round 2, form-rules.ts checkAutocompleteValues.
+     * Expected: empty or whitespace-only autocomplete is "not set" — no autocomplete-invalid.
+     * Actual: an autocomplete-invalid error.
+     */
+    it('should treat an empty autocomplete as not set, not invalid', async () => {
+        for (const value of ['', '   ']) {
+            expect(
+                await messages(
+                    `<input aria-label="X" autocomplete="${value}"><form autocomplete="${value}"></form>`,
+                    'autocomplete-invalid',
+                ),
+            ).toEqual([]);
+        }
+    });
+
+    /**
+     * Bug: an empty autocomplete hid the missing-autocomplete warning.
+     * Found in: DL #245 review round 2.
+     * Expected: autocomplete="" behaves like an absent attribute for autocomplete-missing.
+     * Actual: no autocomplete-missing warning.
+     */
+    it('should apply autocomplete-missing to an empty autocomplete', async () => {
+        expect(
+            await messages(
+                '<label for="e">Email</label><input id="e" type="email" name="email" autocomplete="">',
+                'autocomplete-missing',
+            ),
+        ).toEqual([
+            '[a11y/autocomplete-missing] <input type="email" name="email"> looks like an identity or contact field but has no autocomplete (WCAG 1.3.5)',
+        ]);
+    });
+
+    it('should report password-autocomplete for an empty autocomplete, as for a missing one', async () => {
+        expect(
+            await messages(
+                '<label>P <input type="password" name="pw" autocomplete=""></label>',
+                'password-autocomplete',
+            ),
+        ).toEqual([
+            '[a11y/password-autocomplete] <input type="password" name="pw"> has no autocomplete="current-password", "new-password" or "one-time-code" — password managers can\'t fill or save it (WCAG 1.3.5)',
+        ]);
+    });
+
+    /**
+     * Bug: form CSS rules ignore body <style> elements (focus rules read them).
+     * Found in: DL #245 review round 2, form-css-rules.ts uses collectPageCssSources.
+     * Expected: css-invalid-early fires for :invalid styled in a body <style>.
+     * Actual: no finding.
+     */
+    it('should check body <style> CSS in the form CSS rules', async () => {
+        expect(
+            await messages(
+                '<div><style>input:invalid{border-color:red}</style></div>',
+                'css-invalid-early',
+            ),
+        ).toEqual([
+            '[a11y/css-invalid-early] selector "input:invalid" in <body> <style> #1 styles fields as invalid before the user has typed',
+        ]);
+    });
+});
+
+describe('pre-merge review round 3 — false positives', () => {
+    /**
+     * Bug: autocomplete-invalid rejects the WHATWG contact field tel-local-prefix.
+     * Found in: DL #245 review round 3, autocomplete.ts CONTACT_FIELD_NAMES.
+     * Expected: no finding — tel-local-prefix is in the HTML autofill contact-field list.
+     * Actual: an autocomplete-invalid error.
+     */
+    it('should accept autocomplete="tel-local-prefix"', async () => {
+        expect(
+            await messages(
+                '<label for=a>x</label><input id=a type=tel autocomplete="tel-local-prefix">',
+                'autocomplete-invalid',
+            ),
+        ).toEqual([]);
+    });
+
+    /**
+     * Bug: autocomplete-invalid rejects the WHATWG contact field tel-local-suffix.
+     * Found in: DL #245 review round 3, autocomplete.ts CONTACT_FIELD_NAMES.
+     * Expected: no finding, alone or after a section and a contact modifier.
+     * Actual: an autocomplete-invalid error.
+     */
+    it('should accept autocomplete="tel-local-suffix" with and without modifiers', async () => {
+        for (const value of ['tel-local-suffix', 'section-x home tel-local-suffix']) {
+            expect(
+                await messages(
+                    `<label for=a>x</label><input id=a type=tel autocomplete="${value}">`,
+                    'autocomplete-invalid',
+                ),
+            ).toEqual([]);
+        }
+    });
+
+    const LOAD_ERROR_PAGE =
+        '<div><p role="alert" if="contact.loadError">{contact.loadError}</p><form><label for="contact-email">Email</label>' +
+        '<input id="contact-email" type="email" autocomplete="email" aria-describedby="contact-email-error">' +
+        '<span id="contact-email-error">{contact.email.error}</span></form></div>';
+
+    /**
+     * Bug: error-not-associated pairs a page-level load error with a form field.
+     * Found in: DL #245 review round 3, running the rules on the wix-forms guide.
+     * Expected: no finding — the <p> is a form-wide error and the field already has its own error.
+     * Actual: a warning that the <p> is the unlinked error for <input id="contact-email">.
+     */
+    it('should not pair a form-wide load error with a field (guide snippet)', async () => {
+        expect(await messages(LOAD_ERROR_PAGE, 'error-not-associated')).toEqual([]);
+    });
+
+    /**
+     * Bug: error-not-associated ignores that the field's aria-describedby already resolves to its error.
+     * Found in: DL #245 review round 3.
+     * Expected: no finding when the control already points at an existing error element (T103 covers
+     * a describedby that points only at a hint, which must still warn).
+     * Actual: a warning for the conditional <p>.
+     */
+    it('should not pair an error with a field whose aria-describedby already resolves to an error', async () => {
+        expect(
+            await messages(
+                '<div><p if="loadError">{loadError}</p><input id="a" aria-label="A" aria-describedby="a-err"><span id="a-err">{aError}</span></div>',
+                'error-not-associated',
+            ),
+        ).toEqual([]);
+    });
+
+    /**
+     * Bug: error-not-associated pairs an error outside any <form> with a field inside one.
+     * Found in: DL #245 review round 3.
+     * Expected: no finding — an error outside the form is not that field's error.
+     * Actual: a warning for the <p>.
+     */
+    it('should not pair an error outside a form with a field inside a form', async () => {
+        expect(
+            await messages(
+                '<div><p if="loadError">{loadError}</p><form><input id="a" aria-label="A"></form></div>',
+                'error-not-associated',
+            ),
+        ).toEqual([]);
+    });
+
+    it('still warns for an unlinked error next to a field inside a form', async () => {
+        expect(
+            await messages(
+                '<form><div><input id="a" aria-label="A"><span if="aError">{aError}</span></div></form>',
+                'error-not-associated',
+            ),
+        ).toEqual([
+            '[a11y/error-not-associated] <span> (1st span in the file) looks like the error for <input id="a"> but is not linked: missing an id listed in its aria-describedby and an aria-invalid attribute (WCAG 3.3.1, 4.1.2)',
+        ]);
+    });
 });

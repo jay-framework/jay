@@ -370,3 +370,15 @@ Real back-navigation on a device or trackpad was not recorded (out of scope, as 
 ### Feedback-loop result
 
 Validation: four rules. Guides: new `swipe-gestures.md` (a11y-validator), corrected ui-kit `scroll-carousel.md`, `## Gestures` in developer `component-refs.md`, swipe section in framework `validation-guide.md`. Framework feature: none.
+
+### Merge with main (2026-12-01)
+
+This branch was built on early versions of #244 and #245. It was then merged with `main` after both were squash-merged. Conflicts in files this log never changed took main's version. Shared files kept all of main's code with this log's additions applied again: `validate.ts` (`readComponentSource` + `checkTouchListeners`, run after main's INP and html-safety checks), `a11y-validator.ts`, `validation-guide.md` and `index.md`.
+
+Changes to fit main's helpers in `swipe-rules.ts`:
+
+- `lastDeclaration` now takes `rule.declarations`.
+- Value splitting uses `valueTokens()`.
+- **Bug fixed:** CSS is read with `collectCssSources`, so snap rules in a body `<style>` are checked. Before this, only `ctx.css` was read. Test: "should check snap rules in a body \<style\>".
+- **Bug fixed:** component tags (`isComponentTag`) are skipped as carousel candidates, because their `aria-roledescription` is a prop. Test: "should skip component tags for carousel name and role checks".
+- Checked and not a bug: `overflow: visible !important`. postcss strips `!important` from the value.

@@ -7,6 +7,7 @@ import {
     flattenAll,
     lastDeclaration,
     parseInlineStyle,
+    valueTokens,
     type CssDeclaration,
     type FlatRule,
 } from '../css/flat-rules.js';
@@ -64,9 +65,9 @@ const DIALOG_ROLES = new Set(['dialog', 'alertdialog']);
 function checkCustomModals(elements: any[], report: Report): void {
     for (const el of elements) {
         const tag = tagOf(el);
-        if (tag === 'dialog') continue;
+        if (tag === 'dialog' || hasAttribute(el, 'popover')) continue;
         const ariaModal = staticAttribute(el, 'aria-modal')?.toLowerCase();
-        const role = staticAttribute(el, 'role')?.toLowerCase();
+        const role = primaryRole(el);
         const hasModalFlag = ariaModal === 'true';
         const hasDialogRole = role !== undefined && DIALOG_ROLES.has(role);
         if (!hasModalFlag && !hasDialogRole) continue;
@@ -85,12 +86,18 @@ function checkCustomModals(elements: any[], report: Report): void {
     }
 }
 
+/** ARIA uses the first recognised token of `role`; the first token is taken here. */
+function primaryRole(el: any): string | undefined {
+    const tokens = (staticAttribute(el, 'role') ?? '').trim().toLowerCase().split(/\s+/);
+    return tokens[0] || undefined;
+}
+
 // --- dialog-name ----------------------------------------------------------------------------
 
 function checkDialogNames(elements: any[], report: Report): void {
     for (const el of elements) {
         if (tagOf(el) !== 'dialog') continue;
-        if (hasAttribute(el, 'aria-label') || hasAttribute(el, 'aria-labelledby')) continue;
+        if (hasNameAttribute(el, 'aria-label') || hasNameAttribute(el, 'aria-labelledby')) continue;
         report('dialog-name', {
             message:
                 '<dialog> has no accessible name. Add aria-labelledby pointing at its heading.',
@@ -99,6 +106,12 @@ function checkDialogNames(elements: any[], report: Report): void {
             element: '<dialog>',
         });
     }
+}
+
+/** Present and not blank; a bound value (`{…}`) counts, as it cannot be checked statically. */
+function hasNameAttribute(el: any, name: string): boolean {
+    if (isDynamicAttribute(el, name)) return true;
+    return (staticAttribute(el, name) ?? '').trim() !== '';
 }
 
 // --- autofocus-outside-dialog ---------------------------------------------------------------
@@ -146,8 +159,7 @@ function checkInlineOutline(elements: any[], report: Report): void {
     for (const el of elements) {
         const style = staticAttribute(el, 'style');
         if (!style || !isFocusableByDefault(el)) continue;
-        const rule = { declarations: parseInlineStyle(style) } as FlatRule;
-        if (!removesOutline(rule)) continue;
+        if (!removesOutline(parseInlineStyle(style))) continue;
         const tag = tagOf(el);
         report('outline-none-unconditional', {
             message: `<${tag} style="${style}"> removes the focus outline. Move the style to CSS and add a :focus-visible outline.`,
@@ -161,52 +173,76 @@ function checkInlineOutline(elements: any[], report: Report): void {
 
 // --- CSS declaration predicates --------------------------------------------------------------
 
-const OUTLINE_PROPERTIES = ['outline', 'outline-style'];
+const OUTLINE_PROPERTIES = ['outline', 'outline-style', 'outline-width'];
 
-function isNoneOrZero(value: string): boolean {
-    const normalized = value
-        .replace(/!important/i, '')
-        .trim()
-        .toLowerCase();
-    return normalized === '0' || normalized.split(/\s+/).includes('none');
+/** `0`, `0px`, `-0.0em`, `0%` … */
+const ZERO_LENGTH = /^[+-]?(0+\.?0*|\.0+)([a-z]+|%)?$/;
+
+/** An outline value that draws nothing: `none` (style) or a zero width, alone or in the shorthand. */
+function isNoOutline(value: string): boolean {
+    return valueTokens(value).some((token) => token === 'none' || ZERO_LENGTH.test(token));
 }
 
-function removingOutline(rule: FlatRule): CssDeclaration | undefined {
-    const decl = lastDeclaration(rule, OUTLINE_PROPERTIES);
-    return decl && isNoneOrZero(decl.value) ? decl : undefined;
+function removingOutline(declarations: CssDeclaration[]): CssDeclaration | undefined {
+    const decl = lastDeclaration(declarations, OUTLINE_PROPERTIES);
+    return decl && isNoOutline(decl.value) ? decl : undefined;
 }
 
-function removesOutline(rule: FlatRule): boolean {
-    return removingOutline(rule) !== undefined;
+function removesOutline(declarations: CssDeclaration[]): boolean {
+    return removingOutline(declarations) !== undefined;
 }
 
 function hasBoxShadow(rule: FlatRule): boolean {
-    const decl = lastDeclaration(rule, ['box-shadow']);
-    return decl !== undefined && !isNoneOrZero(decl.value);
+    const decl = lastDeclaration(rule.declarations, ['box-shadow']);
+    if (decl === undefined) return false;
+    const tokens = valueTokens(decl.value);
+    return !(tokens.length === 1 && (tokens[0] === 'none' || ZERO_LENGTH.test(tokens[0])));
 }
 
 function hasVisibleIndicator(rule: FlatRule): boolean {
-    const outline = lastDeclaration(rule, OUTLINE_PROPERTIES);
-    return (outline !== undefined && !isNoneOrZero(outline.value)) || hasBoxShadow(rule);
+    return hasVisibleOutline(rule) || hasBoxShadow(rule);
 }
 
-const INVISIBLE_BORDER = /^(none|hidden|0)$/i;
+/** An outline that draws something: not removed, and not coloured `transparent`. */
+function hasVisibleOutline(rule: FlatRule): boolean {
+    const outline = lastDeclaration(rule.declarations, OUTLINE_PROPERTIES);
+    if (outline === undefined || isNoOutline(outline.value)) return false;
+    const color = lastDeclaration(rule.declarations, ['outline', 'outline-color']);
+    return !(color && valueTokens(color.value).includes('transparent'));
+}
+
+const INVISIBLE_BORDER_STYLES = ['none', 'hidden'];
+
+function isInvisibleBorderValue(value: string): boolean {
+    const tokens = valueTokens(value);
+    return (
+        tokens.length === 1 &&
+        (INVISIBLE_BORDER_STYLES.includes(tokens[0]) || ZERO_LENGTH.test(tokens[0]))
+    );
+}
+
+function isZeroBorderWidth(value: string): boolean {
+    return valueTokens(value).every((token) => ZERO_LENGTH.test(token));
+}
 
 function hasVisibleBorder(rule: FlatRule): boolean {
-    const isVisible = (property: string) => {
-        const decl = lastDeclaration(rule, [property]);
-        return decl !== undefined && !INVISIBLE_BORDER.test(decl.value.trim());
-    };
-    if (isVisible('border') || isVisible('border-width') || isVisible('border-style')) return true;
-    return lastDeclaration(rule, ['border-color']) !== undefined && !removesBorder(rule);
+    const border = lastDeclaration(rule.declarations, ['border']);
+    const width = lastDeclaration(rule.declarations, ['border-width']);
+    const style = lastDeclaration(rule.declarations, ['border-style']);
+    if (border !== undefined && !isInvisibleBorderValue(border.value)) return true;
+    if (width !== undefined && !isZeroBorderWidth(width.value)) return true;
+    if (style !== undefined && !isInvisibleBorderValue(style.value)) return true;
+    return (
+        lastDeclaration(rule.declarations, ['border-color']) !== undefined && !removesBorder(rule)
+    );
 }
 
 function removesBorder(rule: FlatRule): boolean {
-    const border = lastDeclaration(rule, ['border']);
-    const width = lastDeclaration(rule, ['border-width']);
+    const border = lastDeclaration(rule.declarations, ['border']);
+    const width = lastDeclaration(rule.declarations, ['border-width']);
     return (
-        (border !== undefined && INVISIBLE_BORDER.test(border.value.trim())) ||
-        (width !== undefined && width.value.trim() === '0')
+        (border !== undefined && isInvisibleBorderValue(border.value)) ||
+        (width !== undefined && isZeroBorderWidth(width.value))
     );
 }
 
@@ -214,9 +250,21 @@ function removesBorder(rule: FlatRule): boolean {
 
 /** Keys of compounds that get a visible `:focus-visible` indicator somewhere in the page CSS. */
 function focusVisibleKeys(rules: FlatRule[]): Set<string> {
+    return focusVisibleKeysWhere(rules, hasVisibleIndicator);
+}
+
+/** Keys of compounds with any `:focus-visible` rule, visible or not. */
+function anyFocusVisibleKeys(rules: FlatRule[]): Set<string> {
+    return focusVisibleKeysWhere(rules, () => true);
+}
+
+function focusVisibleKeysWhere(
+    rules: FlatRule[],
+    accept: (rule: FlatRule) => boolean,
+): Set<string> {
     const keys = new Set<string>();
     for (const rule of rules) {
-        if (!hasVisibleIndicator(rule)) continue;
+        if (!accept(rule)) continue;
         for (const selector of rule.selectors) {
             const compound = lastCompound(selector);
             if (compound && hasPseudo(compound, ':focus-visible')) {
@@ -239,14 +287,20 @@ function isOffendingFocusCompound(compound: Compound): boolean {
 
 function checkOutlineWithoutFocusVisible(rules: FlatRule[], report: Report): void {
     const replacements = focusVisibleKeys(rules);
+    const focusVisibleRules = anyFocusVisibleKeys(rules);
     for (const rule of rules) {
-        if (!removesOutline(rule) || hasBoxShadow(rule) || hasVisibleBorder(rule)) continue;
+        if (!removesOutline(rule.declarations) || hasBoxShadow(rule) || hasVisibleBorder(rule))
+            continue;
         for (const selector of rule.selectors) {
             const compound = lastCompound(selector);
             if (!compound || !isOffendingFocusCompound(compound)) continue;
-            if (hasReplacement(replacements, compoundKey(compound, ':focus'))) continue;
+            const key = compoundKey(compound, ':focus');
+            if (hasReplacement(replacements, key)) continue;
+            const problem = hasReplacement(focusVisibleRules, key)
+                ? 'and its :focus-visible rule does not restore a visible indicator'
+                : 'with no :focus-visible replacement';
             report('outline-without-focus-visible', {
-                message: `${locationPrefix(rule.source, rule.line)} ${selector} removes the focus outline with no :focus-visible replacement. Keyboard users lose track of focus.`,
+                message: `${locationPrefix(rule.source, rule.line)} ${selector} removes the focus outline ${problem}. Keyboard users lose track of focus.`,
                 suggestion: `Use ${selector.replace(/:focus\b(?!-)/, ':focus:not(:focus-visible)')} to hide the ring only for pointer focus, or add a matching :focus-visible rule with an outline of at least 3:1 contrast.`,
             });
         }
@@ -257,9 +311,9 @@ function checkOutlineWithoutFocusVisible(rules: FlatRule[], report: Report): voi
 
 const ANCHOR_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea']);
 
-/** Exactly one anchor (focusable tag, `[tabindex]` or `*`), no other tag, no pseudo-class. */
+/** Exactly one anchor (focusable tag, `[tabindex]` or `*`), no other tag, no pseudo-class, not `[type=hidden]`. */
 function isAnchoredCompound(compound: Compound): boolean {
-    if (hasAnyPseudo(compound)) return false;
+    if (hasAnyPseudo(compound) || targetsHiddenInput(compound)) return false;
     let anchors = 0;
     for (const node of compound) {
         if (node.type === 'tag') {
@@ -274,12 +328,29 @@ function isAnchoredCompound(compound: Compound): boolean {
     return anchors === 1;
 }
 
+/** `[type=hidden]` inputs never take focus. */
+function targetsHiddenInput(compound: Compound): boolean {
+    return compound.some(
+        (node) =>
+            node.type === 'attribute' &&
+            node.attribute.toLowerCase() === 'type' &&
+            (node.value ?? '').toLowerCase() === 'hidden',
+    );
+}
+
+/**
+ * A selector that styles a focus state (`:focus`, `:focus-visible`) belongs to the other rule.
+ * `:focus-within` is not one: `form:focus-within button` removes the ring exactly when it shows.
+ */
+const FOCUS_STYLE = /:focus(?!-within)(?![\w-])|:focus-visible/;
+
 function checkOutlineNoneUnconditional(rules: FlatRule[], report: Report): void {
     const replacements = focusVisibleKeys(rules);
     for (const rule of rules) {
-        const decl = removingOutline(rule);
-        if (!decl || rule.selectors.some((s) => /:focus/.test(s))) continue;
+        const decl = removingOutline(rule.declarations);
+        if (!decl) continue;
         for (const selector of rule.selectors) {
+            if (FOCUS_STYLE.test(selector)) continue;
             const compound = lastCompound(selector);
             if (!compound || !isAnchoredCompound(compound)) continue;
             if (hasReplacement(replacements, compoundKey(compound))) continue;

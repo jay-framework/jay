@@ -24,6 +24,16 @@ export interface JayHtmlHeadMeta {
     styles?: string[];
 }
 
+/**
+ * The head metadata a page serves: title, meta and links. `styles` exists only for validation,
+ * so it stays out of build artifacts and the server cache (DL #244).
+ */
+export function servedHeadMeta(headMeta: JayHtmlHeadMeta | undefined): JayHtmlHeadMeta | undefined {
+    if (!headMeta) return undefined;
+    const { title, meta, links } = headMeta;
+    return title ? { title, meta, links } : { meta, links };
+}
+
 export interface JayHtmlValidationContext {
     body: any;
     filePath: string;

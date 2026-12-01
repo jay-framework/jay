@@ -2,7 +2,15 @@ import type {
     JayHtmlValidationContext,
     JayHtmlValidationFinding,
 } from '@jay-framework/compiler-shared';
-import { allElements, hasAncestor, hasAttribute, staticAttribute, tagOf } from '../dom.js';
+import {
+    allElements,
+    hasAncestor,
+    hasAttribute,
+    isComponentTag,
+    isDynamicAttribute,
+    staticAttribute,
+    tagOf,
+} from '../dom.js';
 import { autocompleteTypoFix, isValidAutocomplete, tokensOf } from './autocomplete.js';
 import { describeElement, hasAccessibleName, makeFormIndex, type FormIndex } from './form-index.js';
 
@@ -48,7 +56,7 @@ export function checkFormRules(ctx: JayHtmlValidationContext): JayHtmlValidation
     };
     const index = makeFormIndex(ctx.body);
     checkPlaceholderFormatHints(index, report);
-    checkDescribedByIds(index, report);
+    checkDescribedByIds(index, report, canProveIdAbsent(ctx, index));
     checkHintsBelowFields(index, report);
     checkAutocompleteValues(index, report);
     const usernameField = checkUsernameAutocomplete(index, report);
@@ -68,10 +76,14 @@ export function placeholderAsLabelFinding(
     const placeholder = staticAttribute(el, 'placeholder');
     if (!placeholder) return undefined;
     const index = makeFormIndex(body);
+    const field = `${describeElement(el, index, { usePlaceholder: false })} with placeholder "${placeholder}"`;
+    const title = staticAttribute(el, 'title')?.trim();
     return formFinding({
         rule: 'placeholder-as-label',
         severity: 'error',
-        message: `${describeElement(el, index, { usePlaceholder: false })} with placeholder "${placeholder}" has no label — the placeholder disappears on typing and is not a reliable name (WCAG 1.3.1, 3.3.2)`,
+        message: title
+            ? `${field} has no visible label — its only name comes from title "${title}" and the placeholder, which are not shown as a label (the title appears only on hover, the placeholder disappears on typing) (WCAG 1.3.1, 3.3.2)`
+            : `${field} has no label — the placeholder disappears on typing and is not a reliable name (WCAG 1.3.1, 3.3.2)`,
         fix: 'Add a <label for> (or aria-label) and keep the placeholder only as an optional example.',
         element: `<${tagOf(el)}>`,
         attribute: 'placeholder',
@@ -159,22 +171,51 @@ function isInsideForEach(el: any): boolean {
     return hasAncestor(el, (a) => hasAttribute(a, 'forEach'));
 }
 
-function checkDescribedByIds(index: FormIndex, report: Report): void {
+/**
+ * A missing id is provably absent only when nothing outside this file's static markup can render it:
+ * no component tags, no headless imports and no bound (`{…}`) ids.
+ */
+function canProveIdAbsent(ctx: JayHtmlValidationContext, index: FormIndex): boolean {
+    if ((ctx.headlessImports ?? []).length > 0) return false;
+    return !index.elements.some((el) => isComponentTag(el) || isDynamicAttribute(el, 'id'));
+}
+
+function checkDescribedByIds(index: FormIndex, report: Report, idAbsenceProvable: boolean): void {
     for (const el of index.elements) {
+        if (isComponentTag(el)) continue;
         const describedBy = staticAttribute(el, 'aria-describedby');
         if (describedBy === undefined || isInsideForEach(el)) continue;
         for (const token of tokensOf(describedBy)) {
             if (index.staticIds.has(token)) continue;
-            report({
-                rule: 'describedby-missing-id',
-                severity: 'error',
-                message: `${describeElement(el, index)} has aria-describedby "${token}" but no element with id "${token}" exists in this file (WCAG 1.3.1)`,
-                fix: `Add id="${token}" to the hint or error element, or remove the token.`,
-                element: `<${tagOf(el)}>`,
-                attribute: 'aria-describedby',
-            });
+            report(missingDescribedByFinding(el, token, index, idAbsenceProvable));
         }
     }
+}
+
+function missingDescribedByFinding(
+    el: any,
+    token: string,
+    index: FormIndex,
+    idAbsenceProvable: boolean,
+): FormFindingSpec {
+    const missing = `${describeElement(el, index)} has aria-describedby "${token}" but no element with id "${token}" exists in this file`;
+    const location = { element: `<${tagOf(el)}>`, attribute: 'aria-describedby' };
+    if (idAbsenceProvable) {
+        return {
+            rule: 'describedby-missing-id',
+            severity: 'error',
+            message: `${missing} (WCAG 1.3.1)`,
+            fix: `Add id="${token}" to the hint or error element, or remove the token.`,
+            ...location,
+        };
+    }
+    return {
+        rule: 'describedby-missing-id',
+        severity: 'warning',
+        message: `${missing} — it may be rendered by a component or a bound id the validator cannot see (WCAG 1.3.1)`,
+        fix: `Check that the rendered page has an element with id="${token}", or add id="${token}" to the hint or error element here.`,
+        ...location,
+    };
 }
 
 // --- R4 hint-below-field ---------------------------------------------------------------------
@@ -234,7 +275,7 @@ function checkAutocompleteValues(index: FormIndex, report: Report): void {
     for (const el of index.elements) {
         const tag = tagOf(el);
         const value = staticAttribute(el, 'autocomplete');
-        if (!AUTOCOMPLETE_TAGS.has(tag) || value === undefined || isSkippedInput(el)) continue;
+        if (!AUTOCOMPLETE_TAGS.has(tag) || !value?.trim() || isSkippedInput(el)) continue;
         const valid =
             tag === 'form' ? /^(on|off)$/i.test(value.trim()) : isValidAutocomplete(value);
         if (valid) continue;
@@ -318,11 +359,7 @@ function isAutocompleteCandidate(el: any): boolean {
 
 function checkMissingAutocomplete(index: FormIndex, report: Report, usernameField: any): void {
     for (const el of index.elements) {
-        if (
-            el === usernameField ||
-            !isAutocompleteCandidate(el) ||
-            hasAttribute(el, 'autocomplete')
-        )
+        if (el === usernameField || !isAutocompleteCandidate(el) || hasAutocompleteValue(el))
             continue;
         const token = suggestedToken(el);
         if (!token) continue;
@@ -389,6 +426,11 @@ function checkUsernameAutocomplete(index: FormIndex, report: Report): any {
     return candidate;
 }
 
+/** An empty or whitespace-only autocomplete counts as not set. */
+function hasAutocompleteValue(el: any): boolean {
+    return autocompleteOf(el).trim() !== '';
+}
+
 function autocompleteOf(el: any): string {
     return el.getAttribute?.('autocomplete') ?? '';
 }
@@ -416,8 +458,7 @@ function conditionOf(el: any): string | undefined {
 function looksLikeErrorElement(el: any): boolean {
     const condition = conditionOf(el);
     if (condition === undefined || condition.trim().startsWith('!')) return false;
-    const bindings = (el.text ?? '').match(/\{[^}]*\}/g)?.join(' ') ?? '';
-    return errorIdentifiers(`${condition} ${bindings}`).length > 0;
+    return errorIdentifiers(`${condition} ${bindingsOf(el)}`).length > 0;
 }
 
 function onlyControlNear(el: any): any {
@@ -430,11 +471,37 @@ function onlyControlNear(el: any): any {
     return undefined;
 }
 
+/** An error outside every `<form>` is page- or form-level, not the error of a field inside one. */
+function isOtherFormsError(errorEl: any, control: any): boolean {
+    const isForm = (node: any) => tagOf(node) === 'form';
+    return !hasAncestor(errorEl, isForm) && hasAncestor(control, isForm);
+}
+
+/**
+ * The control already points at its own existing error element, so a nearby conditional is not its
+ * error. A describedby target that is only a hint does not count (T103 must still fire).
+ */
+function describesOwnError(control: any, errorEl: any, index: FormIndex): boolean {
+    return tokensOf(staticAttribute(control, 'aria-describedby') ?? '').some((id) => {
+        const target = index.elementById.get(id);
+        return target !== undefined && target !== errorEl && namesAnError(target, id);
+    });
+}
+
+function namesAnError(el: any, id: string): boolean {
+    return errorIdentifiers(`${id} ${bindingsOf(el)}`).length > 0;
+}
+
+function bindingsOf(el: any): string {
+    return (el.text ?? '').match(/\{[^}]*\}/g)?.join(' ') ?? '';
+}
+
 function checkErrorAssociation(index: FormIndex, report: Report): void {
     for (const errorEl of index.elements) {
         if (!looksLikeErrorElement(errorEl)) continue;
         const control = onlyControlNear(errorEl);
-        if (!control) continue;
+        if (!control || isOtherFormsError(errorEl, control)) continue;
+        if (describesOwnError(control, errorEl, index)) continue;
         const errorId = staticAttribute(errorEl, 'id');
         const describedBy = tokensOf(staticAttribute(control, 'aria-describedby') ?? '');
         const missing: string[] = [];

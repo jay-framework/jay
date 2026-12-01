@@ -445,6 +445,27 @@ describe('expression-compiler', () => {
             expect(actual.validations.length).toBeGreaterThan(0);
         });
 
+        /**
+         * Bug: the [INVALID] fallback re-escaped text that callers had already pre-escaped.
+         * Found in: design-log/250 - compiler string literal escaping.md (code review round 1)
+         * Expected: the pre-escaped `it\'s` is emitted once-escaped: '[INVALID: it\'s {{{bad}}}]'.
+         * Actual: it was escaped twice: '[INVALID: it\\'s {{{bad}}}]', which does not compile.
+         */
+        it('parseTextExpression fallback escapes pre-escaped input exactly once', () => {
+            const actual = parseTextExpression("it\\'s {{{bad}}}", defaultVars);
+            expect(actual.rendered).toEqual("dt(vs => '[INVALID: it\\'s {{{bad}}}]')");
+        });
+
+        /**
+         * Bug: React text reaches the fallback raw (it is not pre-escaped), so the fallback must escape it.
+         * Found in: design-log/250 - compiler string literal escaping.md (code review round 1)
+         * Expected: '[INVALID: it\'s {{{bad}}}]'. Actual (without escaping): '[INVALID: it's …]'.
+         */
+        it('parseReactTextExpression fallback escapes raw input once', () => {
+            const actual = parseReactTextExpression("it's {{{bad}}}", defaultVars);
+            expect(actual.rendered).toEqual("dt(vs => '[INVALID: it\\'s {{{bad}}}]')");
+        });
+
         it('parseClassExpression with malformed expression returns empty string', () => {
             const actual = parseClassExpression('{@@@ ? active}', defaultVars);
             expect(actual.rendered).toEqual("''");
@@ -496,6 +517,25 @@ describe('expression-compiler', () => {
             const actual = parseClassExpression('{classProperty}', defaultVars);
             expect(actual.rendered).toEqual('da(vs => vs.classProperty)');
             expect(actual.imports.has(Import.dynamicAttribute)).toBeTruthy();
+        });
+
+        /**
+         * Bug: an interpolation adjacent to literal text inside one class token was split into
+         * two classes — `ds-button-{variant}` rendered `ds-button- primary`.
+         * Found in: QA of the design-system Button (grey on page, purple in the AIditor panel).
+         * Expected: the literal and the interpolation concatenate into one class token.
+         * Actual: `_` between class tokens matches zero whitespace, so they were joined with ' '.
+         */
+        it('should concatenate an interpolation suffix into the same class token', () => {
+            const actual = parseClassExpression('ds-button ds-button-{classProperty}', defaultVars);
+            expect(actual.rendered).toEqual(
+                "da(vs => cx('ds-button', 'ds-button-' + vs.classProperty))",
+            );
+        });
+
+        it('should concatenate literal text on both sides of an interpolation', () => {
+            const actual = parseClassExpression('pre-{classProperty}-post', defaultVars);
+            expect(actual.rendered).toEqual("da(vs => 'pre-' + vs.classProperty + '-post')");
         });
 
         it('dynamic class declaration', () => {
@@ -552,6 +592,14 @@ describe('expression-compiler', () => {
         it('class as value from view state', () => {
             const actual = parseReactClassExpression('{classProperty}', defaultVars);
             expect(actual.rendered).toEqual('{vs.classProperty}');
+        });
+
+        it('should concatenate an interpolation suffix into the same class token', () => {
+            const actual = parseReactClassExpression(
+                'ds-button ds-button-{classProperty}',
+                defaultVars,
+            );
+            expect(actual.rendered).toEqual("{cx('ds-button', 'ds-button-' + vs.classProperty)}");
         });
 
         it('dynamic class declaration', () => {
@@ -1281,8 +1329,9 @@ describe('expression-compiler', () => {
             expect(result.declarations[1].property).toBe('width');
             expect(result.declarations[2].property).toBe('height');
             expect(result.declarations[3].property).toBe('background');
-            expect(result.declarations[3].valueFragment.rendered).toContain(
-                "url('/images/I2:2069;2:1758_FILL.png')",
+            // DL#250: the CSS string quotes are escaped for the emitted '…' literal.
+            expect(result.declarations[3].valueFragment.rendered).toEqual(
+                "'url(\\'/images/I2:2069;2:1758_FILL.png\\') lightgray 50% / cover no-repeat'",
             );
         });
     });
