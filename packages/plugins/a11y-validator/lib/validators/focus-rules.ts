@@ -177,12 +177,18 @@ const OUTLINE_PROPERTIES = ['outline', 'outline-style', 'outline-width'];
 /** `0`, `0px`, `-0.0em`, `0%` … */
 const ZERO_LENGTH = /^[+-]?(0+\.?0*|\.0+)([a-z]+|%)?$/;
 
+const INNERMOST_PARENTHESES = /\([^()]*\)/g;
+
+/**
+ * Top-level tokens of a declaration value. Function arguments are dropped (`rgb(0 0 0)` → `rgb`):
+ * the lone zeros inside a space-separated colour are not zero widths.
+ */
 function valueTokens(value: string): string[] {
-    return value
-        .replace(/!important/i, '')
-        .trim()
-        .toLowerCase()
-        .split(/\s+/);
+    let topLevel = value.replace(/!important/i, '').toLowerCase();
+    while (INNERMOST_PARENTHESES.test(topLevel)) {
+        topLevel = topLevel.replace(INNERMOST_PARENTHESES, '');
+    }
+    return topLevel.trim().split(/\s+/);
 }
 
 /** An outline value that draws nothing: `none` (style) or a zero width, alone or in the shorthand. */
@@ -218,14 +224,27 @@ function hasVisibleOutline(rule: FlatRule): boolean {
     return !(color && valueTokens(color.value).includes('transparent'));
 }
 
-const INVISIBLE_BORDER = /^(none|hidden|0)$/i;
+const INVISIBLE_BORDER_STYLES = ['none', 'hidden'];
+
+function isInvisibleBorderValue(value: string): boolean {
+    const tokens = valueTokens(value);
+    return (
+        tokens.length === 1 &&
+        (INVISIBLE_BORDER_STYLES.includes(tokens[0]) || ZERO_LENGTH.test(tokens[0]))
+    );
+}
+
+function isZeroBorderWidth(value: string): boolean {
+    return valueTokens(value).every((token) => ZERO_LENGTH.test(token));
+}
 
 function hasVisibleBorder(rule: FlatRule): boolean {
-    const isVisible = (property: string) => {
-        const decl = lastDeclaration(rule.declarations, [property]);
-        return decl !== undefined && !INVISIBLE_BORDER.test(decl.value.trim());
-    };
-    if (isVisible('border') || isVisible('border-width') || isVisible('border-style')) return true;
+    const border = lastDeclaration(rule.declarations, ['border']);
+    const width = lastDeclaration(rule.declarations, ['border-width']);
+    const style = lastDeclaration(rule.declarations, ['border-style']);
+    if (border !== undefined && !isInvisibleBorderValue(border.value)) return true;
+    if (width !== undefined && !isZeroBorderWidth(width.value)) return true;
+    if (style !== undefined && !isInvisibleBorderValue(style.value)) return true;
     return (
         lastDeclaration(rule.declarations, ['border-color']) !== undefined && !removesBorder(rule)
     );
@@ -235,8 +254,8 @@ function removesBorder(rule: FlatRule): boolean {
     const border = lastDeclaration(rule.declarations, ['border']);
     const width = lastDeclaration(rule.declarations, ['border-width']);
     return (
-        (border !== undefined && INVISIBLE_BORDER.test(border.value.trim())) ||
-        (width !== undefined && width.value.trim() === '0')
+        (border !== undefined && isInvisibleBorderValue(border.value)) ||
+        (width !== undefined && isZeroBorderWidth(width.value))
     );
 }
 

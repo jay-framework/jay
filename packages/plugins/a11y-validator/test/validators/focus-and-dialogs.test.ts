@@ -579,3 +579,77 @@ describe('DL#244 review round 2 follow-ups', () => {
         expect(found).toEqual([]);
     });
 });
+
+describe('DL#244 review round 3 follow-ups (R4.1)', () => {
+    const COLOUR_FUNCTION_OUTLINES = [
+        '2px solid rgb(0 0 0)',
+        '2px solid hsl(0 0% 50%)',
+        '2px solid oklch(0.6 0 0)',
+    ];
+
+    /**
+     * Bug: the outline shorthand is split on whitespace and any zero token counts as a zero width,
+     * so the lone zeros inside a space-separated colour function read as "outline removed".
+     * Expected: a :focus-visible outline coloured with rgb()/hsl()/oklch() is a replacement — no finding.
+     * Actual: "removes the focus outline and its :focus-visible rule does not restore a visible indicator".
+     */
+    it('a :focus-visible outline with a colour function is a replacement', async () => {
+        for (const outline of COLOUR_FUNCTION_OUTLINES) {
+            const ctx = cssContext(
+                `button:focus{outline:none} button:focus-visible{outline:${outline}}`,
+            );
+            expect(await findingsFor(ctx, 'outline-without-focus-visible')).toEqual([]);
+        }
+    });
+
+    /**
+     * Bug: same zero-token split, on the `focusVisibleKeys` set used by outline-none-unconditional.
+     * Expected: `button{outline:none}` with a colour-function :focus-visible outline gives no finding.
+     * Actual: "removes focus outlines everywhere".
+     */
+    it('outline-none-unconditional accepts a colour-function :focus-visible outline', async () => {
+        for (const outline of COLOUR_FUNCTION_OUTLINES) {
+            const ctx = cssContext(`button{outline:none} button:focus-visible{outline:${outline}}`);
+            expect(await findingsFor(ctx, 'outline-none-unconditional')).toEqual([]);
+        }
+    });
+
+    /**
+     * Bug: the colour-function zero split would equally make `outline: 2px solid rgb(0 0 0)` on
+     * :focus read as a removal.
+     * Expected: an outline coloured with a colour function on :focus removes nothing — no finding.
+     * Actual: "removes the focus outline with no :focus-visible replacement".
+     */
+    it('a :focus outline with a colour function is not a removal', async () => {
+        const ctx = cssContext('button:focus{outline:2px solid rgb(0 0 0)}');
+        expect(await findingsFor(ctx, 'outline-without-focus-visible')).toEqual([]);
+    });
+
+    /** Guard: only a top-level `transparent` colour hides the outline, not one inside color-mix(). */
+    it('transparent inside a colour function does not make the outline transparent', async () => {
+        const ctx = cssContext(
+            'button:focus{outline:none} button:focus-visible{outline:2px solid color-mix(in srgb, red 50%, transparent)}',
+        );
+        expect(await findingsFor(ctx, 'outline-without-focus-visible')).toEqual([]);
+    });
+
+    /**
+     * Bug: `border: 0px` / `border-width: 0px` on :focus are not recognised as zero widths
+     * (only a bare `0` is), so they count as a replacement indicator.
+     * Expected: no visible indicator — one finding.
+     * Actual: no finding.
+     */
+    it('a zero-width border is not a replacement indicator', async () => {
+        for (const border of ['border:0px', 'border-width:0px']) {
+            const ctx = cssContext(`button:focus{outline:none;${border}}`);
+            expect(await findingsFor(ctx, 'outline-without-focus-visible')).toHaveLength(1);
+        }
+    });
+
+    it('outline: 0 and outline: 0px solid red still remove the outline', async () => {
+        for (const outline of ['0', '0px solid red']) {
+            const ctx = cssContext(`button:focus{outline:${outline}}`);
+            expect(await findingsFor(ctx, 'outline-without-focus-visible')).toHaveLength(1);
+        }
+    });
+});

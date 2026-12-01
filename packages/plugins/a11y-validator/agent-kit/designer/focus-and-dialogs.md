@@ -166,3 +166,4 @@ The scan is a line-level text match. It does **not** detect `Object.assign(docum
 ## Known limits of the CSS checks
 
 - Selectors wrapped in `:where()` / `:is()` are not unwrapped: `:where(button):focus { outline: none }` is not matched against `button:focus-visible`, and `:is(button) { outline: none }` is not seen as an unconditional removal. Write the plain selector.
+- A `border` or `border-color` in the `:focus` rule counts as a replacement indicator even when it is the same as the resting border, so it changes nothing on screen. The check does not compare with the non-focus styles. Make the focus border differ visibly (colour and width), or use a `:focus-visible` outline.
