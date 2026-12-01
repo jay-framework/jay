@@ -445,6 +445,27 @@ describe('expression-compiler', () => {
             expect(actual.validations.length).toBeGreaterThan(0);
         });
 
+        /**
+         * Bug: the [INVALID] fallback re-escaped text that callers had already pre-escaped.
+         * Found in: design-log/250 - compiler string literal escaping.md (code review round 1)
+         * Expected: the pre-escaped `it\'s` is emitted once-escaped: '[INVALID: it\'s {{{bad}}}]'.
+         * Actual: it was escaped twice: '[INVALID: it\\'s {{{bad}}}]', which does not compile.
+         */
+        it('parseTextExpression fallback escapes pre-escaped input exactly once', () => {
+            const actual = parseTextExpression("it\\'s {{{bad}}}", defaultVars);
+            expect(actual.rendered).toEqual("dt(vs => '[INVALID: it\\'s {{{bad}}}]')");
+        });
+
+        /**
+         * Bug: React text reaches the fallback raw (it is not pre-escaped), so the fallback must escape it.
+         * Found in: design-log/250 - compiler string literal escaping.md (code review round 1)
+         * Expected: '[INVALID: it\'s {{{bad}}}]'. Actual (without escaping): '[INVALID: it's …]'.
+         */
+        it('parseReactTextExpression fallback escapes raw input once', () => {
+            const actual = parseReactTextExpression("it's {{{bad}}}", defaultVars);
+            expect(actual.rendered).toEqual("dt(vs => '[INVALID: it\\'s {{{bad}}}]')");
+        });
+
         it('parseClassExpression with malformed expression returns empty string', () => {
             const actual = parseClassExpression('{@@@ ? active}', defaultVars);
             expect(actual.rendered).toEqual("''");
@@ -1308,8 +1329,9 @@ describe('expression-compiler', () => {
             expect(result.declarations[1].property).toBe('width');
             expect(result.declarations[2].property).toBe('height');
             expect(result.declarations[3].property).toBe('background');
-            expect(result.declarations[3].valueFragment.rendered).toContain(
-                "url('/images/I2:2069;2:1758_FILL.png')",
+            // DL#250: the CSS string quotes are escaped for the emitted '…' literal.
+            expect(result.declarations[3].valueFragment.rendered).toEqual(
+                "'url(\\'/images/I2:2069;2:1758_FILL.png\\') lightgray 50% / cover no-repeat'",
             );
         });
     });
