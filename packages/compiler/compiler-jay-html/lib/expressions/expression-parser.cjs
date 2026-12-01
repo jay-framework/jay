@@ -224,7 +224,7 @@ function peg$parse(input, options) {
             : '';
       };
       if (tail.length === 0) {
-        const text = renderText(a, head);
+        const text = escapeForGrammar(renderText(a, head));
         return [new RenderFragment("'" + text + "'", none), false];
       } else if (
         tail.length === 1 &&
@@ -242,10 +242,12 @@ function peg$parse(input, options) {
               let accessor = element[2];
               return RenderFragment.merge(
                 result,
-                accessor.map((_) => `\${${_}}${renderText(element[5], element[6])}`),
+                accessor.map(
+                  (_) => `\${${_}}${escapeForGrammar(renderText(element[5], element[6]))}`,
+                ),
               );
             },
-            new RenderFragment(`\`${renderText(a, head)}`, none),
+            new RenderFragment(`\`${escapeForGrammar(renderText(a, head))}`, none),
           )
           .map((exp) => exp + '\`');
 
@@ -9917,6 +9919,10 @@ function peg$parse(input, options) {
   let dp = options.dp;
   let ba = options.ba;
   let cx = options.cx;
+
+  // DL#250: CSS values keep their quotes ('Open Sans'), so the static text a style value emits
+  // into a '…' or `…` literal is escaped inside the grammar, with the compiler's escapeForGrammar.
+  let escapeForGrammar = options.escapeForGrammar;
 
   // Slow render context for partial evaluation
   let slowContext = options.slowContext;

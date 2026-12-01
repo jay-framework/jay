@@ -91,7 +91,8 @@ import {
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
-    textEscape,
+    escapeForGrammar,
+    escapeForJsString,
     decodeHtmlEntities,
     findHtmlStringBindings,
     validateAsyncAccessor,
@@ -150,7 +151,7 @@ function renderFunctionDeclaration(preRenderType: string): string {
 }
 
 function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-    return parseTextExpression(textEscape(decodeHtmlEntities(text)), variables).map(
+    return parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables).map(
         (_) => indent.firstLine + _,
     );
 }
@@ -193,7 +194,7 @@ function renderStyleAttribute(styleString: string, variables: Variables): Render
 
     // If fully static, use cssText for optimization
     if (!hasDynamic) {
-        return new RenderFragment(`style: {cssText: '${styleString.replace(/'/g, "\\'")}'}`);
+        return new RenderFragment(`style: {cssText: '${escapeForJsString(styleString)}'}`);
     }
 
     // Generate style object with dynamic and static properties
@@ -229,7 +230,10 @@ export function renderAttributes(
             let classExpression = parseClassExpression(attributes[attrName], variables);
             renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            let attributeExpression = parsePropertyExpression(attributes[attrName], variables);
+            let attributeExpression = parsePropertyExpression(
+                escapeForGrammar(attributes[attrName]),
+                variables,
+            );
             renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
         } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
             const attrValue = attributes[attrName];
@@ -249,7 +253,7 @@ export function renderAttributes(
             }
         } else {
             let attributeExpression = parseAttributeExpression(
-                textEscape(attributes[attrName]),
+                escapeForGrammar(attributes[attrName]),
                 variables,
             );
             renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
@@ -294,7 +298,10 @@ export function renderDynamicAttributes(
                 renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const attributeExpression = parsePropertyExpression(attributes[attrName], variables);
+            const attributeExpression = parsePropertyExpression(
+                escapeForGrammar(attributes[attrName]),
+                variables,
+            );
             if (attributeExpression.imports.has(Import.dynamicProperty)) {
                 renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
             }
@@ -318,7 +325,7 @@ export function renderDynamicAttributes(
             }
         } else {
             const attributeExpression = parseAttributeExpression(
-                textEscape(attributes[attrName]),
+                escapeForGrammar(attributes[attrName]),
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicAttribute)) {
@@ -466,7 +473,7 @@ export function renderChildCompProps(
         } else {
             const rawValue = attributes[attrName];
             const isStatic = !rawValue.includes('{');
-            let prop = parseComponentPropExpression(rawValue, variables);
+            let prop = parseComponentPropExpression(escapeForGrammar(rawValue), variables);
             // Use contract prop name when available (case-insensitive match) so that
             // HTML-parser lowercased attributes (e.g. productid) map to contract names (e.g. productId)
             const outputKey =
@@ -496,7 +503,7 @@ export function renderChildCompProps(
     });
 
     if (isPropsDirectAssignment) {
-        let prop = parseComponentPropExpression(attributes.props, variables);
+        let prop = parseComponentPropExpression(escapeForGrammar(attributes.props), variables);
         return RenderFragment.merge(prop, new RenderFragment('', imports, []));
     } else {
         return props
@@ -1186,7 +1193,7 @@ ${componentDefCode}`;
     }
 
     if (node.nodeType === NodeType.ELEMENT_NODE && (node as HTMLElement).tagName === 'STYLE') {
-        const css = textEscape((node as HTMLElement).text);
+        const css = escapeForJsString((node as HTMLElement).text);
         return new RenderFragment(
             `${indent.firstLine}e('style', {}, ['${css}'])`,
             Imports.for(Import.element),
