@@ -13,9 +13,10 @@
   `<dialog>.showModal()` with CSS `html:has(dialog:modal) { overflow: hidden }`. Suppress one line with
   `// jay-dom: allow`. The message points at `agent-kit/designer/focus-and-dialogs.md` when
   `@jay-framework/a11y-validator` is installed.
-- `checkDirectDocumentAccess` is now exported and takes a second argument,
-  `checkDirectDocumentAccess(source, { hasA11yValidator })`, where `source` is a `ComponentSource`
-  (`{ fileName, text }`, from `readComponentSource(path)`); `checkTouchListeners(source)` takes the same.
+- Internal (not part of the package entry): the component `.ts` checks (direct DOM access, INP, touch
+  listeners) now read each component file once per validate run, so a `page.ts` shared by several
+  jay-html files in one folder is scanned and reported once. Duplicate DOM-access warnings for a
+  shared `page.ts` are gone.
 - **INP responsiveness validate rules (DL#249).** `jay-stack validate` warns on code in a page's
   interactive constructor (the function passed to `.withInteractive(...)` in `<name>.ts` / `page.ts`):
   - `inp/blocking-dialog` — `alert(` / `confirm(` / `prompt(` (bare or `window.`), which block the main
