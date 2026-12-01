@@ -4,15 +4,9 @@ import type {
 } from '@jay-framework/compiler-shared';
 import selectorParser from 'postcss-selector-parser';
 import { collectCssSources } from '../css/css-sources.js';
+import { lastCompound } from '../css/selectors.js';
 import { flattenAll, lastDeclaration, valueTokens, type FlatRule } from '../css/flat-rules.js';
-import {
-    allElements,
-    hasAncestor,
-    hasAttribute,
-    isComponentTag,
-    staticAttribute,
-    tagOf,
-} from '../dom.js';
+import { allElements, hasAttribute, isComponentTag, staticAttribute, tagOf } from '../dom.js';
 
 /**
  * DL#248 — swipe and touch gestures: SWIPE-SNAP-OVERSCROLL, SWIPE-SNAP-BLOCKED and
@@ -68,19 +62,46 @@ const OVERSCROLL_PROPERTIES = [
     'overscroll-behavior-inline',
     'overscroll-behavior',
 ];
+const CONTAINING_OVERSCROLL = new Set(['contain', 'none']);
+
+/** The rule's last overscroll declaration keeps over-swipes inside on the x/inline axis. */
+function containsHorizontalOverscroll(rule: FlatRule): boolean {
+    const declaration = lastDeclaration(rule.declarations, OVERSCROLL_PROPERTIES);
+    // The x value is the first token, for the longhands and the `x y` shorthand alike.
+    const xValue = declaration ? valueTokens(declaration.value)[0] : undefined;
+    return xValue !== undefined && CONTAINING_OVERSCROLL.has(xValue);
+}
+
+/**
+ * The selector as a comparison key: whitespace normalised and a whole-selector `:where(X)` /
+ * `:is(X)` unwrapped when X is a single compound. Descendant forms (`.carousel .track`) stay distinct.
+ */
+export function selectorKey(selector: string): string {
+    const compound = lastCompound(selector);
+    const wrapper = compound?.length === 1 ? compound[0] : undefined;
+    if (
+        wrapper &&
+        selectorParser.isPseudo(wrapper) &&
+        [':where', ':is'].includes(wrapper.value.toLowerCase()) &&
+        wrapper.nodes.length === 1 &&
+        normalizeSelector(String(wrapper)) === normalizeSelector(selector) &&
+        !wrapper.nodes[0].nodes.some((n) => n.type === 'combinator')
+    ) {
+        return selectorKey(String(wrapper.nodes[0]));
+    }
+    return normalizeSelector(selector);
+}
 
 function checkOverscroll(snapRules: FlatRule[], allRules: FlatRule[]): SwipeFinding[] {
     const contained = new Set(
         allRules
-            .filter(
-                (rule) => lastDeclaration(rule.declarations, OVERSCROLL_PROPERTIES) !== undefined,
-            )
-            .flatMap((rule) => rule.selectors.map(normalizeSelector)),
+            .filter(containsHorizontalOverscroll)
+            .flatMap((rule) => rule.selectors.map(selectorKey)),
     );
     return snapRules.flatMap((rule) =>
         rule.selectors
+            .filter((selector) => !contained.has(selectorKey(selector)))
             .map(normalizeSelector)
-            .filter((selector) => !contained.has(selector))
             .map((selector) => ({
                 key: 'allow-snap-overscroll' as const,
                 message: `[SWIPE-SNAP-OVERSCROLL] \`${selector}\` scrolls horizontally with scroll-snap but has no overscroll-behavior-x — an over-swipe can trigger browser back/forward.`,
@@ -210,7 +231,7 @@ function isStaticallyDisabled(el: any): boolean {
 }
 
 function firstElementChild(el: any): any {
-    return (el?.childNodes ?? []).find((child: any) => child.nodeType === 1);
+    return elementChildren(el)[0];
 }
 
 function isPrevNextControl(el: any): boolean {
@@ -218,13 +239,25 @@ function isPrevNextControl(el: any): boolean {
     return tagOf(el) === 'a' && hasAttribute(el, 'href');
 }
 
+/**
+ * Focusable content inside the container, or prev/next controls next to it: a sibling control,
+ * or one inside a sibling wrapper that holds only controls (an unrelated "Add to cart" section
+ * with other content does not count).
+ */
 function hasKeyboardPath(container: any): boolean {
     if (isKeyboardReachable(container) || allElements(container).some(isKeyboardReachable))
         return true;
-    const outside = allElements(container.parentNode).filter(
-        (el) => el !== container && !hasAncestor(el, (a) => a === container),
-    );
-    return outside.some(isPrevNextControl);
+    const siblings = elementChildren(container.parentNode).filter((el) => el !== container);
+    return siblings.some((el) => isPrevNextControl(el) || isControlsWrapper(el));
+}
+
+function isControlsWrapper(el: any): boolean {
+    const children = elementChildren(el);
+    return children.length > 0 && children.every(isPrevNextControl);
+}
+
+function elementChildren(el: any): any[] {
+    return (el?.childNodes ?? []).filter((child: any) => child.nodeType === 1);
 }
 
 function hasName(el: any): boolean {

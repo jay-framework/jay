@@ -13,7 +13,7 @@ Suppress a warning for one page only when the pattern is deliberate:
 
 Keys: `allow-snap-overscroll`, `allow-snap-blocked`, `allow-carousel-keyboard`. The TS rule uses `// jay-gesture: allow` on the same line.
 
-## 1. Let the browser do the physics — scroll snap, not touch listeners (`SWIPE-TOUCH-LISTENER`)
+## 1. Let the browser do the physics — scroll snap, not touch listeners (`swipe-touch-listener`)
 
 A swipe built from `touchstart`/`touchmove`/`touchend` (or `pointermove`) with JS physics runs on the main thread, fights the browser's own scrolling, and breaks for keyboard and trackpad users. A scroll-snap row gets momentum, snapping and accessibility for free.
 
@@ -37,7 +37,7 @@ For a real drag (a slider thumb, a resizable panel) use pointer events with `set
 
 ## 2. Stop over-swipes from navigating back (`SWIPE-SNAP-OVERSCROLL`)
 
-At the end of a horizontal scroller, an over-swipe chains to the page — and on many browsers that is the back/forward gesture. Add to the **same rule** as the snap:
+At the end of a horizontal scroller, an over-swipe chains to the page — and on many browsers that is the back/forward gesture. Add it under the **same selector** as the snap:
 
 ```css
 .track {
@@ -45,7 +45,7 @@ At the end of a horizontal scroller, an over-swipe chains to the page — and on
 }
 ```
 
-`none` also works; an explicit `auto` is accepted as a deliberate choice. Vertical snap is not checked.
+Only `contain` or `none` on the x/inline axis counts (`overscroll-behavior-x`, `overscroll-behavior-inline`, or the first value of the `overscroll-behavior` shorthand); `auto` is the default and still warns. The validator matches the **same selector**: each item of a selector list counts, and `:where(.track)` / `:is(.track)` count as `.track`, but a descendant form such as `.carousel .track` is a different selector and does not. Vertical snap is not checked.
 
 ## 3. Don't block the swipe (`SWIPE-SNAP-BLOCKED`)
 
@@ -56,7 +56,7 @@ At the end of a horizontal scroller, an over-swipe chains to the page — and on
 
 Every swipe region needs a keyboard path:
 
-- real prev/next `<button>`s that scroll the track (ui-kit `scroll-carousel` `prev`/`next` refs) — **not just any button nearby**; the validator cannot tell an "Add to cart" button from a "Next" button, so check it yourself; or
+- real prev/next `<button>`s that scroll the track (ui-kit `scroll-carousel` `prev`/`next` refs), placed next to the track or in a wrapper next to it that holds only the controls. A button in a section with other content (an "Add to cart" in the product info) does not count; a bare sibling button does, because the validator cannot tell an "Add to cart" button from a "Next" button — so check it yourself; or
 - `tabindex="0"` + `aria-label` on the track, so arrow keys scroll it; or
 - slides that contain links or other focusable controls.
 

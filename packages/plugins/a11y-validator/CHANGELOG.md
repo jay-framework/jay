@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Swipe and touch gesture warnings (DL#248).** `SWIPE-SNAP-OVERSCROLL` (horizontal scroll-snap
-  without `overscroll-behavior-x`), `SWIPE-SNAP-BLOCKED` (snap with `touch-action: none`/`pan-y`, or
+  without `overscroll-behavior-x: contain | none` under the same selector), `SWIPE-SNAP-BLOCKED` (snap with `touch-action: none`/`pan-y`, or
   overflow `visible`/`clip` on both axes) and `SWIPE-CAROUSEL-KEYBOARD` (swipe region with no keyboard
   path, carousel with no name, or `aria-roledescription` without a role). Suppress per page with
   `a11y: { allow-snap-overscroll | allow-snap-blocked | allow-carousel-keyboard: true }`. New guide:

@@ -2,25 +2,26 @@ import { describe, it, expect } from 'vitest';
 import path from 'path';
 import os from 'os';
 import { promises as fsp } from 'fs';
-import { checkDirectDocumentAccess, checkTouchListeners } from '../lib/validate';
+import { checkDirectDocumentAccess, checkTouchListeners, validateJayFiles } from '../lib/validate';
+import { readComponentSource, type ComponentSource } from '../lib/component-source';
 
-/** DL#248 — SWIPE-TOUCH-LISTENER line scan (rows 22–30 of the design log). */
+/** DL#248 — swipe-touch-listener line scan (rows 22–30 of the design log). */
 
 const TAIL =
     ' — build swipes with CSS scroll-snap, or pointer events for drag. ' +
     'Suppress with // jay-gesture: allow on the same line. See agent-kit/developer/component-refs.md#gestures';
 
 const warning = (file: string, line: number, match: string) =>
-    `[SWIPE-TOUCH-LISTENER] ${file}:${line} — Touch listener "${match}"${TAIL}`;
+    `[swipe-touch-listener] ${file}:${line} — Touch listener "${match}"${TAIL}`;
 
-async function component(lines: string[], basename = 'page'): Promise<string> {
+async function component(lines: string[], basename = 'page'): Promise<ComponentSource> {
     const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dl243-'));
     await fsp.writeFile(
         path.join(dir, `${basename}.jay-html`),
         '<html><body><div></div></body></html>',
     );
     await fsp.writeFile(path.join(dir, `${basename}.ts`), lines.join('\n') + '\n');
-    return path.join(dir, `${basename}.jay-html`);
+    return readComponentSource(path.join(dir, `${basename}.ts`));
 }
 
 describe('checkTouchListeners (DL#248)', () => {
@@ -94,6 +95,54 @@ describe('checkTouchListeners (DL#248)', () => {
         expect(checkDirectDocumentAccess(file, { hasA11yValidator: false })).toHaveLength(1);
         expect(checkTouchListeners(file)).toEqual([
             warning('page.ts', 1, "addEventListener('touchmove'"),
+        ]);
+    });
+
+    /**
+     * Bug: the line scan matched text inside comments and string literals.
+     * Found in: pre-merge review of DL#248 (validate.ts checkTouchListeners).
+     * Expected: no warning for a comment or a string that mentions a touch listener.
+     * Actual: one [SWIPE-TOUCH-LISTENER] (now swipe-touch-listener) warning per such line.
+     */
+    it('should not warn on a touch listener inside a comment or a string literal', async () => {
+        const file = await component([
+            "// don't use addEventListener('touchstart', …)",
+            "/* refs.x.addEventListener('touchmove', f) */",
+            'const hint = "addEventListener(\'touchstart\'";',
+            'const docs = `refs.x.ontouchend(() => {})`;',
+        ]);
+        expect(checkTouchListeners(file)).toEqual([]);
+    });
+
+    it('a real listener after a comment on the same file is still reported', async () => {
+        const file = await component([
+            '// swipe handling',
+            "refs.x.addEventListener('touchstart', f); // not passive",
+        ]);
+        expect(checkTouchListeners(file)).toEqual([
+            warning('page.ts', 2, "addEventListener('touchstart'"),
+        ]);
+    });
+});
+
+/**
+ * Bug: every .jay-html in a folder falls back to the same page.ts, so a shared page.ts was read
+ * twice per jay-html and its touch-listener and DOM-access warnings were reported once per file.
+ * Found in: pre-merge review of DL#248 (validate.ts jay-html loop).
+ * Expected: each warning once per run. Actual: once per jay-html file in the folder.
+ */
+describe('jay-stack validate with two jay-html files sharing one page.ts', () => {
+    it('reports each touch-listener and DOM-access warning once', async () => {
+        const fixtures = path.resolve(__dirname, 'fixtures/swipe-gestures');
+        const result = await validateJayFiles({ path: path.join(fixtures, 'shared-page-ts') });
+        const componentWarnings = result.warnings
+            .map((w) => w.message)
+            .filter((message) => message.includes('page.ts:'));
+        expect(componentWarnings).toEqual([
+            'page.ts:2 — Direct DOM access "document.querySelector" — use Jay refs instead. ' +
+                'Suppress with // jay-dom: allow on the same line. ' +
+                'See agent-kit/developer/component-refs.md',
+            warning('page.ts', 3, "addEventListener('touchmove'"),
         ]);
     });
 });

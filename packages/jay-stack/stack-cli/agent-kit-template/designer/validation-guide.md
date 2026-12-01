@@ -97,7 +97,7 @@ When `@jay-framework/a11y-validator` is installed, these CSS/markup warnings poi
 - `SWIPE-SNAP-BLOCKED` — snap rule with `touch-action: none`/`pan-y`, or overflow `visible`/`clip` on both axes (`allow-snap-blocked`).
 - `SWIPE-CAROUSEL-KEYBOARD` — swipe region with no keyboard path, carousel with no name, or `aria-roledescription` without a role (`allow-carousel-keyboard`).
 
-`SWIPE-TOUCH-LISTENER` is reported by the core `.ts` scan (always on): touch listeners or `ontouch*` handlers in `page.ts` / component files → `agent-kit/developer/component-refs.md#gestures`; suppress with `// jay-gesture: allow` on the same line.
+`swipe-touch-listener` is reported by the core `.ts` scan (always on): touch listeners or `ontouch*` handlers in `page.ts` / component files (comments and strings are ignored; each file is reported once per run) → `agent-kit/developer/component-refs.md#gestures`; suppress with `// jay-gesture: allow` on the same line.
 
 ### Form findings (a11y)
 

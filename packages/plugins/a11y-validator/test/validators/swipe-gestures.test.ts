@@ -92,7 +92,8 @@ describe('SWIPE-SNAP-OVERSCROLL', () => {
         for (const decl of [
             'overscroll-behavior-x: contain',
             'overscroll-behavior: none',
-            'overscroll-behavior-inline: auto',
+            'overscroll-behavior: contain',
+            'overscroll-behavior-inline: none',
         ]) {
             expect(
                 await validate(makeContext(TRACK, undefined, `.track { ${SNAP} ${decl} }`)),
@@ -137,6 +138,44 @@ describe('SWIPE-SNAP-OVERSCROLL', () => {
     it('7b (optional @media case): overscroll set only inside @media still matches the top-level snap rule', async () => {
         const css = `.track { ${SNAP} } @media (max-width: 600px) { .track { overscroll-behavior-x: contain } }`;
         expect(await swipe(makeContext(TRACK, undefined, css))).toEqual([]);
+    });
+
+    /**
+     * Bug: any overscroll-behavior value counted as contained, including `auto` (the browser default).
+     * Found in: pre-merge review of DL#248 (swipe-rules.ts checkOverscroll).
+     * Expected: only `contain` or `none` on the x/inline axis satisfies the rule.
+     * Actual: `overscroll-behavior-x: auto` and `overscroll-behavior: auto contain` gave no warning.
+     */
+    it('should warn when the x/inline overscroll value is auto', async () => {
+        for (const decl of [
+            'overscroll-behavior-x: auto',
+            'overscroll-behavior-inline: auto',
+            'overscroll-behavior: auto contain',
+        ]) {
+            expect(
+                await swipe(makeContext(TRACK, undefined, `.track { ${SNAP} ${decl} }`)),
+            ).toEqual([overscroll('.track')]);
+        }
+    });
+
+    /**
+     * Bug: the overscroll rule matched whole selector text, so a selector list or a `:where()` /
+     * `:is()` wrapper around the same selector was not recognised.
+     * Found in: pre-merge review of DL#248 (swipe-rules.ts checkOverscroll).
+     * Expected: no warning — `.track` is contained by `.track, .other` and by `:where(.track)`.
+     * Actual: `[SWIPE-SNAP-OVERSCROLL] .track` was reported.
+     */
+    it('should match the same selector inside a selector list or :where()/:is()', async () => {
+        for (const contained of ['.track, .other', ':where(.track)', ':is(.track)']) {
+            const css = `.track { ${SNAP} } ${contained} { overscroll-behavior-x: contain }`;
+            expect(await swipe(makeContext(TRACK, undefined, css))).toEqual([]);
+        }
+    });
+
+    it('descendant forms are not the same selector and still warn', async () => {
+        const html = `<div class="carousel"><button type="button">Next</button><div class="track">${IMAGES}</div></div>`;
+        const css = `.track { ${SNAP} } .carousel .track { overscroll-behavior-x: contain }`;
+        expect(await swipe(makeContext(html, undefined, css))).toEqual([overscroll('.track')]);
     });
 
     it('8: allow-snap-overscroll suppresses it', async () => {
@@ -243,6 +282,24 @@ describe('SWIPE-CAROUSEL-KEYBOARD (full finding lists)', () => {
         expect(await run(gallery('<video src="a.mp4"></video>'))).toEqual([
             keyboardA('`.gallery`'),
         ]);
+    });
+
+    /**
+     * Bug: any button anywhere under the carousel's parent counted as a prev/next control.
+     * Found in: pre-merge review of DL#248 (swipe-rules.ts hasKeyboardPath).
+     * Expected: an "Add to cart" button in an unrelated product-info section does not count.
+     * Actual: the snap row with only images passed.
+     */
+    it('should not count a button in an unrelated sibling section as a keyboard path', async () => {
+        const info =
+            '<section><h2>Shoe</h2><p>Price</p><button type="button">Add to cart</button></section>';
+        expect(await run(gallery(IMAGES, info))).toEqual([keyboardA('`.gallery`')]);
+    });
+
+    it('a sibling wrapper holding only prev/next controls is a keyboard path', async () => {
+        const controls =
+            '<div class="controls"><button type="button">Prev</button><button type="button">Next</button></div>';
+        expect(await run(gallery(IMAGES, controls))).toEqual([]);
     });
 
     it('12f: a sibling link is a keyboard path', async () => {
