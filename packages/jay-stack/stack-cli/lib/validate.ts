@@ -730,7 +730,9 @@ const SCROLL_LOCK_PATTERNS: Array<{
 }> = [
     {
         // body-style-overflow
-        pattern: /document\.(body|documentElement)\.style\.overflow\b/,
+        // .overflow / .overflowX / .overflowY, style['overflow(-x|-y)'], style.setProperty('overflow(-x|-y)', …)
+        pattern:
+            /document\.(body|documentElement)\.style(\.overflow[XY]?\b|\[\s*['"`]overflow(-[xy])?['"`]\s*\]|\.setProperty\(\s*['"`]overflow(-[xy])?['"`])/,
         message: (match, guideSuffix) =>
             `Scroll lock via ${match}. Use <dialog>.showModal() with CSS html:has(dialog:modal) { overflow: hidden }. ` +
             `Suppress with // ${DOM_SUPPRESS_COMMENT} on the same line.${guideSuffix}`,

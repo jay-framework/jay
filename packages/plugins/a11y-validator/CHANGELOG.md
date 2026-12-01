@@ -14,5 +14,9 @@
   - `autofocus-outside-dialog` — `autofocus` outside a `<dialog>` / `[popover]` (a single one on a form
     field is allowed).
   - New guide: `agent-kit/designer/focus-and-dialogs.md`.
+- `outline-without-focus-visible`: a `transparent` `:focus-visible` outline no longer counts as a
+  replacement; when the `:focus-visible` rule exists but draws no ring, the message says so.
+- `custom-modal` reads the first token of `role` (`role="dialog alertdialog"`, `role=" dialog"`).
+- `outline-none-unconditional` ignores `input[type=hidden]`.
 - New runtime dependencies: `postcss` (`^8.5.6`) and `postcss-selector-parser` (`^7.1.0`), used to read
   page CSS.
