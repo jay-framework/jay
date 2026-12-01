@@ -121,7 +121,7 @@ Selector parses per page drop from up to 5 per selector to at most 2 `lastCompou
 ## Trade-offs
 
 - **Hidden module state.** It is acceptable because it is keyed by content and has no effect on results. The cost is that tests need a `resetCachesForTests()` export.
-- **Memory.** Up to 64 flattened sheets is a few MB at worst, and the cap bounds it.
+- **Memory.** Up to 64 flattened sheets is a few MB at worst, and the cap bounds it. The selector cache's cap also bounds the selector syntax trees, which each cached `Compound` keeps alive through its `parent` links.
 - **Sources with a head style appended** miss the cache when head styles differ. This is rare. Fixing it would need a parser boundary marker (a compiler change), which is not worth it now.
 
 ## Verification Criteria / Test Plan (output unchanged)
@@ -132,7 +132,7 @@ Selector parses per page drop from up to 5 per selector to at most 2 `lastCompou
 4. **Mutation guard:** freeze the cached `FlatRule[]` arrays, each `FlatRule` and its declarations, and every cached `Compound` array and its node objects. Do **not** follow the parser's `parent` links (freezing them would freeze the whole postcss/selector AST, which the parsers touch lazily and which is not what we guard). Then run all rules on all fixtures, and expect no throw and unchanged findings.
 5. **Unparseable CSS:** a page with CSS that `postcss.parse` rejects gives no CSS findings; a second page with the same text hits the cached `[]` (parse count 1) and also gives none.
 6. **Cache-effect test:** run 3 pages sharing a sheet and assert the parse count is 1 for that source. Also: 3 pages with different inline styles leave the cached sheet in place (count stays 1).
-   **How parses are counted (#5, #6):** `vi.mock('postcss', async (importOriginal) => …)` returns the real module with `parse` wrapped by a `vi.fn` that calls through. No injected parse function, so production code has no test-only parameter. `resetCachesForTests()` and `mockClear()` run in `beforeEach`.
+   **How parses are counted (#5, #6):** `vi.mock('postcss', async (importOriginal) => …)` returns `{ ...actual, default: { ...actual.default, parse: spy } }`, where `spy` is a `vi.fn` that calls through to the real `parse`. Wrapping only the named `parse` export would count zero calls, because `flat-rules.ts:1` calls `postcss.parse` on the default import. Tests count only the calls whose first argument equals the shared sheet's text, since inline styles reach the same `parse`. No injected parse function, so production code has no test-only parameter. `resetCachesForTests()` and `mockClear()` run in `beforeEach`.
 7. **Benchmark (manual):** 200 × 98 KB measured before and after, with the result recorded in Implementation Results. No fixed target.
 8. `yarn confirm` is green.
 
