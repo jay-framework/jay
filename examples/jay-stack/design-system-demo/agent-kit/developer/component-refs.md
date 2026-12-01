@@ -189,9 +189,7 @@ refs.shell.onfocusin(({ event }) => {
   if (!keyboardNav) return;
   const el = event.target as HTMLElement;
   refs.shell.exec$(() => {
-    // 'instant', not 'auto': 'auto' defers to CSS scroll-behavior, which may still be smooth.
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'nearest' });
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 });
 ```
@@ -257,8 +255,7 @@ refs.myInput.onclick(() => {
 });
 
 refs.scrollContainer.exec$((el) => {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' });
+  el.scrollTo({ top: 0, behavior: 'smooth' });
 });
 ```
 

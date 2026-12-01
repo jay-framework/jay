@@ -168,7 +168,7 @@ Skip `element.animate()` (or use a fade) when `reduce` is true.
 
 `reduced-motion/js-motion` reports a file that uses `behavior: 'smooth'` or `.animate(` in code and
 has no `matchMedia(...prefers-reduced-motion...)` call. Comments and strings are ignored: a comment
-that mentions `prefers-reduced-motion` is not a check. It has **no** suppression key: checking the
+that mentions `prefers-reduced-motion` is not a check. Write the query inline, as in `matchMedia('(prefers-reduced-motion: reduce)')`: a query held in a variable (`matchMedia(q)`) is not recognised as a check. It has **no** suppression key: checking the
 preference in that file is both the fix and the way to silence it.
 
 ## Known limits
