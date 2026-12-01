@@ -1,6 +1,7 @@
 import { resolve } from 'path';
 import { describe, it, expect } from 'vitest';
 import { validateReducedMotionJs } from '../../lib/tools';
+import { checkJsMotionSource } from '../../lib/validators/reduced-motion-js';
 
 const PROJECT = resolve(__dirname, '../fixtures/reduced-motion-js/project');
 const SUGGESTION =
@@ -32,5 +33,73 @@ describe('validateReducedMotionJs (DL#243)', () => {
         expect(await validateReducedMotionJs({ projectRoot: resolve(PROJECT, 'src/lib') })).toEqual(
             [],
         );
+    });
+
+    describe('comments, strings and templates (pre-merge review)', () => {
+        const FILE = 'src/x.ts';
+        function jsMotion(line: number, label: string) {
+            return {
+                severity: 'warning',
+                file: FILE,
+                message: `[reduced-motion/js-motion] line ${line}: ${label} runs motion without checking prefers-reduced-motion`,
+                suggestion: SUGGESTION,
+            };
+        }
+
+        /**
+         * Bug: the JS check matched raw text, so a comment that mentions the pattern warned.
+         * Found in: pre-merge review of DL#243 (reduced-motion-js.ts read raw lines).
+         * Expected: no finding. Actual: js-motion warning on line 1.
+         */
+        it('should not warn on behavior: smooth inside a comment', () => {
+            expect(checkJsMotionSource(FILE, "// never use behavior: 'smooth' here\n")).toEqual(
+                undefined,
+            );
+        });
+
+        /**
+         * Bug: `.animate(` inside a string literal warned.
+         * Expected: no finding. Actual: js-motion warning on line 1.
+         */
+        it('should not warn on .animate( inside a string', () => {
+            expect(checkJsMotionSource(FILE, 'const s = "call el.animate(";\n')).toEqual(undefined);
+        });
+
+        /**
+         * Bug: any mention of prefers-reduced-motion (even in a comment) gated the whole file.
+         * Expected: a comment is not a gate; only matchMedia(...prefers-reduced-motion...) in code is.
+         * Actual: no finding.
+         */
+        it('should warn when prefers-reduced-motion appears only in a comment', () => {
+            const source =
+                "// TODO prefers-reduced-motion\nel.scrollIntoView({ behavior: 'smooth' });\n";
+            expect(checkJsMotionSource(FILE, source)).toEqual(jsMotion(2, "behavior: 'smooth'"));
+        });
+
+        /**
+         * Bug: the regex required `behavior:` with no space before the colon.
+         * Expected: js-motion warning. Actual: no finding.
+         */
+        it('should warn on behavior : smooth with a space before the colon', () => {
+            expect(checkJsMotionSource(FILE, "el.scrollTo({ behavior : 'smooth' });\n")).toEqual(
+                jsMotion(1, "behavior: 'smooth'"),
+            );
+        });
+
+        /**
+         * Bug: a template literal value was not recognised.
+         * Expected: js-motion warning. Actual: no finding.
+         */
+        it('should warn on behavior: `smooth` as a template literal', () => {
+            expect(checkJsMotionSource(FILE, 'el.scrollTo({ behavior: `smooth` });\n')).toEqual(
+                jsMotion(1, "behavior: 'smooth'"),
+            );
+        });
+
+        it('should not warn when matchMedia checks prefers-reduced-motion in code', () => {
+            const source =
+                "const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;\nel.scrollTo({ behavior: reduce ? 'instant' : 'smooth' });\nel.scrollTo({ behavior: 'smooth' });\n";
+            expect(checkJsMotionSource(FILE, source)).toEqual(undefined);
+        });
     });
 });

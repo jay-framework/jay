@@ -312,4 +312,60 @@ describe('validateReducedMotion (DL#243)', () => {
             expect(await validateReducedMotion(ctx)).toEqual([]);
         });
     });
+
+    describe('pre-merge review follow-ups', () => {
+        const REDUCE = '@media (prefers-reduced-motion: reduce)';
+        function inlineCss(css: string): JayHtmlValidationContext {
+            return makeContext('missing-fade', { css });
+        }
+
+        /**
+         * Bug: a reduce override counted even when an ungated rule later in the source re-enabled smooth scroll.
+         * Found in: pre-merge review of DL#243 (overriddenInReduce ignored source order).
+         * Expected: smooth-scroll warning, the later `smooth` wins. Actual: no finding.
+         */
+        it('should warn on smooth scroll when the reduce override comes before it', async () => {
+            const css = `${REDUCE} { html { scroll-behavior: auto } } html { scroll-behavior: smooth }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([smoothScroll('html')]);
+        });
+
+        /**
+         * Bug: same source-order gap for scroll-driven animations.
+         * Expected: scroll-timeline warning. Actual: no finding.
+         */
+        it('should warn on a scroll timeline when the reduce override comes before it', async () => {
+            const css = `${REDUCE} { .bar { animation: none } } .bar { animation: grow linear; animation-timeline: scroll() }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([
+                scrollTimeline('.bar', 'scroll()'),
+            ]);
+        });
+
+        /**
+         * Bug: `not all and (prefers-reduced-motion: reduce)` was read as a reduce block.
+         * Expected: a "*" reset there is not a blanket reduce reset. Actual: blanket-reset warning.
+         */
+        it('should not report blanket-reset inside @media not all and (prefers-reduced-motion: reduce)', async () => {
+            const css = `@media not all and (prefers-reduced-motion: reduce) { * { transition: none } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([]);
+        });
+
+        /**
+         * Bug: `html` and `:root` select the same element but were compared as different strings.
+         * Expected: the reduce override on html covers :root. Actual: smooth-scroll warning.
+         */
+        it('should treat html and :root as the same selector', async () => {
+            const css = `:root { scroll-behavior: smooth } ${REDUCE} { html { scroll-behavior: auto } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([]);
+        });
+
+        /**
+         * Bug: a transition shorthand with a zero duration counted as movement.
+         * Expected: no missing warning. Actual: reduced-motion/missing.
+         */
+        it('should not count transition: transform 0s as movement', async () => {
+            expect(
+                await validateReducedMotion(inlineCss('.a { transition: transform 0s }')),
+            ).toEqual([]);
+        });
+    });
 });

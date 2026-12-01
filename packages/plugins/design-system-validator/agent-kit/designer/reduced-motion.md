@@ -166,9 +166,17 @@ refs.track.exec$((el) => {
 Use `'instant'`, never `'auto'`: `'auto'` defers to CSS `scroll-behavior`, which may still be `smooth`.
 Skip `element.animate()` (or use a fade) when `reduce` is true.
 
-`reduced-motion/js-motion` reports a file that uses `behavior: 'smooth'` or `.animate(` and never
-mentions `prefers-reduced-motion`. It has **no** suppression key: checking the preference in that file
-is both the fix and the way to silence it.
+`reduced-motion/js-motion` reports a file that uses `behavior: 'smooth'` or `.animate(` in code and
+has no `matchMedia(...prefers-reduced-motion...)` call. Comments and strings are ignored: a comment
+that mentions `prefers-reduced-motion` is not a check. It has **no** suppression key: checking the
+preference in that file is both the fix and the way to silence it.
+
+## Known limits
+
+- Selectors are compared as written. `html` and `:root` count as the same; other equivalent forms do
+  not (`.a:hover` vs `.a:is(:hover)`, reordered compounds). Write the reduce override with the same
+  selector as the rule it overrides.
+- A reduce override only counts when it comes **after** the rule it overrides in the page CSS.
 
 ## Suppression keys
 

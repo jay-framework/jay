@@ -116,17 +116,30 @@ function atRuleAncestors(node: Node, name: RegExp = /^media$/i): AtRule[] {
     return found;
 }
 
-/** `(prefers-reduced-motion: reduce)` or the bare `(prefers-reduced-motion)`, never `not (...: reduce)`. */
-function isReduceMedia(params: string): boolean {
-    if (/\bnot\s*\(\s*prefers-reduced-motion/i.test(params)) return false;
-    return /\(\s*prefers-reduced-motion\s*(:\s*reduce\s*)?\)/i.test(params);
+/** One query of a media query list, e.g. `not all and (prefers-reduced-motion: reduce)`. */
+function mediaQueries(params: string): string[] {
+    return params.split(',').map((query) => query.trim());
 }
 
-/** `(prefers-reduced-motion: no-preference)` or `not (prefers-reduced-motion: reduce)`. */
+/** `not all and (...)` negates the whole query; `not (...)` negates the feature. */
+function isNegated(query: string): boolean {
+    return /^not\b/i.test(query) || /\bnot\s*\(\s*prefers-reduced-motion/i.test(query);
+}
+
+/** `(prefers-reduced-motion: reduce)` or the bare `(prefers-reduced-motion)`, never a negated query. */
+function isReduceMedia(params: string): boolean {
+    return mediaQueries(params).some(
+        (query) =>
+            !isNegated(query) && /\(\s*prefers-reduced-motion\s*(:\s*reduce\s*)?\)/i.test(query),
+    );
+}
+
+/** `(prefers-reduced-motion: no-preference)` or a negated `(prefers-reduced-motion: reduce)`. */
 function isNoPreferenceMedia(params: string): boolean {
-    return (
-        /prefers-reduced-motion\s*:\s*no-preference/i.test(params) ||
-        /\bnot\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(params)
+    return mediaQueries(params).some(
+        (query) =>
+            /prefers-reduced-motion\s*:\s*no-preference/i.test(query) ||
+            (isNegated(query) && /prefers-reduced-motion\s*:\s*reduce/i.test(query)),
     );
 }
 
@@ -146,6 +159,18 @@ function selectorsOf(rule: Rule): string[] {
     return rule.selectors.map(normalizeSelector);
 }
 
+/**
+ * Selector used to compare rules: `html` and `:root` match the same element. No other
+ * equivalence (e.g. `.a:hover` vs `.a:is(:hover)`) — a documented limit.
+ */
+function selectorKey(selector: string): string {
+    return selector.replace(/^html(?![\w-])/i, ':root');
+}
+
+function selectorKeysOf(rule: Rule): string[] {
+    return selectorsOf(rule).map(selectorKey);
+}
+
 function declsOf(rule: Rule): Declaration[] {
     return (rule.nodes ?? []).filter((node): node is Declaration => node.type === 'decl');
 }
@@ -154,17 +179,21 @@ function ruleOf(decl: Declaration): Rule | undefined {
     return decl.parent?.type === 'rule' ? (decl.parent as Rule) : undefined;
 }
 
-/** Every selector of `rule` has a reduce rule with the same selector whose `prop` matches `isOff`. */
+/**
+ * Every selector of `rule` has a later reduce rule with the same selector whose `prop` matches
+ * `isOff`. An override before `rule` loses the cascade, so it does not count.
+ */
 function overriddenInReduce(
     sheet: Stylesheet,
     rule: Rule,
     props: string[],
     isOff: (value: string) => boolean,
 ): boolean {
-    return selectorsOf(rule).every((selector) =>
+    return selectorKeysOf(rule).every((selector) =>
         sheet.reduceRules.some(
             (reduceRule) =>
-                selectorsOf(reduceRule).includes(selector) &&
+                sourceIndex(sheet, reduceRule) > sourceIndex(sheet, rule) &&
+                selectorKeysOf(reduceRule).includes(selector) &&
                 declsOf(reduceRule).some(
                     (decl) => props.includes(decl.prop.toLowerCase()) && isOff(decl.value),
                 ),
@@ -187,11 +216,18 @@ function listItems(value: string): string[][] {
         .map((item) => item.trim().split(/\s+/).filter(Boolean));
 }
 
+/** Properties a transition list animates; an item whose duration is zero animates nothing. */
 function transitionedProperties(value: string): string[] {
     if (value.trim().toLowerCase() === 'none') return [];
-    return listItems(value).map(
-        (tokens) => tokens.find((token) => !TIME.test(token) && !EASING.test(token)) ?? 'all',
-    );
+    return listItems(value)
+        .filter((tokens) => !hasZeroDuration(tokens))
+        .map((tokens) => tokens.find((token) => !TIME.test(token) && !EASING.test(token)) ?? 'all');
+}
+
+/** The first time in a transition item is its duration. */
+function hasZeroDuration(tokens: string[]): boolean {
+    const duration = tokens.find((token) => TIME.test(token));
+    return duration !== undefined && isZeroDuration(duration);
 }
 
 function animationNames(decl: Declaration): string[] {
@@ -373,7 +409,7 @@ function sourceIndex(sheet: Stylesheet, rule: Rule): number {
 }
 
 function checkTransformKept(sheet: Stylesheet): JayHtmlValidationFinding[] {
-    const resetSelectors = sheet.reduceRules.filter(turnsTransitionOff).flatMap(selectorsOf);
+    const resetSelectors = sheet.reduceRules.filter(turnsTransitionOff).flatMap(selectorKeysOf);
     const findings = new Map<string, JayHtmlValidationFinding>();
 
     for (const rule of sheet.rules) {
@@ -383,11 +419,14 @@ function checkTransformKept(sheet: Stylesheet): JayHtmlValidationFinding[] {
         for (const transformSelector of selectorsOf(rule)) {
             if (!STATE_PSEUDO_SUFFIX.test(transformSelector)) continue;
             const resetSelector = transformSelector.replace(STATE_PSEUDO_SUFFIX, '');
-            if (!resetSelectors.includes(resetSelector) || findings.has(transformSelector))
+            if (
+                !resetSelectors.includes(selectorKey(resetSelector)) ||
+                findings.has(transformSelector)
+            )
                 continue;
             const fixedLater = sheet.reduceRules.some(
                 (reduceRule) =>
-                    selectorsOf(reduceRule).includes(transformSelector) &&
+                    selectorKeysOf(reduceRule).includes(selectorKey(transformSelector)) &&
                     setsTransform(reduceRule, (v) => v.toLowerCase() === 'none') &&
                     sourceIndex(sheet, reduceRule) > sourceIndex(sheet, rule),
             );
