@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Swipe and touch gesture warnings (DL#248).** `SWIPE-SNAP-OVERSCROLL` (horizontal scroll-snap
+  without `overscroll-behavior-x: contain | none` under the same selector), `SWIPE-SNAP-BLOCKED` (snap with `touch-action: none`/`pan-y`, or
+  overflow `visible`/`clip` on both axes) and `SWIPE-CAROUSEL-KEYBOARD` (swipe region with no keyboard
+  path, carousel with no name, or `aria-roledescription` without a role). Suppress per page with
+  `a11y: { allow-snap-overscroll | allow-snap-blocked | allow-carousel-keyboard: true }`. New guide:
+  `agent-kit/designer/swipe-gestures.md`.
 - **Form hints, autocomplete and validation styling rules (DL#245).** Each rule can be suppressed per
   page with `a11y: { allow-<rule-id>: true }`. New guide: `agent-kit/designer/forms-and-autofill.md`.
   - New **errors** (they fail `jay-stack validate`): `placeholder-as-label`, `describedby-missing-id`,

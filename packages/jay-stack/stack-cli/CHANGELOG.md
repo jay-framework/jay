@@ -2,14 +2,19 @@
 
 ## Unreleased
 
+- **Touch listener validate warning (DL#248).** `jay-stack validate` warns `swipe-touch-listener` on
+  `addEventListener('touchstart'|…)`, `ontouch*` ref handlers and `.ontouch* =` assignments in a component `.ts`; build swipes with
+  CSS scroll-snap or pointer events. Comments and strings are ignored. Suppress one line with `// jay-gesture: allow`.
 - **Scroll-lock validate warning (DL#244).** `jay-stack validate` warns `body-style-overflow` on
   `document.body.style.overflow` / `document.documentElement.style.overflow` (also `overflowX` /
   `overflowY`, `style['overflow…']` and `style.setProperty('overflow…', …)`) in a component `.ts`. Use
   `<dialog>.showModal()` with CSS `html:has(dialog:modal) { overflow: hidden }`. Suppress one line with
   `// jay-dom: allow`. The message points at `agent-kit/designer/focus-and-dialogs.md` when
   `@jay-framework/a11y-validator` is installed.
-- `checkDirectDocumentAccess` is now exported and takes a second argument,
-  `checkDirectDocumentAccess(jayHtmlPath, { hasA11yValidator })`.
+- Internal (not part of the package entry): the component `.ts` checks (direct DOM access, INP, touch
+  listeners) now read each component file once per validate run, so a `page.ts` shared by several
+  jay-html files in one folder is scanned and reported once. Duplicate DOM-access warnings for a
+  shared `page.ts` are gone.
 - **INP responsiveness validate rules (DL#249).** `jay-stack validate` warns on code in a page's
   interactive constructor (the function passed to `.withInteractive(...)` in `<name>.ts` / `page.ts`):
   - `inp/blocking-dialog` — `alert(` / `confirm(` / `prompt(` (bare or `window.`), which block the main
