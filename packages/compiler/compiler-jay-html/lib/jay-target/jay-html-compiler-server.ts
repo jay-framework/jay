@@ -841,6 +841,8 @@ function renderServerElementContent(
         const [fragment, isDynamic] = parseServerTemplateExpression(
             textEscape(dataJayDynamic),
             variables,
+            // Mirrors the hydrate target's data-jay-dynamic parse, which does not decode entities
+            // (unlike elementParseForText for text nodes) — keep the two in sync.
             () => parseTextExpression(textEscape(dataJayDynamic), variables).validations,
         );
         if (isDynamic) {

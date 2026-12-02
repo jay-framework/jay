@@ -108,8 +108,10 @@ describe('generate jay-html server element', () => {
          * Out of scope for Design Log #250: the server target still drops non-parse validations
          * (unknown fields). This guards that such files keep rendering. The server's
          * `validations` are deliberately not asserted: `toEqual([])` would pin the known drop.
+         * TODO: when the server surfaces non-parse validations, assert them here (equal to the
+         * element target's unknown-field validation).
          */
-        it('documents that the server drops unknown-field validations (follow-up target)', async () => {
+        it('keeps rendering a file with an unknown-field binding', async () => {
             const folder = 'basics/server-unknown-field-binding';
             const serverFile = await readFileAndGenerateServerElementFile(folder);
             expect(serverFile.val).not.toEqual('');
