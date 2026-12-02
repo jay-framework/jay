@@ -1,6 +1,6 @@
 # 250 — Server target: invalid binding expressions become validations, not a TypeError
 
-**Status:** [Design]
+**Status:** [Implemented]
 **Package:** `@jay-framework/compiler-jay-html` (server target only)
 
 ## Decisions for the Implementer (TL;DR)
@@ -26,6 +26,7 @@ On the server target, `<div data-x="{title ^= 'x'}">` throws
 `TypeError: doParse is not a function or its return value is not iterable`. This already happens on `main`.
 
 Cause (✅ verified):
+
 - The `template` rule returns a tuple `[fragment, isDynamic]` on success, but its fallback is a bare `RenderFragment` (✅ `:399-401`).
 - `parseServerTemplateExpression` always destructures the result as a tuple (✅ `expression-compiler.ts:575`), which throws the TypeError.
 
@@ -56,22 +57,22 @@ Even with the shape fixed, the message would be lost. Server render sites wrap o
 
 ```ts
 export class ServerTargetValidationError extends Error {
-    constructor(readonly validations: string[]) {
-        super(validations.join('\n'));
-        this.name = 'ServerTargetValidationError';
-    }
+  constructor(readonly validations: string[]) {
+    super(validations.join('\n'));
+    this.name = 'ServerTargetValidationError';
+  }
 }
 export class UnsupportedServerParentBindingError extends ServerTargetValidationError {
-    constructor() {
-        super([UNSUPPORTED_TARGET_PARENT_MESSAGE]);
-        this.name = 'UnsupportedServerParentBindingError';
-    }
+  constructor() {
+    super([UNSUPPORTED_TARGET_PARENT_MESSAGE]);
+    this.name = 'UnsupportedServerParentBindingError';
+  }
 }
 export class ServerExpressionParseError extends ServerTargetValidationError {
-    constructor(validations: string[]) {
-        super(validations);
-        this.name = 'ServerExpressionParseError';
-    }
+  constructor(validations: string[]) {
+    super(validations);
+    this.name = 'ServerExpressionParseError';
+  }
 }
 
 // Validations of the element target's own public parse call for the same binding (DL#250).
@@ -80,57 +81,76 @@ export type ElementParse = () => string[];
 // parseStyleDeclarations is typed StyleDeclarations, but on a grammar failure doParse
 // returns the styleDeclarations fallback RenderFragment, which carries the message (DL#250).
 export function validationsOf(result: unknown): string[] {
-    return result instanceof RenderFragment ? result.validations : [];
+  return result instanceof RenderFragment ? result.validations : [];
 }
 
 // Shared by doParse and doServerParse so both parse with identical options (DL#250).
 function parseOptions(startRule: string, vars?: Variables) {
-    return {
-        vars, RenderFragment, none: Imports.none(),
-        dt: Imports.for(Import.dynamicText), da: Imports.for(Import.dynamicAttribute),
-        dp: Imports.for(Import.dynamicProperty), ba: Imports.for(Import.booleanAttribute),
-        cx: Imports.for(Import.classNames), startRule,
-    };
+  return {
+    vars,
+    RenderFragment,
+    none: Imports.none(),
+    dt: Imports.for(Import.dynamicText),
+    da: Imports.for(Import.dynamicAttribute),
+    dp: Imports.for(Import.dynamicProperty),
+    ba: Imports.for(Import.booleanAttribute),
+    cx: Imports.for(Import.classNames),
+    startRule,
+  };
 }
 
 // Grammar failure only; never returns a fallback (DL#250).
-function doServerParse(expression: string, startRule: string, elementParse: ElementParse, vars: Variables) {
-    try {
-        return parse(expression, parseOptions(startRule, vars));
-    } catch (e) {
-        if (!(e instanceof Error) || e.name !== 'SyntaxError') throw e; // not a grammar failure
-        const elementValidations = elementParse();
-        throw new ServerExpressionParseError(
-            elementValidations.length > 0
-                ? elementValidations
-                : [buildParseFailureMessage(expression, startRule, e)],
-        );
-    }
+function doServerParse(
+  expression: string,
+  startRule: string,
+  elementParse: ElementParse,
+  vars: Variables,
+) {
+  try {
+    return parse(expression, parseOptions(startRule, vars));
+  } catch (e) {
+    if (!(e instanceof Error) || e.name !== 'SyntaxError') throw e; // not a grammar failure
+    const elementValidations = elementParse();
+    throw new ServerExpressionParseError(
+      elementValidations.length > 0
+        ? elementValidations
+        : [buildParseFailureMessage(expression, startRule, e)],
+    );
+  }
 }
 
 export function parseServerTemplateExpression(
-    expression: string, vars: Variables, elementParse: ElementParse,
+  expression: string,
+  vars: Variables,
+  elementParse: ElementParse,
 ): [RenderFragment, boolean] {
-    const [fragment, isDynamic] = doServerParse(expression, 'template', elementParse, vars);
-    return [guardServerParentBinding(fragment), isDynamic];
+  const [fragment, isDynamic] = doServerParse(expression, 'template', elementParse, vars);
+  return [guardServerParentBinding(fragment), isDynamic];
 }
 
 export function parseServerClassExpression(expression: string, vars: Variables): RenderFragment {
-    return guardServerParentBinding(
-        doServerParse(expression, 'classExpression', () => parseClassExpression(expression, vars).validations, vars),
-    );
+  return guardServerParentBinding(
+    doServerParse(
+      expression,
+      'classExpression',
+      () => parseClassExpression(expression, vars).validations,
+      vars,
+    ),
+  );
 }
 
 // Unchanged: still used by the hydrate target, which threads validations and has no catch.
 export function parseServerCondition(expression: string, vars: Variables): RenderFragment {
-    return guardServerParentBinding(doParse(expression, 'condition', vars));
+  return guardServerParentBinding(doParse(expression, 'condition', vars));
 }
 
 // Server target only (DL#250): throws ServerExpressionParseError on a grammar failure.
 export function parseServerTargetCondition(
-    expression: string, vars: Variables, elementParse: ElementParse,
+  expression: string,
+  vars: Variables,
+  elementParse: ElementParse,
 ): RenderFragment {
-    return guardServerParentBinding(doServerParse(expression, 'condition', elementParse, vars));
+  return guardServerParentBinding(doServerParse(expression, 'condition', elementParse, vars));
 }
 ```
 
@@ -138,33 +158,42 @@ export function parseServerTargetCondition(
 
 ```ts
 // Mirrors the element renderAttributes branch order (jay-html-compiler.ts:226-252) (DL#250).
-function elementParseForAttribute(attrCanonical: string, attrValue: string, variables: Variables): ElementParse {
-    const type = propertyMapping[attrCanonical]?.type;
-    if (attrCanonical === 'style') return () => validationsOf(parseStyleDeclarations(attrValue, variables));
-    if (attrCanonical === 'class') return () => parseClassExpression(attrValue, variables).validations;
-    if (type === PROPERTY) return () => parsePropertyExpression(attrValue, variables).validations;
-    if (type === BOOLEAN_PROPERTY) return () => parseBooleanPropertyExpression(attrValue, variables).validations;
-    if (type === BOOLEAN_ATTRIBUTE) return () => parseBooleanAttributeExpression(attrValue, variables).validations;
-    return () => parseAttributeExpression(textEscape(attrValue), variables).validations;
+function elementParseForAttribute(
+  attrCanonical: string,
+  attrValue: string,
+  variables: Variables,
+): ElementParse {
+  const type = propertyMapping[attrCanonical]?.type;
+  if (attrCanonical === 'style')
+    return () => validationsOf(parseStyleDeclarations(attrValue, variables));
+  if (attrCanonical === 'class')
+    return () => parseClassExpression(attrValue, variables).validations;
+  if (type === PROPERTY) return () => parsePropertyExpression(attrValue, variables).validations;
+  if (type === BOOLEAN_PROPERTY)
+    return () => parseBooleanPropertyExpression(attrValue, variables).validations;
+  if (type === BOOLEAN_ATTRIBUTE)
+    return () => parseBooleanAttributeExpression(attrValue, variables).validations;
+  return () => parseAttributeExpression(textEscape(attrValue), variables).validations;
 }
 ```
 
 Site table (server site → element call it mirrors):
 
-| Server site | Thunk | Element call (✅ read) |
-|---|---|---|
-| `:95`, `:512`, `:582`, `:818` (text nodes) | `() => parseTextExpression(textEscape(decodeHtmlEntities(text)), variables).validations` | element `:153` |
-| `:801` (`data-jay-dynamic`) | `() => parseTextExpression(textEscape(dataJayDynamic), variables).validations` | no element counterpart; hydrate `jay-html-compiler-hydrate.ts:1025-1027` |
-| `:447`, `:707` (`style`) | `elementParseForAttribute` → `parseStyleDeclarations(attrValue)` | element `:226-227` / `:282-283` → `renderStyleAttribute` `:191-192` |
-| `:464`, `:723` (other attrs) | `elementParseForAttribute` → `parseAttributeExpression(textEscape(attrValue))` | element `:251-252`, `:320-321` |
-| `:419`, `:677` (property) | `elementParseForAttribute` → `parsePropertyExpression(attrValue)` | element `:232`, `:297` |
-| `:411` (boolean attribute / boolean property; server rule `condition`; via `parseServerTargetCondition`) | `elementParseForAttribute` → `parseBooleanAttributeExpression(attrValue)` or `parseBooleanPropertyExpression(attrValue)` (raw `attrValue`) | element `:247`, `:314` / `:239`, `:304` |
-| `:1045`, `:1051` (pre-scan) | `elementParseForAttribute(attrCanonical, attrValue, variables)` (style, property, other) | as the matching row above |
-| `:433`, `:690`, `:1048` (`class`) | built into `parseServerClassExpression` | element `:229`, `:292` |
-| `:140`, `:345` (`if`; via `parseServerTargetCondition`) | `() => parseCondition(condition, variables).validations` | element `:1330` |
-| hydrate `:289` (DL#144 non-interactive `if`) | **none — keeps `parseServerCondition`, unchanged** | n/a; regression test in step 2 |
+| Server site                                                                                              | Thunk                                                                                                                                      | Element call (✅ read)                                                   |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `:95`, `:512`, `:582`, `:818` (text nodes)                                                               | `() => parseTextExpression(textEscape(decodeHtmlEntities(text)), variables).validations`                                                   | element `:153`                                                           |
+| `:801` (`data-jay-dynamic`)                                                                              | `() => parseTextExpression(textEscape(dataJayDynamic), variables).validations`                                                             | no element counterpart; hydrate `jay-html-compiler-hydrate.ts:1025-1027` |
+| `:447`, `:707` (`style`)                                                                                 | `elementParseForAttribute` → `parseStyleDeclarations(attrValue)`                                                                           | element `:226-227` / `:282-283` → `renderStyleAttribute` `:191-192`      |
+| `:464`, `:723` (other attrs)                                                                             | `elementParseForAttribute` → `parseAttributeExpression(textEscape(attrValue))`                                                             | element `:251-252`, `:320-321`                                           |
+| `:419`, `:677` (property)                                                                                | `elementParseForAttribute` → `parsePropertyExpression(attrValue)`                                                                          | element `:232`, `:297`                                                   |
+| `:411` (boolean attribute / boolean property; server rule `condition`; via `parseServerTargetCondition`) | `elementParseForAttribute` → `parseBooleanAttributeExpression(attrValue)` or `parseBooleanPropertyExpression(attrValue)` (raw `attrValue`) | element `:247`, `:314` / `:239`, `:304`                                  |
+| `:1045`, `:1051` (pre-scan)                                                                              | `elementParseForAttribute(attrCanonical, attrValue, variables)` (style, property, other)                                                   | as the matching row above                                                |
+| `:433`, `:690`, `:1048` (`class`)                                                                        | built into `parseServerClassExpression`                                                                                                    | element `:229`, `:292`                                                   |
+| `:140`, `:345` (`if`; via `parseServerTargetCondition`)                                                  | `() => parseCondition(condition, variables).validations`                                                                                   | element `:1330`                                                          |
+| hydrate `:289` (DL#144 non-interactive `if`)                                                             | **none — keeps `parseServerCondition`, unchanged**                                                                                         | n/a; regression test in step 2                                           |
 
 Notes:
+
 - The async text sites `:512` and `:582` need no special handling: they call `parseServerTemplateExpression`, the shared choke point, like `:95`/`:818`.
 - `decodeHtmlEntities` comes from `jay-html-compiler-shared.ts:51`, the module the server file already imports `textEscape` from. The thunk is built at the server call site, so `expression-compiler.ts` gains no new dependency. The server's rendered output is unchanged. Decoding happens only inside the thunk.
 - The parse error is thrown before the `$parent` guard runs, so a broken expression reports its parse message rather than the unsupported-feature one.
@@ -194,22 +223,24 @@ Notes:
 ## Examples
 
 ✅ After:
+
 ```
 generateServerElementFile(<div data-x="{title ^= 'x'}">)
 → WithValidations('', [<the message parseAttributeExpression returns for the element target>])
 ```
+
 ❌ Before: `TypeError: doParse is not a function or its return value is not iterable`.
 ❌ Before (boolean): `disabled="{title ==}"` renders `if (false)` with no validation (expected after: one `Failed to parse expression [title ==]…` validation, equal to the element's).
 
 ## Trade-offs
 
-| Option | Pro | Con |
-|---|---|---|
-| **Tagged throw + element-parse thunk (chosen)** | One catch; covers all present and future sites; mirrors DL#193; parity comes from the element's own call, so pre-processing and rule cannot drift | Server reports only the first error; control flow by exception; one extra argument per site; the server module depends on the element-side parse wrappers; style needs the `validationsOf` helper because its wrapper is typed `StyleDeclarations` |
-| `(rule, input)` parity pair (earlier drafts) | No dependency on element wrappers | Re-derives element pre-processing by hand; wrong in three review rounds (see Prior Art) |
-| Throw on any `fragment.validations` | No new parse helper | Changes unknown-field behaviour (output becomes `''`) |
-| Tuple fallback + thread validations through every `w()` site | Reports all errors | 11 + 2 + 3 + 1 sites; easy to miss in new sites (the DL#193 failure mode) |
-| Server's own rule message (no parity) | No extra argument | Message differs from the element target (no help text for `template`) |
+| Option                                                       | Pro                                                                                                                                               | Con                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tagged throw + element-parse thunk (chosen)**              | One catch; covers all present and future sites; mirrors DL#193; parity comes from the element's own call, so pre-processing and rule cannot drift | Server reports only the first error; control flow by exception; one extra argument per site; the server module depends on the element-side parse wrappers; style needs the `validationsOf` helper because its wrapper is typed `StyleDeclarations` |
+| `(rule, input)` parity pair (earlier drafts)                 | No dependency on element wrappers                                                                                                                 | Re-derives element pre-processing by hand; wrong in three review rounds (see Prior Art)                                                                                                                                                            |
+| Throw on any `fragment.validations`                          | No new parse helper                                                                                                                               | Changes unknown-field behaviour (output becomes `''`)                                                                                                                                                                                              |
+| Tuple fallback + thread validations through every `w()` site | Reports all errors                                                                                                                                | 11 + 2 + 3 + 1 sites; easy to miss in new sites (the DL#193 failure mode)                                                                                                                                                                          |
+| Server's own rule message (no parity)                        | No extra argument                                                                                                                                 | Message differs from the element target (no help text for `template`)                                                                                                                                                                              |
 
 - **The thunk may add unknown-field validations.** If the grammars diverge so that the element rule parses where the server rule failed, the thunk's `validations` could be unknown-field messages rather than a parse message. They would still be thrown, as the element target would report them. The `toEqual` parity tests catch an unexpected case.
 - The type check catches a **missing** thunk, not a **wrong** one. `elementParseForAttribute` concentrates the attribute choice in one function, and the per-kind fixtures in step 2 are the guard.
@@ -217,14 +248,15 @@ generateServerElementFile(<div data-x="{title ^= 'x'}">)
 ## Scope Pre-mortem
 
 "It shipped and still broke because…"
-- *a server site parses via another path that drops validations* → audited: 11 template render sites, 2 template pre-scan sites, 3 class sites and 3 server condition sites (`:140`, `:345`, `:411`, via `parseServerTargetCondition`) all go through `doServerParse` (19 sites). The hydrate condition site (`jay-html-compiler-hydrate.ts:289`) deliberately keeps the non-throwing `parseServerCondition`. Step 2 covers each kind.
-- *a template has several bad bindings* → only the first one hit by render order is reported (the pre-scan sites `:1045, :1051` run first), since the first failure throws; fixtures use one bad binding each.
-- *unknown-field bindings started returning `''`* → prevented by Decision 2; step 3 is the guard. **Follow-up (separate log):** the server target still drops non-parse validations; step 3 deliberately does not assert the server's unknown-field `validations` (a `toEqual([])` would pin this bug). The follow-up log adds the parity assertion.
-- *the `$parent` tests changed message* → the subclass keeps the identical message; step 5.
-- *the server message drifted from the element message* → the thunk calls the element wrapper; `toEqual` tests in step 2.
-- *messages show escaped quotes (`\'x\'`)* → existing element behaviour copied by parity. **Possible follow-up:** unescape in both targets at once.
-- *the hydrate target has the same bug, or breaks* → its template bug is out of scope: it does not call `parseServerTemplateExpression` (✅ only the server file imports that). It **does** call `parseServerCondition` (✅ hydrate `:29`, `:289`), which is why that function stays non-throwing and the server uses the new `parseServerTargetCondition`; the hydrate regression test in step 2 guards it.
-- *`parseTemplateParts` has the same tuple/fallback shape issue* → ✅ its only internal caller is `jay-html-parser.ts:1060`, not a server render path. Noted as a follow-up.
+
+- _a server site parses via another path that drops validations_ → audited: 11 template render sites, 2 template pre-scan sites, 3 class sites and 3 server condition sites (`:140`, `:345`, `:411`, via `parseServerTargetCondition`) all go through `doServerParse` (19 sites). The hydrate condition site (`jay-html-compiler-hydrate.ts:289`) deliberately keeps the non-throwing `parseServerCondition`. Step 2 covers each kind.
+- _a template has several bad bindings_ → only the first one hit by render order is reported (the pre-scan sites `:1045, :1051` run first), since the first failure throws; fixtures use one bad binding each.
+- _unknown-field bindings started returning `''`_ → prevented by Decision 2; step 3 is the guard. **Follow-up (separate log):** the server target still drops non-parse validations; step 3 deliberately does not assert the server's unknown-field `validations` (a `toEqual([])` would pin this bug). The follow-up log adds the parity assertion.
+- _the `$parent` tests changed message_ → the subclass keeps the identical message; step 5.
+- _the server message drifted from the element message_ → the thunk calls the element wrapper; `toEqual` tests in step 2.
+- _messages show escaped quotes (`\'x\'`)_ → existing element behaviour copied by parity. **Possible follow-up:** unescape in both targets at once.
+- _the hydrate target has the same bug, or breaks_ → its template bug is out of scope: it does not call `parseServerTemplateExpression` (✅ only the server file imports that). It **does** call `parseServerCondition` (✅ hydrate `:29`, `:289`), which is why that function stays non-throwing and the server uses the new `parseServerTargetCondition`; the hydrate regression test in step 2 guards it.
+- _`parseTemplateParts` has the same tuple/fallback shape issue_ → ✅ its only internal caller is `jay-html-parser.ts:1060`, not a server render path. Noted as a follow-up.
 
 ## Verification Criteria
 
@@ -238,3 +270,24 @@ generateServerElementFile(<div data-x="{title ^= 'x'}">)
 ## Agent Feedback Loop (jay-feedback)
 
 **Neither.** The mistake, an invalid expression, is already caught deterministically by the grammar, with a message that points to the guide. This change only stops the server target from turning it into a TypeError or a silent `if (false)`, and makes the server text identical to the element's. Agents have no new pattern to learn. The unknown-field drop is a separate follow-up and may need its own answer.
+
+## Implementation Results
+
+Implemented per the plan in `expression-compiler.ts` and `jay-html-compiler-server.ts`. All 19 server sites go through `doServerParse`; hydrate keeps `parseServerCondition`. The class `$parent` grep (step 4) returned no matches.
+
+### Deviations
+
+1. **PEG error detection.** `doServerParse` checks `e instanceof GrammarSyntaxError`, the `SyntaxError` class that the generated `expression-parser.cjs` exports (imported as `SyntaxError as GrammarSyntaxError`). This is stricter than `e.name === 'SyntaxError'`: a native JS `SyntaxError` thrown from a grammar action is rethrown unchanged.
+2. **Text thunk helper.** The four text-node sites share a small `elementParseForText(text, variables)` helper (`parseTextExpression(textEscape(decodeHtmlEntities(text)))`), next to `elementParseForAttribute`. `:801` (`data-jay-dynamic`) passes its own inline thunk, as in the site table.
+3. **`invalid-style-binding`: the element target reports nothing (pre-existing element bug).** On a grammar failure, `parseStyleDeclarations` returns the `styleDeclarations` fallback `RenderFragment('[]', …, [message])`. The element's `renderStyleAttribute` destructures `{ declarations, hasDynamic }` from it, gets `undefined`, takes the static `cssText` branch and drops the message. So the element has 0 validations, and the planned `toEqual` parity cannot hold. Element fixes are out of scope (Decision 8), so the style fixture has two tests instead of the shared parity test:
+   - `reports an invalid style binding as a validation with no output` (green): the server returns `''` and one message, `Failed to parse expression [color: {title ^= 'x'}]…`. This is the message from the element's own `parseStyleDeclarations` wrapper, taken through `validationsOf`.
+   - `reports the same invalid style binding validation in the element target` (`it.fails`, with a bug doc comment): it asserts the correct parity. It flips red when the element target is fixed, and then `.fails` must be removed. **Follow-up:** make `renderStyleAttribute` pass the fallback's validations through.
+4. **Unknown-field fixture (step 3).** The expected `generated-server-element.ts` was hand-written before the first run. Reasoning: `Variables.resolveAccessor` returns `Accessor('vs', ['missing'], [message], JayUnknown)` for an unknown field, which renders `vs.missing`. `data-x` is neither a property, a boolean, `class` nor `style`, so it takes the generic attribute branch, `' data-x="' + escapeAttr(String(vs.missing)) + '"'`. The pre-scan finds a dynamic binding, so the root gets `jay-coordinate="S0/0"`. The only import is `escapeAttr`. The shape matches `basics/attributes` (`data-attribute="{text}"`). The first run matched. `build:check-types` type-checks fixtures, and `vs.missing` is not on the ViewState, so the line carries a `// @ts-expect-error` (precedent: `@ts-ignore` in other fixtures; `readFixtureFileRaw` strips comments before comparing).
+5. **`:801` (`data-jay-dynamic`) has no fixture.** Its thunk mirrors the hydrate call, and it goes through the same `parseServerTemplateExpression` choke point as the tested text sites.
+6. The `:546` and `:1165` comments were reworded as planned. `parseServerCondition`'s doc now says it is non-throwing and used by the hydrate target.
+
+### Test results
+
+- `compiler-jay-html`: the committed red test is green. 7 per-kind parity tests (text, text-with-entity, class, property, boolean attribute, boolean property, if) are green. The style server test is green, and the style element-parity test is an expected fail (`it.fails`). The unknown-field test is green. The hydrate regression test is green (`toHaveLength(1)`). Server test file: 37 passed, 1 expected fail (38).
+- Existing server fixture tests and `$parent` server tests are unchanged and pass (steps 5–6).
+- `yarn confirm` (jay root): passes, exit 0.
