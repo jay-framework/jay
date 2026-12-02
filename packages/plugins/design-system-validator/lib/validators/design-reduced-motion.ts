@@ -342,10 +342,24 @@ function ungatedRules(
         const rule = ruleOf(decl);
         if (!rule || !matches(decl) || isInNoPreference(decl)) return;
         if (overriddenInReduce(sheet, rule, overrideProps, isOff)) return;
+        if (turnedOffLaterInSameRule(rule, decl, overrideProps, isOff)) return;
         const selector = selectorsOf(rule).join(', ');
         if (!found.has(selector)) found.set(selector, decl);
     });
     return [...found].map(([selector, decl]) => ({ selector, decl, inReduce: isInReduce(decl) }));
+}
+
+/** A later declaration in the same rule switches the motion off (e.g. `animation-timeline: scroll(); animation: none`). */
+function turnedOffLaterInSameRule(
+    rule: Rule,
+    decl: Declaration,
+    props: string[],
+    isOff: (value: string) => boolean,
+): boolean {
+    const decls = declsOf(rule);
+    return decls
+        .slice(decls.indexOf(decl) + 1)
+        .some((later) => props.includes(later.prop.toLowerCase()) && isOff(later.value));
 }
 
 function checkSmoothScroll(sheet: Stylesheet): JayHtmlValidationFinding[] {

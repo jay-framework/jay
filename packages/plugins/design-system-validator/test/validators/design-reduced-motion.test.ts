@@ -451,6 +451,16 @@ describe('validateReducedMotion (DL#243)', () => {
         });
 
         /**
+         * Bug: a reduce rule that sets animation-timeline and then `animation: none` (the fix the
+         * warning itself suggests) was still reported. Found in: PR #227 post-fix review.
+         * Expected: no finding. Actual: scroll-timeline warning.
+         */
+        it('should not warn when the same reduce rule turns the animation off after the timeline', async () => {
+            const css = `${REDUCE} { .a { animation-timeline: scroll(); animation: none } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([]);
+        });
+
+        /**
          * Bug: same gap for a transform transition with a real duration.
          * Expected: warning. Actual: none.
          */
