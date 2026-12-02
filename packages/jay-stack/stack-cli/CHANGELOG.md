@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Agent-kit: reduced motion (DL#243).** `component-refs.md` gates `behavior: 'smooth'` on
+  `prefers-reduced-motion` (reduced motion uses `'instant'`); `validation-guide.md` lists the new
+  `design-system:` reduced-motion suppression keys.
 - **Touch listener validate warning (DL#248).** `jay-stack validate` warns `swipe-touch-listener` on
   `addEventListener('touchstart'|…)`, `ontouch*` ref handlers and `.ontouch* =` assignments in a component `.ts`; build swipes with
   CSS scroll-snap or pointer events. Comments and strings are ignored. Suppress one line with `// jay-gesture: allow`.
