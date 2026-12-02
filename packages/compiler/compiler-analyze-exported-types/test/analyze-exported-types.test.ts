@@ -1,4 +1,6 @@
-import { analyzeExportedTypes } from '../lib';
+import { analyzeExportedTypes, createTypeAnalyzer } from '../lib';
+import path from 'path';
+import os from 'os';
 
 import {
     JayArrayType,
@@ -213,5 +215,20 @@ describe('typescript-compiler', () => {
                 expect.arrayContaining([new JayComponentType('TreeNode', []), nodeType]),
             );
         });
+    });
+});
+
+/**
+ * Bug: noteFileChanged throws for a file that was just deleted (DL#251).
+ * Found in: the dev-server watcher calls it on `unlink` of a page.ts; `autoAddExtension` throws
+ *   "File not found", surfacing as an unhandled rejection in the dev server.
+ * Expected: noting a removed file is accepted (the LanguageService re-reads it as missing).
+ * Actual: throws `File not found`.
+ */
+describe('TypeAnalyzer.noteFileChanged', () => {
+    it('should accept a file that no longer exists', () => {
+        const analyzer = createTypeAnalyzer();
+        const removedFile = path.join(os.tmpdir(), 'jay-removed-component-does-not-exist.ts');
+        expect(() => analyzer.noteFileChanged(removedFile)).not.toThrow();
     });
 });
