@@ -425,7 +425,7 @@ export function createTypeAnalyzer(): TypeAnalyzer {
             return result;
         },
         noteFileChanged(filename: string): void {
-            // A removed file (watcher `unlink`, DL#250) cannot be resolved; key it by its own path so
+            // A removed file (watcher `unlink`, DL#251) cannot be resolved; key it by its own path so
             // the LanguageService re-reads it — getScriptSnapshot then reports it missing.
             const f = anyFormExists(filename) ? autoAddExtension(filename) : filename;
             generation++;

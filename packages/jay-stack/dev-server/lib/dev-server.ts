@@ -1927,7 +1927,7 @@ function setupSlowRenderCacheInvalidation(
     };
 
     // A file replaced by delete + recreate arrives as `unlink` + `add`, not `change` — always on
-    // macOS (fsevents), and elsewhere when the gap exceeds chokidar's atomic window (DL#250).
+    // macOS (fsevents), and elsewhere when the gap exceeds chokidar's atomic window (DL#251).
     vite.watcher.on('change', invalidateForWatchedFile);
     vite.watcher.on('add', invalidateForWatchedFile);
     vite.watcher.on('unlink', (removedPath) => {

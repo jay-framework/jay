@@ -1,5 +1,5 @@
 /**
- * Bug: the dev server keeps serving a deleted-then-recreated page's old content (DL#250).
+ * Bug: the dev server keeps serving a deleted-then-recreated page's old content (DL#251).
  * Found in: `setupSlowRenderCacheInvalidation` (dev-server.ts) listened only to watcher `change`;
  *   a delete + recreate is reported as `unlink` + `add` (always on macOS fsevents, and on other
  *   platforms when the gap exceeds chokidar's ~100 ms atomic window), so nothing was invalidated.
@@ -38,7 +38,7 @@ interface RunningServer {
     pagesDir: string;
 }
 
-describe('dev server: deleted and recreated source file (DL#250)', () => {
+describe('dev server: deleted and recreated source file (DL#251)', () => {
     let server: RunningServer | undefined;
 
     afterEach(async () => {
@@ -88,7 +88,7 @@ describe('dev server: deleted and recreated source file (DL#250)', () => {
 
     // Not a red-before-fix test on macOS: there the watch on the removed CSS survives and Vite's own
     // `add` handling refreshes the CSS. It guards the re-watch after `unlink` (keepLinkedFileWatched)
-    // on the node-fs watcher (Linux CI), where the watch is dropped on removal (DL#250).
+    // on the node-fs watcher (Linux CI), where the watch is dropped on removal (DL#251).
     it(
         'should serve the new CSS after a linked CSS file outside the pages root is deleted and recreated',
         async () => {
@@ -104,7 +104,7 @@ describe('dev server: deleted and recreated source file (DL#250)', () => {
             );
 
             // One poll covers link + CSS body: a request that renders while an invalidation is still
-            // deleting pre-rendered files can briefly get the error page (pre-existing, DL#250).
+            // deleting pre-rendered files can briefly get the error page (pre-existing, DL#251).
             await eventually(async () => {
                 const recreatedCssHref = await fetchStylesheetHref(server!.url);
                 expect(recreatedCssHref).not.toBe(originalCssHref);

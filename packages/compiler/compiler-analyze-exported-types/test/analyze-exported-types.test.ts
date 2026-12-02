@@ -219,7 +219,7 @@ describe('typescript-compiler', () => {
 });
 
 /**
- * Bug: noteFileChanged throws for a file that was just deleted (DL#250).
+ * Bug: noteFileChanged throws for a file that was just deleted (DL#251).
  * Found in: the dev-server watcher calls it on `unlink` of a page.ts; `autoAddExtension` throws
  *   "File not found", surfacing as an unhandled rejection in the dev server.
  * Expected: noting a removed file is accepted (the LanguageService re-reads it as missing).

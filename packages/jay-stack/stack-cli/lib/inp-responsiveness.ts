@@ -1,6 +1,3 @@
-import path from 'path';
-import fs from 'fs';
-
 /**
  * INP responsiveness checks on a page's interactive constructor (Design Log #249).
  *
@@ -21,29 +18,6 @@ interface Span {
 interface Finding {
     index: number;
     message: string;
-}
-
-/**
- * The component `.ts` a jay-html file uses: `<name>.ts` next to it, else `page.ts` in its folder.
- * Several jay-html files can share one `page.ts`, so callers scan each path once.
- */
-export function findInpComponentFile(jayHtmlPath: string): string | undefined {
-    const dirname = path.dirname(jayHtmlPath);
-    const basename = path.basename(jayHtmlPath, '.jay-html');
-    const candidates = [path.join(dirname, `${basename}.ts`), path.join(dirname, 'page.ts')];
-    return candidates.find((p) => fs.existsSync(p));
-}
-
-/** INP warnings for one component `.ts` file. */
-export function checkInpResponsiveness(componentPath: string): string[] {
-    try {
-        return findInpWarnings(
-            fs.readFileSync(componentPath, 'utf-8'),
-            path.basename(componentPath),
-        );
-    } catch {
-        return [];
-    }
 }
 
 /** INP warnings for a component source; only the `.withInteractive(...)` constructor is scanned. */
