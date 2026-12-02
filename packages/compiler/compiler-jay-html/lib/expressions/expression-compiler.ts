@@ -14,7 +14,7 @@ import {
     RenderFragment,
 } from '@jay-framework/compiler-shared';
 import { getLogger } from '@jay-framework/logger';
-import { parse } from './expression-parser.cjs';
+import { parse, SyntaxError as GrammarSyntaxError } from './expression-parser.cjs';
 
 /** DL#193 Capability A: the author-facing sigil for parent-scope access. */
 const PARENT_TOKEN = '$parent';
@@ -411,26 +411,35 @@ function doParse(
     throwOnError: boolean = false,
 ) {
     try {
-        return parse(expression, {
-            vars,
-            RenderFragment,
-            none: Imports.none(),
-            dt: Imports.for(Import.dynamicText),
-            da: Imports.for(Import.dynamicAttribute),
-            dp: Imports.for(Import.dynamicProperty),
-            ba: Imports.for(Import.booleanAttribute),
-            cx: Imports.for(Import.classNames),
-            startRule,
-        });
+        return parse(expression, parseOptions(startRule, vars));
     } catch (e) {
-        const help = getExpressionHelp(startRule);
-        const guideRef = '\nSee: agent-kit/designer/jay-html-template-syntax.md';
-        const message = `Failed to parse expression [${expression}]: ${e.message}${help}${guideRef}`;
+        const message = buildParseFailureMessage(expression, startRule, e);
         if (throwOnError) {
             throw new Error(message);
         }
         return getFallbackForRule(startRule, expression, message);
     }
+}
+
+/** Shared by doParse and doServerParse so both parse with identical options (DL#250). */
+function parseOptions(startRule: string, vars?: Variables) {
+    return {
+        vars,
+        RenderFragment,
+        none: Imports.none(),
+        dt: Imports.for(Import.dynamicText),
+        da: Imports.for(Import.dynamicAttribute),
+        dp: Imports.for(Import.dynamicProperty),
+        ba: Imports.for(Import.booleanAttribute),
+        cx: Imports.for(Import.classNames),
+        startRule,
+    };
+}
+
+function buildParseFailureMessage(expression: string, startRule: string, error: Error): string {
+    const help = getExpressionHelp(startRule);
+    const guideRef = '\nSee: agent-kit/designer/jay-html-template-syntax.md';
+    return `Failed to parse expression [${expression}]: ${error.message}${help}${guideRef}`;
 }
 
 export function parseAccessor(expression: string, vars: Variables): Accessor {
@@ -542,26 +551,78 @@ export function parseClassExpression(expression: string, vars: Variables): Rende
 
 /**
  * DL#193: server (SSG/SSR) parent plumbing is Phase 4. Until then `$parent` bindings render a
- * `_pN` free variable in the server output. The server compiler renders text/attribute
- * expressions through ~15 `w(...)` sites that only carry `fragment.rendered` and drop
+ * `_pN` free variable in the server output. The server compiler renders expressions through the
+ * template and class render sites, which only carry `fragment.rendered` and drop
  * `fragment.validations`, so a per-fragment validation would never reach the output. Instead we
  * throw a tagged error from the single parse choke points; `generateServerElementFile` catches it
  * and surfaces it as a validation. This covers every site uniformly — no risk of a missed path
- * silently emitting a broken `_pN` free variable.
+ * silently emitting a broken `_pN` free variable. DL#250 reuses the mechanism for invalid
+ * expressions.
  */
 export const UNSUPPORTED_TARGET_PARENT_MESSAGE =
     '$parent bindings are not yet supported in the server target';
 
-export class UnsupportedServerParentBindingError extends Error {
+/** DL#250: thrown from server parse choke points; the server target reports `validations`. */
+export class ServerTargetValidationError extends Error {
+    constructor(readonly validations: string[]) {
+        super(validations.join('\n'));
+        this.name = 'ServerTargetValidationError';
+    }
+}
+
+export class UnsupportedServerParentBindingError extends ServerTargetValidationError {
     constructor() {
-        super(UNSUPPORTED_TARGET_PARENT_MESSAGE);
+        super([UNSUPPORTED_TARGET_PARENT_MESSAGE]);
         this.name = 'UnsupportedServerParentBindingError';
     }
+}
+
+export class ServerExpressionParseError extends ServerTargetValidationError {
+    constructor(validations: string[]) {
+        super(validations);
+        this.name = 'ServerExpressionParseError';
+    }
+}
+
+/** Validations of the element target's own public parse call for the same binding (DL#250). */
+export type ElementParse = () => string[];
+
+/**
+ * `parseStyleDeclarations` is typed `StyleDeclarations`, but on a grammar failure `doParse`
+ * returns the `styleDeclarations` fallback RenderFragment, which carries the message (DL#250).
+ */
+export function validationsOf(result: unknown): string[] {
+    return result instanceof RenderFragment ? result.validations : [];
 }
 
 function guardServerParentBinding(fragment: RenderFragment): RenderFragment {
     if (fragment.parentDepth === 0) return fragment;
     throw new UnsupportedServerParentBindingError();
+}
+
+/**
+ * DL#250: parse for the server target. Never returns a fallback: on a grammar failure it throws
+ * `ServerExpressionParseError` carrying the element target's message for the same binding
+ * (or the server rule's own message if the element parse reports none). Any other error is a
+ * compiler bug and is rethrown unchanged.
+ */
+function doServerParse(
+    expression: string,
+    startRule: string,
+    elementParse: ElementParse,
+    vars: Variables,
+) {
+    try {
+        return parse(expression, parseOptions(startRule, vars));
+    } catch (e) {
+        if (!(e instanceof GrammarSyntaxError)) throw e;
+        const elementValidations = elementParse();
+        throw new ServerExpressionParseError(
+            elementValidations.length > 0
+                ? elementValidations
+                : [buildParseFailureMessage(expression, startRule, e)],
+        );
+    }
 }
 
 /**
@@ -571,9 +632,18 @@ function guardServerParentBinding(fragment: RenderFragment): RenderFragment {
 export function parseServerTemplateExpression(
     expression: string,
     vars: Variables,
+    elementParse: ElementParse,
 ): [RenderFragment, boolean] {
-    const [fragment, isDynamic] = doParse(expression, 'template', vars);
+    const [fragment, isDynamic] = doServerParse(expression, 'template', elementParse, vars);
     return [guardServerParentBinding(fragment), isDynamic];
+}
+
+/** Server target only (DL#250): throws `ServerTargetValidationError` on an invalid class binding. */
+export function parseServerClassExpression(expression: string, vars: Variables): RenderFragment {
+    const elementParse = () => parseClassExpression(expression, vars).validations;
+    return guardServerParentBinding(
+        doServerParse(expression, 'classExpression', elementParse, vars),
+    );
 }
 
 import type { TemplatePart } from '@jay-framework/compiler-shared';
@@ -586,10 +656,23 @@ export function parseTemplateParts(value: string): TemplatePart[] {
 /**
  * Parse a condition expression without arrow function wrapping.
  * Returns the raw condition (e.g., "vs.cond" instead of "vs => vs.cond").
- * For the server target.
+ * Non-throwing: validations stay on the fragment. Used by the hydrate target.
  */
 export function parseServerCondition(expression: string, vars: Variables): RenderFragment {
     return guardServerParentBinding(doParse(expression, 'condition', vars));
+}
+
+/**
+ * Server target only (DL#250): like `parseServerCondition`, but throws
+ * `ServerExpressionParseError` on a grammar failure. `parseServerCondition` stays non-throwing
+ * because the hydrate target calls it and threads its validations.
+ */
+export function parseServerTargetCondition(
+    expression: string,
+    vars: Variables,
+    elementParse: ElementParse,
+): RenderFragment {
+    return guardServerParentBinding(doServerParse(expression, 'condition', elementParse, vars));
 }
 
 export function parseReactClassExpression(expression: string, vars: Variables): RenderFragment {

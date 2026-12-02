@@ -45,6 +45,79 @@ describe('generate jay-html server element', () => {
             expect(serverFile.validations).toEqual(elementFile.validations);
         });
 
+        /**
+         * Bug: an invalid binding in any server render site either crashes the SSR compile
+         *   (template sites) or is silently dropped (`class`, boolean attributes, `if`).
+         * Found in: Design Log #250.
+         * Expected: the server target returns no output and the element target's validation.
+         * Actual: a TypeError, or rendered output with no validation.
+         */
+        describe.each([
+            'invalid-text-binding',
+            'invalid-text-binding-with-entity',
+            'invalid-class-binding',
+            'invalid-property-binding',
+            'invalid-boolean-attribute-binding',
+            'invalid-boolean-property-binding',
+            'invalid-if-condition',
+        ])('reports the element validation for %s', (fixture) => {
+            const folder = `basics/${fixture}`;
+
+            it('with the same message as the element target and no output', async () => {
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(elementFile.validations).toHaveLength(1);
+                expect(elementFile.validations[0]).toMatch(/^Failed to parse expression \[/);
+                expect(serverFile.validations).toEqual(elementFile.validations);
+                expect(serverFile.val).toEqual('');
+            });
+        });
+
+        it('reports an invalid style binding as a validation with no output', async () => {
+            const serverFile = await readFileAndGenerateServerElementFile(
+                'basics/invalid-style-binding',
+            );
+            expect(serverFile.validations).toHaveLength(1);
+            expect(serverFile.validations[0]).toMatch(
+                /^Failed to parse expression \[color: \{title \^= 'x'\}\]/,
+            );
+            expect(serverFile.val).toEqual('');
+        });
+
+        /**
+         * Bug: the element target drops the parse failure of an invalid style binding.
+         * Found in: Design Log #250 implementation (pre-existing, element target).
+         * Expected: one `Failed to parse expression` validation, equal to the server's.
+         * Actual: none — `renderStyleAttribute` destructures `{ declarations, hasDynamic }` from the
+         *   `styleDeclarations` fallback RenderFragment, takes the static `cssText` branch and
+         *   discards the fallback's validations.
+         * Marked `it.fails` until the element target is fixed (out of scope for Design Log #250).
+         */
+        it.fails(
+            'reports the same invalid style binding validation in the element target',
+            async () => {
+                const folder = 'basics/invalid-style-binding';
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(elementFile.validations).toHaveLength(1);
+                expect(serverFile.validations).toEqual(elementFile.validations);
+            },
+        );
+
+        /**
+         * Out of scope for Design Log #250: the server target still drops non-parse validations
+         * (unknown fields). This guards that such files keep rendering. The server's
+         * `validations` are deliberately not asserted: `toEqual([])` would pin the known drop.
+         */
+        it('documents that the server drops unknown-field validations (follow-up target)', async () => {
+            const folder = 'basics/server-unknown-field-binding';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.val).not.toEqual('');
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
         it('for composite with dynamic text', async () => {
             const folder = 'basics/composite';
             const serverFile = await readFileAndGenerateServerElementFile(folder);
