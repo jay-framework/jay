@@ -243,6 +243,7 @@ Each entry's description leads with a **status tag**: **[Design]** (approved/in-
 | 30  | [Jay Context API](30%20-%20Jay%20Context%20API)                                         | Context API design                                                             |
 | 31  | [rename createState to createSignal](31%20-%20rename%20createState%20to%20createSignal) | Signal-based reactivity                                                        |
 | 32  | [Reactive Pairing fixes](32%20-%20Reactive%20Pairing%20fixes)                           | Reactive pairing fixes                                                         |
+| 242 | [reactive flush settles backward updates](242%20-%20reactive%20flush%20settles%20backward%20updates.md) | **[Design]** — `Reactive.flush` drops a signal set by a later reaction that an earlier (already-run) reaction reads; fix: loop forward passes until stable, 100-pass guard throws |
 | 133 | [html entities in text nodes](133%20-%20html%20entities%20in%20text%20nodes)            | HTML entities decoded by SSR but not by client-side createTextNode/textContent |
 
 ---
