@@ -16,8 +16,11 @@ import {
 const SOURCE_FILE = /\.(ts|tsx|js|jsx|mjs)$/;
 const EXCLUDED = /(\.d\.ts$|\.test\.|\.spec\.|(^|\/)(test|__tests__|node_modules|dist)\/)/;
 
-/** Matched against masked code; a string value keeps only its delimiters, so it is read from the raw text. */
-const SMOOTH_BEHAVIOR = /(?<![\w$])behavior\s*:\s*(['"`])/g;
+/**
+ * Matched against masked code; strings keep only their delimiters, so a quoted key (`'behavior':`)
+ * and the value are read back from the raw text.
+ */
+const SMOOTH_BEHAVIOR = /(?:(?<![\w$])behavior|(['"])[^'"\n]*\1)\s*:\s*(['"`])/g;
 const ANIMATE_CALL = /\.animate\s*\(/g;
 const MATCH_MEDIA_CALL = /(?<![\w$])matchMedia\s*\(/g;
 
@@ -72,6 +75,7 @@ function hasReducedMotionGate({ raw, masked }: Source): boolean {
 
 function firstTrigger(source: Source): { index: number; label: string } | undefined {
     const smooth = [...source.masked.matchAll(SMOOTH_BEHAVIOR)]
+        .filter((match) => isBehaviorKey(source, match))
         .filter((match) => quotedValueAt(source, match.index + match[0].length - 1) === 'smooth')
         .map((match) => ({ index: match.index, label: "behavior: 'smooth'" }));
     const animate = [...source.masked.matchAll(ANIMATE_CALL)].map((match) => ({
@@ -79,6 +83,12 @@ function firstTrigger(source: Source): { index: number; label: string } | undefi
         label: '.animate(',
     }));
     return [...smooth, ...animate].sort((a, b) => a.index - b.index)[0];
+}
+
+/** The key is the bare word `behavior`, or a quoted key whose raw text is `behavior`. */
+function isBehaviorKey({ raw }: Source, match: RegExpMatchArray): boolean {
+    if (!match[1]) return true;
+    return quotedValueAt({ raw, masked: match.input ?? '' }, match.index ?? 0) === 'behavior';
 }
 
 /** Raw text between the quote at `openQuote` and the next matching delimiter in the masked text. */

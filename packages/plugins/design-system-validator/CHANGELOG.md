@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Reduced-motion final review (DL#243).** `not all and (prefers-reduced-motion: no-preference)` is
+  read as reduce. Smooth scroll, scroll-driven animation and movement transitions longer than 1ms
+  written inside a reduce block now warn. `reduced-motion-js` detects quoted `'behavior'` keys.
 - **Reduced-motion validation (DL#243).** New page validator `design-reduced-motion` with six
   **warnings**: `reduced-motion/missing`, `blanket-reset`, `smooth-scroll`, `scroll-timeline`,
   `view-transition` and `transform-kept`. Pages only; reads linked, head and body `<style>` CSS. New

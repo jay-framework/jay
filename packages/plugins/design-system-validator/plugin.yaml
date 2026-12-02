@@ -71,4 +71,4 @@ projectValidators:
 
   - name: reduced-motion-js
     handler: validateReducedMotionJs
-    description: Flags src files that call scroll*({ behavior 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#243)
+    description: "Flags src files that call scroll*({ behavior: 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#243)"

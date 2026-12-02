@@ -177,6 +177,9 @@ preference in that file is both the fix and the way to silence it.
   not (`.a:hover` vs `.a:is(:hover)`, reordered compounds). Write the reduce override with the same
   selector as the rule it overrides.
 - A reduce override only counts when it comes **after** the rule it overrides in the page CSS.
+- `reduced-motion/missing` is page-wide: any `prefers-reduced-motion` block on the page, even one that
+  covers a different element, silences it. The targeted rules still check each selector.
+- Inside a reduce block, a transition of 1ms or less (`0.01ms`, `0.001s`) is a reset, not motion.
 
 ## Suppression keys
 

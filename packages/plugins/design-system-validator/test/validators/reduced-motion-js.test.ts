@@ -102,4 +102,37 @@ describe('validateReducedMotionJs (DL#243)', () => {
             expect(checkJsMotionSource(FILE, source)).toEqual(undefined);
         });
     });
+
+    describe('quoted keys (final review)', () => {
+        const QUOTED_FILE = 'src/pages/x.ts';
+        const finding = (label: string) => ({
+            severity: 'warning',
+            file: QUOTED_FILE,
+            message: `[reduced-motion/js-motion] line 1: ${label} runs motion without checking prefers-reduced-motion`,
+            suggestion: SUGGESTION,
+        });
+
+        /**
+         * Bug: a quoted `behavior` key was not detected (masking blanks the key text).
+         * Found in: final review of DL#243 (reduced-motion-js.ts SMOOTH_BEHAVIOR).
+         * Expected: js-motion warning. Actual: no finding.
+         */
+        it("should warn on {'behavior':'smooth'}", () => {
+            expect(
+                checkJsMotionSource(QUOTED_FILE, "el.scrollTo({'behavior':'smooth'});\n"),
+            ).toEqual(finding("behavior: 'smooth'"));
+        });
+
+        it('should warn on {"behavior": "smooth"}', () => {
+            expect(
+                checkJsMotionSource(QUOTED_FILE, 'el.scrollTo({"behavior": "smooth"});\n'),
+            ).toEqual(finding("behavior: 'smooth'"));
+        });
+
+        it("should not warn on a quoted behavior key whose value is 'auto'", () => {
+            expect(checkJsMotionSource(QUOTED_FILE, "el.scrollTo({'behavior':'auto'});\n")).toEqual(
+                undefined,
+            );
+        });
+    });
 });

@@ -90,6 +90,36 @@ function transformKept(transformSelector: string, resetSelector: string): JayHtm
     };
 }
 
+function smoothScrollUnderReduce(selector: string): JayHtmlValidationFinding {
+    return {
+        severity: 'warning',
+        message: `[reduced-motion/smooth-scroll] "${selector}" sets scroll-behavior: smooth inside @media (prefers-reduced-motion: reduce)`,
+        suggestion:
+            `Use scroll-behavior: auto for "${selector}" inside @media (prefers-reduced-motion: reduce). ` +
+            `${GUIDE} ${suppress('allow-smooth-scroll')}`,
+    };
+}
+
+function scrollTimelineUnderReduce(selector: string, value: string): JayHtmlValidationFinding {
+    return {
+        severity: 'warning',
+        message: `[reduced-motion/scroll-timeline] "${selector}" runs a scroll-driven animation (animation-timeline: ${value}) inside @media (prefers-reduced-motion: reduce)`,
+        suggestion:
+            `Remove animation-timeline for "${selector}" from @media (prefers-reduced-motion: reduce) and set animation: none there instead. ` +
+            `${GUIDE} ${suppress('allow-scroll-animation')}`,
+    };
+}
+
+function transitionUnderReduce(selector: string): JayHtmlValidationFinding {
+    return {
+        severity: 'warning',
+        message: `[reduced-motion/transform-kept] "${selector}" adds a moving transition inside @media (prefers-reduced-motion: reduce)`,
+        suggestion:
+            `Inside @media (prefers-reduced-motion: reduce), use transition: none for "${selector}" or transition only opacity/color. ` +
+            `${GUIDE} ${suppress('allow-transform-under-reduce')}`,
+    };
+}
+
 describe('validateReducedMotion (DL#243)', () => {
     describe('reduced-motion/missing', () => {
         /**
@@ -366,6 +396,74 @@ describe('validateReducedMotion (DL#243)', () => {
             expect(
                 await validateReducedMotion(inlineCss('.a { transition: transform 0s }')),
             ).toEqual([]);
+        });
+    });
+
+    describe('final review follow-ups', () => {
+        const REDUCE = '@media (prefers-reduced-motion: reduce)';
+        const NOT_NO_PREFERENCE = '@media not all and (prefers-reduced-motion: no-preference)';
+        function inlineCss(css: string): JayHtmlValidationContext {
+            return makeContext('missing-fade', { css });
+        }
+
+        /**
+         * Bug: a negated no-preference query was read as no-preference, not as reduce.
+         * Found in: final review of DL#243 (isNoPreferenceMedia / isReduceMedia).
+         * Expected: smooth scroll in `not all and (…: no-preference)` is smooth under reduce → warning.
+         * Actual: no finding (treated as gated).
+         */
+        it('should warn on smooth scroll inside not all and (prefers-reduced-motion: no-preference)', async () => {
+            const css = `${NOT_NO_PREFERENCE} { html { scroll-behavior: smooth } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([
+                smoothScrollUnderReduce('html'),
+            ]);
+        });
+
+        /**
+         * Bug: same negation bug — the override in a negated no-preference block did not count.
+         * Expected: the override is a reduce override → no finding. Actual: smooth-scroll warning.
+         */
+        it('should accept a scroll-behavior: auto override inside not all and (prefers-reduced-motion: no-preference)', async () => {
+            const css = `html { scroll-behavior: smooth } ${NOT_NO_PREFERENCE} { html { scroll-behavior: auto } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([]);
+        });
+
+        /**
+         * Bug: motion added inside a reduce block was never flagged.
+         * Found in: final review of DL#243 (ungatedRules skipped every reduce declaration).
+         * Expected: smooth-scroll warning. Actual: no finding.
+         */
+        it('should warn on smooth scroll added inside a reduce block', async () => {
+            const css = `${REDUCE} { html { scroll-behavior: smooth } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([
+                smoothScrollUnderReduce('html'),
+            ]);
+        });
+
+        /**
+         * Bug: same gap for scroll-driven animation. Expected: scroll-timeline warning. Actual: none.
+         */
+        it('should warn on a scroll timeline added inside a reduce block', async () => {
+            const css = `${REDUCE} { .bar { animation: grow linear; animation-timeline: scroll() } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([
+                scrollTimelineUnderReduce('.bar', 'scroll()'),
+            ]);
+        });
+
+        /**
+         * Bug: same gap for a transform transition with a real duration.
+         * Expected: warning. Actual: none.
+         */
+        it('should warn on a transform transition with a real duration inside a reduce block', async () => {
+            const css = `${REDUCE} { .card { transition: transform 300ms ease } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([
+                transitionUnderReduce('.card'),
+            ]);
+        });
+
+        it('should not warn on a 0.01ms reset or transition: none inside a reduce block', async () => {
+            const css = `.card { transition: opacity 200ms } ${REDUCE} { .card { transition: transform 0.01ms } .menu { transition: none; animation: none } .tile { transition-duration: 0.01ms } }`;
+            expect(await validateReducedMotion(inlineCss(css))).toEqual([]);
         });
     });
 });
