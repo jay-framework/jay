@@ -165,6 +165,18 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // A forEach item root holding dynamic text directly (text only, with a dynamic attr, mixed with
+        // an element child) adopts that text at the item root coordinate — per-child rendering
+        // emitted nothing for a bare text node, leaving `adoptItem = () => []`.
+        it('for forEach items whose root holds dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
         // DL#241 G1 — hydrateForEach / hydrateConditional getters over `$parent` are widened.
         it('for forEach and if getters over $parent', async () => {
             const folder = 'collections/foreach-parent-collection';

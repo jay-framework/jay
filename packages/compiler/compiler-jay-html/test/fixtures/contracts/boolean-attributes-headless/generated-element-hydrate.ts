@@ -111,7 +111,7 @@ export function hydrate(
                             adoptElement(
                                 'S0/0/6/0',
                                 { value: dp((vs1) => vs1.id), selected: ba((vs1) => vs1.selected) },
-                                [],
+                                [adoptText('S0/0/6/0', (vs1) => vs1.label)],
                             ),
                         ],
                         (vs1: OptionOfInterestOfBooleanChoicesViewState) => {

@@ -640,3 +640,45 @@ describe('hydrateForEach with a $parent collection getter', () => {
         expect(labels).toEqual(['x', 'y', 'x', 'y']);
     });
 });
+
+// A forEach item root holding dynamic text directly (`<li forEach="items">{name}</li>`): the compiler
+// adopts the text at the item root coordinate, which the item's local scope map contains.
+describe('hydrateForEach with text directly on the item root', () => {
+    const textRootHTML =
+        '<ul jay-coordinate="0">' +
+        '<li jay-coordinate="0/0">Alice</li>' +
+        '<li jay-coordinate="0/0">Bob</li>' +
+        '</ul>';
+
+    it('adopts the item root text and updates it', () => {
+        const { jayElement, root } = hydrate<ViewState>(
+            textRootHTML,
+            {
+                items: [
+                    { id: 'a', name: 'Alice' },
+                    { id: 'b', name: 'Bob' },
+                ],
+            },
+            () =>
+                adoptDynamicElement<ViewState>('0', {}, [
+                    hydrateForEach<ViewState, Item>(
+                        (vs) => vs.items,
+                        'id',
+                        '0/0',
+                        () => [adoptText<Item>('0/0', (item) => item.name)],
+                        (_item) => e('li', {}, [dt((i: Item) => i.name)]),
+                    ),
+                ]),
+        );
+        const before = [...root.querySelectorAll('li')];
+        jayElement.update({
+            items: [
+                { id: 'a', name: 'Alicia' },
+                { id: 'b', name: 'Bob' },
+            ],
+        });
+        const after = [...root.querySelectorAll('li')];
+        expect(after.map((n) => n.textContent)).toEqual(['Alicia', 'Bob']);
+        expect(after[0]).toBe(before[0]); // adopted, not re-created
+    });
+});

@@ -443,6 +443,21 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
                 childValidations,
                 mergeRefsTrees(...childRefs),
             );
+        } else if (itemChildNodes.some(isTextWithBinding)) {
+            // The item root holds dynamic text directly (`<span forEach="tags">{label}</span>`, or
+            // text mixed with elements). Text is adopted at element level, not per child node, so
+            // render the item root itself through the regular element path (adoptText /
+            // adoptElement by position) — per-child rendering would emit nothing for the text.
+            const itemRootCoord = element.getAttribute(COORD_ATTR) || '';
+            itemContent = renderHydrateElementContent(
+                element,
+                itemContext,
+                itemRenderCtx,
+                itemRootCoord,
+            );
+            adoptBody = itemContent.rendered.trim()
+                ? `(${adoptItemParam}) => [\n${itemContent.rendered},\n${indent.firstLine}    ]`
+                : `(${adoptItemParam}) => []`;
         } else {
             itemContent = mergeHydrateFragments(
                 itemChildNodes.map((child) => renderHydrateNode(child, itemContext)),
@@ -1005,6 +1020,13 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
             ...renderedRef.validations,
         ],
         renderedRef.refs,
+    );
+}
+
+function isTextWithBinding(node: Node): boolean {
+    return (
+        node.nodeType === NodeType.TEXT_NODE &&
+        /\{[^}]+\}/.test((node as Node & { innerText?: string }).innerText || '')
     );
 }
 

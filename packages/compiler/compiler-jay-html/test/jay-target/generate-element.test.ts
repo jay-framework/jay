@@ -191,6 +191,13 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        it('for forEach items whose root holds dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         // DL#241 G1 — `forEach="$parent.x"` and `if="$parent.x"` widen their getter closures
         // (`(vs1, _p1) => _p1.tags`) so the runtime can supply the parent chain.
         it('for forEach and if getters over $parent', async () => {

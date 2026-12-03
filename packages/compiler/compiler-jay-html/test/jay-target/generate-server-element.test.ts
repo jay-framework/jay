@@ -141,6 +141,15 @@ describe('generate jay-html server element', () => {
             );
         });
 
+        it('emits item-root coordinates for forEach items holding dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
         // DL#241 G1 — forEach / if over `$parent` resolve lexically on the server target.
         it('renders forEach and if over $parent on the server target (DL#241)', async () => {
             const folder = 'collections/foreach-parent-collection';

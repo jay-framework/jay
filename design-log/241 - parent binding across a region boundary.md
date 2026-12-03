@@ -303,3 +303,20 @@ page `forEach` → `__parentContext: vs1`), `…-too-deep` (error), `…-missing
 - **Pre-existing build break:** root `yarn build` aborts at
   `examples/jay-context/scrum-board-with-context` `definitions` (`failed to find exported member
 TaskViewState`). Reproduced with the HEAD compiler, so not caused by this change.
+
+### Follow-up — forEach item root text adoption (2026-12-03)
+
+Fixed the pre-existing hydrate gap noted above. When a forEach item root holds dynamic text directly
+(`<span forEach="tags">{label}</span>`, with or without dynamic attrs, or mixed with element children), the
+item is now rendered through `renderHydrateElementContent`, the regular element path that adopts text at
+element level. Before, every child node was rendered on its own and a bare text node emitted nothing
+(`adoptItem = () => []`). Fixture `collections/foreach-text-item` (element / hydrate / server). Runtime test
+in `hydrate-for-each.test.ts`: item root text adopted, updated in place, node identity kept.
+Two goldens corrected: `foreach-parent-binding-grandparent` (the `{$parent.$parent.title}` cell was never
+adopted) and `boolean-attributes-headless` (`<option>{label}</option>`). compiler-jay-html 797 ✓,
+smoke 96/96 ✓.
+
+**Still open (separate, runtime-level):** dynamic text that sits beside an **interactive** child
+(`<p>{label} <i if="flag">!</i></p>`, in a forEach item or any element) is not adopted. The
+`adoptDynamicElement` child list has slots for element children only. Fixing it needs text slots in the
+Kindergarten adoption (runtime), not just compiler routing.
