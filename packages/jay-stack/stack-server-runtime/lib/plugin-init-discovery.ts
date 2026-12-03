@@ -169,7 +169,7 @@ function resolvePluginInit(
  * Sorts plugins by their dependencies (topological sort).
  * Plugins with no dependencies come first, then plugins that depend on them, etc.
  */
-export function sortPluginsByDependencies(plugins: PluginWithInit[]): PluginWithInit[] {
+export function sortPluginsByDependencies<T extends PluginWithDependencies>(plugins: T[]): T[] {
     return sortPluginsByPackageDependencies(plugins);
 }
 

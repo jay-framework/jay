@@ -228,9 +228,10 @@ export async function processGeminiTurn(
             serverCallResults.push({
                 functionResponse: {
                     name: fc.functionCall.name,
-                    response: result.success
-                        ? { result: result.data }
-                        : { error: result.error?.message || 'Unknown error' },
+                    response:
+                        result.success === true
+                            ? { result: result.data }
+                            : { error: result.error?.message || 'Unknown error' },
                 },
             });
         } else {

@@ -117,7 +117,7 @@ export async function fetchPageRequest(
 
     const fastResult = await renderFastChangingData(
         match.params,
-        { params: match.params, query },
+        { language: 'en', url: requestUrl.pathname },
         cached.carryForward,
         pageParts.parts,
         cf.__instances,
