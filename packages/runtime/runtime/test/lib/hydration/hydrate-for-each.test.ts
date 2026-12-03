@@ -581,3 +581,62 @@ describe('nested hydrateForEach — ref coordinates include both trackBy levels'
         expect(mockCallback.mock.calls[2][2]).toEqual(['g2', 'c3', choiceRefName]);
     });
 });
+
+// DL#241 G1 — an inner `forEach="$parent.tags"` compiles to a getter widened with `_p1`; the
+// runtime supplies the enclosing scope's parent chain both at adoption and on update.
+describe('hydrateForEach with a $parent collection getter', () => {
+    interface Tag {
+        label: string;
+    }
+    interface Row {
+        id: string;
+    }
+    interface TagsViewState {
+        tags: Tag[];
+        rows: Row[];
+    }
+
+    // Outer rows share 0/0. Inner tag items share S1/0 in the row scope; tag text at S2/0.
+    const tagsHTML =
+        '<div jay-coordinate="0">' +
+        '<div jay-coordinate="0/0">' +
+        '<b jay-coordinate="S1/0"><i jay-coordinate="S2/0">x</i></b>' +
+        '</div>' +
+        '<div jay-coordinate="0/0">' +
+        '<b jay-coordinate="S1/0"><i jay-coordinate="S2/0">x</i></b>' +
+        '</div>' +
+        '</div>';
+
+    function hydrateTags(vs: TagsViewState) {
+        return hydrate<TagsViewState>(tagsHTML, vs, () =>
+            adoptDynamicElement<TagsViewState>('0', {}, [
+                hydrateForEach<TagsViewState, Row>(
+                    (state) => state.rows,
+                    'id',
+                    '0/0',
+                    () => [
+                        adoptDynamicElement<Row>('0/0', {}, [
+                            hydrateForEach<Row, Tag>(
+                                (_row, _p1: TagsViewState) => _p1.tags,
+                                'label',
+                                'S1/0',
+                                () => [adoptText<Tag>('S2/0', (tag) => tag.label)],
+                                (_tag) => e('b', {}, [e('i', {}, [dt((t: Tag) => t.label)])]),
+                            ),
+                        ]),
+                    ],
+                    (_row) => de('div', {}, []),
+                    true,
+                ),
+            ]),
+        );
+    }
+
+    it('adopts and updates a collection read from the parent scope', () => {
+        const rows = [{ id: 'r1' }, { id: 'r2' }];
+        const { jayElement, root } = hydrateTags({ tags: [{ label: 'x' }], rows });
+        jayElement.update({ tags: [{ label: 'x' }, { label: 'y' }], rows });
+        const labels = [...root.querySelectorAll('i')].map((n) => n.textContent);
+        expect(labels).toEqual(['x', 'y', 'x', 'y']);
+    });
+});

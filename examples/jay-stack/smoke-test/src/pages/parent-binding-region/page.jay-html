@@ -1,0 +1,29 @@
+<html>
+<head>
+  <script type="application/jay-headless"
+          src="../../components/product-gallery/product-gallery"
+          contract="../../components/product-gallery/product-gallery.jay-contract"></script>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+  <div>
+    <h1>{productName}</h1>
+    <p class="stock">{stockLabel}</p>
+    <button ref="restock">Restock</button>
+    <!-- The gallery region owns navigation (galleryTitle, selectedIndex, prev/next); the images and
+         product name are the PAGE's data, bound from inside the region body via `$parent`. -->
+    <jay:product-gallery ref="gallery">
+      <div class="gallery">
+        <h2>{galleryTitle} of {$parent.productName}</h2>
+        <span class="selected">Selected {selectedIndex}</span>
+        <span class="region-stock">{$parent.stockLabel}</span>
+        <div class="images">
+          <img forEach="$parent.images" trackBy="_id" src="{url}" alt="{alt}" />
+        </div>
+        <button ref="prev">Prev</button>
+        <button ref="next">Next</button>
+      </div>
+    </jay:product-gallery>
+  </div>
+</body>
+</html>

@@ -10074,8 +10074,14 @@ function peg$parse(input, options) {
     // output is unchanged; a `$parent` binding needs a parenthesized multi-param
     // list (`(vs, _p1, _p2) => …`).
     if (depth === 0) return vars.currentVar;
-    let params = vars.currentVar;
-    for (let i = 1; i <= depth; i++) params += `, _p${i}`;
+    // DL#241: annotate the scope param — with extra positional params TS cannot infer it from
+    // the call context (e.g. `adoptText(coord, (vs2, _p1) => vs2.label)` → `unknown`).
+    let params = `${vars.currentVar}: ${vars.currentType.name}`;
+    let scope = vars;
+    for (let i = 1; i <= depth; i++) {
+      scope = scope && scope.parent;
+      params += scope ? `, _p${i}: ${scope.currentType.name}` : `, _p${i}`;
+    }
     return `(${params})`;
   }
 

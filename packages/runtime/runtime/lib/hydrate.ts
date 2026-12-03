@@ -390,7 +390,7 @@ function getSignificantChildren(element: Element): ChildNode[] {
  * - **False at SSR**: Element absent. Use createFallback to lazily create when true.
  */
 export function hydrateConditional<ViewState>(
-    condition: (vs: ViewState) => boolean,
+    condition: (vs: ViewState, ...parents: any[]) => boolean,
     adoptExisting: () => BaseJayElement<ViewState>,
     createFallback?: () => BaseJayElement<ViewState>,
 ): DynamicChild<ViewState> {
@@ -402,7 +402,8 @@ export function hydrateConditional<ViewState>(
     //   true  → SSR rendered it → adopt
     //   false → SSR skipped it → don't adopt (use createFallback when condition becomes true)
     const currData = context.currData as ViewState;
-    const wasTrue = currData != null && condition(currData);
+    // DL#241: an `if="$parent.x"` condition reads the live parent chain like any leaf binding.
+    const wasTrue = currData != null && condition(currData, ...parentDataChain(context));
 
     let adopted: BaseJayElement<ViewState> | undefined;
     if (wasTrue) {
@@ -415,7 +416,7 @@ export function hydrateConditional<ViewState>(
 
     const update = (newData: ViewState) => {
         if (!group) return;
-        const result = condition(newData);
+        const result = condition(newData, ...parentDataChain(context));
 
         // Lazy creation: build the element on first true
         if (!created && result) {
@@ -493,7 +494,7 @@ export function hydrateConditional<ViewState>(
  * @param createItem - Called per new item (regular element()/dynamicText() from generated-element.ts)
  */
 export function hydrateForEach<ViewState, Item>(
-    accessor: (vs: ViewState) => Item[],
+    accessor: (vs: ViewState, ...parents: any[]) => Item[],
     trackBy: string,
     itemCoordinate: string,
     // `Item` is inferred only from `accessor` (via NoInfer on the returns) so it flows *down*
@@ -513,7 +514,9 @@ export function hydrateForEach<ViewState, Item>(
     const parentContext = context;
 
     // Get initial items from current ViewState
-    const initialItems: Item[] = accessor(context.currData as ViewState) || [];
+    // DL#241: a `forEach="$parent.x"` getter runs in the enclosing scope and climbs from it.
+    const initialItems: Item[] =
+        accessor(context.currData as ViewState, ...parentDataChain(parentContext)) || [];
 
     // Adopt existing items with scoped coordinate resolution (DL#126).
     // Each item shares the same coordinate in the parent scope. For each item:
@@ -586,7 +589,7 @@ export function hydrateForEach<ViewState, Item>(
         // DL#193: make the captured parent context live *before* any item update reads it,
         // so item leaves binding `{$parent.…}` read fresh parent data.
         parentContext.update(newData);
-        const items = accessor(newData) || [];
+        const items = accessor(newData, ...parentDataChain(parentContext)) || [];
         const isModified = items !== lastItems;
         lastItems = items;
 

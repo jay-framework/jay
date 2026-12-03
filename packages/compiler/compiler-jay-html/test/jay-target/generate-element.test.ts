@@ -191,6 +191,15 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        // DL#241 G1 — `forEach="$parent.x"` and `if="$parent.x"` widen their getter closures
+        // (`(vs1, _p1) => _p1.tags`) so the runtime can supply the parent chain.
+        it('for forEach and if getters over $parent', async () => {
+            const folder = 'collections/foreach-parent-collection';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         // DL#193 Capability A — `$parent` at the root scope (no enclosing forEach/with-data)
         // is a compile-time error.
         it('reports $parent used at the root scope with no parent', async () => {
@@ -549,6 +558,35 @@ describe('generate jay-html element', () => {
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#241 — a region body binding `$parent` (text, attribute, `if`, `forEach`) compiles to
+        // widened closures, and the region mount site splices the enclosing scope as the reserved
+        // `__parentContext` prop (`vs` at the page, `vs1` for a region inside a page forEach).
+        it('generate element file with $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#241 V1 — a page field bound inside a region body without `$parent` names the fix.
+        it('suggests $parent for a page field bound in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-missing-parent';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([
+                'the data field [stockLabel] not found in Jay data — it is defined in the enclosing scope; reach it with $parent.stockLabel',
+                'forEach directive - failed to resolve forEach type [forEach=images] — it is defined in the enclosing scope; reach it with $parent.images',
+            ]);
+        });
+
+        // DL#241 — a region body reaches only the scope enclosing the `<jay:X>` tag.
+        it('reports $parent climbing past the scope enclosing a region (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding-too-deep';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([
+                '<jay:gallery> body uses $parent 2 levels up; a region body can only reach the scope enclosing the <jay:gallery> tag ($parent.x)',
+            ]);
         });
 
         // DL#198 Design D (Case 1) — a COLLECTION of regions: a coded region (`<jay:card ref="region">`)

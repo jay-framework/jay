@@ -25,6 +25,7 @@ import {
 import { HTMLElement, NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
 import {
+    parentParamList,
     parseCondition,
     parseServerCondition,
     parseTextExpression,
@@ -74,6 +75,7 @@ import {
     type RenderContext,
     processImportedHeadless,
     renderAttributes,
+    regionParentDepthValidations,
     renderChildCompProps,
     renderChildCompRef,
     renderDynamicAttributes,
@@ -316,11 +318,16 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         if (isValidationError(validated)) return validated;
         const { accessor: forEachAccessor, childVariables: forEachVariables } = validated;
 
-        const paramName = forEachAccessor.rootVar;
+        // DL#241: a `$parent` accessor's rootVar is the ancestor's var; the getter's own param is
+        // this scope's var (the climb is supplied by the trailing `_pN` params).
+        const paramName = variables.currentVar;
         const paramType = variables.currentType.name;
         const forEachFragment = forEachAccessor
             .render()
-            .map((_) => `(${paramName}: ${paramType}) => ${_}`);
+            .map(
+                (_) =>
+                    `(${paramName}: ${paramType}${parentParamList(variables, forEachAccessor.parentLevel)}) => ${_}`,
+            );
 
         // The adopt callback receives the item ViewState so that per-item guards for
         // non-interactive (slow/fast) conditionals evaluate against the item — not the
@@ -811,6 +818,8 @@ ${adoptInlineBody.rendered}
     let createComponentSymbol: string | undefined;
     let createRenderFnCode = '';
     let createImports = Imports.none();
+    // DL#241: the create body may climb via `$parent` even where the adopt body has nothing to adopt.
+    let createBodyParentDepth = 0;
     if (needsCreateVersion) {
         const createRenderFnName = `_headless${pascal}${idx}Render`;
         createComponentSymbol = `_Headless${pascal}${idx}Create`;
@@ -840,6 +849,7 @@ ${adoptInlineBody.rendered}
                 RenderFragment.empty(),
             );
 
+        createBodyParentDepth = createRenderedChildren.parentDepth;
         let createInlineBody: RenderFragment;
         if (childNodes.length > 1) {
             createInlineBody = new RenderFragment(
@@ -890,10 +900,13 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
     });
 
     // --- Generate props getter ---
+    // DL#241: a region body that binds `$parent` receives the enclosing scope as `__parentContext`.
+    const bodyParentDepth = Math.max(adoptInlineBody.parentDepth, createBodyParentDepth);
     const propsGetterAndRefs = renderChildCompProps(
         element,
         renderContext,
         headlessImport.contract?.props,
+        bodyParentDepth > 0 ? context.variables.currentVar : undefined,
     );
     const getProps = `(${context.variables.currentVar}: ${context.variables.currentType.name}) => ${propsGetterAndRefs.rendered}`;
 
@@ -972,6 +985,7 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
             [
                 ...propsGetterAndRefs.validations,
                 ...adoptInlineBody.validations,
+                ...regionParentDepthValidations(contractName, bodyParentDepth),
                 ...renderedRef.validations,
             ],
             renderedRef.refs,
@@ -987,6 +1001,7 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
         [
             ...propsGetterAndRefs.validations,
             ...adoptInlineBody.validations,
+            ...regionParentDepthValidations(contractName, bodyParentDepth),
             ...renderedRef.validations,
         ],
         renderedRef.refs,

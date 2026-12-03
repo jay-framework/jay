@@ -77,7 +77,13 @@ export function hydrate(
                                 (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => [],
                                 (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => {
                                     return e('td', { class: 'cell' }, [
-                                        dt((vs2, _p1, _p2) => _p2.title),
+                                        dt(
+                                            (
+                                                vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
+                                                _p1: RowOfForeachParentBindingGrandparentViewState,
+                                                _p2: ForeachParentBindingGrandparentViewState,
+                                            ) => _p2.title,
+                                        ),
                                     ]);
                                 },
                                 true,
@@ -90,7 +96,13 @@ export function hydrate(
                                 (vs1: RowOfForeachParentBindingGrandparentViewState) => vs1.cells,
                                 (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => {
                                     return e('td', { class: 'cell' }, [
-                                        dt((vs2, _p1, _p2) => _p2.title),
+                                        dt(
+                                            (
+                                                vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
+                                                _p1: RowOfForeachParentBindingGrandparentViewState,
+                                                _p2: ForeachParentBindingGrandparentViewState,
+                                            ) => _p2.title,
+                                        ),
                                     ]);
                                 },
                                 'id',

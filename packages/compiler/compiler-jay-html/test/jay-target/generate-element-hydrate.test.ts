@@ -165,6 +165,16 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // DL#241 G1 — hydrateForEach / hydrateConditional getters over `$parent` are widened.
+        it('for forEach and if getters over $parent', async () => {
+            const folder = 'collections/foreach-parent-collection';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
         // Regression: a non-interactive (slow/fast) conditional inside a forEach item must
         // guard against the item ViewState (vs1), not the page ViewState (viewState). The
         // adopt callback receives the item so `...(vs1.name ? [...] : [])` is emitted —
@@ -385,6 +395,25 @@ describe('generate jay-html element hydrate', () => {
             expect(await prettify(hydrateFile.val)).toEqual(
                 await readFixtureElementHydrateFile(folder),
             );
+        });
+
+        // DL#241 — `$parent` bindings in a region body are adopted (classified interactive even though
+        // the region's own contract does not list them), and childCompHydrate receives `__parentContext`.
+        it('for $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('reports $parent climbing past the scope enclosing a region once (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding-too-deep';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([
+                '<jay:gallery> body uses $parent 2 levels up; a region body can only reach the scope enclosing the <jay:gallery> tag ($parent.x)',
+            ]);
         });
 
         it('for a collection of regions each carrying a free ref (DL#198 Case 1)', async () => {

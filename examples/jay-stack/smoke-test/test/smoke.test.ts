@@ -716,6 +716,20 @@ describe('Smoke Test', () => {
             expect(body.match(/>x<\/button>/g)?.length).toBe(2); // one free-ref button per tag row
         });
 
+        // DL#241: a headless region body binds the enclosing PAGE data via `$parent` — slow
+        // (`$parent.productName`, `forEach="$parent.images"`) and fast (`$parent.stockLabel`).
+        it('/parent-binding-region — region body binds page data via $parent at SSR (DL#241)', async () => {
+            const { status, body } = await fetchPage(server.url, '/parent-binding-region/');
+            expect(status).toBe(200);
+            expectPage(body);
+            expect(body).toMatch(/Gallery of Parent Binding Shoe/); // region tag + $parent slow tag
+            expect(body).toMatch(/class="stock"[^>]*>In Stock 3</); // page's own fast tag
+            expect(body).toMatch(/class="region-stock"[^>]*>In Stock 3</); // region $parent fast tag
+            expect(body).toMatch(/alt="Shoe Front"/); // forEach over $parent.images
+            expect(body).toMatch(/alt="Shoe Side"/);
+            expect(body).toMatch(/Selected 0/); // region's own fast ViewState
+        });
+
         // DL#218 — an unmatched URL renders the branded pages/404 with status 404 and the injected
         // `error` ViewState (default title/message for a 404).
         it('/does-not-exist — unmatched URL renders the branded 404 (DL#218)', async () => {
@@ -972,6 +986,20 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Tag One/);
             expect(body).toMatch(/Tag Two/);
             expect(body.match(/>x<\/button>/g)?.length).toBe(2);
+        });
+
+        // DL#241: a headless region body binds the enclosing PAGE data via `$parent` — slow
+        // (`$parent.productName`, `forEach="$parent.images"`) and fast (`$parent.stockLabel`).
+        it('/parent-binding-region — region body binds page data via $parent at SSR (DL#241)', async () => {
+            const { status, body } = await fetchPage(server.url, '/parent-binding-region/');
+            expect(status).toBe(200);
+            expectPage(body);
+            expect(body).toMatch(/Gallery of Parent Binding Shoe/); // region tag + $parent slow tag
+            expect(body).toMatch(/class="stock"[^>]*>In Stock 3</); // page's own fast tag
+            expect(body).toMatch(/class="region-stock"[^>]*>In Stock 3</); // region $parent fast tag
+            expect(body).toMatch(/alt="Shoe Front"/); // forEach over $parent.images
+            expect(body).toMatch(/alt="Shoe Side"/);
+            expect(body).toMatch(/Selected 0/); // region's own fast ViewState
         });
 
         it('/robots.txt — served in production', async () => {

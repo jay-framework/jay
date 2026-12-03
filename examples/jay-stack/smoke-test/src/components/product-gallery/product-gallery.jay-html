@@ -1,0 +1,15 @@
+<html>
+<head>
+  <!-- Coded gallery region: owns navigation state (selectedIndex, prev/next). The images themselves
+       come from the enclosing page, bound via `$parent` in the region body. -->
+  <script type="application/jay-data" contract="./product-gallery.jay-contract"></script>
+</head>
+<body>
+  <div class="gallery">
+    <h2>{galleryTitle}</h2>
+    <span class="selected">{selectedIndex}</span>
+    <button ref="prev">Prev</button>
+    <button ref="next">Next</button>
+  </div>
+</body>
+</html>

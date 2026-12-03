@@ -1,0 +1,28 @@
+name: Page
+tags:
+  - tag: productName
+    type: data
+    dataType: string
+    phase: slow
+  - tag: images
+    type: sub-contract
+    repeated: true
+    trackBy: _id
+    phase: slow
+    tags:
+      - tag: _id
+        type: data
+        dataType: string
+      - tag: url
+        type: data
+        dataType: string
+      - tag: alt
+        type: data
+        dataType: string
+  - tag: stockLabel
+    type: data
+    dataType: string
+    phase: fast+interactive
+  - tag: restock
+    type: interactive
+    elementType: HTMLButtonElement

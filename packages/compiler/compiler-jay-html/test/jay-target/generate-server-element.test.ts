@@ -140,11 +140,32 @@ describe('generate jay-html server element', () => {
                 await readFixtureServerElementFile(folder),
             );
         });
+
+        // DL#241 G1 — forEach / if over `$parent` resolve lexically on the server target.
+        it('renders forEach and if over $parent on the server target (DL#241)', async () => {
+            const folder = 'collections/foreach-parent-collection';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
     });
 
     describe('headless instances', () => {
         it('for simple headless instance', async () => {
             const folder = 'contracts/page-with-headless-instance';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        // DL#241 — region-body `$parent` bindings resolve lexically to the enclosing scope var, and
+        // every adopted node carries a jay-coordinate (matching the hydrate target).
+        it('for $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
             const serverFile = await readFileAndGenerateServerElementFile(folder);
             expect(serverFile.validations).toEqual([]);
             expect(await prettify(serverFile.val)).toEqual(

@@ -250,12 +250,13 @@ See [contracts/examples/category-list.md](https://github.com/jay-framework/jay/b
 
 Invalid expressions produce a visible `[INVALID: expression]` marker in the page instead of crashing. The validation message includes the parse error and a pointer to this guide.
 
-| Error                          | Cause                                                                | Fix                                                      |
-| ------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Expected "." or identifier`   | Curly braces in non-expression context (e.g., CSS in body `<style>`) | Move `<style>` to `<head>` or use body styles per DL#164 |
-| `unexpected operator "^="`     | Using `^=` with an older framework version                           | Update framework or use `===` instead                    |
-| `Unknown enum value "X"`       | Comparing against a value not in the enum                            | Check the contract for valid enum values                 |
-| `the data field [X] not found` | Referencing a field not in the contract                              | Check the contract tags for available fields             |
+| Error                          | Cause                                                                | Fix                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Expected "." or identifier`   | Curly braces in non-expression context (e.g., CSS in body `<style>`) | Move `<style>` to `<head>` or use body styles per DL#164                                            |
+| `unexpected operator "^="`     | Using `^=` with an older framework version                           | Update framework or use `===` instead                                                               |
+| `Unknown enum value "X"`       | Comparing against a value not in the enum                            | Check the contract for valid enum values                                                            |
+| `the data field [X] not found` | Referencing a field not in the contract                              | Check the contract tags for available fields                                                        |
+| `… reach it with $parent.X`    | The field lives in the enclosing scope (outer item / page)           | Prefix it: `{$parent.X}` — see [Reaching the enclosing scope](#reaching-the-enclosing-scope-parent) |
 
 ## Loops (forEach / trackBy)
 
@@ -285,6 +286,29 @@ Iterate over repeated sub-contracts:
   </div>
 </div>
 ```
+
+### Reaching the enclosing scope (`$parent`)
+
+Inside a loop, bindings resolve to the **current item**. To read a field of the **enclosing** scope, prefix
+it with `$parent.` — in text, attributes, `if`, and `forEach`:
+
+```html
+<div forEach="lists" trackBy="id">
+  <li forEach="items" trackBy="id" data-list="{$parent.title}">
+    {name} — from {$parent.title}
+    <span if="$parent.showTags">
+      <b forEach="$parent.tags" trackBy="label">{label}</b>
+    </span>
+  </li>
+</div>
+```
+
+- Each `$parent.` climbs one scope; chain it to go further (`{$parent.$parent.pageTitle}`).
+- `$parent` at the page root (no enclosing scope) is an error.
+- The same works from a `<jay:X>` region body to the page — see
+  [jay-html-components.md](jay-html-components.md#binding-page-data-inside-a-region-parent).
+- Validation tells you when you forgot it: `the data field [title] not found in Jay data — it is defined
+in the enclosing scope; reach it with $parent.title`.
 
 ## Refs (Interactions)
 

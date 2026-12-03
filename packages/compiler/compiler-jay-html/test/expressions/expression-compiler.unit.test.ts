@@ -111,6 +111,25 @@ describe('expression-compiler', () => {
                 );
             });
 
+            // DL#241 — a field missing here but defined in an enclosing scope names the `$parent.` form.
+            it('suggests $parent when a field resolves in the enclosing scope', () => {
+                expect(itemVars.resolveAccessor(['listTitle']).validations).toEqual([
+                    'the data field [listTitle] not found in Jay data — it is defined in the enclosing scope; reach it with $parent.listTitle',
+                ]);
+            });
+
+            it('suggests $parent.$parent when a field resolves two scopes up', () => {
+                expect(cellVars.resolveAccessor(['title']).validations).toEqual([
+                    'the data field [title] not found in Jay data — it is defined 2 scopes up; reach it with $parent.$parent.title',
+                ]);
+            });
+
+            it('does not suggest $parent when no enclosing scope defines the field', () => {
+                expect(itemVars.resolveAccessor(['nope']).validations).toEqual([
+                    'the data field [nope] not found in Jay data',
+                ]);
+            });
+
             it('reports an unknown member of the parent scope', () => {
                 expect(itemVars.resolveAccessor(['$parent', 'nope'])).toEqual(
                     new Accessor(
@@ -139,25 +158,27 @@ describe('expression-compiler', () => {
         describe('codegen widens the closure signature with parent params', () => {
             it('renders a $parent text binding with the parent param', () => {
                 const actual = parseTextExpression('{$parent.listTitle}', itemVars);
-                expect(actual.rendered).toEqual('dt((vs1, _p1) => _p1.listTitle)');
+                expect(actual.rendered).toEqual('dt((vs1: Item, _p1: data) => _p1.listTitle)');
                 expect(actual.imports.has(Import.dynamicText)).toBeTruthy();
             });
 
             it('renders a $parent.$parent text binding with both parent params', () => {
                 const actual = parseTextExpression('{$parent.$parent.title}', cellVars);
-                expect(actual.rendered).toEqual('dt((vs2, _p1, _p2) => _p2.title)');
+                expect(actual.rendered).toEqual(
+                    'dt((vs2: Cell, _p1: Row, _p2: data) => _p2.title)',
+                );
             });
 
             it('mixes self and $parent accessors in one text binding', () => {
                 const actual = parseTextExpression('{name} from {$parent.listTitle}', itemVars);
                 expect(actual.rendered).toEqual(
-                    'dt((vs1, _p1) => `${vs1.name} from ${_p1.listTitle}`)',
+                    'dt((vs1: Item, _p1: data) => `${vs1.name} from ${_p1.listTitle}`)',
                 );
             });
 
             it('renders a $parent attribute binding with the parent param', () => {
                 const actual = parseAttributeExpression('{$parent.listTitle}', itemVars);
-                expect(actual.rendered).toEqual('da((vs1, _p1) => _p1.listTitle)');
+                expect(actual.rendered).toEqual('da((vs1: Item, _p1: data) => _p1.listTitle)');
             });
         });
     });

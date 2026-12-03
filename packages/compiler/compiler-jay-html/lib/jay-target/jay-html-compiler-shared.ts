@@ -178,7 +178,7 @@ export function validateForEachAccessor(
     const accessor = parseAccessor(forEach, variables);
     if (accessor.resolvedType === JayUnknown)
         return new RenderFragment('', Imports.none(), [
-            `forEach directive - failed to resolve forEach type [forEach=${forEach}]`,
+            `forEach directive - failed to resolve forEach type [forEach=${forEach}]${variables.enclosingScopeHint(forEach.split('.'))}`,
         ]);
     if (!isArrayType(accessor.resolvedType))
         return new RenderFragment('', Imports.none(), [
