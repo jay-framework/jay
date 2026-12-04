@@ -7,6 +7,7 @@ import {
     JayContract,
     adoptText,
     adoptElement,
+    adoptDynamicElement,
 } from '@jay-framework/runtime';
 
 export interface MixedContentDynamicTextViewState {
@@ -47,8 +48,9 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
     const render = (viewState: MixedContentDynamicTextViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
-            adoptElement('S0/0', {}, [
-                adoptText('S0/0', (vs) => `Count: ${vs.count} `, undefined, 0),
+            adoptDynamicElement('S0/0', {}, [
+                adoptText((vs) => `Count: ${vs.count} `),
+                adoptElement('S0/0/0', {}, []),
             ]),
         ) as MixedContentDynamicTextElement;
     return [refManager.getPublicAPI() as MixedContentDynamicTextElementRefs, render];

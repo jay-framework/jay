@@ -87,9 +87,9 @@ export function hydrate(
                     'label',
                     'S0/0/2',
                     (vs1: TagOfForeachTextItemViewState) => [
-                        adoptElement('S0/0/2', {}, [
+                        adoptDynamicElement('S0/0/2', {}, [
+                            adoptText((vs1) => `${vs1.label} is `),
                             adoptText('S3/0', (vs1) => vs1.color),
-                            adoptText('S0/0/2', (vs1) => `${vs1.label} is `, undefined, 0),
                         ]),
                     ],
                     (vs1: TagOfForeachTextItemViewState) => {

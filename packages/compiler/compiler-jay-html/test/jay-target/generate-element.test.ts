@@ -191,6 +191,13 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        it('for dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         it('for forEach items whose root holds dynamic text', async () => {
             const folder = 'collections/foreach-text-item';
             const elementFile = await readFileAndGenerateElementFile(folder);

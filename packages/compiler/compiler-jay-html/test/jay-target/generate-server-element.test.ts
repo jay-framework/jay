@@ -141,6 +141,35 @@ describe('generate jay-html server element', () => {
             );
         });
 
+        it('renders dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        // DL#242 — mixed content (dynamic text among element siblings) hydrates positionally, so its
+        // element children carry coordinates, matching the hydrate target.
+        it('emits coordinates for element siblings of mixed-content dynamic text (DL#242)', async () => {
+            const folder = 'basics/mixed-content-dynamic-text';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        it('emits coordinates for a dynamic-attribute parent with mixed content and a ref (DL#242)', async () => {
+            const folder = 'basics/dynamic-attr-with-child-ref';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
         it('emits item-root coordinates for forEach items holding dynamic text', async () => {
             const folder = 'collections/foreach-text-item';
             const serverFile = await readFileAndGenerateServerElementFile(folder);

@@ -45,91 +45,94 @@ export type DynamicChild<ViewState> = BaseJayElement<ViewState> & {
     _setGroup: (group: KindergartenGroup) => void;
 };
 
+type TextAccessor<ViewState> = (vs: ViewState, ...parents: any[]) => string | number | boolean;
+
+/**
+ * DL#242: a child of adoptDynamicElement that receives its DOM text node from the parent's positional
+ * walk (a compile-time index breaks when an earlier `if` was false at SSR or a forEach rendered any
+ * number of items). `_claim` gets the SSR text node, or `undefined` when SSR rendered an empty string,
+ * and returns the node it adopted (then a fresh empty text node, which the parent inserts).
+ */
+export type ClaimingChild<ViewState> = BaseJayElement<ViewState> & {
+    _claim: (node: Text | undefined) => ChildNode;
+};
+
 // ============================================================================
 // adoptText
 // ============================================================================
 
 /**
- * Get the index-th significant child of an element.
- * Matches compiler filtering: when element has multiple children, skip whitespace-only text nodes.
- */
-function getSignificantChild(element: Element, index: number): ChildNode | undefined {
-    const nodes = element.childNodes;
-    if (nodes.length <= 1) return nodes[index] as ChildNode | undefined;
-    let i = 0;
-    for (let j = 0; j < nodes.length; j++) {
-        const node = nodes[j];
-        if (node.nodeType !== Node.TEXT_NODE || (node.textContent || '').trim() !== '') {
-            if (i === index) return node;
-            i++;
-        }
-    }
-    return undefined;
-}
-
-/**
- * Adopt an existing text node inside the element at the given coordinate.
+ * Adopt a dynamic text node (DL#242: one binder for every text case).
  *
- * Reads the current ConstructContext from the stack (via currentConstructionContext())
- * to resolve the coordinate to an existing DOM element. Finds the text child at
- * the given index (by significant-child position) and connects a dynamic text updater.
+ * - `adoptText(accessor)` — a positional child of {@link adoptDynamicElement} (text among siblings,
+ *   e.g. `{label} <i if="flag">`); the parent's walk hands it its text node.
+ * - `adoptText(coordinate, accessor, ref?)` — the element at `coordinate` holds only this text
+ *   (`<p>{label}</p>`); stands for that element in its parent and carries the element's ref.
  *
- * - coordinate: element containing the text (or parent in mixed content)
- * - accessor: (vs) => string | number | boolean
- * - ref?: optional ref for the element
- * - childIndex?: index among significant children (default 0). Use when parent has
- *   mixed content (text + elements); matches element target's positional dynamicText.
+ * Content initializes from the DOM text (not the accessor), so the first update detects a ViewState
+ * that differs from SSR. When SSR rendered an empty string there is no text node — one is created.
  */
+export function adoptText<ViewState>(accessor: TextAccessor<ViewState>): ClaimingChild<ViewState>;
 export function adoptText<ViewState>(
     coordinate: string,
-    accessor: (vs: ViewState, ...parents: any[]) => string | number | boolean,
+    accessor: TextAccessor<ViewState>,
     ref?: PrivateRef<ViewState, BaseJayElement<ViewState>>,
-    childIndex?: number,
+): BaseJayElement<ViewState>;
+export function adoptText<ViewState>(
+    coordinateOrAccessor: string | TextAccessor<ViewState>,
+    elementAccessor?: TextAccessor<ViewState>,
+    ref?: PrivateRef<ViewState, BaseJayElement<ViewState>>,
 ): BaseJayElement<ViewState> {
     const context = currentConstructionContext();
+    const accessor =
+        typeof coordinateOrAccessor === 'function' ? coordinateOrAccessor : elementAccessor;
+    let textNode: ChildNode | undefined;
+    let content: string | number | boolean = '';
+    const claim = (node: Text | undefined): ChildNode => {
+        textNode = node ?? document.createTextNode('');
+        content = textNode.textContent ?? '';
+        return textNode;
+    };
+    const updateText = (newData: ViewState) => {
+        // DL#193 Capability A: supply the live parent data chain so `{$parent.…}` leaves
+        // (compiled to `(vs, _p1, …) => …`) resolve against ancestor scopes.
+        const newContent = accessor(newData, ...parentDataChain(context));
+        if (textNode && newContent !== content) textNode.textContent = String(newContent);
+        content = newContent;
+    };
+
+    if (typeof coordinateOrAccessor === 'function') {
+        const child: ClaimingChild<ViewState> = {
+            dom: undefined as any,
+            update: updateText,
+            mount: noopMount,
+            unmount: noopMount,
+            _claim: (node) => (child.dom = claim(node) as any),
+        };
+        return child;
+    }
+
     // Use peekCoordinate so we don't consume — adoptElement (parent) may need the same coordinate
-    const element = context.peekCoordinate(coordinate);
-
+    const element = context.peekCoordinate(coordinateOrAccessor);
     if (!element) {
-        console.warn(`[jay hydration] adoptText coordinate "${coordinate}" not found in DOM`);
-        return { dom: undefined as any, update: noopUpdate, mount: noopMount, unmount: noopMount };
+        console.warn(
+            `[jay hydration] adoptText coordinate "${coordinateOrAccessor}" not found in DOM`,
+        );
+        return NOOP_ELEMENT;
     }
+    const first = element.firstChild;
+    const node = claim(first?.nodeType === Node.TEXT_NODE ? (first as Text) : undefined);
+    if (node !== first) element.insertBefore(node, first);
 
-    const index = childIndex ?? 0;
-    let textNode = getSignificantChild(element, index);
-    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
-        // SSR rendered an empty string — no text node in the DOM.
-        // Create one so subsequent updates have a node to write to.
-        textNode = document.createTextNode('');
-        element.insertBefore(textNode, element.childNodes[index] || null);
-    }
-
-    // Initialize content from the DOM text (not the accessor) so the first
-    // update detects if the ViewState differs from the SSR-rendered text.
-    let content: string | number | boolean = textNode.textContent ?? '';
-
-    const updates: updateFunc<ViewState>[] = [];
+    const updates: updateFunc<ViewState>[] = [updateText];
     const mounts: MountFunc[] = [];
     const unmounts: MountFunc[] = [];
-
-    updates.push((newData: ViewState) => {
-        // DL#193 Capability A: supply the live parent data chain so `{$parent.…}` leaves
-        // (compiled to `(vs, _p1, …) => …`) resolve against ancestor scopes. Mirrors the
-        // element target's dynamicText.
-        const newContent = accessor(newData, ...parentDataChain(context));
-        if (newContent !== content) {
-            textNode.textContent = String(newContent);
-        }
-        content = newContent;
-    });
-
     if (ref) {
         ref.set(element);
         updates.push(ref.update);
         mounts.push(ref.mount);
         unmounts.push(ref.unmount);
     }
-
     return {
         dom: element,
         update: normalizeUpdates(updates),
@@ -302,52 +305,67 @@ export function adoptDynamicElement<ViewState>(
     const { element, updates, mounts, unmounts } = base;
 
     const kindergarten = new Kindergarten(element);
-    const significantChildren = getSignificantChildren(element);
-    let significantIndex = 0;
 
-    const staticGroups: KindergartenGroup[] = [];
-
-    for (const child of children) {
-        const group = kindergarten.newGroup();
-
-        if (child === STATIC) {
-            const domNode = significantChildren[significantIndex];
-            if (domNode) group.children.add(domNode);
-            significantIndex++;
-            staticGroups.push(group);
-        } else if ('_setGroup' in child) {
-            (child as DynamicChild<ViewState>)._setGroup(group);
+    // DL#242 pass 1: one group per child position; dynamic children (if/forEach) register the DOM
+    // nodes they own (adopted at SSR) through _setGroup.
+    const groups = children.map(() => kindergarten.newGroup());
+    const ownerIndex = new Map<Node, number>();
+    children.forEach((child, i) => {
+        if (child !== STATIC && '_setGroup' in child) {
+            (child as DynamicChild<ViewState>)._setGroup(groups[i]);
+            groups[i].children.forEach((node) => ownerIndex.set(node, i));
             collectChild(child, updates, mounts, unmounts);
-        } else {
-            // Claim the actual direct child DOM node from significantChildren,
-            // not child.dom which may be a deeply nested descendant.
-            // This ensures getOffsetFor correctly counts this position when
-            // calculating insertion offsets for conditionals/forEach.
-            const domNode = significantChildren[significantIndex];
-            if (domNode) group.children.add(domNode);
-            collectChild(child, updates, mounts, unmounts);
-            significantIndex++;
         }
-    }
+    });
 
-    // Clean up phantom STATICs: a STATIC for an absent fast-phase conditional
-    // may have claimed a DOM node that also belongs to a subsequent dynamic group.
-    // Remove duplicates — the dynamic group is the rightful owner.
-    const dynamicNodes = new Set<Node>();
-    for (const group of kindergarten.getGroups()) {
-        if (!staticGroups.includes(group)) {
-            for (const child of group.children) {
-                dynamicNodes.add(child);
-            }
+    // DL#242 pass 2: STATIC, text and adopted children take the next DOM child in order, skipping
+    // nodes a dynamic group owns — so an `if`/`forEach` that rendered at SSR does not shift its
+    // siblings onto each other's nodes. Whitespace-only text is template formatting (no entry) —
+    // except for a text child: dynamic text that rendered as whitespace is never a separate node
+    // from formatting whitespace (adjacent text merges), so the next text node is its own.
+    const nodes = Array.from(element.childNodes);
+    const skipFormatting = nodes.length > 1;
+    let pos = 0;
+    children.forEach((child, i) => {
+        if (child !== STATIC && '_setGroup' in child) return;
+        const isText = child !== STATIC && '_claim' in child;
+        let passedLaterGroup = false;
+        while (pos < nodes.length) {
+            const node = nodes[pos];
+            const owner = ownerIndex.get(node);
+            if (owner !== undefined) {
+                if (owner > i) passedLaterGroup = true;
+            } else if (
+                isText ||
+                !skipFormatting ||
+                node.nodeType !== Node.TEXT_NODE ||
+                (node.textContent || '').trim() !== ''
+            )
+                break;
+            pos++;
         }
-    }
-    for (const group of staticGroups) {
-        for (const child of group.children) {
-            if (dynamicNodes.has(child)) {
-                group.children.delete(child);
-            }
+        const domNode = nodes[pos];
+        if (isText) {
+            // The SSR text node is the next one — unless reaching it passed a later if/forEach node
+            // (then that text belongs further along and this text was empty at SSR).
+            const ssrText =
+                !passedLaterGroup && domNode?.nodeType === Node.TEXT_NODE
+                    ? (domNode as Text)
+                    : undefined;
+            const claimed = (child as ClaimingChild<ViewState>)._claim(ssrText);
+            if (ssrText) {
+                groups[i].children.add(claimed);
+                pos++;
+            } else groups[i].ensureNode(claimed);
+            collectChild(child as BaseJayElement<ViewState>, updates, mounts, unmounts);
+            return;
         }
-    }
+        // Claim the actual direct child DOM node, not child.dom which may be a deeply nested
+        // descendant — getOffsetFor counts group children when inserting conditionals/forEach items.
+        if (domNode) groups[i].children.add(domNode);
+        pos++;
+        if (child !== STATIC) collectChild(child, updates, mounts, unmounts);
+    });
 
     return {
         dom: element,
@@ -355,23 +373,6 @@ export function adoptDynamicElement<ViewState>(
         mount: normalizeMount(mounts),
         unmount: normalizeMount(unmounts),
     };
-}
-
-/**
- * Get all significant children of an element (non-whitespace-only nodes).
- * Matches the compiler's filtering of whitespace text nodes.
- */
-function getSignificantChildren(element: Element): ChildNode[] {
-    const nodes = element.childNodes;
-    if (nodes.length <= 1) return Array.from(nodes);
-    const result: ChildNode[] = [];
-    for (let j = 0; j < nodes.length; j++) {
-        const node = nodes[j];
-        if (node.nodeType !== Node.TEXT_NODE || (node.textContent || '').trim() !== '') {
-            result.push(node);
-        }
-    }
-    return result;
 }
 
 // ============================================================================

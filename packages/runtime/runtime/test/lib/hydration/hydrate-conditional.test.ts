@@ -306,7 +306,9 @@ describe('hydrateConditional ordering — opposite toggles (exact 3a pattern)', 
 
 describe('hydrateConditional ordering — 3 conditionals, shared condition (exact 3a)', () => {
     // Exact reproduction of test 3a:
-    // - 4 STATICs (last one phantom — element absent from DOM)
+    // - 3 STATICs + an absent fast-phase conditional. Since DL#144 the compiler emits that one as a
+    //   guarded spread (`...(vs.fastHidden ? [adoptElement(...)] : [])`) — no entry when absent — so
+    //   there is no phantom STATIC (DL#242 removed the runtime phantom cleanup).
     // - conditional A (interactiveVisible=true) at 0/4
     // - conditional B (interactiveHidden=false) at 0/5
     // - conditional C (interactiveVisible=true, same condition as A) at 0/6
@@ -333,7 +335,7 @@ describe('hydrateConditional ordering — 3 conditionals, shared condition (exac
                 STATIC,
                 STATIC,
                 STATIC,
-                STATIC, // phantom — no DOM element
+                // (absent fast-phase conditional: guarded spread, no entry)
                 hydrateConditional(
                     (vs) => vs.showAC,
                     () => adoptElement<ViewState>('c/4', {}),
@@ -592,5 +594,77 @@ describe('hydrateConditional ordering — static wrapper with nested dynamic con
 
         jayElement.update({ show: true, count: 42 });
         expect(getOrder(container)).toEqual(['header', 'section', 'div']);
+    });
+});
+
+// DL#242 — adoptDynamicElement pairs STATIC / adopted / text children with the DOM, skipping nodes
+// owned by an `if` / `forEach` that rendered at SSR; dynamic text beside them is adopted positionally.
+describe('adoptDynamicElement child alignment (DL#242)', () => {
+    interface VS {
+        a: boolean;
+        b: boolean;
+        label: string;
+    }
+    const container = (root: Element) => root.querySelector('[jay-coordinate="c"]')!;
+
+    function twoConditionals(html: string, vs: VS) {
+        return hydrate<VS>(html, vs, () =>
+            adoptDynamicElement<VS>('c', {}, [
+                hydrateConditional(
+                    (vs) => vs.a,
+                    () => adoptElement<VS>('c/0', {}),
+                    () => e('i', {}, ['1']),
+                ),
+                adoptText<VS>((vs) => vs.label),
+                hydrateConditional(
+                    (vs) => vs.b,
+                    () => adoptElement<VS>('c/2', {}),
+                    () => e('b', {}, ['2']),
+                ),
+            ]),
+        );
+    }
+
+    it('re-shows a conditional after the text it followed at SSR', () => {
+        const html =
+            '<div jay-coordinate="c"><i jay-coordinate="c/0">1</i>mid<b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: true, b: true, label: 'mid' });
+        jayElement.update({ a: true, b: false, label: 'mid' });
+        jayElement.update({ a: true, b: true, label: 'mid' });
+        expect(container(root).innerHTML).toBe(
+            '<i jay-coordinate="c/0">1</i>mid<b jay-coordinate="c/2">2</b>',
+        );
+    });
+
+    it('adopts dynamic text beside conditionals and updates it in place', () => {
+        const html =
+            '<div jay-coordinate="c"><i jay-coordinate="c/0">1</i>mid<b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: true, b: true, label: 'mid' });
+        const textNode = container(root).childNodes[1];
+        jayElement.update({ a: false, b: true, label: 'changed' });
+        expect(container(root).innerHTML).toBe('changed<b jay-coordinate="c/2">2</b>');
+        expect(container(root).childNodes[0]).toBe(textNode);
+    });
+
+    it('adopts the text when the conditional before it was false at SSR', () => {
+        const html = '<div jay-coordinate="c">mid<b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: false, b: true, label: 'mid' });
+        jayElement.update({ a: true, b: true, label: 'next' });
+        expect(container(root).innerHTML).toBe('<i>1</i>next<b jay-coordinate="c/2">2</b>');
+    });
+
+    it('creates the text node when SSR rendered an empty string', () => {
+        const html =
+            '<div jay-coordinate="c"><i jay-coordinate="c/0">1</i><b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: true, b: true, label: '' });
+        jayElement.update({ a: true, b: true, label: 'filled' });
+        expect(container(root).innerHTML).toBe(
+            '<i jay-coordinate="c/0">1</i>filled<b jay-coordinate="c/2">2</b>',
+        );
+        jayElement.update({ a: true, b: false, label: 'filled' });
+        jayElement.update({ a: true, b: true, label: 'filled' });
+        expect(container(root).innerHTML).toBe(
+            '<i jay-coordinate="c/0">1</i>filled<b jay-coordinate="c/2">2</b>',
+        );
     });
 });

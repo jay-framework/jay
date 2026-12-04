@@ -728,6 +728,9 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/alt="Shoe Front"/); // forEach over $parent.images
             expect(body).toMatch(/alt="Shoe Side"/);
             expect(body).toMatch(/Selected 0/); // region's own fast ViewState
+            // DL#242: dynamic text beside an interactive conditional (page + region via $parent)
+            expect(body).toMatch(/class="note"[^>]*>Stock: In Stock 3 <em[^>]*>low!<\/em> today</);
+            expect(body).toMatch(/class="region-note"[^>]*>In Stock 3 <em[^>]*>low!<\/em></);
         });
 
         // DL#218 — an unmatched URL renders the branded pages/404 with status 404 and the injected
@@ -1000,6 +1003,9 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/alt="Shoe Front"/); // forEach over $parent.images
             expect(body).toMatch(/alt="Shoe Side"/);
             expect(body).toMatch(/Selected 0/); // region's own fast ViewState
+            // DL#242: dynamic text beside an interactive conditional (page + region via $parent)
+            expect(body).toMatch(/class="note"[^>]*>Stock: In Stock 3 <em[^>]*>low!<\/em> today</);
+            expect(body).toMatch(/class="region-note"[^>]*>In Stock 3 <em[^>]*>low!<\/em></);
         });
 
         it('/robots.txt — served in production', async () => {

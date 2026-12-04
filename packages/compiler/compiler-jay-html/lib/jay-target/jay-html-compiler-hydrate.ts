@@ -385,17 +385,15 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             const childRefs: RefsTree[] = [];
 
             for (const child of itemChildNodes) {
-                if (child.nodeType !== NodeType.ELEMENT_NODE) {
-                    // Text nodes: render normally, include if they produce hydrate code
-                    const frag = renderHydrateNode(child, itemContext);
-                    if (frag.rendered.trim()) {
-                        childParts.push(frag.rendered);
-                        childImports = childImports.plus(frag.imports);
-                        childValidations.push(...frag.validations);
-                        if (frag.refs) childRefs.push(frag.refs);
-                    }
+                if (child.nodeType === NodeType.TEXT_NODE) {
+                    // DL#242: every text child takes a position (STATIC or positional adoptText).
+                    const frag = renderDynamicElementTextChild(child, itemContext);
+                    childParts.push(frag.rendered);
+                    childImports = childImports.plus(frag.imports);
+                    childValidations.push(...frag.validations);
                     continue;
                 }
+                if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
                 const htmlChild = child as HTMLElement;
                 if (
                     (isConditional(htmlChild) &&
@@ -1023,6 +1021,34 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
     );
 }
 
+/**
+ * DL#242: the adoptDynamicElement entry for a significant text child — every DOM child needs an entry
+ * so the runtime walk stays aligned. Dynamic (interactive) text is adopted positionally by
+ * `adoptText(accessor)`; anything else is a `STATIC` placeholder.
+ */
+function renderDynamicElementTextChild(child: Node, context: HydrateContext): RenderFragment {
+    const text = (child as Node & { innerText?: string }).innerText || '';
+    const interactive =
+        /\{[^}]+\}/.test(text) &&
+        (context.interactivePaths.size === 0 ||
+            textHasInteractiveBindings(text, context.interactivePaths));
+    if (interactive) {
+        const rendered = parseTextExpression(textEscape(text), context.variables);
+        if (rendered.imports.has(Import.dynamicText)) {
+            const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
+            return new RenderFragment(
+                `${context.indent.firstLine}adoptText(${accessor})`,
+                Imports.for(Import.adoptText).plus(rendered.imports.minus(Import.dynamicText)),
+                rendered.validations,
+                undefined,
+                [],
+                rendered.parentDepth,
+            );
+        }
+    }
+    return new RenderFragment(`${context.indent.firstLine}STATIC`, Imports.for(Import.STATIC));
+}
+
 function isTextWithBinding(node: Node): boolean {
     return (
         node.nodeType === NodeType.TEXT_NODE &&
@@ -1160,10 +1186,10 @@ function renderHydrateElementContent(
     // Build the ref argument if present
     const renderedRef = renderElementRef(element, renderContext);
 
-    // If this element has interactive children (conditionals/forEach), use adoptDynamicElement
-    // which creates a Kindergarten with one group per child position. Static children that
-    // produce no hydrate code are represented by the STATIC sentinel.
-    if (hasInteractiveChildren) {
+    // If this element has interactive children (conditionals/forEach) or dynamic text among element
+    // siblings (mixed content), use adoptDynamicElement: one Kindergarten group per child position,
+    // dynamic text adopted positionally (DL#242), STATIC for children with no hydrate code.
+    if (hasInteractiveChildren || hasMixedContentDynamicText) {
         const childParts: string[] = [];
         let childImports = Imports.none();
         const childValidations: string[] = [];
@@ -1171,6 +1197,14 @@ function renderHydrateElementContent(
         let childParentDepth = 0;
 
         for (const child of childNodes) {
+            if (child.nodeType === NodeType.TEXT_NODE) {
+                const frag = renderDynamicElementTextChild(child, context);
+                childParts.push(frag.rendered);
+                childImports = childImports.plus(frag.imports);
+                childValidations.push(...frag.validations);
+                childParentDepth = Math.max(childParentDepth, frag.parentDepth);
+                continue;
+            }
             if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
             const htmlChild = child as HTMLElement;
             if (
@@ -1244,63 +1278,6 @@ function renderHydrateElementContent(
             mergeRefsTrees(...childRefs, renderedRef.refs),
             [],
             Math.max(childParentDepth, attributes.parentDepth),
-        );
-    }
-
-    // Mixed content: adoptText by position (DL#102 — no wrapper span)
-    // Emit adoptElement for elements first, then adoptText — so refs (buttons) are adopted
-    // before adoptText peeks the parent coordinate (avoids any consumption ordering issues).
-    if (hasMixedContentDynamicText && !hasDynamicAttrs) {
-        const childParts: string[] = [];
-        let childImports = Imports.none();
-        const childValidations: string[] = [];
-        const childRefs: RefsTree[] = [];
-        let childParentDepth = 0;
-        // First pass: elements (including refs)
-        childNodes.forEach((child) => {
-            if (child.nodeType === NodeType.ELEMENT_NODE) {
-                const frag = renderHydrateNode(child, context);
-                if (frag.rendered.trim()) {
-                    childParts.push(frag.rendered);
-                    childImports = childImports.plus(frag.imports);
-                    childValidations.push(...frag.validations);
-                    if (frag.refs) childRefs.push(frag.refs);
-                    childParentDepth = Math.max(childParentDepth, frag.parentDepth);
-                }
-            }
-        });
-        // Second pass: text nodes with bindings
-        childNodes.forEach((child, index) => {
-            if (child.nodeType === NodeType.TEXT_NODE) {
-                const text = (child as Node & { innerText?: string }).innerText || '';
-                if (/\{[^}]+\}/.test(text)) {
-                    const rendered = parseTextExpression(textEscape(text), variables);
-                    if (rendered.imports.has(Import.dynamicText)) {
-                        const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
-                        childParts.push(
-                            `${indent.firstLine}adoptText("${coordinate}", ${accessor}, undefined, ${index})`,
-                        );
-                        childImports = childImports
-                            .plus(Import.adoptText)
-                            .plus(rendered.imports.minus(Import.dynamicText));
-                        childValidations.push(...rendered.validations);
-                        childParentDepth = Math.max(childParentDepth, rendered.parentDepth);
-                    }
-                }
-            }
-        });
-        const refSuffix = renderedRef.rendered ? `, ${renderedRef.rendered}` : '';
-        const childrenArr = childParts.length ? `[${childParts.join(',\n')}]` : '[]';
-        return new RenderFragment(
-            `${indent.firstLine}adoptElement("${coordinate}", ${attributes.rendered}, ${childrenArr}${refSuffix})`,
-            Imports.for(Import.adoptElement)
-                .plus(attributes.imports)
-                .plus(childImports)
-                .plus(renderedRef.imports),
-            [...attributes.validations, ...childValidations, ...renderedRef.validations],
-            mergeRefsTrees(...childRefs, renderedRef.refs),
-            [],
-            childParentDepth,
         );
     }
 

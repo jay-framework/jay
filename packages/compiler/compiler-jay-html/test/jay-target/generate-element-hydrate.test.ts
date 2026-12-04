@@ -165,6 +165,18 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // DL#242 — inside adoptDynamicElement every significant text child takes a position: dynamic
+        // text is adopted positionally (positional `adoptText(accessor)`), static text is a STATIC placeholder — on a
+        // regular element and on a forEach item root, beside interactive conditionals.
+        it('for dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
         // A forEach item root holding dynamic text directly (text only, with a dynamic attr, mixed with
         // an element child) adopts that text at the item root coordinate — per-child rendering
         // emitted nothing for a bare text node, leaving `adoptItem = () => []`.

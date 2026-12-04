@@ -26,3 +26,7 @@ tags:
   - tag: restock
     type: interactive
     elementType: HTMLButtonElement
+  - tag: lowStock
+    type: variant
+    dataType: boolean
+    phase: fast+interactive

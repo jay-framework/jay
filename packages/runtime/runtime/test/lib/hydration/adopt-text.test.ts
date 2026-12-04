@@ -1,4 +1,11 @@
-import { ConstructContext, ReferencesManager, adoptText, adoptElement } from '../../../lib';
+import {
+    ConstructContext,
+    ReferencesManager,
+    adoptText,
+    adoptElement,
+    adoptDynamicElement,
+    STATIC,
+} from '../../../lib';
 import { hydrate, makeServerHTML } from './hydration-test-utils';
 
 describe('adoptText', () => {
@@ -157,8 +164,8 @@ describe('adoptText', () => {
         expect(root.querySelector('[jay-coordinate="1"]')!.textContent).toBe('New Sub');
     });
 
-    // adoptText with childIndex: mixed content (text + element siblings, DL#102)
-    it('adoptText with childIndex — adopts text at position when parent has mixed content', () => {
+    // Mixed content (text + element siblings): positional adoptText inside adoptDynamicElement (DL#242)
+    it('positional adoptText — adopts text at its position when parent has mixed content', () => {
         interface MultiVS {
             count: number;
         }
@@ -167,8 +174,9 @@ describe('adoptText', () => {
             '<div jay-coordinate="0">Count: 5 <button>+</button></div>',
             { count: 5 },
             () =>
-                adoptElement('0', {}, [
-                    adoptText('0', (vs: MultiVS) => `Count: ${vs.count} `, undefined, 0),
+                adoptDynamicElement('0', {}, [
+                    adoptText((vs: MultiVS) => `Count: ${vs.count} `),
+                    STATIC,
                 ]),
         );
 
@@ -181,7 +189,7 @@ describe('adoptText', () => {
         expect(div.querySelector('button')!.textContent).toBe('+');
     });
 
-    it('adoptText with childIndex — text at index 1 among significant children', () => {
+    it('positional adoptText — text between two element siblings', () => {
         interface MultiVS {
             middle: string;
         }
@@ -190,8 +198,10 @@ describe('adoptText', () => {
             '<div jay-coordinate="0"><span>prefix</span> middle <button>suffix</button></div>',
             { middle: 'middle' },
             () =>
-                adoptElement('0', {}, [
-                    adoptText('0', (vs: MultiVS) => ` ${vs.middle} `, undefined, 1),
+                adoptDynamicElement('0', {}, [
+                    STATIC,
+                    adoptText((vs: MultiVS) => ` ${vs.middle} `),
+                    STATIC,
                 ]),
         );
 
@@ -201,5 +211,23 @@ describe('adoptText', () => {
 
         jayElement.update({ middle: 'updated' });
         expect(div.childNodes[1].textContent).toMatch(/updated/);
+    });
+
+    // DL#242: dynamic text that rendered whitespace-only at SSR is still its own node — the walk
+    // hands it to the text child instead of skipping it as template formatting whitespace.
+    it('positional adoptText — adopts text that rendered whitespace-only at SSR', () => {
+        interface WsVS {
+            a: string;
+        }
+        const { jayElement, root } = hydrate<WsVS>(
+            '<div jay-coordinate="0"> <b>x</b></div>',
+            { a: '' },
+            () => adoptDynamicElement('0', {}, [adoptText((vs: WsVS) => `${vs.a} `), STATIC]),
+        );
+        const div = root.querySelector('[jay-coordinate="0"]')!;
+        const textNode = div.childNodes[0];
+        jayElement.update({ a: 'filled' });
+        expect(div.innerHTML).toBe('filled <b>x</b>');
+        expect(div.childNodes[0]).toBe(textNode);
     });
 });

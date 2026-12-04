@@ -22,12 +22,14 @@ export const page = makeJayStackComponent<PageContract>()
         ),
     )
     .withFastRender(async () =>
-        phaseOutput<PageFastViewState, {}>({ stockLabel: 'In Stock 3' }, {}),
+        phaseOutput<PageFastViewState, {}>({ stockLabel: 'In Stock 3', lowStock: true }, {}),
     )
     .withInteractive((_props: Props<{}>, refs: PageElementRefs) => {
         // The page owns stockLabel; the gallery region renders it via `{$parent.stockLabel}`, so a
         // page-side change must reach into the region body.
         const [stock, setStock] = createSignal(3);
         refs.restock.onclick(() => setStock((s) => s + 1));
-        return { render: () => ({ stockLabel: `In Stock ${stock()}` }) };
+        return {
+            render: () => ({ stockLabel: `In Stock ${stock()}`, lowStock: stock() < 5 }),
+        };
     });

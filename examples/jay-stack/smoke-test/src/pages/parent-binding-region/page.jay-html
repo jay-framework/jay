@@ -9,6 +9,8 @@
   <div>
     <h1>{productName}</h1>
     <p class="stock">{stockLabel}</p>
+    <!-- DL#242: dynamic text beside an interactive conditional (page level and inside the region). -->
+    <p class="note">Stock: {stockLabel} <em if="lowStock">low!</em> today</p>
     <button ref="restock">Restock</button>
     <!-- The gallery region owns navigation (galleryTitle, selectedIndex, prev/next); the images and
          product name are the PAGE's data, bound from inside the region body via `$parent`. -->
@@ -17,6 +19,7 @@
         <h2>{galleryTitle} of {$parent.productName}</h2>
         <span class="selected">Selected {selectedIndex}</span>
         <span class="region-stock">{$parent.stockLabel}</span>
+        <p class="region-note">{$parent.stockLabel} <em if="$parent.lowStock">low!</em></p>
         <div class="images">
           <img forEach="$parent.images" trackBy="_id" src="{url}" alt="{alt}" />
         </div>

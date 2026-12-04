@@ -13,7 +13,7 @@ export function renderToStream(
     w(' jay-coordinate="S0/0">');
     w(escapeHtml(String(`Count: ${vs.count} `)));
     w('<button');
-    w('>');
+    w(' jay-coordinate="S0/0/0">');
     w('+');
     w('</button>');
     w('</div>');

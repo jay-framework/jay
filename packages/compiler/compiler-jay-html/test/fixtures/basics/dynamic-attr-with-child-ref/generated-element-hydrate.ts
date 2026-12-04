@@ -7,7 +7,9 @@ import {
     HTMLElementProxy,
     RenderElementOptions,
     JayContract,
+    adoptText,
     adoptElement,
+    adoptDynamicElement,
 } from '@jay-framework/runtime';
 
 export interface DynamicAttrWithChildRefViewState {
@@ -51,8 +53,9 @@ export function hydrate(
     const [refManager, [refToggle]] = ReferencesManager.for(options, ['toggle'], [], [], []);
     const render = (viewState: DynamicAttrWithChildRefViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
-            adoptElement('S0/0', { class: da((vs) => (vs.isSelected ? 'selected' : '')) }, [
+            adoptDynamicElement('S0/0', { class: da((vs) => (vs.isSelected ? 'selected' : '')) }, [
                 adoptElement('S0/0/0', {}, [], refToggle()),
+                adoptText((vs) => ` ${vs.label} `),
             ]),
         ) as DynamicAttrWithChildRefElement;
     return [refManager.getPublicAPI() as DynamicAttrWithChildRefElementRefs, render];

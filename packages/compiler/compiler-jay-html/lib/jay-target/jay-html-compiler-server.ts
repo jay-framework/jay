@@ -891,7 +891,11 @@ function renderServerElementContent(
         const childContext: ServerContext = {
             ...context,
             indent: new Indent(indent.curr + '    '),
-            parentHasInteractiveChildren: hasInteractiveChildElements(childNodes),
+            // DL#242: mixed content (dynamic text among element siblings) hydrates positionally through
+            // adoptDynamicElement too — its element children need coordinates like interactive siblings.
+            parentHasInteractiveChildren:
+                hasInteractiveChildElements(childNodes) ||
+                hasMixedContentDynamicTextInteractive(childNodes, context.interactivePaths),
         };
         // Collect async groups for this element's children
         const asyncGroups = collectAsyncGroups(childNodes);
