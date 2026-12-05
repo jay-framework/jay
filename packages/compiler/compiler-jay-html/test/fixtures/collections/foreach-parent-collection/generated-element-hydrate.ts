@@ -72,7 +72,7 @@ export function hydrate(
                     'S0/0/0',
                     (vs1: ItemOfForeachParentCollectionViewState) => [
                         adoptDynamicElement('S0/0/0', {}, [
-                            adoptText('S1/0', (vs1) => vs1.name),
+                            adoptText((vs1) => vs1.name, 'S1/0'),
                             hydrateConditional(
                                 (
                                     vs1: ItemOfForeachParentCollectionViewState,
@@ -89,11 +89,11 @@ export function hydrate(
                                             'S1/1/0',
                                             (vs2: TagOfForeachParentCollectionViewState) => [
                                                 adoptText(
-                                                    'S2/0',
                                                     (
                                                         vs2: TagOfForeachParentCollectionViewState,
                                                         _p1: ItemOfForeachParentCollectionViewState,
                                                     ) => `${vs2.label} of ${_p1.name}`,
+                                                    'S2/0',
                                                 ),
                                             ],
                                             (vs2: TagOfForeachParentCollectionViewState) => {

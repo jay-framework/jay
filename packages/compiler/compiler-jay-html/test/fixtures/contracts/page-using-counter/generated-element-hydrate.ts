@@ -63,7 +63,7 @@ export function hydrate(
     const render = (viewState: PageUsingCounterViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => `value: ${vs.counter?.count}`),
+                adoptText((vs) => `value: ${vs.counter?.count}`, 'S0/0/0'),
                 adoptElement('S0/0/1', {}, [], refAdd()),
                 adoptElement('S0/0/2', {}, [], refSubtract()),
                 adoptDynamicElement('S0/0/3', {}, [

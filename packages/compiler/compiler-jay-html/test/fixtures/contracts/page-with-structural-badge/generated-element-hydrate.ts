@@ -94,8 +94,8 @@ function _headlessBadge0HydrateRender(
                         () => adoptElement('S1/0/2', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']),
                     ),
-                    adoptText('S1/0/3', (vs) => vs.label),
-                    adoptText('S1/0/4', (vs) => `Count: ${vs.count}`),
+                    adoptText((vs) => vs.label, 'S1/0/3'),
+                    adoptText((vs) => `Count: ${vs.count}`, 'S1/0/4'),
                     hydrateConditional(
                         (vs) => vs.featured,
                         () => adoptElement('S1/0/5', {}, []),
@@ -119,7 +119,7 @@ export function hydrate(
     const render = (viewState: PageWithStructuralBadgeViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.pageTitle),
+                adoptText((vs) => vs.pageTitle, 'S0/0/0'),
                 childCompHydrate(
                     _HeadlessBadge0,
                     (vs: PageWithStructuralBadgeViewState) => ({

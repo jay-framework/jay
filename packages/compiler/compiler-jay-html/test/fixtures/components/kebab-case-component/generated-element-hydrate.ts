@@ -57,7 +57,7 @@ export function hydrate(
     const render = (viewState: KebabCaseComponentViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.count),
+                adoptText((vs) => vs.count, 'S0/0/0'),
                 childComp(
                     myCounter,
                     (vs: KebabCaseComponentViewState) => ({ initialValue: vs.count }),

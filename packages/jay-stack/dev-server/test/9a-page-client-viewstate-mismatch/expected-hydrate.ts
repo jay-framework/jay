@@ -28,7 +28,7 @@ export function hydrate(rootElement, options) {
                     (vs) => vs.status?.showBanner,
                     () =>
                         adoptElement('S0/0/1', {}, [
-                            adoptText('S0/0/1/0', (vs) => vs.status?.bannerText),
+                            adoptText((vs) => vs.status?.bannerText, 'S0/0/1/0'),
                         ]),
                     () =>
                         e('div', { class: 'banner' }, [
@@ -37,7 +37,7 @@ export function hydrate(rootElement, options) {
                             ]),
                         ]),
                 ),
-                adoptText('S0/0/2', (vs) => `Count: ${vs.status?.counter}`),
+                adoptText((vs) => `Count: ${vs.status?.counter}`, 'S0/0/2'),
                 adoptElement('S0/0/3', {}, [], refIncrement()),
             ]),
         );

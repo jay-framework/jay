@@ -10,8 +10,8 @@ export function hydrate(rootElement, options) {
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
-                adoptText('S0/0/1', (vs) => `Count: ${vs.count}`),
+                adoptText((vs) => vs.title, 'S0/0/0'),
+                adoptText((vs) => `Count: ${vs.count}`, 'S0/0/1'),
             ]),
         );
     return [refManager.getPublicAPI(), render];

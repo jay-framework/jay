@@ -20,7 +20,7 @@ function _headlessHeader0HydrateRender(options) {
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
-                adoptText('S1/0/1', (vs) => vs.value),
+                adoptText((vs) => vs.value, 'S1/0/1'),
                 adoptElement('S1/0/2', {}, [], refIncrement()),
             ]),
         );

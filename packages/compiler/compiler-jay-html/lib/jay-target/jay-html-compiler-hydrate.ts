@@ -1306,7 +1306,7 @@ function renderHydrateElementContent(
             // adopt the element (e.g., <button ref="x">{name}</button>).
             const refSuffix = renderedRef.rendered ? `, ${renderedRef.rendered}` : '';
             return new RenderFragment(
-                `${indent.firstLine}adoptElement("${coordinate}", ${attributes.rendered}, [adoptText("${coordinate}", ${accessor})]${refSuffix})`,
+                `${indent.firstLine}adoptElement("${coordinate}", ${attributes.rendered}, [adoptText(${accessor}, "${coordinate}")]${refSuffix})`,
                 Imports.for(Import.adoptElement)
                     .plus(Import.adoptText)
                     .plus(textFragment.imports.minus(Import.dynamicText))
@@ -1323,9 +1323,9 @@ function renderHydrateElementContent(
                 textFragment.parentDepth,
             );
         }
-        // Simple text adoption: adoptText("coord", accessor)
+        // Simple text adoption: adoptText(accessor, "coord")
         return new RenderFragment(
-            `${indent.firstLine}adoptText("${coordinate}", ${accessor})`,
+            `${indent.firstLine}adoptText(${accessor}, "${coordinate}")`,
             Imports.for(Import.adoptText).plus(textFragment.imports.minus(Import.dynamicText)),
             [...textFragment.validations],
             mkRefsTree([], {}),
@@ -1344,7 +1344,7 @@ function renderHydrateElementContent(
 
         if (textFragment) {
             const accessor = textFragment.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
-            childrenRendered = `[adoptText("${coordinate}", ${accessor})]`;
+            childrenRendered = `[adoptText(${accessor}, "${coordinate}")]`;
             childImports = Imports.for(Import.adoptText).plus(
                 textFragment.imports.minus(Import.dynamicText),
             );

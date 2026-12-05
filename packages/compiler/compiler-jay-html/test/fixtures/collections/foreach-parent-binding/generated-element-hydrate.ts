@@ -75,13 +75,13 @@ export function hydrate(
                                 ),
                             },
                             [
-                                adoptText('S1/0', (vs1) => vs1.name),
+                                adoptText((vs1) => vs1.name, 'S1/0'),
                                 adoptText(
-                                    'S1/1',
                                     (
                                         vs1: ItemOfForeachParentBindingViewState,
                                         _p1: ForeachParentBindingViewState,
                                     ) => _p1.listTitle,
+                                    'S1/1',
                                 ),
                             ],
                         ),

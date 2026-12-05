@@ -63,7 +63,7 @@ export function hydrate(
                     'label',
                     'S0/0/0',
                     (vs1: TagOfForeachTextItemViewState) => [
-                        adoptText('S0/0/0', (vs1) => vs1.label),
+                        adoptText((vs1) => vs1.label, 'S0/0/0'),
                     ],
                     (vs1: TagOfForeachTextItemViewState) => {
                         return e('span', {}, [dt((vs1) => vs1.label)]);
@@ -75,7 +75,7 @@ export function hydrate(
                     'S0/0/1',
                     (vs1: TagOfForeachTextItemViewState) => [
                         adoptElement('S0/0/1', { class: da((vs1) => vs1.color) }, [
-                            adoptText('S0/0/1', (vs1) => vs1.label),
+                            adoptText((vs1) => vs1.label, 'S0/0/1'),
                         ]),
                     ],
                     (vs1: TagOfForeachTextItemViewState) => {
@@ -89,7 +89,7 @@ export function hydrate(
                     (vs1: TagOfForeachTextItemViewState) => [
                         adoptDynamicElement('S0/0/2', {}, [
                             adoptText((vs1) => `${vs1.label} is `),
-                            adoptText('S3/0', (vs1) => vs1.color),
+                            adoptText((vs1) => vs1.color, 'S3/0'),
                         ]),
                     ],
                     (vs1: TagOfForeachTextItemViewState) => {

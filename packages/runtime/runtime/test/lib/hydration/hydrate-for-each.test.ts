@@ -26,7 +26,7 @@ interface ViewState {
 // matching the forEach element's coordinate (shared by all items). Inner elements
 // use item-scope coordinates (S1/0, etc.).
 function forEachAdopt() {
-    return [adoptText<Item>('S1/0', (item) => item.name)];
+    return [adoptText<Item>((item) => item.name, 'S1/0')];
 }
 
 function forEachCreate() {
@@ -198,7 +198,7 @@ describe('hydrateForEach with static siblings (Kindergarten positioning)', () =>
     function hydrateWithSiblings(title: string, items: Item[]) {
         return hydrate<SiblingViewState>(withSiblingsHTML, { title, items }, () =>
             adoptDynamicElement<SiblingViewState>('0', {}, [
-                adoptText<SiblingViewState>('0/0', (vs) => vs.title),
+                adoptText<SiblingViewState>((vs) => vs.title, '0/0'),
                 hydrateForEach<SiblingViewState, Item>(
                     (vs) => vs.items,
                     'id',
@@ -267,7 +267,7 @@ describe('hydrateForEach with static siblings (Kindergarten positioning)', () =>
             { title: 'Title', items: [] },
             () =>
                 adoptDynamicElement<SiblingViewState>('0', {}, [
-                    adoptText<SiblingViewState>('0/0', (vs) => vs.title),
+                    adoptText<SiblingViewState>((vs) => vs.title, '0/0'),
                     hydrateForEach<SiblingViewState, Item>(
                         (vs) => vs.items,
                         'id',
@@ -318,7 +318,7 @@ describe('hydrateConditional + forEach + STATIC (mixed children)', () => {
                     STATIC,
                     hydrateConditional<MixedViewState>(
                         (vs) => vs.show,
-                        () => adoptText<MixedViewState>('0/1', (vs) => vs.label),
+                        () => adoptText<MixedViewState>((vs) => vs.label, '0/1'),
                     ),
                     hydrateForEach<MixedViewState, Item>(
                         (vs) => vs.items,
@@ -375,7 +375,7 @@ describe('hydrateConditional + forEach + STATIC (mixed children)', () => {
                 adoptDynamicElement<MixedViewState>('0', {}, [
                     hydrateConditional<MixedViewState>(
                         (vs) => vs.show,
-                        () => adoptText<MixedViewState>('0/0', (vs) => vs.label),
+                        () => adoptText<MixedViewState>((vs) => vs.label, '0/0'),
                     ),
                     hydrateForEach<MixedViewState, Item>(
                         (vs) => vs.items,
@@ -454,10 +454,10 @@ describe('hydrateForEach with $parent bindings (dependsOnParent)', () => {
                     'id',
                     '0/0',
                     () => [
-                        adoptText<Item>('S1/0', (item) => item.name),
+                        adoptText<Item>((item) => item.name, 'S1/0'),
                         adoptText<Item>(
-                            'S1/1',
                             (_item, _p1: ParentBindingViewState) => _p1.listTitle,
+                            'S1/1',
                         ),
                     ],
                     (_item, _id) =>
@@ -620,7 +620,7 @@ describe('hydrateForEach with a $parent collection getter', () => {
                                 (_row, _p1: TagsViewState) => _p1.tags,
                                 'label',
                                 'S1/0',
-                                () => [adoptText<Tag>('S2/0', (tag) => tag.label)],
+                                () => [adoptText<Tag>((tag) => tag.label, 'S2/0')],
                                 (_tag) => e('b', {}, [e('i', {}, [dt((t: Tag) => t.label)])]),
                             ),
                         ]),
@@ -665,7 +665,7 @@ describe('hydrateForEach with text directly on the item root', () => {
                         (vs) => vs.items,
                         'id',
                         '0/0',
-                        () => [adoptText<Item>('0/0', (item) => item.name)],
+                        () => [adoptText<Item>((item) => item.name, '0/0')],
                         (_item) => e('li', {}, [dt((i: Item) => i.name)]),
                     ),
                 ]),

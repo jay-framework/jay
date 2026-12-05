@@ -365,11 +365,14 @@ describe('generate jay-html server element', () => {
 
             // Element coordinates emitted by the SSR stream.
             const serverCoords = collect(serverSrc, /jay-coordinate="([^"]+)"/g);
-            // Element coordinates the hydrate target adopts.
-            const hydrateCoords = collect(
-                hydrateSrc,
-                /adopt(?:Element|Text|DynamicElement)\('([^']+)'/g,
-            );
+            // Element coordinates the hydrate target adopts. adoptText takes its coordinate last
+            // (`adoptText(accessor, 'coord')`, DL#242); the positional form has none.
+            const hydrateCoords = [
+                ...new Set([
+                    ...collect(hydrateSrc, /adopt(?:Element|DynamicElement)\('([^']+)'/g),
+                    ...collect(hydrateSrc, /adoptText\([^']*?,\s*'([^']+)'\s*\)/g),
+                ]),
+            ].sort();
             expect(serverCoords).toEqual(hydrateCoords);
 
             // The headless instance key must match on both sides.

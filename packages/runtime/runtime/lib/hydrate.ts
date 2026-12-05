@@ -66,34 +66,40 @@ export type ClaimingChild<ViewState> = BaseJayElement<ViewState> & {
  *
  * - `adoptText(accessor)` — a positional child of {@link adoptDynamicElement} (text among siblings,
  *   e.g. `{label} <i if="flag">`); the parent's walk hands it its text node.
- * - `adoptText(coordinate, accessor, ref?)` — the element at `coordinate` holds only this text
- *   (`<p>{label}</p>`); stands for that element in its parent and carries the element's ref.
+ * - `adoptText(accessor, coordinate)` — the element at `coordinate` holds only this text
+ *   (`<p>{label}</p>`); stands for that element in its parent. An element with a ref is wrapped by
+ *   the compiler as `adoptElement(coordinate, attrs, [adoptText(accessor, coordinate)], ref)`.
  *
  * Content initializes from the DOM text (not the accessor), so the first update detects a ViewState
- * that differs from SSR. When SSR rendered an empty string there is no text node — one is created.
+ * that differs from SSR. No text node means SSR rendered an empty string — one is created. If the
+ * accessor says the text was not empty (hydration runs on the SSR ViewState), the DOM does not match
+ * and a warning is logged; the created node keeps the text live.
  */
 export function adoptText<ViewState>(accessor: TextAccessor<ViewState>): ClaimingChild<ViewState>;
 export function adoptText<ViewState>(
-    coordinate: string,
     accessor: TextAccessor<ViewState>,
-    ref?: PrivateRef<ViewState, BaseJayElement<ViewState>>,
+    coordinate: string,
 ): BaseJayElement<ViewState>;
 export function adoptText<ViewState>(
-    coordinateOrAccessor: string | TextAccessor<ViewState>,
-    elementAccessor?: TextAccessor<ViewState>,
-    ref?: PrivateRef<ViewState, BaseJayElement<ViewState>>,
+    accessor: TextAccessor<ViewState>,
+    coordinate?: string,
 ): BaseJayElement<ViewState> {
     const context = currentConstructionContext();
-    const accessor =
-        typeof coordinateOrAccessor === 'function' ? coordinateOrAccessor : elementAccessor;
     let textNode: ChildNode | undefined;
     let content: string | number | boolean = '';
     const claim = (node: Text | undefined): ChildNode => {
+        if (!node) {
+            const expected = String(accessor(context.currData, ...parentDataChain(context)));
+            if (expected !== '')
+                console.warn(
+                    `[jay hydration] adoptText: text "${expected}" not found in DOM${coordinate ? ` at "${coordinate}"` : ''}`,
+                );
+        }
         textNode = node ?? document.createTextNode('');
         content = textNode.textContent ?? '';
         return textNode;
     };
-    const updateText = (newData: ViewState) => {
+    const update = (newData: ViewState) => {
         // DL#193 Capability A: supply the live parent data chain so `{$parent.…}` leaves
         // (compiled to `(vs, _p1, …) => …`) resolve against ancestor scopes.
         const newContent = accessor(newData, ...parentDataChain(context));
@@ -101,10 +107,10 @@ export function adoptText<ViewState>(
         content = newContent;
     };
 
-    if (typeof coordinateOrAccessor === 'function') {
+    if (coordinate === undefined) {
         const child: ClaimingChild<ViewState> = {
             dom: undefined as any,
-            update: updateText,
+            update,
             mount: noopMount,
             unmount: noopMount,
             _claim: (node) => (child.dom = claim(node) as any),
@@ -113,32 +119,15 @@ export function adoptText<ViewState>(
     }
 
     // Use peekCoordinate so we don't consume — adoptElement (parent) may need the same coordinate
-    const element = context.peekCoordinate(coordinateOrAccessor);
+    const element = context.peekCoordinate(coordinate);
     if (!element) {
-        console.warn(
-            `[jay hydration] adoptText coordinate "${coordinateOrAccessor}" not found in DOM`,
-        );
+        console.warn(`[jay hydration] adoptText coordinate "${coordinate}" not found in DOM`);
         return NOOP_ELEMENT;
     }
     const first = element.firstChild;
     const node = claim(first?.nodeType === Node.TEXT_NODE ? (first as Text) : undefined);
     if (node !== first) element.insertBefore(node, first);
-
-    const updates: updateFunc<ViewState>[] = [updateText];
-    const mounts: MountFunc[] = [];
-    const unmounts: MountFunc[] = [];
-    if (ref) {
-        ref.set(element);
-        updates.push(ref.update);
-        mounts.push(ref.mount);
-        unmounts.push(ref.unmount);
-    }
-    return {
-        dom: element,
-        update: normalizeUpdates(updates),
-        mount: normalizeMount(mounts),
-        unmount: normalizeMount(unmounts),
-    };
+    return { dom: element, update, mount: noopMount, unmount: noopMount };
 }
 
 // ============================================================================

@@ -26,14 +26,14 @@ export function hydrate(rootElement, options) {
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 hydrateForEach(
                     (vs) => vs.items,
                     '_id',
                     'S0/0/1',
                     (vs1) => [
                         adoptDynamicElement('S0/0/1', {}, [
-                            adoptText('S1/0', (vs12) => vs12.name),
+                            adoptText((vs12) => vs12.name, 'S1/0'),
                             hydrateConditional(
                                 (vs12) => vs12.isActive,
                                 () => adoptElement('S1/1', {}, []),

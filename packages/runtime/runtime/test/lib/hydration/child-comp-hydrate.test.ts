@@ -35,8 +35,8 @@ describe('childCompHydrate', () => {
                     refManager,
                     () =>
                         adoptElement<ProductViewState>('S1/0', {}, [
-                            adoptText<ProductViewState>('S1/1', (vs) => vs.name),
-                            adoptText<ProductViewState>('S1/2', (vs) => vs.price),
+                            adoptText<ProductViewState>((vs) => vs.name, 'S1/1'),
+                            adoptText<ProductViewState>((vs) => vs.price, 'S1/2'),
                         ]),
                 );
             return [refManager.getPublicAPI(), render] as any;
@@ -72,7 +72,7 @@ describe('childCompHydrate', () => {
             root,
             () =>
                 adoptElement<PageViewState>('0', {}, [
-                    adoptText<PageViewState>('1', (vs) => vs.pageTitle),
+                    adoptText<PageViewState>((vs) => vs.pageTitle, '1'),
                     childCompHydrate(ProductComp, (_vs: PageViewState) => ({}), 'S1/0'),
                 ]),
         );
@@ -110,8 +110,8 @@ describe('childCompHydrate', () => {
                     rm,
                     () =>
                         adoptElement<ProductViewState>('S2/0', {}, [
-                            adoptText<ProductViewState>('S2/1', (vs) => vs.name),
-                            adoptText<ProductViewState>('S2/2', (vs) => vs.price),
+                            adoptText<ProductViewState>((vs) => vs.name, 'S2/1'),
+                            adoptText<ProductViewState>((vs) => vs.price, 'S2/2'),
                         ]),
                 );
             return [rm.getPublicAPI(), render] as any;
@@ -160,9 +160,9 @@ describe('childCompHydrate', () => {
             root,
             () =>
                 adoptElement<VS>('0', {}, [
-                    adoptText<VS>('1', (vs) => vs.pageTitle),
+                    adoptText<VS>((vs) => vs.pageTitle, '1'),
                     childCompHydrate(ProductComp, (_vs: VS) => ({}), 'S1/0'),
-                    adoptText<VS>('2', (vs) => vs.footer),
+                    adoptText<VS>((vs) => vs.footer, '2'),
                 ]),
         );
 
@@ -210,8 +210,8 @@ describe('childCompHydrate', () => {
                     rm,
                     () =>
                         adoptElement<ProductViewState>('S2/0', {}, [
-                            adoptText<ProductViewState>('S2/1', (vs) => vs.name),
-                            adoptText<ProductViewState>('S2/2', (vs) => vs.price),
+                            adoptText<ProductViewState>((vs) => vs.name, 'S2/1'),
+                            adoptText<ProductViewState>((vs) => vs.price, 'S2/2'),
                         ]),
                 );
             return [rm.getPublicAPI(), render] as any;

@@ -101,14 +101,14 @@ function _headlessGallery0HydrateRender(
                     },
                     [
                         adoptText(
-                            'S1/0/0/0',
                             (vs: GalleryViewState, _p1: PageWithRegionParentBindingViewState) =>
                                 `${vs.galleryTitle} of ${_p1.productName}`,
+                            'S1/0/0/0',
                         ),
                         adoptText(
-                            'S1/0/0/1',
                             (vs: GalleryViewState, _p1: PageWithRegionParentBindingViewState) =>
                                 _p1.stockLabel,
+                            'S1/0/0/1',
                         ),
                         hydrateConditional(
                             (vs: GalleryViewState, _p1: PageWithRegionParentBindingViewState) =>
@@ -157,9 +157,9 @@ function _headlessGallery1HydrateRender(
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptText(
-                'S4/0',
                 (vs: GalleryViewState, _p1: VariantOfPageWithRegionParentBindingViewState) =>
                     `${vs.galleryTitle} for ${_p1.variantName}`,
+                'S4/0',
             ),
         ) as _HeadlessGallery1Element;
     return [refManager.getPublicAPI() as GalleryRefs, render];
@@ -212,7 +212,7 @@ export function hydrate(
     const render = (viewState: PageWithRegionParentBindingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.productName),
+                adoptText((vs) => vs.productName, 'S0/0/0'),
                 childCompHydrate(
                     _HeadlessGallery0,
                     (vs: PageWithRegionParentBindingViewState) => ({ __parentContext: vs }),

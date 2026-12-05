@@ -50,7 +50,7 @@ export function hydrate(rootElement, options) {
                                 (vs12) => vs12.items,
                                 '_id',
                                 'S1/3',
-                                (vs2) => [adoptText('S2/0', (vs22) => vs22.label)],
+                                (vs2) => [adoptText((vs22) => vs22.label, 'S2/0')],
                                 (vs2) => {
                                     return e('ul', {}, [e('li', {}, [dt((vs22) => vs22.label)])]);
                                 },

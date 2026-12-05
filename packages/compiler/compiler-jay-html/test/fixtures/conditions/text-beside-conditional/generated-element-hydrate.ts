@@ -63,7 +63,7 @@ export function hydrate(
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
                 adoptDynamicElement('S0/0/0', {}, [
-                    adoptText('S0/0/0/0', (vs) => vs.title),
+                    adoptText((vs) => vs.title, 'S0/0/0/0'),
                     adoptText((vs) => ` plain ${vs.title} `),
                     hydrateConditional(
                         (vs) => vs.flag,

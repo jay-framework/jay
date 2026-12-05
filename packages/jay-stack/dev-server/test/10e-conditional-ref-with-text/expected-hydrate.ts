@@ -26,7 +26,7 @@ export function hydrate(rootElement, options) {
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 hydrateForEach(
                     (vs) => vs.items,
                     '_id',
@@ -39,7 +39,7 @@ export function hydrate(rootElement, options) {
                                     adoptElement(
                                         'S1/0',
                                         {},
-                                        [adoptText('S1/0', (vs12) => vs12.name)],
+                                        [adoptText((vs12) => vs12.name, 'S1/0')],
                                         refChoiceButton(),
                                     ),
                                 () =>
@@ -56,7 +56,7 @@ export function hydrate(rootElement, options) {
                                     adoptElement(
                                         'S1/1',
                                         {},
-                                        [adoptText('S1/1', (vs12) => vs12.name)],
+                                        [adoptText((vs12) => vs12.name, 'S1/1')],
                                         refChoiceButton(),
                                     ),
                                 () =>

@@ -139,3 +139,26 @@ so this is unambiguous. Runtime test: `"{a} "` rendered with `a = ''`.
 Tests: runtime 312 ✓, component 61 ✓, secure 106 ✓, compiler-jay-html 802 ✓, stack-client-runtime
 35 ✓, dev-server 812 ✓, stack-cli 232 ✓, smoke 96/96 ✓; Playwright checks on `/parent-binding-region/`
 (DL#241 + DL#242 paragraphs) clean.
+
+## Revision 2 — `adoptText(accessor, coordinate?)` and mismatch warning (2026-12-05)
+
+Review (yoav):
+
+1. **Consistent argument order.** The accessor is always first; the coordinate is the optional second
+   argument: `adoptText(accessor)` (positional child) / `adoptText(accessor, coordinate)` (element
+   holding only text). Revision 1 had `adoptText(coordinate, accessor, ref?)` only to leave call sites
+   unchanged. The `ref` parameter is removed: the compiler never passed it, because an element with a
+   ref is always emitted as `adoptElement(coord, attrs, [adoptText(acc, coord)], ref)`.
+2. **No silent adoption failure.** A missing text node is legitimate only when SSR rendered an empty
+   string. Hydration runs on the SSR ViewState, so when the accessor yields non-empty text and no text
+   node was found, `adoptText` logs `[jay hydration] adoptText: text "…" not found in DOM [at "coord"]`
+   (like `adoptBase` for a missing coordinate). The created node still keeps the text live.
+
+Golden churn: argument swap in compiler-jay-html (37 hydrate goldens) and dev-server (36
+`expected-hydrate.ts`). The DL#183 alignment test's coordinate regex now reads `adoptText`'s trailing
+coordinate. Runtime tests: 3 for the warning (silent on empty SSR; warns for element and positional
+forms).
+
+Tests: runtime 315 ✓ (3 skipped), compiler-jay-html 802 ✓, dev-server 812 ✓, secure 106 ✓,
+component 61 ✓, stack-client-runtime 35 ✓, stack-cli 232 ✓, smoke 96/96 ✓. Playwright sweep of all 25
+smoke index pages: no hydration warnings or page errors (only `/throw-error/`'s intentional 500).

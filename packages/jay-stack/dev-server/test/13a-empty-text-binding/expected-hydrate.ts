@@ -9,7 +9,7 @@ export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
-            adoptElement('S0/0', {}, [adoptText('S0/0/1', (vs) => vs.subtitle)]),
+            adoptElement('S0/0', {}, [adoptText((vs) => vs.subtitle, 'S0/0/1')]),
         );
     return [refManager.getPublicAPI(), render];
 }

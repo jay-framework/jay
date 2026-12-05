@@ -77,14 +77,14 @@ export function hydrate(
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
                 adoptElement('S0/0/0', {}, []),
-                adoptText('S0/0/1', (vs) => vs.cartCount),
+                adoptText((vs) => vs.cartCount, 'S0/0/1'),
                 hydrateForEach(
                     (vs: ConditionalInForeachViewState) => vs.products,
                     'id',
                     'S0/0/2',
                     (vs1: ProductOfConditionalInForeachViewState) => [
                         ...(vs1.inStock ? [adoptElement('S1/0', {}, [])] : []),
-                        adoptText('S1/1', (vs1) => vs1.price),
+                        adoptText((vs1) => vs1.price, 'S1/1'),
                     ],
                     (vs1: ProductOfConditionalInForeachViewState) => {
                         return de('div', { class: 'grid' }, [

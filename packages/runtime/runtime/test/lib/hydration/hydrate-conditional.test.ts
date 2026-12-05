@@ -26,7 +26,7 @@ describe('hydrateConditional (if=true at SSR)', () => {
             adoptDynamicElement<ViewState>('container', {}, [
                 hydrateConditional(
                     (vs) => vs.show,
-                    () => adoptText<ViewState>('container/0', (vs) => vs.text),
+                    () => adoptText<ViewState>((vs) => vs.text, 'container/0'),
                 ),
             ]),
         );
@@ -95,7 +95,7 @@ describe('hydrateConditional (if=true at SSR)', () => {
                     STATIC,
                     hydrateConditional(
                         (vs) => vs.show,
-                        () => adoptText<ViewState>('container/0', (vs) => vs.text),
+                        () => adoptText<ViewState>((vs) => vs.text, 'container/0'),
                     ),
                     STATIC,
                 ]),
@@ -156,7 +156,7 @@ describe('hydrateConditional with createFallback (if=false at SSR)', () => {
                 hydrateConditional(
                     (vs) => vs.show,
                     // Adopt callback — only called when condition is true
-                    () => adoptText<ViewState>('container/0', (vs) => vs.text),
+                    () => adoptText<ViewState>((vs) => vs.text, 'container/0'),
                     // Create callback — used when condition is false at SSR
                     () => e('span', {}, [dt((vs: ViewState) => vs.text)]),
                 ),
@@ -531,7 +531,7 @@ describe('hydrateConditional ordering — static wrapper with nested dynamic con
         return hydrate<ViewState>(html, { show, count: 42 }, () =>
             adoptDynamicElement<ViewState>('container', {}, [
                 // Header is a static wrapper, but contains a dynamic descendant (count text)
-                adoptText<ViewState>('container/0/0', (vs) => String(vs.count)),
+                adoptText<ViewState>((vs) => String(vs.count), 'container/0/0'),
                 STATIC, // section
                 hydrateConditional(
                     (vs) => vs.show,
@@ -579,7 +579,7 @@ describe('hydrateConditional ordering — static wrapper with nested dynamic con
             { show: false, count: 42 },
             () =>
                 adoptDynamicElement<ViewState>('container', {}, [
-                    adoptText<ViewState>('container/0/0', (vs) => String(vs.count)),
+                    adoptText<ViewState>((vs) => String(vs.count), 'container/0/0'),
                     STATIC,
                     hydrateConditional(
                         (vs) => vs.show,

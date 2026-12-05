@@ -13,7 +13,7 @@ export function hydrate(rootElement, options) {
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.message),
+                adoptText((vs) => vs.message, 'S0/0/0'),
                 hydrateConditional(
                     (vs) => vs.isActive,
                     () => adoptElement('S0/0/1', {}, []),

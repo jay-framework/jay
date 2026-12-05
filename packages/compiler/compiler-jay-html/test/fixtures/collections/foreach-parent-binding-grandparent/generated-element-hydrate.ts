@@ -77,12 +77,12 @@ export function hydrate(
                                 'S1/0',
                                 (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => [
                                     adoptText(
-                                        'S1/0',
                                         (
                                             vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
                                             _p1: RowOfForeachParentBindingGrandparentViewState,
                                             _p2: ForeachParentBindingGrandparentViewState,
                                         ) => _p2.title,
+                                        'S1/0',
                                     ),
                                 ],
                                 (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => {

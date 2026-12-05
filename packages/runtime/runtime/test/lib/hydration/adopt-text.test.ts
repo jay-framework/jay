@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import {
     ConstructContext,
     ReferencesManager,
@@ -18,7 +19,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Hello World</h1>',
             { title: 'Hello World' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -35,7 +36,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Hello</h1>',
             { title: 'Hello' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         jayElement.update({ title: 'Updated' });
@@ -49,7 +50,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Initial</h1>',
             { title: 'Initial' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -63,7 +64,7 @@ describe('adoptText', () => {
         const { root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">&lt;script&gt;alert&lt;/script&gt;</h1>',
             { title: '<script>alert</script>' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -81,7 +82,14 @@ describe('adoptText', () => {
             { title: 'Some text' },
             refManager,
             root,
-            () => adoptText('content', (vs: ViewState) => vs.title, refContent()),
+            // A text element with a ref is wrapped in adoptElement (as the compiler emits it).
+            () =>
+                adoptElement(
+                    'content',
+                    {},
+                    [adoptText((vs: ViewState) => vs.title, 'content')],
+                    refContent(),
+                ),
         );
 
         const refs = jayElement.refs as any;
@@ -96,7 +104,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Hello</h1>',
             { title: 'Hello' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -138,8 +146,8 @@ describe('adoptText', () => {
                 '</div>',
             { heading: 'Title', subtitle: 'Subtitle' },
             () => {
-                const a = adoptText('0', (vs: MultiVS) => vs.heading);
-                const b = adoptText('1', (vs: MultiVS) => vs.subtitle);
+                const a = adoptText((vs: MultiVS) => vs.heading, '0');
+                const b = adoptText((vs: MultiVS) => vs.subtitle, '1');
                 return {
                     dom: a.dom,
                     update: (vs: MultiVS) => {
@@ -229,5 +237,52 @@ describe('adoptText', () => {
         jayElement.update({ a: 'filled' });
         expect(div.innerHTML).toBe('filled <b>x</b>');
         expect(div.childNodes[0]).toBe(textNode);
+    });
+
+    // A missing text node is legitimate only when SSR rendered an empty string. Hydration runs on the
+    // SSR ViewState, so a non-empty accessor value with no text node is a DOM mismatch — warn.
+    describe('missing text node', () => {
+        interface TextVS {
+            text: string;
+        }
+
+        it('creates the node silently when SSR rendered an empty string', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const { jayElement, root } = hydrate<TextVS>(
+                '<p jay-coordinate="0"></p>',
+                { text: '' },
+                () => adoptText((vs: TextVS) => vs.text, '0'),
+            );
+            jayElement.update({ text: 'filled' });
+            expect(root.querySelector('p')!.textContent).toBe('filled');
+            expect(warn).not.toHaveBeenCalled();
+            warn.mockRestore();
+        });
+
+        it('warns when the element form finds no text node for a non-empty value', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const { jayElement, root } = hydrate<TextVS>(
+                '<p jay-coordinate="0"></p>',
+                { text: 'expected' },
+                () => adoptText((vs: TextVS) => vs.text, '0'),
+            );
+            expect(warn.mock.calls).toEqual([
+                ['[jay hydration] adoptText: text "expected" not found in DOM at "0"'],
+            ]);
+            jayElement.update({ text: 'still live' });
+            expect(root.querySelector('p')!.textContent).toBe('still live');
+            warn.mockRestore();
+        });
+
+        it('warns when the positional form is offered no text node for a non-empty value', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            hydrate<TextVS>('<div jay-coordinate="0"><b>x</b></div>', { text: 'expected' }, () =>
+                adoptDynamicElement('0', {}, [adoptText((vs: TextVS) => vs.text), STATIC]),
+            );
+            expect(warn.mock.calls).toEqual([
+                ['[jay hydration] adoptText: text "expected" not found in DOM'],
+            ]);
+            warn.mockRestore();
+        });
     });
 });
