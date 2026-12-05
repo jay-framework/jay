@@ -1,0 +1,85 @@
+name: Page
+tags:
+  - tag: title
+    type: data
+    dataType: string
+    phase: slow
+  - tag: label
+    type: data
+    dataType: string
+    phase: fast+interactive
+  - tag: empty
+    type: data
+    dataType: string
+    phase: fast+interactive
+    description: Empty at SSR (no text node), filled on odd steps
+  - tag: slowHidden
+    type: variant
+    dataType: boolean
+    phase: slow
+    description: False at build time (the slow render removes the conditional)
+  - tag: slowShown
+    type: variant
+    dataType: boolean
+    phase: slow
+    description: True at build time
+  - tag: fastHidden
+    type: variant
+    dataType: boolean
+    phase: fast
+    description: False at SSR, never changes (non-interactive conditional)
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive
+  - tag: flagA
+    type: variant
+    dataType: boolean
+    phase: fast+interactive
+    description: True at SSR
+  - tag: flagB
+    type: variant
+    dataType: boolean
+    phase: fast+interactive
+    description: False at SSR
+  - tag: items
+    type: sub-contract
+    repeated: true
+    trackBy: _id
+    phase: fast+interactive
+    description: Two items at SSR
+    tags:
+      - tag: _id
+        type: data
+        dataType: string
+      - tag: label
+        type: data
+        dataType: string
+      - tag: hot
+        type: variant
+        dataType: boolean
+  - tag: noItems
+    type: sub-contract
+    repeated: true
+    trackBy: _id
+    phase: fast+interactive
+    description: Zero items at SSR
+    tags:
+      - tag: _id
+        type: data
+        dataType: string
+      - tag: label
+        type: data
+        dataType: string
+  - tag: step
+    type: interactive
+    elementType: HTMLButtonElement
+  - tag: labelSpan
+    type: interactive
+    elementType: HTMLSpanElement
+  - tag: bump
+    type: interactive
+    elementType: HTMLButtonElement
+  - tag: toggle
+    type: interactive
+    elementType: HTMLInputElement
