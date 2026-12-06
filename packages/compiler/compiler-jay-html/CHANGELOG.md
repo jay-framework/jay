@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fix (DL#252):** the SSR target no longer crashes with `TypeError: doParse is not a function or its
+return value is not iterable` on an invalid binding expression (`data-x="{title ^= 'x'}"`). It now returns
+  the same validation message as the element target. **Behaviour change:** an invalid binding in `class`, a
+  boolean attribute/property (`disabled`, `checked`) or an `if` condition, which SSR used to render silently
+  with the binding dropped, now fails the SSR compile of that file (empty output plus a validation). Only the
+  first invalid binding per file is reported on the server. `$parent` in a `class` binding now fails at compile
+  time instead of emitting a broken variable.
 - Page CSS now marks where each part came from (DL#245): head `<style>` text starts with
   `/* jay:head-style */`, and an inlined `@import` is wrapped in `/* jay:@import <path> */` …
   `/* jay:end-@import <path> */` (was a single `/* @import <path> */`). Comments only; no style change.
