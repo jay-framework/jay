@@ -121,6 +121,7 @@ export function hydrate(
                             adoptElement('S0/0/2/0', {}, [], refDeleteButton2()),
                         ]),
                     () => e('div', {}, [e('button', {}, ['Delete All'], refDeleteButton2())]),
+                    'S0/0/2',
                 ),
             ]),
         ) as DuplicateRefDifferentBranchesElement;

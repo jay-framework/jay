@@ -25,6 +25,8 @@ export function renderToStream(
             w(' jay-coordinate="S0/0/0/1">');
             w(escapeHtml(String(vs_product_card0.price)));
             w('</span>');
+        } else {
+            w('<!--jc:S0/0/0/1-->');
         }
         w('<button');
         w(' jay-coordinate="S0/0/0/2">');

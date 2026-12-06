@@ -172,76 +172,91 @@ describe('adoptText', () => {
         expect(root.querySelector('[jay-coordinate="1"]')!.textContent).toBe('New Sub');
     });
 
-    // Mixed content (text + element siblings): positional adoptText inside adoptDynamicElement (DL#242)
-    it('positional adoptText — adopts text at its position when parent has mixed content', () => {
+    // Mixed content (text + element siblings): adoptText by text coordinate inside adoptDynamicElement.
+    // SSR writes `<!--jc:P/tN-->` right before the text (DL#243).
+    it('text coordinate — adopts the text after its coordinate comment', () => {
         interface MultiVS {
             count: number;
         }
 
         const { jayElement, root } = hydrate<MultiVS>(
-            '<div jay-coordinate="0">Count: 5 <button>+</button></div>',
+            '<div jay-coordinate="0"><!--jc:0/t0-->Count: 5 <button>+</button></div>',
             { count: 5 },
             () =>
                 adoptDynamicElement('0', {}, [
-                    adoptText((vs: MultiVS) => `Count: ${vs.count} `),
+                    adoptText((vs: MultiVS) => `Count: ${vs.count} `, '0/t0'),
                     STATIC,
                 ]),
         );
 
         const div = root.querySelector('[jay-coordinate="0"]')!;
-        expect(div.childNodes[0].textContent).toBe('Count: 5 ');
-        expect(div.querySelector('button')!.textContent).toBe('+');
-
+        const textNode = div.childNodes[1];
         jayElement.update({ count: 10 });
-        expect(div.childNodes[0].textContent).toBe('Count: 10 ');
-        expect(div.querySelector('button')!.textContent).toBe('+');
+        expect(div.innerHTML).toBe('<!--jc:0/t0-->Count: 10 <button>+</button>');
+        expect(div.childNodes[1]).toBe(textNode);
     });
 
-    it('positional adoptText — text between two element siblings', () => {
+    it('text coordinate — text between two element siblings', () => {
         interface MultiVS {
             middle: string;
         }
 
         const { jayElement, root } = hydrate<MultiVS>(
-            '<div jay-coordinate="0"><span>prefix</span> middle <button>suffix</button></div>',
+            '<div jay-coordinate="0"><span>prefix</span><!--jc:0/t0--> middle <button>suffix</button></div>',
             { middle: 'middle' },
             () =>
                 adoptDynamicElement('0', {}, [
                     STATIC,
-                    adoptText((vs: MultiVS) => ` ${vs.middle} `),
+                    adoptText((vs: MultiVS) => ` ${vs.middle} `, '0/t0'),
                     STATIC,
                 ]),
         );
 
-        const div = root.querySelector('[jay-coordinate="0"]')!;
-        // childNodes: [span, text " middle ", button]
-        expect(div.childNodes[1].textContent).toMatch(/middle/);
-
         jayElement.update({ middle: 'updated' });
-        expect(div.childNodes[1].textContent).toMatch(/updated/);
+        expect(root.querySelector('[jay-coordinate="0"]')!.innerHTML).toBe(
+            '<span>prefix</span><!--jc:0/t0--> updated <button>suffix</button>',
+        );
     });
 
-    // DL#242: dynamic text that rendered whitespace-only at SSR is still its own node — the walk
-    // hands it to the text child instead of skipping it as template formatting whitespace.
-    it('positional adoptText — adopts text that rendered whitespace-only at SSR', () => {
+    it('text coordinate — adopts text that rendered whitespace-only at SSR', () => {
         interface WsVS {
             a: string;
         }
         const { jayElement, root } = hydrate<WsVS>(
-            '<div jay-coordinate="0"> <b>x</b></div>',
+            '<div jay-coordinate="0"><!--jc:0/t0--> <b>x</b></div>',
             { a: '' },
-            () => adoptDynamicElement('0', {}, [adoptText((vs: WsVS) => `${vs.a} `), STATIC]),
+            () =>
+                adoptDynamicElement('0', {}, [adoptText((vs: WsVS) => `${vs.a} `, '0/t0'), STATIC]),
         );
         const div = root.querySelector('[jay-coordinate="0"]')!;
-        const textNode = div.childNodes[0];
+        const textNode = div.childNodes[1];
         jayElement.update({ a: 'filled' });
-        expect(div.innerHTML).toBe('filled <b>x</b>');
-        expect(div.childNodes[0]).toBe(textNode);
+        expect(div.innerHTML).toBe('<!--jc:0/t0-->filled <b>x</b>');
+        expect(div.childNodes[1]).toBe(textNode);
     });
 
-    // A missing text node is legitimate only when SSR rendered an empty string. Hydration runs on the
-    // SSR ViewState, so a non-empty accessor value with no text node is a DOM mismatch — warn.
-    describe('missing text node', () => {
+    it('text coordinate — creates the text after the comment when SSR rendered an empty string', () => {
+        interface TextVS {
+            text: string;
+        }
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { jayElement, root } = hydrate<TextVS>(
+            '<div jay-coordinate="0"><!--jc:0/t0--><b>x</b></div>',
+            { text: '' },
+            () =>
+                adoptDynamicElement('0', {}, [adoptText((vs: TextVS) => vs.text, '0/t0'), STATIC]),
+        );
+        jayElement.update({ text: 'filled' });
+        expect(root.querySelector('[jay-coordinate="0"]')!.innerHTML).toBe(
+            '<!--jc:0/t0-->filled<b>x</b>',
+        );
+        expect(warn).not.toHaveBeenCalled();
+        warn.mockRestore();
+    });
+
+    // Hydration runs on the SSR ViewState: a DOM text that differs from the accessor's value is a
+    // DOM mismatch — warn, and keep the text live.
+    describe('DOM text mismatch', () => {
         interface TextVS {
             text: string;
         }
@@ -267,20 +282,40 @@ describe('adoptText', () => {
                 () => adoptText((vs: TextVS) => vs.text, '0'),
             );
             expect(warn.mock.calls).toEqual([
-                ['[jay hydration] adoptText: text "expected" not found in DOM at "0"'],
+                ['[jay hydration] adoptText: DOM text "" is not "expected" at "0"'],
             ]);
             jayElement.update({ text: 'still live' });
             expect(root.querySelector('p')!.textContent).toBe('still live');
             warn.mockRestore();
         });
 
-        it('warns when the positional form is offered no text node for a non-empty value', () => {
+        it('warns when the text coordinate finds text other than the SSR value', () => {
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-            hydrate<TextVS>('<div jay-coordinate="0"><b>x</b></div>', { text: 'expected' }, () =>
-                adoptDynamicElement('0', {}, [adoptText((vs: TextVS) => vs.text), STATIC]),
+            hydrate<TextVS>(
+                '<div jay-coordinate="0"><!--jc:0/t0-->L0  tail<b>x</b></div>',
+                { text: 'L0 ' },
+                () =>
+                    adoptDynamicElement('0', {}, [
+                        adoptText((vs: TextVS) => vs.text, '0/t0'),
+                        STATIC,
+                    ]),
             );
             expect(warn.mock.calls).toEqual([
-                ['[jay hydration] adoptText: text "expected" not found in DOM'],
+                ['[jay hydration] adoptText: DOM text "L0  tail" is not "L0 " at "0/t0"'],
+            ]);
+            warn.mockRestore();
+        });
+
+        it('warns when the text coordinate comment is missing', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            hydrate<TextVS>('<div jay-coordinate="0">x<b>x</b></div>', { text: 'x' }, () =>
+                adoptDynamicElement('0', {}, [adoptText((vs: TextVS) => vs.text, '0/t0'), STATIC]),
+            );
+            expect(warn.mock.calls).toEqual([
+                ['[jay hydration] coordinate comment "0/t0" not found in DOM'],
+                [
+                    '[jay hydration] adoptDynamicElement "0": 2 unclaimed DOM nodes for 1 STATIC entries',
+                ],
             ]);
             warn.mockRestore();
         });

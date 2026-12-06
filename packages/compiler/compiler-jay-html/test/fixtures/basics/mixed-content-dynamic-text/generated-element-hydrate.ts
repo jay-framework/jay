@@ -49,7 +49,7 @@ export function hydrate(
     const render = (viewState: MixedContentDynamicTextViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText((vs) => `Count: ${vs.count} `),
+                adoptText((vs) => `Count: ${vs.count} `, 'S0/0/t0'),
                 adoptElement('S0/0/0', {}, []),
             ]),
         ) as MixedContentDynamicTextElement;

@@ -162,7 +162,11 @@ describe('hydrateForEach', () => {
 
     // Test #32: start from empty list
     it('start from empty list — items created via createItem', () => {
-        const { jayElement, root } = hydrateForEachTest('<ul jay-coordinate="0"></ul>', []);
+        // An empty list at SSR leaves its coordinate comment (DL#243).
+        const { jayElement, root } = hydrateForEachTest(
+            '<ul jay-coordinate="0"><!--jc:0/0--></ul>',
+            [],
+        );
         const ul = root.querySelector('[jay-coordinate="0"]')!;
 
         jayElement.update({
@@ -259,6 +263,7 @@ describe('hydrateForEach with static siblings (Kindergarten positioning)', () =>
         const emptyHTML =
             '<div jay-coordinate="0">' +
             '<h1 jay-coordinate="0/0">Title</h1>' +
+            '<!--jc:0/1-->' +
             '<button jay-coordinate="0/2">Add</button>' +
             '</div>';
 
@@ -319,6 +324,8 @@ describe('hydrateConditional + forEach + STATIC (mixed children)', () => {
                     hydrateConditional<MixedViewState>(
                         (vs) => vs.show,
                         () => adoptText<MixedViewState>((vs) => vs.label, '0/1'),
+                        undefined,
+                        '0/1',
                     ),
                     hydrateForEach<MixedViewState, Item>(
                         (vs) => vs.items,
@@ -376,6 +383,8 @@ describe('hydrateConditional + forEach + STATIC (mixed children)', () => {
                     hydrateConditional<MixedViewState>(
                         (vs) => vs.show,
                         () => adoptText<MixedViewState>((vs) => vs.label, '0/0'),
+                        undefined,
+                        '0/0',
                     ),
                     hydrateForEach<MixedViewState, Item>(
                         (vs) => vs.items,
@@ -680,5 +689,54 @@ describe('hydrateForEach with text directly on the item root', () => {
         const after = [...root.querySelectorAll('li')];
         expect(after.map((n) => n.textContent)).toEqual(['Alicia', 'Bob']);
         expect(after[0]).toBe(before[0]); // adopted, not re-created
+    });
+});
+
+// DL#243 — an empty list at SSR leaves its coordinate comment; it stays the group's LAST node, so
+// item positions 0..n-1 keep their meaning through add / move / remove.
+describe('hydrateForEach — coordinate comment of an empty list (DL#243)', () => {
+    interface SiblingViewState {
+        items: Item[];
+    }
+    const html =
+        '<div jay-coordinate="0"><h1>Title</h1><!--jc:0/1--><button jay-coordinate="0/2">Add</button></div>';
+
+    function setup() {
+        return hydrate<SiblingViewState>(html, { items: [] }, () =>
+            adoptDynamicElement<SiblingViewState>('0', {}, [
+                STATIC,
+                hydrateForEach<SiblingViewState, Item>(
+                    (vs) => vs.items,
+                    'id',
+                    '0/1',
+                    forEachAdopt,
+                    (_item, _id) => forEachCreate(),
+                ),
+                adoptElement<SiblingViewState>('0/2', {}),
+            ]),
+        );
+    }
+    const a = { id: 'a', name: 'A' };
+    const b = { id: 'b', name: 'B' };
+    const c = { id: 'c', name: 'C' };
+
+    it('adds, moves and removes items before the comment', () => {
+        const { jayElement, root } = setup();
+        const container = root.querySelector('[jay-coordinate="0"]')!;
+        const inner = () => container.innerHTML.replace(/ jay-coordinate="[^"]*"/g, '');
+
+        jayElement.update({ items: [a, b] });
+        expect(inner()).toBe('<h1>Title</h1><li>A</li><li>B</li><!--jc:0/1--><button>Add</button>');
+
+        jayElement.update({ items: [b, a, c] });
+        expect(inner()).toBe(
+            '<h1>Title</h1><li>B</li><li>A</li><li>C</li><!--jc:0/1--><button>Add</button>',
+        );
+
+        jayElement.update({ items: [a] });
+        expect(inner()).toBe('<h1>Title</h1><li>A</li><!--jc:0/1--><button>Add</button>');
+
+        jayElement.update({ items: [] });
+        expect(inner()).toBe('<h1>Title</h1><!--jc:0/1--><button>Add</button>');
     });
 });

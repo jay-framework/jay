@@ -49,6 +49,7 @@ export function hydrate(rootElement, options) {
                                         [dt((vs12) => vs12.name)],
                                         refChoiceButton(),
                                     ),
+                                'S1/0',
                             ),
                             hydrateConditional(
                                 (vs12) => vs12.inStock,
@@ -66,6 +67,7 @@ export function hydrate(rootElement, options) {
                                         [dt((vs12) => vs12.name)],
                                         refChoiceButton(),
                                     ),
+                                'S1/1',
                             ),
                         ]),
                     ],

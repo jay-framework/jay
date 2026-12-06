@@ -1,6 +1,6 @@
 # Design Log #243 — Coordinates for absent children and dynamic text
 
-Status: **DESIGN (2026-12-06).** Bug fix plus simplification. Follow-up of DL#242 (`adoptDynamicElement`
+Status: **IMPLEMENTED (2026-12-06, uncommitted for review).** Bug fix plus simplification. Follow-up of DL#242 (`adoptDynamicElement`
 positional walk). Found by the smoke `/text-adoption/` page.
 
 Revisions before implementation (review, yoav):
@@ -317,3 +317,62 @@ Steps:
 - **−** Hydrate goldens with conditionals or mixed text change (new arguments).
 - **−** SSR DOM and client-rendered DOM differ by these comments. That is harmless (each side is
   self-consistent), but visible in devtools.
+
+## Implementation Results
+
+All three stages built; the work is uncommitted for review.
+
+**Success criteria met.** The smoke `/text-adoption — hydration (DL#242 / DL#243)` block passes in dev and
+production self-hosted modes. Smoke suite 116/116 (it was 100 ✓ / 16 ✗).
+
+| After stage | `/text-adoption/` cases failing (live, Playwright) | Hydration warnings |
+| ----------- | -------------------------------------------------- | ------------------ |
+| (before)    | 11 of 30                                           | 2                  |
+| a           | 9 (both dynamic comment cases fixed)               | 2                  |
+| b           | 0                                                  | 0                  |
+| c           | 0 (simplification, no behavior change)             | 0                  |
+
+Tests: runtime 321 ✓ (3 skipped), compiler-jay-html 811 ✓ (4 skipped), dev-server 820 ✓, secure 106 ✓,
+component 61 ✓, stack-client-runtime 35 ✓, stack-cli 232 ✓, smoke 116 ✓, fake-shop 9 ✓,
+design-system-demo 9 ✓. Type checks clean (runtime, compiler-jay-html, dev-server, smoke-test).
+Playwright sweep of all 26 smoke pages: no hydration warnings (only `/throw-error/`'s intentional 500).
+
+**Shipped.**
+
+- Parser: `mergeAdjacentTextNodes` after `parse(html)` (`jay-html-parser.ts`).
+- Server: `else { w('<!--jc:COORD-->') }` for `if` and the headless-instance `if`; `if (arr.length === 0)`
+  comment after a `forEach`; `<!--jc:P/tN-->` before an interactive text among element siblings.
+- Compiler shared: `textCoordinate(text, interactivePaths)`, used by both targets.
+- Hydrate: `hydrateConditional(…, coordinate)`; `adoptText(accessor, 'P/tN')`; a non-interactive guarded
+  conditional under `adoptDynamicElement` is `cond ? adoption : STATIC` (flag `positionalChild`).
+- Runtime (`hydrate.ts`): `collectCoordinateComments` once per `adoptDynamicElement`;
+  `_setGroup(group, comments)`; `claimCoordinateComment`; one `adoptText(accessor, coordinate)`; two-pass
+  walk (pass 1 by coordinate, pass 2 `STATIC` takes leftovers). Removed: `ClaimingChild` / `_claim`,
+  positional `adoptText(accessor)`, `passedLaterGroup`, `skipFormatting` (Q2: suites green without it).
+- Tests: fixture `basics/comment-between-texts`; DL#183 alignment extended to coordinate comments (6
+  fixtures); runtime tests for the forEach comment trace, insert-before-comment, missing comment, text
+  mismatch, empty text; agent-kit `devops/serving-modes.md` note on comment-stripping.
+
+**Deviations.**
+
+1. **Stage b alone fixes every live case.** The absent-child comment is what separates texts; stage c
+   (text coordinates) is the planned simplification, not a fix (as Q6 said).
+2. **Guarded conditional emits a ternary, not `[STATIC]`.** `...(c ? [x] : [STATIC])` widens to
+   `symbol[]` and fails type checking; a single entry needs no spread. `adoptElement` children do not
+   accept `STATIC`, so the ternary is emitted only under `adoptDynamicElement` (`positionalChild`).
+3. **Merged comment texts collapse whitespace** like any template text (`head <!-- n --> {label}` →
+   `head ${label} `), consistently on all targets.
+4. **`adoptText` warns on any DOM/accessor mismatch** (`DOM text "…" is not "…"`), not only on a missing
+   node. New warning: `adoptDynamicElement "C": N unclaimed DOM nodes for M STATIC entries`.
+5. **Headless-instance comment** uses the instance coordinate (`<!--jc:S0/0/28/button:AR0-->`).
+6. **Goldens.** Compiler 32 files, dev-server 23 files (formatting noise from `UPDATE_FIXTURES`
+   normalized away). Two compiler goldens that the regeneration script rewrote for unrelated reasons were
+   restored.
+
+**Deferred (recorded, not done).**
+
+- Async `when-*` among `adoptDynamicElement` children: the hydrate target emits nothing for an async
+  element (`jay-html-compiler-hydrate.ts:593`), so each one becomes a `STATIC`; if the SSR node count
+  differs, the new leftover warning fires. No smoke page has this shape.
+- Headless-instance body with one element plus loose top-level text (`ensureSingleChildElement`).
+- Client anchor model (Q3).

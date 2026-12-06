@@ -42,61 +42,87 @@ export const STATIC = Symbol('STATIC');
 
 /** Element returned by hydrateForEach/hydrateConditional that needs a group assigned later. */
 export type DynamicChild<ViewState> = BaseJayElement<ViewState> & {
-    _setGroup: (group: KindergartenGroup) => void;
+    _setGroup: (group: KindergartenGroup, comments: CoordinateComments) => void;
 };
-
-type TextAccessor<ViewState> = (vs: ViewState, ...parents: any[]) => string | number | boolean;
 
 /**
- * DL#242: a child of adoptDynamicElement that receives its DOM text node from the parent's positional
- * walk (a compile-time index breaks when an earlier `if` was false at SSR or a forEach rendered any
- * number of items). `_claim` gets the SSR text node, or `undefined` when SSR rendered an empty string,
- * and returns the node it adopted (then a fresh empty text node, which the parent inserts).
+ * DL#243: SSR marks a child that rendered nothing (a false `if`, an empty `forEach`) with a
+ * coordinate comment `<!--jc:COORD-->` in its place. `adoptDynamicElement` collects its direct
+ * children's coordinate comments once and hands them to every dynamic child.
  */
-export type ClaimingChild<ViewState> = BaseJayElement<ViewState> & {
-    _claim: (node: Text | undefined) => ChildNode;
-};
+type CoordinateComments = Map<string, Comment>;
+const COORDINATE_COMMENT_PREFIX = 'jc:';
+
+function collectCoordinateComments(element: Element): CoordinateComments {
+    const comments: CoordinateComments = new Map();
+    element.childNodes.forEach((node) => {
+        if (
+            node.nodeType === Node.COMMENT_NODE &&
+            (node as Comment).data.startsWith(COORDINATE_COMMENT_PREFIX)
+        )
+            comments.set(
+                (node as Comment).data.slice(COORDINATE_COMMENT_PREFIX.length),
+                node as Comment,
+            );
+    });
+    return comments;
+}
+
+/**
+ * Claims the coordinate comment of a child that SSR did not render (it anchors the child's group), or
+ * of a dynamic text (it precedes the text node).
+ */
+function claimCoordinateComment(
+    group: KindergartenGroup,
+    comments: CoordinateComments,
+    coordinate: string,
+): Comment | undefined {
+    const comment = comments.get(coordinate);
+    if (comment) group.children.add(comment);
+    else console.warn(`[jay hydration] coordinate comment "${coordinate}" not found in DOM`);
+    return comment;
+}
+
+/** `…/tN` — the coordinate of the N-th text among an element's children (DL#243 Q10). */
+const TEXT_COORDINATE = /\/t\d+$/;
+
+type TextAccessor<ViewState> = (vs: ViewState, ...parents: any[]) => string | number | boolean;
 
 // ============================================================================
 // adoptText
 // ============================================================================
 
 /**
- * Adopt a dynamic text node (DL#242: one binder for every text case).
+ * Adopt a dynamic text node by coordinate (DL#243), in one of two places:
  *
- * - `adoptText(accessor)` — a positional child of {@link adoptDynamicElement} (text among siblings,
- *   e.g. `{label} <i if="flag">`); the parent's walk hands it its text node.
+ * - `adoptText(accessor, 'P/tN')` — text among element siblings (`{label} <i if="flag">`), a child of
+ *   {@link adoptDynamicElement}. SSR writes the coordinate comment `<!--jc:P/tN-->` right before the
+ *   text; the parent hands its comments to `_setGroup`. No text node after the comment means SSR
+ *   rendered an empty string — one is created after the comment.
  * - `adoptText(accessor, coordinate)` — the element at `coordinate` holds only this text
  *   (`<p>{label}</p>`); stands for that element in its parent. An element with a ref is wrapped by
  *   the compiler as `adoptElement(coordinate, attrs, [adoptText(accessor, coordinate)], ref)`.
  *
  * Content initializes from the DOM text (not the accessor), so the first update detects a ViewState
- * that differs from SSR. No text node means SSR rendered an empty string — one is created. If the
- * accessor says the text was not empty (hydration runs on the SSR ViewState), the DOM does not match
- * and a warning is logged; the created node keeps the text live.
+ * that differs from SSR. Hydration runs on the SSR ViewState, so a DOM text that differs from the
+ * accessor's is a mismatch and is logged.
  */
-export function adoptText<ViewState>(accessor: TextAccessor<ViewState>): ClaimingChild<ViewState>;
 export function adoptText<ViewState>(
     accessor: TextAccessor<ViewState>,
     coordinate: string,
-): BaseJayElement<ViewState>;
-export function adoptText<ViewState>(
-    accessor: TextAccessor<ViewState>,
-    coordinate?: string,
 ): BaseJayElement<ViewState> {
     const context = currentConstructionContext();
-    let textNode: ChildNode | undefined;
+    let textNode: Text | undefined;
     let content: string | number | boolean = '';
-    const claim = (node: Text | undefined): ChildNode => {
-        if (!node) {
-            const expected = String(accessor(context.currData, ...parentDataChain(context)));
-            if (expected !== '')
-                console.warn(
-                    `[jay hydration] adoptText: text "${expected}" not found in DOM${coordinate ? ` at "${coordinate}"` : ''}`,
-                );
-        }
-        textNode = node ?? document.createTextNode('');
+    const adopt = (node: ChildNode | null, insert: (created: Text) => void): Text => {
+        if (node?.nodeType === Node.TEXT_NODE) textNode = node as Text;
+        else insert((textNode = document.createTextNode('')));
         content = textNode.textContent ?? '';
+        const expected = String(accessor(context.currData, ...parentDataChain(context)));
+        if (content !== expected)
+            console.warn(
+                `[jay hydration] adoptText: DOM text "${content}" is not "${expected}" at "${coordinate}"`,
+            );
         return textNode;
     };
     const update = (newData: ViewState) => {
@@ -107,13 +133,18 @@ export function adoptText<ViewState>(
         content = newContent;
     };
 
-    if (coordinate === undefined) {
-        const child: ClaimingChild<ViewState> = {
+    if (TEXT_COORDINATE.test(coordinate)) {
+        const child: DynamicChild<ViewState> = {
             dom: undefined as any,
             update,
             mount: noopMount,
             unmount: noopMount,
-            _claim: (node) => (child.dom = claim(node) as any),
+            _setGroup: (group, comments) => {
+                const comment = claimCoordinateComment(group, comments, coordinate);
+                if (!comment) return;
+                child.dom = adopt(comment.nextSibling, (created) => comment.after(created)) as any;
+                group.children.add(child.dom as any);
+            },
         };
         return child;
     }
@@ -124,9 +155,7 @@ export function adoptText<ViewState>(
         console.warn(`[jay hydration] adoptText coordinate "${coordinate}" not found in DOM`);
         return NOOP_ELEMENT;
     }
-    const first = element.firstChild;
-    const node = claim(first?.nodeType === Node.TEXT_NODE ? (first as Text) : undefined);
-    if (node !== first) element.insertBefore(node, first);
+    adopt(element.firstChild, (created) => element.insertBefore(created, element.firstChild));
     return { dom: element, update, mount: noopMount, unmount: noopMount };
 }
 
@@ -276,6 +305,11 @@ export function adoptElement<ViewState>(
     };
 }
 
+function directChildOf(parent: Element, node: Node | undefined): Node | undefined {
+    while (node && node.parentNode !== parent) node = node.parentNode ?? undefined;
+    return node;
+}
+
 /**
  * Adopt an existing element that has interactive children (forEach/conditional).
  *
@@ -295,66 +329,33 @@ export function adoptDynamicElement<ViewState>(
 
     const kindergarten = new Kindergarten(element);
 
-    // DL#242 pass 1: one group per child position; dynamic children (if/forEach) register the DOM
-    // nodes they own (adopted at SSR) through _setGroup.
+    // DL#243 pass 1 — by coordinate. One group per child position. Dynamic children (if / forEach /
+    // text) take their nodes in _setGroup: what they adopted, or their coordinate comment. An adopted
+    // element owns the direct child that holds its dom (dom may be a nested descendant —
+    // getOffsetFor counts direct children when inserting conditionals / forEach items).
     const groups = children.map(() => kindergarten.newGroup());
-    const ownerIndex = new Map<Node, number>();
+    const comments = collectCoordinateComments(element);
+    const owned = new Set<Node>();
     children.forEach((child, i) => {
-        if (child !== STATIC && '_setGroup' in child) {
-            (child as DynamicChild<ViewState>)._setGroup(groups[i]);
-            groups[i].children.forEach((node) => ownerIndex.set(node, i));
-            collectChild(child, updates, mounts, unmounts);
+        if (child === STATIC) return;
+        if ('_setGroup' in child) (child as DynamicChild<ViewState>)._setGroup(groups[i], comments);
+        else {
+            const direct = directChildOf(element, child.dom);
+            if (direct) groups[i].children.add(direct);
         }
+        groups[i].children.forEach((node) => owned.add(node));
+        collectChild(child, updates, mounts, unmounts);
     });
 
-    // DL#242 pass 2: STATIC, text and adopted children take the next DOM child in order, skipping
-    // nodes a dynamic group owns — so an `if`/`forEach` that rendered at SSR does not shift its
-    // siblings onto each other's nodes. Whitespace-only text is template formatting (no entry) —
-    // except for a text child: dynamic text that rendered as whitespace is never a separate node
-    // from formatting whitespace (adjacent text merges), so the next text node is its own.
-    const nodes = Array.from(element.childNodes);
-    const skipFormatting = nodes.length > 1;
-    let pos = 0;
-    children.forEach((child, i) => {
-        if (child !== STATIC && '_setGroup' in child) return;
-        const isText = child !== STATIC && '_claim' in child;
-        let passedLaterGroup = false;
-        while (pos < nodes.length) {
-            const node = nodes[pos];
-            const owner = ownerIndex.get(node);
-            if (owner !== undefined) {
-                if (owner > i) passedLaterGroup = true;
-            } else if (
-                isText ||
-                !skipFormatting ||
-                node.nodeType !== Node.TEXT_NODE ||
-                (node.textContent || '').trim() !== ''
-            )
-                break;
-            pos++;
-        }
-        const domNode = nodes[pos];
-        if (isText) {
-            // The SSR text node is the next one — unless reaching it passed a later if/forEach node
-            // (then that text belongs further along and this text was empty at SSR).
-            const ssrText =
-                !passedLaterGroup && domNode?.nodeType === Node.TEXT_NODE
-                    ? (domNode as Text)
-                    : undefined;
-            const claimed = (child as ClaimingChild<ViewState>)._claim(ssrText);
-            if (ssrText) {
-                groups[i].children.add(claimed);
-                pos++;
-            } else groups[i].ensureNode(claimed);
-            collectChild(child as BaseJayElement<ViewState>, updates, mounts, unmounts);
-            return;
-        }
-        // Claim the actual direct child DOM node, not child.dom which may be a deeply nested
-        // descendant — getOffsetFor counts group children when inserting conditionals/forEach items.
-        if (domNode) groups[i].children.add(domNode);
-        pos++;
-        if (child !== STATIC) collectChild(child, updates, mounts, unmounts);
-    });
+    // DL#243 pass 2 — STATIC entries (no hydrate code: static text, static elements, an absent
+    // non-interactive conditional's comment) take the remaining nodes, in order.
+    const leftovers = Array.from(element.childNodes).filter((node) => !owned.has(node));
+    const statics = groups.filter((_, i) => children[i] === STATIC);
+    statics.forEach((group, k) => leftovers[k] && group.children.add(leftovers[k]));
+    if (leftovers.length !== statics.length)
+        console.warn(
+            `[jay hydration] adoptDynamicElement "${coordinate}": ${leftovers.length} unclaimed DOM nodes for ${statics.length} STATIC entries`,
+        );
 
     return {
         dom: element,
@@ -382,7 +383,8 @@ export function adoptDynamicElement<ViewState>(
 export function hydrateConditional<ViewState>(
     condition: (vs: ViewState, ...parents: any[]) => boolean,
     adoptExisting: () => BaseJayElement<ViewState>,
-    createFallback?: () => BaseJayElement<ViewState>,
+    createFallback: (() => BaseJayElement<ViewState>) | undefined,
+    coordinate: string,
 ): DynamicChild<ViewState> {
     const context = currentConstructionContext();
     const savedContext = saveContext();
@@ -444,12 +446,13 @@ export function hydrateConditional<ViewState>(
         unmount: () => {
             if (created && visible) created.unmount();
         },
-        _setGroup: (g: KindergartenGroup) => {
+        _setGroup: (g: KindergartenGroup, comments: CoordinateComments) => {
             group = g;
-            // Register existing DOM node in the group if condition was true at SSR
+            // Register existing DOM node in the group if condition was true at SSR; otherwise its
+            // coordinate comment, which stays as the anchor the element is inserted before (DL#243).
             if (wasTrue && adopted?.dom) {
                 group.children.add(adopted.dom);
-            }
+            } else if (!wasTrue) claimCoordinateComment(group, comments, coordinate);
             // If created immediately (false-at-SSR but condition now true), insert into DOM
             if (created && visible && !wasTrue) {
                 group.ensureNode(created.dom);
@@ -622,7 +625,7 @@ export function hydrateForEach<ViewState, Item>(
         update,
         mount,
         unmount,
-        _setGroup: (g: KindergartenGroup) => {
+        _setGroup: (g: KindergartenGroup, comments: CoordinateComments) => {
             group = g;
             // Pre-register existing item DOM nodes in the group (so offset counting works)
             for (const adopted of adoptedItems) {
@@ -630,6 +633,9 @@ export function hydrateForEach<ViewState, Item>(
                     group.children.add(adopted.dom);
                 }
             }
+            // No items at SSR: the coordinate comment is the group's last node — items are inserted
+            // before it at positions 0..n-1 (DL#243).
+            if (initialItems.length === 0) claimCoordinateComment(group, comments, itemCoordinate);
         },
     };
 

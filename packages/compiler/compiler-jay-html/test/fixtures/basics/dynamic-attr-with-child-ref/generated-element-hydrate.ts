@@ -55,7 +55,7 @@ export function hydrate(
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', { class: da((vs) => (vs.isSelected ? 'selected' : '')) }, [
                 adoptElement('S0/0/0', {}, [], refToggle()),
-                adoptText((vs) => ` ${vs.label} `),
+                adoptText((vs) => ` ${vs.label} `, 'S0/0/t0'),
             ]),
         ) as DynamicAttrWithChildRefElement;
     return [refManager.getPublicAPI() as DynamicAttrWithChildRefElementRefs, render];

@@ -57,6 +57,8 @@ export function renderToStream(
             w(' jay-coordinate="S1/0/0">');
             w('[OK]');
             w('</span>');
+        } else {
+            w('<!--jc:S1/0/0-->');
         }
         if (vs_badge0.status === Status.warning) {
             w('<span');
@@ -64,6 +66,8 @@ export function renderToStream(
             w(' jay-coordinate="S1/0/1">');
             w('[!]');
             w('</span>');
+        } else {
+            w('<!--jc:S1/0/1-->');
         }
         if (vs_badge0.status === Status.error) {
             w('<span');
@@ -71,6 +75,8 @@ export function renderToStream(
             w(' jay-coordinate="S1/0/2">');
             w('[X]');
             w('</span>');
+        } else {
+            w('<!--jc:S1/0/2-->');
         }
         w('<span');
         w(' class="badge-label"');
@@ -88,6 +94,8 @@ export function renderToStream(
             w(' jay-coordinate="S1/0/5">');
             w('FEATURED');
             w('</span>');
+        } else {
+            w('<!--jc:S1/0/5-->');
         }
         w('</span>');
     }

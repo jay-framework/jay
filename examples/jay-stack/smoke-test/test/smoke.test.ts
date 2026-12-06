@@ -294,6 +294,11 @@ async function fetchPage(
     }
 }
 
+// DL#243: SSR writes `<!--jc:COORD-->` comments for hydration; text-level assertions ignore them.
+function withoutCoordinateComments(body: string): string {
+    return body.replace(/<!--jc:[^>]*-->/g, '');
+}
+
 function expectPage(body: string) {
     expect(body).toMatch(/<!doctype html>/i);
     expect(body).not.toMatch(/client error/i);
@@ -890,7 +895,11 @@ describe('Smoke Test', () => {
         // DL#241: a headless region body binds the enclosing PAGE data via `$parent` — slow
         // (`$parent.productName`, `forEach="$parent.images"`) and fast (`$parent.stockLabel`).
         it('/parent-binding-region — region body binds page data via $parent at SSR (DL#241)', async () => {
-            const { status, body } = await fetchPage(server.url, '/parent-binding-region/');
+            const { status, body: rawBody } = await fetchPage(
+                server.url,
+                '/parent-binding-region/',
+            );
+            const body = withoutCoordinateComments(rawBody);
             expect(status).toBe(200);
             expectPage(body);
             expect(body).toMatch(/Gallery of Parent Binding Shoe/); // region tag + $parent slow tag
@@ -907,13 +916,18 @@ describe('Smoke Test', () => {
         // DL#242: every hydration text-adoption case, SSR side (step 0). The client side is checked by
         // stepping the page in a browser (see the page's comment).
         it('/text-adoption — text cases render at SSR (DL#242)', async () => {
-            const { status, body } = await fetchPage(server.url, '/text-adoption/');
+            const { status, body: rawBody } = await fetchPage(server.url, '/text-adoption/');
+            const body = withoutCoordinateComments(rawBody);
             expect(status).toBe(200);
             expectPage(body);
             expect(body).toMatch(/class="c-element"[^>]*>L0</);
             expect(body).toMatch(/class="c-element-empty"[^>]*><\/span>/);
             expect(body).toMatch(/class="c-before-true"[^>]*>L0 <em[^>]*>A<\/em><\/p>/);
             expect(body).toMatch(/class="c-before-false"[^>]*>L0 {2}tail<\/p>/);
+            // the coordinate comments themselves: the text's, then the absent conditional's
+            expect(rawBody).toMatch(
+                /class="c-before-false"[^>]*><!--jc:S0\/0\/8\/t0-->L0 <!--jc:S0\/0\/8\/0--> tail<\/p>/,
+            );
             expect(body).toMatch(/class="c-between-dynamic"[^>]*><i[^>]*>1<\/i>mid L0<\/p>/);
             expect(body).toMatch(
                 /class="c-slow-and-fast"[^>]*>Slow title <em[^>]*>A<\/em> L0<\/p>/,
@@ -938,8 +952,9 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/class="c-slow-if-true"[^>]*>head <em[^>]*>S<\/em> L0 <\/p>/);
             expect(body).toMatch(/class="c-component"[^>]*>L0 {2}tail<\/p>/);
             // template comments are dropped: the texts around them render as one node
-            expect(body).toMatch(/class="c-comment-dynamic"[^>]*>head {2}L0 <\/p>/);
-            expect(body).toMatch(/class="c-comment-static"[^>]*>a {2}b {2}z<\/p>/);
+            // (merged into one template text, whose whitespace runs collapse like any other text)
+            expect(body).toMatch(/class="c-comment-dynamic"[^>]*>head L0 <\/p>/);
+            expect(body).toMatch(/class="c-comment-static"[^>]*>a b {2}z<\/p>/);
             expect(body).toMatch(/class="c-comment-text-only"[^>]*>L0<\/span>/);
         });
 
@@ -1205,7 +1220,11 @@ describe('Smoke Test', () => {
         // DL#241: a headless region body binds the enclosing PAGE data via `$parent` — slow
         // (`$parent.productName`, `forEach="$parent.images"`) and fast (`$parent.stockLabel`).
         it('/parent-binding-region — region body binds page data via $parent at SSR (DL#241)', async () => {
-            const { status, body } = await fetchPage(server.url, '/parent-binding-region/');
+            const { status, body: rawBody } = await fetchPage(
+                server.url,
+                '/parent-binding-region/',
+            );
+            const body = withoutCoordinateComments(rawBody);
             expect(status).toBe(200);
             expectPage(body);
             expect(body).toMatch(/Gallery of Parent Binding Shoe/); // region tag + $parent slow tag
@@ -1220,7 +1239,8 @@ describe('Smoke Test', () => {
         });
 
         it('/text-adoption — text cases render at SSR (DL#242)', async () => {
-            const { status, body } = await fetchPage(server.url, '/text-adoption/');
+            const { status, body: rawBody } = await fetchPage(server.url, '/text-adoption/');
+            const body = withoutCoordinateComments(rawBody);
             expect(status).toBe(200);
             expect(body).toMatch(/class="c-before-false"[^>]*>L0 {2}tail<\/p>/);
             expect(body).toMatch(

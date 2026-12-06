@@ -59,7 +59,10 @@ const STEPS: PageInteractiveViewState[] = [
 export const page = makeJayStackComponent<PageContract>()
     .withProps<{}>()
     .withSlowlyRender(async () =>
-        phaseOutput<PageSlowViewState, {}>({ title: 'Slow title', slowHidden: false, slowShown: true }, {}),
+        phaseOutput<PageSlowViewState, {}>(
+            { title: 'Slow title', slowHidden: false, slowShown: true },
+            {},
+        ),
     )
     .withFastRender(async () =>
         phaseOutput<PageFastViewState, {}>({ ...STEPS[0], fastHidden: false }, {}),

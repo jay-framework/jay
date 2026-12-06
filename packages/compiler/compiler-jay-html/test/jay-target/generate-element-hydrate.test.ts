@@ -165,6 +165,17 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // DL#243 Q11 — texts around a dropped template comment are one text node: one adoptText (or
+        // STATIC), and a span with `{a}<!-- -->{b}` is element-only text again.
+        it('for texts separated by a template comment (DL#243)', async () => {
+            const folder = 'basics/comment-between-texts';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
         // DL#242 — inside adoptDynamicElement every significant text child takes a position: dynamic
         // text is adopted positionally (positional `adoptText(accessor)`), static text is a STATIC placeholder — on a
         // regular element and on a forEach item root, beside interactive conditionals.

@@ -191,6 +191,15 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        // DL#243 Q11 — template comments are dropped by the parser; the texts around them are merged
+        // into one text node, as the browser builds them.
+        it('for texts separated by a template comment (DL#243)', async () => {
+            const folder = 'basics/comment-between-texts';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         it('for dynamic text beside an interactive conditional (DL#242)', async () => {
             const folder = 'conditions/text-beside-conditional';
             const elementFile = await readFileAndGenerateElementFile(folder);

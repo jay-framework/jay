@@ -42,9 +42,17 @@ export function renderToStream(
                 w('</i>');
                 w('</span>');
             }
+            if (vs.tags.length === 0) {
+                w('<!--jc:S1/1/0-->');
+            }
             w('</div>');
+        } else {
+            w('<!--jc:S1/1-->');
         }
         w('</li>');
+    }
+    if (vs.items.length === 0) {
+        w('<!--jc:S0/0/0-->');
     }
     w('</ul>');
 }

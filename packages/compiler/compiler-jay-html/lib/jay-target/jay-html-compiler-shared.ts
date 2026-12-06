@@ -23,6 +23,8 @@ import Node from 'node-html-parser/dist/nodes/node';
 import { AsyncDirectiveTypes } from './jay-html-helpers';
 import { Accessor, parseAccessor, Variables } from '../expressions/expression-compiler';
 import { decode as decodeEntities } from 'he';
+import { SCOPE_ATTR } from './assign-coordinates';
+import { textHasInteractiveBindings } from './jay-html-compiler-phase';
 
 /**
  * Filter child nodes, removing whitespace-only text nodes.
@@ -373,6 +375,31 @@ function markAllRefsAsStubs(tree: RefsTree): RefsTree {
 }
 
 export const COORD_ATTR = 'jay-coordinate-base';
+
+/**
+ * DL#243: the coordinate of a dynamic text that hydration adopts by coordinate inside
+ * adoptDynamicElement — an interactive text among element siblings (mixed content). `null` for any
+ * other text. The server writes `<!--jc:COORD-->` right before the text; the hydrate target emits
+ * `adoptText(accessor, 'COORD')`.
+ *
+ * `<base>/t<n>` (Q10): `base` is the prefix of the parent's element children (the item scope for a
+ * forEach item root); `n` counts the parent's non-whitespace text children in template order.
+ */
+export function textCoordinate(text: Node, interactivePaths: Set<string>): string | null {
+    const content = (text as Node & { innerText?: string }).innerText || '';
+    if (!/\{[^}]+\}/.test(content)) return null;
+    if (interactivePaths.size > 0 && !textHasInteractiveBindings(content, interactivePaths))
+        return null;
+    const parent = text.parentNode as HTMLElement;
+    if (!parent || parent.rawTagName?.startsWith('jay:')) return null;
+    const siblings = filterContentNodes(parent.childNodes);
+    if (!siblings.some((node) => node.nodeType === NodeType.ELEMENT_NODE)) return null;
+    const base = parent.getAttribute('forEach')
+        ? parent.getAttribute(SCOPE_ATTR)
+        : parent.getAttribute(COORD_ATTR);
+    const index = siblings.filter((node) => node.nodeType === NodeType.TEXT_NODE).indexOf(text);
+    return `${base}/t${index}`;
+}
 
 // ============================================================================
 // Contract type helpers

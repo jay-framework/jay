@@ -269,6 +269,8 @@ describe('childCompHydrate', () => {
                                 (_vs: ConditionalViewState) => ({}),
                                 'S1/0',
                             ),
+                        undefined,
+                        '0/0',
                     ),
                 ]),
         );

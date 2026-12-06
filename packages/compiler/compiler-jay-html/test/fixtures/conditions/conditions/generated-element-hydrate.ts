@@ -51,11 +51,13 @@ export function hydrate(
                     (vs) => vs.cond,
                     () => adoptText((vs) => vs.text1, 'S0/0/0'),
                     () => e('div', { style: { cssText: 'color:red' } }, [dt((vs) => vs.text1)]),
+                    'S0/0/0',
                 ),
                 hydrateConditional(
                     (vs) => !vs.cond,
                     () => adoptText((vs) => vs.text2, 'S0/0/1'),
                     () => e('div', { style: { cssText: 'color:green' } }, [dt((vs) => vs.text2)]),
+                    'S0/0/1',
                 ),
             ]),
         ) as ConditionsElement;

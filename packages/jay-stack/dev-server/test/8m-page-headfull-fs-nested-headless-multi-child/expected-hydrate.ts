@@ -30,6 +30,7 @@ function _headlessWidget1HydrateRender(options) {
                         e('div', { class: 'basic' }, [
                             e('span', { class: 'value' }, [dt((vs) => vs.value)]),
                         ]),
+                    'S2/0/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.showBadge,
@@ -43,6 +44,7 @@ function _headlessWidget1HydrateRender(options) {
                             e('span', { class: 'value' }, [dt((vs) => vs.value)]),
                             e('button', {}, ['+1'], refIncrement()),
                         ]),
+                    'S2/0/2',
                 ),
             ]),
         );

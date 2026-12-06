@@ -57,12 +57,17 @@ export function renderToStream(
             w(' jay-coordinate="S1/0/0/2">');
             w('On sale');
             w('</span>');
+        } else {
+            w('<!--jc:S1/0/0/2-->');
         }
         for (const vs1 of vs.images) {
             w('<img');
             w(' src="' + escapeAttr(String(vs1.url)) + '"');
             w(' jay-coordinate="S1/0/0/3">');
             w('</img>');
+        }
+        if (vs.images.length === 0) {
+            w('<!--jc:S1/0/0/3-->');
         }
         w('<button');
         w(' jay-coordinate="S1/0/0/4">');
@@ -83,6 +88,9 @@ export function renderToStream(
             w('</h3>');
         }
         w('</section>');
+    }
+    if (vs.variants.length === 0) {
+        w('<!--jc:S0/0/1-->');
     }
     w('</div>');
 }

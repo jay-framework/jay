@@ -57,6 +57,7 @@ export function hydrate(
                     (vs) => vs.showContent,
                     () => adoptElement('S0/0/1', {}, []),
                     () => e('div', {}, ['content here']),
+                    'S0/0/1',
                 ),
                 adoptElement('S0/0/2', {}, []),
             ]),

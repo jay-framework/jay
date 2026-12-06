@@ -56,6 +56,7 @@ import {
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    textCoordinate,
     isValidationError,
     mergeContractStubRefs,
     resolveHeadlessImport,
@@ -101,6 +102,11 @@ interface HydrateContext {
     insideFastForEach: boolean;
     /** Property paths whose phase is 'fast+interactive' — only these need client adoption */
     interactivePaths: Set<string>;
+    /**
+     * DL#243: set only for a non-interactive conditional that is a direct child of an
+     * adoptDynamicElement parent. Its false-at-SSR coordinate comment then needs a STATIC entry.
+     */
+    positionalChild?: boolean;
 }
 
 /**
@@ -248,7 +254,7 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         const createBody = `() => ${createElementFunc}('${element.rawTagName}', ${createAttributes.rendered}, [${createChildren.rendered}]${createRefSuffix})`;
 
         return new RenderFragment(
-            `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptBody},\n${context.indent.firstLine}    ${createBody})`,
+            `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptBody},\n${context.indent.firstLine}    ${createBody}, '${coordinate}')`,
             Imports.for(Import.hydrateConditional)
                 .plus(createElementImport)
                 .plus(renderedCondition.imports)
@@ -292,16 +298,23 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         const coordinate = element.getAttribute(COORD_ATTR) || '0';
         const childContent = renderHydrateElementContent(
             element,
-            context,
+            { ...context, positionalChild: false },
             renderContext,
             coordinate,
             true,
         );
         const adoption = childContent.rendered.trim();
         if (adoption) {
+            // DL#243: under adoptDynamicElement the position always has one entry — when false at SSR,
+            // a STATIC that owns the coordinate comment. Elsewhere (adoptElement), no entry.
+            const rendered = context.positionalChild
+                ? `${context.indent.firstLine}${renderedCondition.rendered} ? ${adoption} : STATIC`
+                : `${context.indent.firstLine}...(${renderedCondition.rendered} ? [${adoption}] : [])`;
             return new RenderFragment(
-                `${context.indent.firstLine}...(${renderedCondition.rendered} ? [${adoption}] : [])`,
-                childContent.imports.plus(Import.adoptElement),
+                rendered,
+                childContent.imports
+                    .plus(Import.adoptElement)
+                    .plus(context.positionalChild ? Import.STATIC : Imports.none()),
                 [...renderedCondition.validations, ...childContent.validations],
                 childContent.refs,
             );
@@ -413,7 +426,12 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
                     }
                 } else {
                     // Static or adopted child: check if it produces hydrate code
-                    const frag = renderHydrateNode(child, itemContext);
+                    const frag = renderHydrateNode(
+                        child,
+                        isConditional(htmlChild)
+                            ? { ...itemContext, positionalChild: true }
+                            : itemContext,
+                    );
                     if (frag.rendered.trim()) {
                         childParts.push(frag.rendered);
                         childImports = childImports.plus(frag.imports);
@@ -986,7 +1004,9 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
         const renderedCondition = parseCondition(ifCondition, context.variables);
         const adoptCall = `() => childCompHydrate(${adoptComponentSymbol}, ${getProps}, ${scopeRootCoord}${renderedRef.rendered}${freeRefManagerArg})`;
         const createCall = `() => childComp(${createComponentSymbol}, ${getProps}${renderedRef.rendered}${freeRefManagerArg})`;
-        const callExpr = `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptCall},\n${context.indent.firstLine}    ${createCall})`;
+        // DL#243: a false-at-SSR instance is marked by a coordinate comment carrying the <jay:x> coordinate.
+        const instanceCoordinate = element.getAttribute(COORD_ATTR);
+        const callExpr = `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptCall},\n${context.indent.firstLine}    ${createCall}, '${instanceCoordinate}')`;
 
         return new RenderFragment(
             callExpr,
@@ -1036,8 +1056,10 @@ function renderDynamicElementTextChild(child: Node, context: HydrateContext): Re
         const rendered = parseTextExpression(textEscape(text), context.variables);
         if (rendered.imports.has(Import.dynamicText)) {
             const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
+            // DL#243: found by its text coordinate (the server writes `<!--jc:COORD-->` before it).
+            const coordinate = textCoordinate(child, context.interactivePaths);
             return new RenderFragment(
-                `${context.indent.firstLine}adoptText(${accessor})`,
+                `${context.indent.firstLine}adoptText(${accessor}, '${coordinate}')`,
                 Imports.for(Import.adoptText).plus(rendered.imports.minus(Import.dynamicText)),
                 rendered.validations,
                 undefined,
@@ -1249,7 +1271,12 @@ function renderHydrateElementContent(
                           null,
                           true,
                       )
-                    : renderHydrateNode(child, context);
+                    : renderHydrateNode(
+                          child,
+                          isNonInteractiveConditional
+                              ? { ...context, positionalChild: true }
+                              : context,
+                      );
                 if (frag.rendered.trim()) {
                     childParts.push(frag.rendered);
                     childImports = childImports.plus(frag.imports);

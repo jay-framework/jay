@@ -71,11 +71,13 @@ export function hydrate(
                         (vs) => vs.counter?.isPositive === IsPositive.positive,
                         () => adoptElement('S0/0/3/0', {}, []),
                         () => e('img', { src: 'positive.jpg', alt: 'positive' }, []),
+                        'S0/0/3/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.counter?.isPositive === IsPositive.negative,
                         () => adoptElement('S0/0/3/1', {}, []),
                         () => e('img', { src: 'negative.jpg', alt: 'negative' }, []),
+                        'S0/0/3/1',
                     ),
                 ]),
             ]),

@@ -115,6 +115,7 @@ function _headlessGallery0HydrateRender(
                                 _p1.onSale,
                             () => adoptElement('S1/0/0/2', {}, []),
                             () => e('span', { class: 'sale' }, ['On sale']),
+                            'S1/0/0/2',
                         ),
                         hydrateForEach(
                             (vs: GalleryViewState, _p1: PageWithRegionParentBindingViewState) =>

@@ -64,11 +64,12 @@ export function hydrate(
             adoptDynamicElement('S0/0', {}, [
                 adoptDynamicElement('S0/0/0', {}, [
                     adoptText((vs) => vs.title, 'S0/0/0/0'),
-                    adoptText((vs) => ` plain ${vs.title} `),
+                    adoptText((vs) => ` plain ${vs.title} `, 'S0/0/0/t0'),
                     hydrateConditional(
                         (vs) => vs.flag,
                         () => adoptElement('S0/0/0/1', {}, []),
                         () => e('i', {}, ['!']),
+                        'S0/0/0/1',
                     ),
                     STATIC,
                 ]),
@@ -83,6 +84,7 @@ export function hydrate(
                                     vs1: TagOfTextBesideConditionalViewState,
                                     _p1: TextBesideConditionalViewState,
                                 ) => `${vs1.label} of ${_p1.title} `,
+                                'S1/t0',
                             ),
                             hydrateConditional(
                                 (
@@ -91,6 +93,7 @@ export function hydrate(
                                 ) => _p1.flag,
                                 () => adoptElement('S1/0', {}, []),
                                 () => e('i', {}, ['!']),
+                                'S1/0',
                             ),
                         ]),
                     ],

@@ -18,11 +18,13 @@ export function hydrate(rootElement, options) {
                     (vs) => vs.isActive,
                     () => adoptElement('S0/0/1', {}, []),
                     () => e('span', {}, ['Active']),
+                    'S0/0/1',
                 ),
                 hydrateConditional(
                     (vs) => !vs.isActive,
                     () => adoptElement('S0/0/2', {}, []),
                     () => e('span', {}, ['Inactive']),
+                    'S0/0/2',
                 ),
             ]),
         );

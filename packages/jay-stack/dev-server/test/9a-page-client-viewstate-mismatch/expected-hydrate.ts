@@ -36,6 +36,7 @@ export function hydrate(rootElement, options) {
                                 dt((vs) => vs.status?.bannerText),
                             ]),
                         ]),
+                    'S0/0/1',
                 ),
                 adoptText((vs) => `Count: ${vs.status?.counter}`, 'S0/0/2'),
                 adoptElement('S0/0/3', {}, [], refIncrement()),

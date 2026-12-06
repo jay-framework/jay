@@ -80,6 +80,7 @@ export function hydrate(
                             [dt((vs) => vs.text1)],
                             refText1(),
                         ),
+                    'S0/0/0',
                 ),
                 hydrateConditional(
                     (vs) => !vs.cond,
@@ -96,6 +97,7 @@ export function hydrate(
                         e('div', { style: { cssText: 'color:green' } }, [
                             e('span', {}, [dt((vs) => vs.text2)], refText2()),
                         ]),
+                    'S0/0/1',
                 ),
             ]),
         ) as ConditionsWithRefsElement;

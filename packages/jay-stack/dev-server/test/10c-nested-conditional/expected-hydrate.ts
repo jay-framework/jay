@@ -38,11 +38,13 @@ export function hydrate(rootElement, options) {
                                 (vs12) => vs12.isActive,
                                 () => adoptElement('S1/1', {}, []),
                                 () => e('span', { class: 'badge' }, ['Active']),
+                                'S1/1',
                             ),
                             hydrateConditional(
                                 (vs12) => !vs12.isActive,
                                 () => adoptElement('S1/2', {}, []),
                                 () => e('span', { class: 'badge-off' }, ['Inactive']),
+                                'S1/2',
                             ),
                             adoptElement('S1/3', {}, [], refToggleButton()),
                         ]),

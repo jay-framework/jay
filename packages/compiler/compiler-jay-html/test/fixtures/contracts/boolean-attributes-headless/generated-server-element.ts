@@ -69,6 +69,9 @@ export function renderToStream(
         w('</span>');
         w('</label>');
     }
+    if ((vs.ch?.interests?.options ?? []).length === 0) {
+        w('<!--jc:S0/0/5-->');
+    }
     w('<select');
     w(' multiple');
     w(' jay-coordinate="S0/0/6">');
@@ -81,6 +84,9 @@ export function renderToStream(
         w(' jay-coordinate="S0/0/6/0">');
         w(escapeHtml(String(vs1.label)));
         w('</option>');
+    }
+    if ((vs.ch?.interests?.options ?? []).length === 0) {
+        w('<!--jc:S0/0/6/0-->');
     }
     w('</select>');
     w('</div>');
