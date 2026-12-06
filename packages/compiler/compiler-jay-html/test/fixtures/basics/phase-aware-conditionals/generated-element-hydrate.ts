@@ -9,6 +9,7 @@ import {
     adoptElement,
     hydrateConditional,
     adoptDynamicElement,
+    STATIC,
 } from '@jay-framework/runtime';
 
 export interface PhaseAwareConditionalsViewState {
@@ -60,17 +61,19 @@ export function hydrate(
     const render = (viewState: PhaseAwareConditionalsViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                ...(viewState.slowFlag ? [adoptElement('S0/0/0', {}, [])] : []),
-                ...(viewState.fastFlag ? [adoptElement('S0/0/1', {}, [])] : []),
+                viewState.slowFlag ? adoptElement('S0/0/0', {}, []) : STATIC,
+                viewState.fastFlag ? adoptElement('S0/0/1', {}, []) : STATIC,
                 hydrateConditional(
                     (vs) => vs.interactiveFlag,
                     () => adoptElement('S0/0/2', {}, []),
                     () => e('span', {}, ['Interactive']),
+                    'S0/0/2',
                 ),
                 hydrateConditional(
                     (vs) => vs.interactiveFlag,
                     () => adoptElement('S0/0/3', {}, []),
                     () => e('span', {}, ['Mixed']),
+                    'S0/0/3',
                 ),
             ]),
         ) as PhaseAwareConditionalsElement;

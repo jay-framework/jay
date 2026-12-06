@@ -15,6 +15,7 @@ import {
 } from '@jay-framework/compiler-shared';
 import { getLogger } from '@jay-framework/logger';
 import { parse } from './expression-parser.cjs';
+import { escapeForGrammar } from '../jay-target/string-literal-escaping';
 
 /** DL#193 Capability A: the author-facing sigil for parent-scope access. */
 const PARENT_TOKEN = '$parent';
@@ -24,8 +25,37 @@ const PARENT_TOKEN = '$parent';
  * `level` scopes. The runtime supplies these positionally from the live parent chain
  * (`parentDataChain`, nearest-first): level 1 → `_p1`, level 2 → `_p2`, …
  */
+function typeHasPath(type: JayType, accessor: Array<string>): boolean {
+    let curr = type;
+    for (const member of accessor) {
+        if (member === '.') continue;
+        if (!isObjectType(curr) || !curr.props[member]) return false;
+        curr = curr.props[member];
+        if (isImportedType(curr)) curr = curr.type;
+        if (isRecursiveType(curr) && curr.resolvedType) curr = curr.resolvedType;
+    }
+    return true;
+}
+
 export function parentParamName(level: number): string {
     return `_p${level}`;
+}
+
+/**
+ * DL#241: the trailing `$parent` params for a getter closure built outside the grammar's
+ * `jayParams` (forEach collection getters), typed by the ancestor scope each one climbs to:
+ * `''` at depth 0, `', _p1: ListVS, _p2: PageVS'` at depth 2.
+ */
+export function parentParamList(variables: Variables, depth: number): string {
+    let params = '';
+    let scope: Variables | undefined = variables;
+    for (let i = 1; i <= depth; i++) {
+        scope = scope?.parent;
+        params += scope
+            ? `, ${parentParamName(i)}: ${scope.currentType.name}`
+            : `, ${parentParamName(i)}`;
+    }
+    return params;
 }
 
 export class Accessor {
@@ -185,11 +215,33 @@ export class Variables {
                 // Follow recursive type references
                 if (isRecursiveType(curr) && curr.resolvedType) curr = curr.resolvedType;
             } else {
-                validations.push(`the data field [${accessor.join('.')}] not found in Jay data`);
+                validations.push(this.notFoundMessage(accessor));
                 curr = JayUnknown;
             }
         });
         return new Accessor(this.currentVar, accessor, validations, curr);
+    }
+
+    /**
+     * DL#241: when a field is missing here but defined in an enclosing scope (the page, from inside a
+     * `<jay:X>` region body; the outer item, from inside a forEach), name the `$parent.` form that
+     * reaches it — authors (and agents) otherwise read "not found" as a contract mistake.
+     */
+    private notFoundMessage(accessor: Array<string>): string {
+        return `the data field [${accessor.join('.')}] not found in Jay data${this.enclosingScopeHint(accessor)}`;
+    }
+
+    /** `''`, or ` — it is defined …; reach it with $parent.x` when an enclosing scope has the path. */
+    enclosingScopeHint(accessor: Array<string>): string {
+        let scope = this.parent;
+        for (let level = 1; scope; level++, scope = scope.parent) {
+            if (typeHasPath(scope.currentType, accessor)) {
+                const climb = `${PARENT_TOKEN}.`.repeat(level);
+                const where = level === 1 ? 'in the enclosing scope' : `${level} scopes up`;
+                return ` — it is defined ${where}; reach it with ${climb}${accessor.join('.')}`;
+            }
+        }
+        return '';
     }
 
     childVariableFor(accessor: Accessor): Variables {
@@ -343,13 +395,23 @@ function getExpressionHelp(startRule: string): string {
     }
 }
 
+/**
+ * Callers pre-escape grammar input with `escapeForGrammar` (DL#250); only these rules receive raw
+ * text, so only they are escaped here — every value is escaped exactly once.
+ */
+const RULES_WITH_RAW_INPUT = new Set(['reactDynamicText', 'templateParts']);
+
+function escapeFallbackText(expression: string, startRule: string): string {
+    return RULES_WITH_RAW_INPUT.has(startRule) ? escapeForGrammar(expression) : expression;
+}
+
 function getFallbackForRule(
     startRule: string,
     expression: string,
     message: string,
 ): RenderFragment | Accessor {
     const validations = [message];
-    const escaped = expression.replace(/'/g, "\\'");
+    const escaped = escapeFallbackText(expression, startRule);
     switch (startRule) {
         case 'conditionFunc':
             return new RenderFragment('vs => false', Imports.none(), validations);
@@ -420,6 +482,7 @@ function doParse(
             dp: Imports.for(Import.dynamicProperty),
             ba: Imports.for(Import.booleanAttribute),
             cx: Imports.for(Import.classNames),
+            escapeForGrammar,
             startRule,
         });
     } catch (e) {
@@ -469,28 +532,8 @@ export function parseTextExpression(expression: string, vars: Variables): Render
     return doParse(expression, 'dynamicText', vars);
 }
 
-function unescapeBackslash(jsCode) {
-    return jsCode.replace(/\\(.)/g, (match, char) => {
-        if (char === '\\') {
-            return '\\'; // Retain a single backslash for '\\'
-        }
-        switch (char) {
-            case 't':
-                return '\t'; // Tab
-            case 'n':
-                return '\n'; // Newline
-            case 'r':
-                return '\r'; // Carriage return
-            default:
-                return char; // Leave other escaped characters as is
-        }
-    });
-}
-
 export function parseReactTextExpression(expression: string, vars: Variables): RenderFragment {
-    return guardReactParentBinding(
-        doParse(expression, 'reactDynamicText', vars).map((_) => unescapeBackslash(_)),
-    );
+    return guardReactParentBinding(doParse(expression, 'reactDynamicText', vars));
 }
 
 export function parseBooleanAttributeExpression(
@@ -581,6 +624,17 @@ import type { TemplatePart } from '@jay-framework/compiler-shared';
 export function parseTemplateParts(value: string): TemplatePart[] {
     if (!value) return [];
     return doParse(value, 'templateParts');
+}
+
+/**
+ * DL#244: the path of every `{…}` binding in a text (`{!a}` → `['a']`, `{a . b}` → `['a', 'b']`,
+ * `{.}` → `['.']`), parsed by the expression grammar. `[]` for a text that does not parse — the text
+ * compiler reports that failure.
+ */
+export function parseTextBindingPaths(text: string): string[][] {
+    if (!text) return [];
+    const paths = doParse(text, 'textBindingPaths');
+    return Array.isArray(paths) ? paths : [];
 }
 
 /**

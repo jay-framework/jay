@@ -40,13 +40,15 @@ import {
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    textCoordinate,
     isDirectiveAttribute,
     isValidationError,
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
-    textEscape,
+    escapeForGrammar,
     escapeForJsString,
+    escapeStaticAttrForJs,
     validateAsyncAccessor,
     validateForEachAccessor,
     findHtmlStringBindings,
@@ -54,7 +56,6 @@ import {
 import {
     buildInteractivePaths,
     buildPageInteractivePaths,
-    conditionIsInteractive,
     textHasInteractiveBindings,
 } from './jay-html-compiler-phase';
 
@@ -83,9 +84,17 @@ function w(indent: Indent, code: string, imports: Imports = Imports.none()): Ren
     return new RenderFragment(`${indent.firstLine}w(${code});`, imports);
 }
 
+/**
+ * DL#243: a child that renders nothing (false `if`, empty `forEach`) leaves a coordinate comment in
+ * its place, so hydration can find it and the texts around it do not merge.
+ */
+function coordinateComment(coordinate: string | null): string {
+    return `'<!--jc:${coordinate}-->'`;
+}
+
 function renderServerNode(node: Node, context: ServerContext): RenderFragment {
     if (node.nodeType === NodeType.ELEMENT_NODE && (node as HTMLElement).tagName === 'STYLE') {
-        const css = textEscape((node as HTMLElement).text);
+        const css = escapeForJsString((node as HTMLElement).text);
         return w(context.indent, `'<style>${css}</style>'`);
     }
     if (node.nodeType === NodeType.TEXT_NODE) {
@@ -93,15 +102,20 @@ function renderServerNode(node: Node, context: ServerContext): RenderFragment {
         if (text.trim() === '') return RenderFragment.empty();
         // Use template PEG rule to get raw accessor (no dt() wrapping)
         const [fragment, isDynamic] = parseServerTemplateExpression(
-            textEscape(text),
+            escapeForGrammar(text),
             context.variables,
         );
         if (isDynamic) {
-            return w(
+            const text = w(
                 context.indent,
                 `escapeHtml(String(${fragment.rendered}))`,
                 Imports.for(Import.escapeHtml),
             );
+            // DL#243: text that hydration adopts by coordinate is preceded by its coordinate comment.
+            const coordinate = textCoordinate(node, context.interactivePaths);
+            return coordinate
+                ? mergeServerFragments([w(context.indent, coordinateComment(coordinate)), text])
+                : text;
         }
         // Static text — fragment.rendered is already single-quoted
         return w(context.indent, fragment.rendered);
@@ -146,8 +160,12 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
             ...context,
             indent: new Indent(indent.curr + '    '),
         });
+        const absent = w(
+            new Indent(indent.curr + '    '),
+            coordinateComment(element.getAttribute(COORD_ATTR)),
+        );
         return new RenderFragment(
-            `${indent.firstLine}if (${renderedCondition.rendered}) {\n${body.rendered}\n${indent.firstLine}}`,
+            `${indent.firstLine}if (${renderedCondition.rendered}) {\n${body.rendered}\n${indent.firstLine}} else {\n${absent.rendered}\n${indent.firstLine}}`,
             body.imports,
             [...renderedCondition.validations, ...body.validations],
         );
@@ -189,8 +207,10 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
         const itemBody = mergeServerFragments([openTag, coordinateW, children, closeTag]);
 
         const safeArrayExpr = arrayExpr.includes('?.') ? `(${arrayExpr} ?? [])` : arrayExpr;
+        const absent = w(itemIndent, coordinateComment(itemCoord));
         return new RenderFragment(
-            `${indent.firstLine}for (const ${forEachVariables.currentVar} of ${safeArrayExpr}) {\n${itemBody.rendered}\n${indent.firstLine}}`,
+            `${indent.firstLine}for (const ${forEachVariables.currentVar} of ${safeArrayExpr}) {\n${itemBody.rendered}\n${indent.firstLine}}\n` +
+                `${indent.firstLine}if (${safeArrayExpr}.length === 0) {\n${absent.rendered}\n${indent.firstLine}}`,
             itemBody.imports,
             itemBody.validations,
         );
@@ -347,6 +367,8 @@ function renderServerHeadlessInstance(
         result = [
             `${indent.firstLine}if (${renderedCondition.rendered}) {`,
             guardedBlock,
+            `${indent.firstLine}} else {`,
+            w(new Indent(indent.curr + '    '), coordinateComment(instanceCoord)).rendered,
             `${indent.firstLine}}`,
         ].join('\n');
     } else {
@@ -416,7 +438,10 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                 );
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const [fragment, isDynamic] = parseServerTemplateExpression(attrValue, variables);
+            const [fragment, isDynamic] = parseServerTemplateExpression(
+                escapeForGrammar(attrValue),
+                variables,
+            );
             if (isDynamic) {
                 parts.push(
                     w(
@@ -426,7 +451,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                     ),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(w(indent, `' ${attrName}="${escaped}"'`));
             }
         } else if (attrCanonical === 'class') {
@@ -440,12 +465,12 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                     w(indent, `' class="' + escapeAttr(String(${rawExpr})) + '"'`, classImports),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(w(indent, `' class="${escaped}"'`));
             }
         } else if (attrCanonical === 'style') {
             const [fragment, isDynamic] = parseServerTemplateExpression(
-                textEscape(attrValue),
+                escapeForGrammar(attrValue),
                 variables,
             );
             if (isDynamic) {
@@ -457,12 +482,12 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                     ),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(w(indent, `' style="${escaped}"'`));
             }
         } else {
             const [fragment, isDynamic] = parseServerTemplateExpression(
-                textEscape(attrValue),
+                escapeForGrammar(attrValue),
                 variables,
             );
             if (isDynamic) {
@@ -474,7 +499,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                     ),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(w(indent, `' ${attrName}="${escaped}"'`));
             }
         }
@@ -510,7 +535,7 @@ function renderServerNodeAsString(node: Node, context: ServerContext): RenderFra
         const text = node.innerText;
         if (text.trim() === '') return RenderFragment.empty();
         const [fragment, isDynamic] = parseServerTemplateExpression(
-            textEscape(text),
+            escapeForGrammar(text),
             context.variables,
         );
         if (isDynamic) {
@@ -579,7 +604,10 @@ function renderServerElementAsString(
     let dynamicTextFragment: RenderFragment | null = null;
     if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerTemplateExpression(textEscape(text), variables);
+        const [fragment, isDynamic] = parseServerTemplateExpression(
+            escapeForGrammar(text),
+            variables,
+        );
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -674,7 +702,10 @@ function renderServerAttributesAsString(
                 parts.push(new RenderFragment(`' ${attrName}'`));
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const [fragment, isDynamic] = parseServerTemplateExpression(attrValue, variables);
+            const [fragment, isDynamic] = parseServerTemplateExpression(
+                escapeForGrammar(attrValue),
+                variables,
+            );
             if (isDynamic) {
                 parts.push(
                     new RenderFragment(
@@ -683,7 +714,7 @@ function renderServerAttributesAsString(
                     ),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(new RenderFragment(`' ${attrName}="${escaped}"'`));
             }
         } else if (attrCanonical === 'class') {
@@ -700,12 +731,12 @@ function renderServerAttributesAsString(
                     ),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(new RenderFragment(`' class="${escaped}"'`));
             }
         } else if (attrCanonical === 'style') {
             const [fragment, isDynamic] = parseServerTemplateExpression(
-                textEscape(attrValue),
+                escapeForGrammar(attrValue),
                 variables,
             );
             if (isDynamic) {
@@ -716,12 +747,12 @@ function renderServerAttributesAsString(
                     ),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(new RenderFragment(`' style="${escaped}"'`));
             }
         } else {
             const [fragment, isDynamic] = parseServerTemplateExpression(
-                textEscape(attrValue),
+                escapeForGrammar(attrValue),
                 variables,
             );
             if (isDynamic) {
@@ -732,7 +763,7 @@ function renderServerAttributesAsString(
                     ),
                 );
             } else {
-                const escaped = escapeForJsString(attrValue);
+                const escaped = escapeStaticAttrForJs(attrValue);
                 parts.push(new RenderFragment(`' ${attrName}="${escaped}"'`));
             }
         }
@@ -799,7 +830,7 @@ function renderServerElementContent(
     const dataJayDynamic = element.getAttribute('data-jay-dynamic');
     if (dataJayDynamic) {
         const [fragment, isDynamic] = parseServerTemplateExpression(
-            textEscape(dataJayDynamic),
+            escapeForGrammar(dataJayDynamic),
             variables,
         );
         if (isDynamic) {
@@ -815,7 +846,10 @@ function renderServerElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerTemplateExpression(textEscape(text), variables);
+        const [fragment, isDynamic] = parseServerTemplateExpression(
+            escapeForGrammar(text),
+            variables,
+        );
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -891,7 +925,11 @@ function renderServerElementContent(
         const childContext: ServerContext = {
             ...context,
             indent: new Indent(indent.curr + '    '),
-            parentHasInteractiveChildren: hasInteractiveChildElements(childNodes),
+            // DL#242: mixed content (dynamic text among element siblings) hydrates positionally through
+            // adoptDynamicElement too — its element children need coordinates like interactive siblings.
+            parentHasInteractiveChildren:
+                hasInteractiveChildElements(childNodes) ||
+                hasMixedContentDynamicTextInteractive(childNodes, context.interactivePaths),
         };
         // Collect async groups for this element's children
         const asyncGroups = collectAsyncGroups(childNodes);
@@ -1042,13 +1080,19 @@ export function hasDynamicAttributeBindings(element: HTMLElement, variables: Var
         if (isBooleanMapping(attrCanonical)) {
             if (attrValue !== '') return true; // Dynamic boolean is always dynamic
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const [, isDynamic] = parseServerTemplateExpression(attrValue, variables);
+            const [, isDynamic] = parseServerTemplateExpression(
+                escapeForGrammar(attrValue),
+                variables,
+            );
             if (isDynamic) return true;
         } else if (attrCanonical === 'class') {
             const classExpr = parseClassExpression(attrValue, variables);
             if (classExpr.imports.has(Import.dynamicAttribute)) return true;
         } else {
-            const [, isDynamic] = parseServerTemplateExpression(textEscape(attrValue), variables);
+            const [, isDynamic] = parseServerTemplateExpression(
+                escapeForGrammar(attrValue),
+                variables,
+            );
             if (isDynamic) return true;
         }
     }

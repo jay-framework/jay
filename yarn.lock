@@ -10426,6 +10426,7 @@ __metadata:
     "@jay-framework/stack-client-runtime": "workspace:^"
     "@jay-framework/stack-server-runtime": "workspace:^"
     "@types/node": "npm:^22.10.0"
+    playwright: "npm:^1.58.2"
     typescript: "npm:~5.7.2"
     vitest: "npm:^4.1.11"
   languageName: unknown

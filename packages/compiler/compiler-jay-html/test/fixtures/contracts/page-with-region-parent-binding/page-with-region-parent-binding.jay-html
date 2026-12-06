@@ -1,0 +1,38 @@
+<html>
+<head>
+    <script type="application/jay-headless"
+            src="./gallery/gallery"
+            contract="./gallery/gallery.jay-contract"></script>
+    <script type="application/jay-data">
+data:
+    productName: string
+    stockLabel: string
+    onSale: boolean
+    images:
+    -  _id: string
+       url: string
+    variants:
+    -  id: string
+       variantName: string
+</script>
+</head>
+<body>
+<div>
+    <h1>{productName}</h1>
+    <jay:gallery ref="gallery">
+        <div class="gallery" data-product="{$parent.productName}">
+            <h2>{galleryTitle} of {$parent.productName}</h2>
+            <span class="stock">{$parent.stockLabel}</span>
+            <span class="sale" if="$parent.onSale">On sale</span>
+            <img forEach="$parent.images" trackBy="_id" src="{url}" />
+            <button ref="next">Next</button>
+        </div>
+    </jay:gallery>
+    <section forEach="variants" trackBy="id">
+        <jay:gallery>
+            <h3>{galleryTitle} for {$parent.variantName}</h3>
+        </jay:gallery>
+    </section>
+</div>
+</body>
+</html>

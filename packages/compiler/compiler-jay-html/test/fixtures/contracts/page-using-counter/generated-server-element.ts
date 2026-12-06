@@ -29,12 +29,16 @@ export function renderToStream(vs: PageUsingCounterViewState, ctx: ServerRenderC
         w(' src="positive.jpg"');
         w(' alt="positive"');
         w(' jay-coordinate="S0/0/3/0" />');
+    } else {
+        w('<!--jc:S0/0/3/0-->');
     }
     if (vs.counter?.isPositive === IsPositive.negative) {
         w('<img');
         w(' src="negative.jpg"');
         w(' alt="negative"');
         w(' jay-coordinate="S0/0/3/1" />');
+    } else {
+        w('<!--jc:S0/0/3/1-->');
     }
     w('</div>');
     w('</div>');

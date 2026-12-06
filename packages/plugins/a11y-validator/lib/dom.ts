@@ -18,8 +18,11 @@ export function allElements(root: any): any[] {
     return result;
 }
 
+/** HTML attribute names are case-insensitive (`AutoComplete` is `autocomplete`). */
 export function hasAttribute(el: any, name: string): boolean {
-    return el?.attributes ? name in el.attributes : false;
+    if (!el?.attributes) return false;
+    const wanted = name.toLowerCase();
+    return Object.keys(el.attributes).some((key) => key.toLowerCase() === wanted);
 }
 
 /** The static attribute value, or undefined when absent or bound to an expression (`{…}`). */
@@ -38,4 +41,14 @@ export function hasAncestor(el: any, matches: (ancestor: any) => boolean): boole
         if (matches(node)) return true;
     }
     return false;
+}
+
+/**
+ * A component tag (`<jay:Field>`, `<my-widget>`, `<Counter>`): its attributes are props, and what it
+ * renders is not in this file. Native custom elements (a `-` in the name) are deliberately treated as
+ * components too: skipping a check is the safe direction, since their markup is not in this file either.
+ */
+export function isComponentTag(el: any): boolean {
+    const raw: string = el?.rawTagName ?? '';
+    return raw.includes(':') || raw.includes('-') || /^[A-Z]/.test(raw);
 }

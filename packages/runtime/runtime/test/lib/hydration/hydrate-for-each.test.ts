@@ -26,7 +26,7 @@ interface ViewState {
 // matching the forEach element's coordinate (shared by all items). Inner elements
 // use item-scope coordinates (S1/0, etc.).
 function forEachAdopt() {
-    return [adoptText<Item>('S1/0', (item) => item.name)];
+    return [adoptText<Item>((item) => item.name, 'S1/0')];
 }
 
 function forEachCreate() {
@@ -162,7 +162,11 @@ describe('hydrateForEach', () => {
 
     // Test #32: start from empty list
     it('start from empty list — items created via createItem', () => {
-        const { jayElement, root } = hydrateForEachTest('<ul jay-coordinate="0"></ul>', []);
+        // An empty list at SSR leaves its coordinate comment (DL#243).
+        const { jayElement, root } = hydrateForEachTest(
+            '<ul jay-coordinate="0"><!--jc:0/0--></ul>',
+            [],
+        );
         const ul = root.querySelector('[jay-coordinate="0"]')!;
 
         jayElement.update({
@@ -198,7 +202,7 @@ describe('hydrateForEach with static siblings (Kindergarten positioning)', () =>
     function hydrateWithSiblings(title: string, items: Item[]) {
         return hydrate<SiblingViewState>(withSiblingsHTML, { title, items }, () =>
             adoptDynamicElement<SiblingViewState>('0', {}, [
-                adoptText<SiblingViewState>('0/0', (vs) => vs.title),
+                adoptText<SiblingViewState>((vs) => vs.title, '0/0'),
                 hydrateForEach<SiblingViewState, Item>(
                     (vs) => vs.items,
                     'id',
@@ -259,6 +263,7 @@ describe('hydrateForEach with static siblings (Kindergarten positioning)', () =>
         const emptyHTML =
             '<div jay-coordinate="0">' +
             '<h1 jay-coordinate="0/0">Title</h1>' +
+            '<!--jc:0/1-->' +
             '<button jay-coordinate="0/2">Add</button>' +
             '</div>';
 
@@ -267,7 +272,7 @@ describe('hydrateForEach with static siblings (Kindergarten positioning)', () =>
             { title: 'Title', items: [] },
             () =>
                 adoptDynamicElement<SiblingViewState>('0', {}, [
-                    adoptText<SiblingViewState>('0/0', (vs) => vs.title),
+                    adoptText<SiblingViewState>((vs) => vs.title, '0/0'),
                     hydrateForEach<SiblingViewState, Item>(
                         (vs) => vs.items,
                         'id',
@@ -318,7 +323,9 @@ describe('hydrateConditional + forEach + STATIC (mixed children)', () => {
                     STATIC,
                     hydrateConditional<MixedViewState>(
                         (vs) => vs.show,
-                        () => adoptText<MixedViewState>('0/1', (vs) => vs.label),
+                        () => adoptText<MixedViewState>((vs) => vs.label, '0/1'),
+                        undefined,
+                        '0/1',
                     ),
                     hydrateForEach<MixedViewState, Item>(
                         (vs) => vs.items,
@@ -375,7 +382,9 @@ describe('hydrateConditional + forEach + STATIC (mixed children)', () => {
                 adoptDynamicElement<MixedViewState>('0', {}, [
                     hydrateConditional<MixedViewState>(
                         (vs) => vs.show,
-                        () => adoptText<MixedViewState>('0/0', (vs) => vs.label),
+                        () => adoptText<MixedViewState>((vs) => vs.label, '0/0'),
+                        undefined,
+                        '0/0',
                     ),
                     hydrateForEach<MixedViewState, Item>(
                         (vs) => vs.items,
@@ -454,10 +463,10 @@ describe('hydrateForEach with $parent bindings (dependsOnParent)', () => {
                     'id',
                     '0/0',
                     () => [
-                        adoptText<Item>('S1/0', (item) => item.name),
+                        adoptText<Item>((item) => item.name, 'S1/0'),
                         adoptText<Item>(
-                            'S1/1',
                             (_item, _p1: ParentBindingViewState) => _p1.listTitle,
+                            'S1/1',
                         ),
                     ],
                     (_item, _id) =>
@@ -579,5 +588,155 @@ describe('nested hydrateForEach — ref coordinates include both trackBy levels'
         expect(mockCallback.mock.calls[0][2]).toEqual(['g1', 'c1', choiceRefName]);
         expect(mockCallback.mock.calls[1][2]).toEqual(['g1', 'c2', choiceRefName]);
         expect(mockCallback.mock.calls[2][2]).toEqual(['g2', 'c3', choiceRefName]);
+    });
+});
+
+// DL#241 G1 — an inner `forEach="$parent.tags"` compiles to a getter widened with `_p1`; the
+// runtime supplies the enclosing scope's parent chain both at adoption and on update.
+describe('hydrateForEach with a $parent collection getter', () => {
+    interface Tag {
+        label: string;
+    }
+    interface Row {
+        id: string;
+    }
+    interface TagsViewState {
+        tags: Tag[];
+        rows: Row[];
+    }
+
+    // Outer rows share 0/0. Inner tag items share S1/0 in the row scope; tag text at S2/0.
+    const tagsHTML =
+        '<div jay-coordinate="0">' +
+        '<div jay-coordinate="0/0">' +
+        '<b jay-coordinate="S1/0"><i jay-coordinate="S2/0">x</i></b>' +
+        '</div>' +
+        '<div jay-coordinate="0/0">' +
+        '<b jay-coordinate="S1/0"><i jay-coordinate="S2/0">x</i></b>' +
+        '</div>' +
+        '</div>';
+
+    function hydrateTags(vs: TagsViewState) {
+        return hydrate<TagsViewState>(tagsHTML, vs, () =>
+            adoptDynamicElement<TagsViewState>('0', {}, [
+                hydrateForEach<TagsViewState, Row>(
+                    (state) => state.rows,
+                    'id',
+                    '0/0',
+                    () => [
+                        adoptDynamicElement<Row>('0/0', {}, [
+                            hydrateForEach<Row, Tag>(
+                                (_row, _p1: TagsViewState) => _p1.tags,
+                                'label',
+                                'S1/0',
+                                () => [adoptText<Tag>((tag) => tag.label, 'S2/0')],
+                                (_tag) => e('b', {}, [e('i', {}, [dt((t: Tag) => t.label)])]),
+                            ),
+                        ]),
+                    ],
+                    (_row) => de('div', {}, []),
+                    true,
+                ),
+            ]),
+        );
+    }
+
+    it('adopts and updates a collection read from the parent scope', () => {
+        const rows = [{ id: 'r1' }, { id: 'r2' }];
+        const { jayElement, root } = hydrateTags({ tags: [{ label: 'x' }], rows });
+        jayElement.update({ tags: [{ label: 'x' }, { label: 'y' }], rows });
+        const labels = [...root.querySelectorAll('i')].map((n) => n.textContent);
+        expect(labels).toEqual(['x', 'y', 'x', 'y']);
+    });
+});
+
+// A forEach item root holding dynamic text directly (`<li forEach="items">{name}</li>`): the compiler
+// adopts the text at the item root coordinate, which the item's local scope map contains.
+describe('hydrateForEach with text directly on the item root', () => {
+    const textRootHTML =
+        '<ul jay-coordinate="0">' +
+        '<li jay-coordinate="0/0">Alice</li>' +
+        '<li jay-coordinate="0/0">Bob</li>' +
+        '</ul>';
+
+    it('adopts the item root text and updates it', () => {
+        const { jayElement, root } = hydrate<ViewState>(
+            textRootHTML,
+            {
+                items: [
+                    { id: 'a', name: 'Alice' },
+                    { id: 'b', name: 'Bob' },
+                ],
+            },
+            () =>
+                adoptDynamicElement<ViewState>('0', {}, [
+                    hydrateForEach<ViewState, Item>(
+                        (vs) => vs.items,
+                        'id',
+                        '0/0',
+                        () => [adoptText<Item>((item) => item.name, '0/0')],
+                        (_item) => e('li', {}, [dt((i: Item) => i.name)]),
+                    ),
+                ]),
+        );
+        const before = [...root.querySelectorAll('li')];
+        jayElement.update({
+            items: [
+                { id: 'a', name: 'Alicia' },
+                { id: 'b', name: 'Bob' },
+            ],
+        });
+        const after = [...root.querySelectorAll('li')];
+        expect(after.map((n) => n.textContent)).toEqual(['Alicia', 'Bob']);
+        expect(after[0]).toBe(before[0]); // adopted, not re-created
+    });
+});
+
+// DL#243 — an empty list at SSR leaves its coordinate comment; it stays the group's LAST node, so
+// item positions 0..n-1 keep their meaning through add / move / remove.
+describe('hydrateForEach — coordinate comment of an empty list (DL#243)', () => {
+    interface SiblingViewState {
+        items: Item[];
+    }
+    const html =
+        '<div jay-coordinate="0"><h1>Title</h1><!--jc:0/1--><button jay-coordinate="0/2">Add</button></div>';
+
+    function setup() {
+        return hydrate<SiblingViewState>(html, { items: [] }, () =>
+            adoptDynamicElement<SiblingViewState>('0', {}, [
+                STATIC,
+                hydrateForEach<SiblingViewState, Item>(
+                    (vs) => vs.items,
+                    'id',
+                    '0/1',
+                    forEachAdopt,
+                    (_item, _id) => forEachCreate(),
+                ),
+                adoptElement<SiblingViewState>('0/2', {}),
+            ]),
+        );
+    }
+    const a = { id: 'a', name: 'A' };
+    const b = { id: 'b', name: 'B' };
+    const c = { id: 'c', name: 'C' };
+
+    it('adds, moves and removes items before the comment', () => {
+        const { jayElement, root } = setup();
+        const container = root.querySelector('[jay-coordinate="0"]')!;
+        const inner = () => container.innerHTML.replace(/ jay-coordinate="[^"]*"/g, '');
+
+        jayElement.update({ items: [a, b] });
+        expect(inner()).toBe('<h1>Title</h1><li>A</li><li>B</li><!--jc:0/1--><button>Add</button>');
+
+        jayElement.update({ items: [b, a, c] });
+        expect(inner()).toBe(
+            '<h1>Title</h1><li>B</li><li>A</li><li>C</li><!--jc:0/1--><button>Add</button>',
+        );
+
+        jayElement.update({ items: [a] });
+        expect(inner()).toBe('<h1>Title</h1><li>A</li><!--jc:0/1--><button>Add</button>');
+
+        jayElement.update({ items: [] });
+        expect(inner()).toBe('<h1>Title</h1><!--jc:0/1--><button>Add</button>');
     });
 });

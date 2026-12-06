@@ -34,6 +34,9 @@ export function renderToStream(vs: ForeachNestedOptionalViewState, ctx: ServerRe
         w(escapeHtml(String(vs1.label)));
         w('</li>');
     }
+    if ((vs.p?.extendedFields?.sizesExtraData ?? []).length === 0) {
+        w('<!--jc:S0/0/1/0-->');
+    }
     w('</ul>');
     w('</div>');
 }

@@ -1,0 +1,22 @@
+<html>
+<head>
+    <script type="application/jay-headless"
+            src="../page-with-region-parent-binding/gallery/gallery"
+            contract="../page-with-region-parent-binding/gallery/gallery.jay-contract"></script>
+    <script type="application/jay-data">
+data:
+    pageTitle: string
+    variants:
+    -  id: string
+</script>
+</head>
+<body>
+<div>
+    <section forEach="variants" trackBy="id">
+        <jay:gallery>
+            <h3>{galleryTitle} in {$parent.$parent.pageTitle}</h3>
+        </jay:gallery>
+    </section>
+</div>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# 251 — a11y focus rules: per-run CSS cache
+# 253 — a11y focus rules: per-run CSS cache
 
 **Status:** [Design]
 **Owner packages:** `packages/plugins/a11y-validator` only

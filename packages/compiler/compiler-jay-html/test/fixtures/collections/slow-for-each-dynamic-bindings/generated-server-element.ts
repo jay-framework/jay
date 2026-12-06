@@ -30,8 +30,12 @@ export function renderToStream(
         w('<input');
         w(' type="checkbox"');
         w(' jay-coordinate="S1/0" />');
+        w('<!--jc:S1/t0-->');
         w(escapeHtml(String(` ${vs1.categoryName}`)));
         w('</label>');
+    }
+    if (vs.categories.length === 0) {
+        w('<!--jc:S0/0/0-->');
     }
     w('</div>');
 }

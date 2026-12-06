@@ -15,7 +15,7 @@ function _headlessHeader0HydrateRender(options) {
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
-                adoptText('S1/0/1', (vs) => vs.value),
+                adoptText((vs) => vs.value, 'S1/0/1'),
                 adoptElement('S1/0/2', {}, [], refIncrement()),
             ]),
         );
@@ -31,7 +31,7 @@ export function hydrate(rootElement, options) {
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 childCompHydrate(_HeadlessHeader0, (vs) => ({ itemId: '1' }), 'S1/0', refAr0()),
             ]),
         );

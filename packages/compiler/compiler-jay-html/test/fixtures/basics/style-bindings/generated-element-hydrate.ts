@@ -49,12 +49,12 @@ export function hydrate(
                 adoptElement(
                     'S0/0/0',
                     { style: { color: dp((vs) => vs.color), width: dp((vs) => vs.width) } },
-                    [adoptText('S0/0/0', (vs) => vs.text)],
+                    [adoptText((vs) => vs.text, 'S0/0/0')],
                 ),
                 adoptElement(
                     'S0/0/1',
                     { style: { margin: '10px', color: dp((vs) => vs.color), padding: '20px' } },
-                    [adoptText('S0/0/1', (vs) => vs.text)],
+                    [adoptText((vs) => vs.text, 'S0/0/1')],
                 ),
                 adoptElement(
                     'S0/0/2',
@@ -64,10 +64,10 @@ export function hydrate(
                             fontSize: dp((vs) => `${vs.fontSize}px`),
                         },
                     },
-                    [adoptText('S0/0/2', (vs) => vs.text)],
+                    [adoptText((vs) => vs.text, 'S0/0/2')],
                 ),
-                adoptText('S0/0/3', (vs) => vs.text),
-                adoptText('S0/0/4', (vs) => vs.text),
+                adoptText((vs) => vs.text, 'S0/0/3'),
+                adoptText((vs) => vs.text, 'S0/0/4'),
             ]),
         ) as StyleBindingsElement;
     return [refManager.getPublicAPI() as StyleBindingsElementRefs, render];

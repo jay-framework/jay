@@ -28,7 +28,9 @@ export function resolveNestedCssImports(
         seen.add(resolved);
         try {
             const imported = fsSync.readFileSync(resolved, 'utf-8');
-            return `/* @import ${importPath} */\n${resolveNestedCssImports(imported, path.dirname(resolved), seen)}`;
+            // DL#245: start and end markers, so validators can name the file each rule came from.
+            const inlined = resolveNestedCssImports(imported, path.dirname(resolved), seen);
+            return `/* jay:@import ${importPath} */\n${inlined}\n/* jay:end-@import ${importPath} */`;
         } catch {
             return `/* @import not found: ${importPath} */`;
         }

@@ -68,7 +68,7 @@ export function hydrate(
     const render = (viewState: DuplicateRefSiblingInputsViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 adoptElement('S0/0/1', {}, [], refInput()),
                 adoptElement('S0/0/2', {}, [], refInput2()),
                 adoptElement('S0/0/3', {}, [], refInput3()),

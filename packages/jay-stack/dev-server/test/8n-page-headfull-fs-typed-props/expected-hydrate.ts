@@ -7,6 +7,7 @@ import {
     childCompHydrate,
     hydrateConditional,
     adoptDynamicElement,
+    STATIC,
     classNames as cx,
     // @ts-ignore
 } from '/@fs{{ROOT}}/packages/runtime/runtime/dist/index.js';
@@ -41,20 +42,23 @@ function _headlessBadge0HydrateRender(options) {
                         (vs) => vs.status === Status.success,
                         () => adoptElement('S1/0/0', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']),
+                        'S1/0/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.warning,
                         () => adoptElement('S1/0/1', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']),
+                        'S1/0/1',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.error,
                         () => adoptElement('S1/0/2', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']),
+                        'S1/0/2',
                     ),
                     adoptElement('S1/0/3', {}, []),
                     adoptElement('S1/0/4', {}, []),
-                    ...(viewState.featured ? [adoptElement('S1/0/5', {}, [])] : []),
+                    viewState.featured ? adoptElement('S1/0/5', {}, []) : STATIC,
                 ],
             ),
         );
@@ -85,20 +89,23 @@ function _headlessBadge1HydrateRender(options) {
                         (vs) => vs.status === Status.success,
                         () => adoptElement('S2/0/0', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']),
+                        'S2/0/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.warning,
                         () => adoptElement('S2/0/1', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']),
+                        'S2/0/1',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.error,
                         () => adoptElement('S2/0/2', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']),
+                        'S2/0/2',
                     ),
                     adoptElement('S2/0/3', {}, []),
                     adoptElement('S2/0/4', {}, []),
-                    ...(viewState.featured ? [adoptElement('S2/0/5', {}, [])] : []),
+                    viewState.featured ? adoptElement('S2/0/5', {}, []) : STATIC,
                 ],
             ),
         );

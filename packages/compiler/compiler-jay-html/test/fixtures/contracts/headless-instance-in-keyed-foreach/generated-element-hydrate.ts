@@ -155,7 +155,7 @@ export function hydrate(
                     'S0/0/0',
                     (vs1: ItemOfDataListSimpleViewState) => [
                         // @ts-ignore
-                        adoptText('S1/0', (vs1) => vs1.title),
+                        adoptText((vs1) => vs1.title, 'S1/0'),
                         childCompHydrate(
                             _HeadlessSimpleAction0Adopt,
                             (vs1: ItemOfDataListSimpleViewState) => ({ text: vs1.title }),

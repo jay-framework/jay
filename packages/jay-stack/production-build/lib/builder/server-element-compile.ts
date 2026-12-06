@@ -15,6 +15,7 @@ import {
     checkValidationErrors,
     type JayHtmlHeadMeta,
     WithValidations,
+    servedHeadMeta,
 } from '@jay-framework/compiler-shared';
 import { getLogger } from '@jay-framework/logger';
 import { parse as parseHtml } from 'node-html-parser';
@@ -105,7 +106,7 @@ export async function compileServerElement(
     return {
         cssFile,
         cssImports,
-        headMeta: parsedJayFile.headMeta,
+        headMeta: servedHeadMeta(parsedJayFile.headMeta),
         scripts: parsedJayFile.scripts,
     };
 }
