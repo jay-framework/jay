@@ -96,7 +96,7 @@ describe('generate jay-html element hydrate', () => {
         });
 
         /**
-         * Regression guard (Design Log #252): the hydrate target keeps the non-throwing
+         * Regression guard (Design Log #253): the hydrate target keeps the non-throwing
          * `parseServerCondition` for non-interactive conditions, so an invalid one is a
          * validation, not an uncaught exception.
          */

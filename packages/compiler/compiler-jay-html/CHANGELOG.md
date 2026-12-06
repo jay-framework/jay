@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fix (DL#252):** the SSR target no longer crashes with a `TypeError` ("doParse is not a function or
+- **Fix (DL#253):** the SSR target no longer crashes with a `TypeError` ("doParse is not a function or
   its return value is not iterable") on an invalid binding expression (`data-x="{title ^= 'x'}"`). It now
   returns the same validation message as the element target. **Behaviour change:** an invalid binding in `class`, a
   boolean attribute/property (`disabled`, `checked`) or an `if` condition, which SSR used to render silently

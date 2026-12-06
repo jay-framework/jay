@@ -24,9 +24,16 @@ import { AsyncDirectiveTypes } from './jay-html-helpers';
 import {
     Accessor,
     parseAccessor,
+    parseAttributeExpression,
+    parseBooleanAttributeExpression,
+    parseBooleanPropertyExpression,
+    parseClassExpression,
+    parsePropertyExpression,
     parseTextBindingPaths,
+    parseTextExpression,
     Variables,
 } from '../expressions/expression-compiler';
+import { escapeForGrammar } from './string-literal-escaping';
 import { decode as decodeEntities } from 'he';
 import { SCOPE_ATTR } from './assign-coordinates';
 import { textHasInteractiveBindings } from './jay-html-compiler-phase';
@@ -112,6 +119,38 @@ export const propertyMapping: Record<string, { type: number }> = {
     default: { type: BOOLEAN_ATTRIBUTE },
     inert: { type: BOOLEAN_ATTRIBUTE },
 };
+
+/**
+ * DL#253 — the one parse of a text node's bindings. The element target renders from it and the
+ * server target takes its validations from it, so both report the same error for the same text.
+ */
+export function parseTextBinding(text: string, variables: Variables): RenderFragment {
+    return parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables);
+}
+
+/**
+ * DL#253 — the one parse of an attribute value per attribute kind (all but `style`, which every
+ * target parses with `parseStyleDeclarations`). Pre-processing (`escapeForGrammar`) lives here only.
+ * A valueless boolean attribute or property (`''`) is static and is not parsed by its callers.
+ */
+export function parseAttributeBinding(
+    attrCanonical: string,
+    attrValue: string,
+    variables: Variables,
+): RenderFragment {
+    if (attrCanonical === 'class') return parseClassExpression(attrValue, variables);
+    const type = propertyMapping[attrCanonical]?.type;
+    if (type === PROPERTY) return parsePropertyExpression(escapeForGrammar(attrValue), variables);
+    if (type === BOOLEAN_PROPERTY) return parseBooleanPropertyExpression(attrValue, variables);
+    if (type === BOOLEAN_ATTRIBUTE) return parseBooleanAttributeExpression(attrValue, variables);
+    return parseAttributeExpression(escapeForGrammar(attrValue), variables);
+}
+
+/** DL#235 — boolean attributes and boolean properties (`checked`) both SSR as present/absent. */
+export function isBooleanMapping(attrCanonical: string): boolean {
+    const type = propertyMapping[attrCanonical]?.type;
+    return type === BOOLEAN_ATTRIBUTE || type === BOOLEAN_PROPERTY;
+}
 export const attributesRequiresQuotes = /[- ]/;
 
 // ============================================================================

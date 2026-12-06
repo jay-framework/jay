@@ -48,7 +48,7 @@ describe('generate jay-html server element', () => {
         /**
          * Bug: an invalid binding in any server render site either crashes the SSR compile
          *   (template sites) or is silently dropped (`class`, boolean attributes, `if`).
-         * Found in: Design Log #252.
+         * Found in: Design Log #253.
          * Expected: the server target returns no output and the element target's validation.
          * Actual: a TypeError, or rendered output with no validation.
          */
@@ -86,12 +86,12 @@ describe('generate jay-html server element', () => {
 
         /**
          * Bug: the element target drops the parse failure of an invalid style binding.
-         * Found in: Design Log #252 implementation (pre-existing, element target).
+         * Found in: Design Log #253 implementation (pre-existing, element target).
          * Expected: one `Failed to parse expression` validation, equal to the server's.
          * Actual: none — `renderStyleAttribute` destructures `{ declarations, hasDynamic }` from the
          *   `styleDeclarations` fallback RenderFragment, takes the static `cssText` branch and
          *   discards the fallback's validations.
-         * Marked `it.fails` until the element target is fixed (out of scope for Design Log #252).
+         * Marked `it.fails` until the element target is fixed (out of scope for Design Log #253).
          */
         it.fails(
             'reports the same invalid style binding validation in the element target',
@@ -105,7 +105,7 @@ describe('generate jay-html server element', () => {
         );
 
         /**
-         * Out of scope for Design Log #252: the server target still drops non-parse validations
+         * Out of scope for Design Log #253: the server target still drops non-parse validations
          * (unknown fields). This guards that such files keep rendering. The server's
          * `validations` are deliberately not asserted: `toEqual([])` would pin the known drop.
          * TODO: when the server surfaces non-parse validations, assert them here (equal to the

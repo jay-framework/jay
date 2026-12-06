@@ -14,12 +14,7 @@ import { HTMLElement, NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
 import {
     ElementParse,
-    parseAttributeExpression,
-    parseBooleanAttributeExpression,
-    parseBooleanPropertyExpression,
-    parseClassExpression,
     parseCondition,
-    parsePropertyExpression,
     parseServerClassExpression,
     parseServerTargetCondition,
     parseServerTemplateExpression,
@@ -44,15 +39,15 @@ import { generateTypes } from './jay-html-compile-types';
 import { Indent } from './indent';
 import { assignCoordinates } from './assign-coordinates';
 import {
-    BOOLEAN_ATTRIBUTE,
-    BOOLEAN_PROPERTY,
     COORD_ATTR,
-    decodeHtmlEntities,
     extractHeadlessCoordinate,
     filterContentNodes,
     textCoordinate,
+    isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
+    parseAttributeBinding,
+    parseTextBinding,
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
@@ -1100,39 +1095,23 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
     return mergeServerFragments(parts);
 }
 
-/** DL#252: the element target's parse call for a text node, for validation parity. */
+/** DL#253: the element target's parse of a text node (shared `parseTextBinding`), for validation parity. */
 function elementParseForText(text: string, variables: Variables): ElementParse {
-    return () =>
-        parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables).validations;
+    return () => parseTextBinding(text, variables).validations;
 }
 
 /**
- * DL#252: the element target's parse call for an attribute, for validation parity.
- * Mirrors the branch order of the element target's `renderAttributes`.
+ * DL#253: the element target's parse of an attribute value, for validation parity — the same
+ * `parseStyleDeclarations` / `parseAttributeBinding` calls the element target renders from.
  */
 function elementParseForAttribute(
     attrCanonical: string,
     attrValue: string,
     variables: Variables,
 ): ElementParse {
-    const type = propertyMapping[attrCanonical]?.type;
     if (attrCanonical === 'style')
         return () => validationsOf(parseStyleDeclarations(attrValue, variables));
-    if (attrCanonical === 'class')
-        return () => parseClassExpression(attrValue, variables).validations;
-    if (type === PROPERTY)
-        return () => parsePropertyExpression(escapeForGrammar(attrValue), variables).validations;
-    if (type === BOOLEAN_PROPERTY)
-        return () => parseBooleanPropertyExpression(attrValue, variables).validations;
-    if (type === BOOLEAN_ATTRIBUTE)
-        return () => parseBooleanAttributeExpression(attrValue, variables).validations;
-    return () => parseAttributeExpression(escapeForGrammar(attrValue), variables).validations;
-}
-
-/** DL#235 — boolean attributes and boolean properties (`checked`) both SSR as present/absent. */
-function isBooleanMapping(attrCanonical: string): boolean {
-    const type = propertyMapping[attrCanonical]?.type;
-    return type === BOOLEAN_ATTRIBUTE || type === BOOLEAN_PROPERTY;
+    return () => parseAttributeBinding(attrCanonical, attrValue, variables).validations;
 }
 
 export function hasDynamicAttributeBindings(element: HTMLElement, variables: Variables): boolean {
@@ -1272,7 +1251,7 @@ export function generateServerElementFile(
                       isRoot: true,
                   });
     } catch (e) {
-        // DL#193 / DL#252: server-unsupported bindings and invalid expressions throw a
+        // DL#193 / DL#253: server-unsupported bindings and invalid expressions throw a
         // `ServerTargetValidationError` from the parse choke points, which covers all render
         // sites uniformly.
         if (e instanceof ServerTargetValidationError) {

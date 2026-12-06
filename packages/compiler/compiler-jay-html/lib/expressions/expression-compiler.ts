@@ -483,7 +483,7 @@ function doParse(
     }
 }
 
-/** Shared by doParse and doServerParse so both parse with identical options (DL#252). */
+/** Shared by doParse and doServerParse so both parse with identical options (DL#253). */
 function parseOptions(startRule: string, vars?: Variables) {
     return {
         vars,
@@ -599,13 +599,13 @@ export function parseClassExpression(expression: string, vars: Variables): Rende
  * `fragment.validations`, so a per-fragment validation would never reach the output. Instead we
  * throw a tagged error from the single parse choke points; `generateServerElementFile` catches it
  * and surfaces it as a validation. This covers every site uniformly — no risk of a missed path
- * silently emitting a broken `_pN` free variable. DL#252 reuses the mechanism for invalid
+ * silently emitting a broken `_pN` free variable. DL#253 reuses the mechanism for invalid
  * expressions.
  */
 export const UNSUPPORTED_TARGET_PARENT_MESSAGE =
     '$parent bindings are not yet supported in the server target';
 
-/** DL#252: thrown from server parse choke points; the server target reports `validations`. */
+/** DL#253: thrown from server parse choke points; the server target reports `validations`. */
 export class ServerTargetValidationError extends Error {
     constructor(readonly validations: string[]) {
         super(validations.join('\n'));
@@ -627,12 +627,12 @@ export class ServerExpressionParseError extends ServerTargetValidationError {
     }
 }
 
-/** Validations of the element target's own public parse call for the same binding (DL#252). */
+/** Validations of the element target's own public parse call for the same binding (DL#253). */
 export type ElementParse = () => string[];
 
 /**
  * `parseStyleDeclarations` is typed `StyleDeclarations`, but on a grammar failure `doParse`
- * returns the `styleDeclarations` fallback RenderFragment, which carries the message (DL#252).
+ * returns the `styleDeclarations` fallback RenderFragment, which carries the message (DL#253).
  */
 export function validationsOf(result: unknown): string[] {
     return result instanceof RenderFragment ? result.validations : [];
@@ -644,7 +644,7 @@ function guardServerParentBinding(fragment: RenderFragment): RenderFragment {
 }
 
 /**
- * DL#252: parse for the server target. Never returns a fallback: on a grammar failure it throws
+ * DL#253: parse for the server target. Never returns a fallback: on a grammar failure it throws
  * `ServerExpressionParseError` carrying the element target's message for the same binding
  * (or the server rule's own message if the element parse reports none). Any other error is a
  * compiler bug and is rethrown unchanged.
@@ -681,7 +681,7 @@ export function parseServerTemplateExpression(
     return [guardServerParentBinding(fragment), isDynamic];
 }
 
-/** Server target only (DL#252): throws `ServerTargetValidationError` on an invalid class binding. */
+/** Server target only (DL#253): throws `ServerTargetValidationError` on an invalid class binding. */
 export function parseServerClassExpression(expression: string, vars: Variables): RenderFragment {
     const elementParse = () => parseClassExpression(expression, vars).validations;
     return guardServerParentBinding(
@@ -717,7 +717,7 @@ export function parseServerCondition(expression: string, vars: Variables): Rende
 }
 
 /**
- * Server target only (DL#252): like `parseServerCondition`, but throws
+ * Server target only (DL#253): like `parseServerCondition`, but throws
  * `ServerExpressionParseError` on a grammar failure. `parseServerCondition` stays non-throwing
  * because the hydrate target calls it and threads its validations.
  */

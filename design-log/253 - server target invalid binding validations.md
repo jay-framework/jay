@@ -1,4 +1,4 @@
-# 252 — Server target: invalid binding expressions become validations, not a TypeError
+# 253 — Server target: invalid binding expressions become validations, not a TypeError
 
 **Status:** [Implemented]
 **Package:** `@jay-framework/compiler-jay-html` (server target only)
@@ -75,16 +75,16 @@ export class ServerExpressionParseError extends ServerTargetValidationError {
   }
 }
 
-// Validations of the element target's own public parse call for the same binding (DL#252).
+// Validations of the element target's own public parse call for the same binding (DL#253).
 export type ElementParse = () => string[];
 
 // parseStyleDeclarations is typed StyleDeclarations, but on a grammar failure doParse
-// returns the styleDeclarations fallback RenderFragment, which carries the message (DL#252).
+// returns the styleDeclarations fallback RenderFragment, which carries the message (DL#253).
 export function validationsOf(result: unknown): string[] {
   return result instanceof RenderFragment ? result.validations : [];
 }
 
-// Shared by doParse and doServerParse so both parse with identical options (DL#252).
+// Shared by doParse and doServerParse so both parse with identical options (DL#253).
 function parseOptions(startRule: string, vars?: Variables) {
   return {
     vars,
@@ -99,7 +99,7 @@ function parseOptions(startRule: string, vars?: Variables) {
   };
 }
 
-// Grammar failure only; never returns a fallback (DL#252).
+// Grammar failure only; never returns a fallback (DL#253).
 function doServerParse(
   expression: string,
   startRule: string,
@@ -144,7 +144,7 @@ export function parseServerCondition(expression: string, vars: Variables): Rende
   return guardServerParentBinding(doParse(expression, 'condition', vars));
 }
 
-// Server target only (DL#252): throws ServerExpressionParseError on a grammar failure.
+// Server target only (DL#253): throws ServerExpressionParseError on a grammar failure.
 export function parseServerTargetCondition(
   expression: string,
   vars: Variables,
@@ -157,7 +157,7 @@ export function parseServerTargetCondition(
 ### `jay-html-compiler-server.ts`
 
 ```ts
-// Mirrors the element renderAttributes branch order (jay-html-compiler.ts:226-252) (DL#252).
+// Mirrors the element renderAttributes branch order (jay-html-compiler.ts:226-252) (DL#253).
 function elementParseForAttribute(
   attrCanonical: string,
   attrValue: string,
@@ -199,7 +199,7 @@ Notes:
 - The parse error is thrown before the `$parent` guard runs, so a broken expression reports its parse message rather than the unsupported-feature one.
 - **Escaped quotes in messages.** The element target `textEscape`s attribute values before parsing (✅ element `:252, :321`), so its message reads `[{title ^= \'x\'}]`. The server copies that through the thunk. This is existing element behaviour and out of scope.
 - `parseClassExpression` has no `$parent` guard today. Adding one in `parseServerClassExpression` is a small, intentional widening. ✅ `grep -rn 'class="[^"]*\$parent' test/fixtures` (in `packages/compiler/compiler-jay-html`) returns no matches. Step 4 re-runs it.
-- Catch (✅ `:1164-1170`): `instanceof UnsupportedServerParentBindingError` becomes `instanceof ServerTargetValidationError`, and the return becomes `new WithValidations('', e.validations)`. Reword the comment at `:1165` to: "DL#193 / DL#252: server-unsupported bindings and invalid expressions throw a `ServerTargetValidationError` from the parse choke points, which covers all render sites uniformly."
+- Catch (✅ `:1164-1170`): `instanceof UnsupportedServerParentBindingError` becomes `instanceof ServerTargetValidationError`, and the return becomes `new WithValidations('', e.validations)`. Reword the comment at `:1165` to: "DL#193 / DL#253: server-unsupported bindings and invalid expressions throw a `ServerTargetValidationError` from the parse choke points, which covers all render sites uniformly."
 
 ## Implementation Plan
 
@@ -305,3 +305,10 @@ This log was first numbered 250; main took #250 for compiler string-literal esca
 
 - **A server parse error drops other server validations.** When a server parse throws `ServerTargetValidationError`, the server target returns only that error's validations; validations already collected elsewhere in the same file are dropped. The element target still reports them, so nothing is lost in a full build, but the server result alone is incomplete.
 - **`jay-stack validate` reports each invalid binding twice.** It validates the element target and the server target and prefixes server messages with `[SSR]` (`packages/jay-stack/stack-cli/lib/validate.ts`, `packages/jay-stack/plugin-validator/lib/validate-route-jay-html.ts`), so one invalid binding shows as an element message and an `[SSR]` message. Follow-up: de-duplicate messages the targets share.
+
+### Merge prep (renumber + one parse per binding kind)
+
+- **Renumbered #252 → #253.** #252 went to reduced-motion validation (PR #227), merged first. File, index row, heading and every `DL#252` / `Design Log #252` reference in files this PR touches now say #253.
+- **Deviation from decision 5 — the element parse is shared, not mirrored.** Decision 5 had the server file mirror the element `renderAttributes` branch order in `elementParseForAttribute`. That copy already drifted once (main added `escapeForGrammar` to the element `PROPERTY` branch; the copy had to be patched in the merge above). Now `jay-html-compiler-shared.ts` exports `parseTextBinding(text, variables)` and `parseAttributeBinding(attrCanonical, attrValue, variables)` — the one place that picks the parser per attribute kind and applies `escapeForGrammar` / entity decoding. The element target's `renderTextNode`, `renderAttributes` and its hydrate attribute renderer call them; the server's `elementParseForText` / `elementParseForAttribute` thunks call the same functions (style stays on the already-shared `parseStyleDeclarations`). `isBooleanMapping` moved to the shared module. Generated output is unchanged: every element, hydrate and server fixture test passes as before.
+- **Not changed:** the `data-jay-dynamic` thunk still mirrors the hydrate text parse by hand (no entity decode, unlike text nodes) and has no fixture — follow-up, as listed above.
+- **Verification:** `yarn build` ✓, `yarn build:check-types` ✓; `compiler-jay-html` 888 passed, 1 expected fail, 4 skipped.
