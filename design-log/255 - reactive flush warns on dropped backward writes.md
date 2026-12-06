@@ -1,8 +1,8 @@
-# Design Log #242 — Reactive Flush Warns on Dropped Backward Writes
+# Design Log #255 — Reactive Flush Warns on Dropped Backward Writes
 
 ## Status
 
-**[Implemented]** — implemented 2026-12-06 (see Implementation Results). Design history: 2026-12-01, redesigned 2026-12-06, revised 2026-12-06 after independent review (component reaction order, internal message module, writer attribution, dedup scope), revised again 2026-12-06 after a second review (dedup consumed at report time, report after the wipe, writer walk, stuck-after-throw tests kept under DL #243, test plan). Approved after four independent review rounds.
+**[Implemented]** — implemented 2026-12-06 (see Implementation Results). Design history: 2026-12-01, redesigned 2026-12-06, revised 2026-12-06 after independent review (component reaction order, internal message module, writer attribution, dedup scope), revised again 2026-12-06 after a second review (dedup consumed at report time, report after the wipe, writer walk, stuck-after-throw tests kept under DL #254, test plan). Approved after four independent review rounds.
 
 ## Decision Record
 
@@ -10,7 +10,7 @@ Decided 2026-12-06, per framework expert review of the first version of this log
 
 - **Dropping a backward mark within one flush is by design.** `flush()` makes exactly one forward pass. That single pass is what guarantees a flush terminates when reactions form cycles (`setB(a()+1)` / `setA(b()+1)`, or a self-write `setN(n()+1)`). The multi-pass fix is rejected (see Rejected Alternative).
 - **The defect is that the drop is silent and undocumented.** This log makes it visible (a console warning naming the reactions) and documented (reactive readme + agent-kit guide).
-- **The stuck-after-throw bugs** (former D3) are out of scope; they are captured in Design Log #243 (reactive stays usable after a reaction throws), and their reproduction tests stay in the suite as honest red tests referencing it (see Scope Pre-Mortem).
+- **The stuck-after-throw bugs** (former D3) are out of scope; they are captured in Design Log #254 (reactive stays usable after a reaction throws), and their reproduction tests stay in the suite as honest red tests referencing it (see Scope Pre-Mortem).
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -25,7 +25,7 @@ Decided 2026-12-06, per framework expert review of the first version of this log
    The message is built by `droppedBackwardWriteMessage(reader, writer)` in a new internal module `lib/dropped-backward-write.ts`, **not** re-exported from `lib/index.ts` (which is `export * from './reactive'`). `ReactiveWithTracking` overrides `reportDroppedBackwardWrites` to add its reactive name and the Roman reaction names it already uses (`formatReactionName`, `reactive-with-tracing.ts:140-142`).
 8. **Readme:** new `## Reaction ordering` section in `packages/runtime/reactive/readme.md`, after `## flush` (`readme.md:160`).
 9. **Agent-kit:** add an "Effects must not write signals that earlier memos/effects read — derive instead" subsection to `packages/jay-stack/stack-cli/agent-kit-template/developer/component-state.md` (`## createEffect`, `:70`) and the same subsection to `agent-kit-template/plugin/component-state.md`. The two files must stay in sync (same subsection text); the implementer edits both in the same change. The hazards are (a) an effect writing a signal read by a memo/effect declared **earlier in the constructor**, and (b) a reaction created **after** the constructor (see Component reaction order) writing a signal read by the render or by any constructor reaction. No `jay-stack validate` rule (runtime order, not statically knowable).
-10. **Tests:** in `describe('flush settles backward updates (DL #242)')` (`test/reactive.test.ts:1090`), delete the 8 multi-pass tests (`:1136`, `:1150`, `:1165`, `:1180`, `:1222`, `:1263`, `:1280`, `:1352`). Move the 2 stuck-after-throw tests (`:1311`, `:1393`) unchanged in body into a new `describe('reactive stays usable after a reaction throws (DL #243)')`, kept as honest red tests (no `it.fails`, no skip). Add `describe('backward writes within a flush (DL #242)')` with the **10** tests of the Reproduction Test Plan.
+10. **Tests:** in `describe('flush settles backward updates (DL #255)')` (`test/reactive.test.ts:1090`), delete the 8 multi-pass tests (`:1136`, `:1150`, `:1165`, `:1180`, `:1222`, `:1263`, `:1280`, `:1352`). Move the 2 stuck-after-throw tests (`:1311`, `:1393`) unchanged in body into a new `describe('reactive stays usable after a reaction throws (DL #254)')`, kept as honest red tests (no `it.fails`, no skip). Add `describe('backward writes within a flush (DL #255)')` with the **10** tests of the Reproduction Test Plan.
 
 ## Background
 
@@ -249,17 +249,17 @@ The first version of this log proposed looping forward passes while backward mar
 
 Rejected per framework expert review: the single forward pass is jay's termination guarantee. Multi-pass turns every existing cycle — including self-writes that today run once and stop — into either up to 100 re-runs and a thrown error, or a hang without the guard, which is a breaking behaviour change across all reactive consumers for a case that is better avoided by deriving values. Making the drop loud keeps termination and points the author at the fix.
 
-Of the 10 reproduction tests written for it (on this branch), the 8 that pin multi-pass semantics are removed (TL;DR 10), including `:1352` "should retry only the throwing reaction on the next flush": that test pins which reactions re-run on the flush after a throw, a multi-pass retry-policy choice, not a defect. The 2 stuck-after-throw tests (`:1311`, `:1393`) reproduce real pre-existing bugs and are kept, moved under Design Log #243.
+Of the 10 reproduction tests written for it (on this branch), the 8 that pin multi-pass semantics are removed (TL;DR 10), including `:1352` "should retry only the throwing reaction on the next flush": that test pins which reactions re-run on the flush after a throw, a multi-pass retry-policy choice, not a defect. The 2 stuck-after-throw tests (`:1311`, `:1393`) reproduce real pre-existing bugs and are kept, moved under Design Log #254.
 
 ## Reproduction Test Plan
 
 File `packages/runtime/reactive/test/reactive.test.ts`.
 
-**Remove** from `describe('flush settles backward updates (DL #242)')` (`:1090`) the 8 multi-pass tests (`:1136`, `:1150`, `:1165`, `:1180`, `:1222`, `:1263`, `:1280`, `:1352`), then the emptied describe and its now-unused helpers.
+**Remove** from `describe('flush settles backward updates (DL #255)')` (`:1090`) the 8 multi-pass tests (`:1136`, `:1150`, `:1165`, `:1180`, `:1222`, `:1263`, `:1280`, `:1352`), then the emptied describe and its now-unused helpers.
 
-**Move** `:1311` (`should flush later batches after a reaction throws inside a batch`) and `:1393` (`should keep auto-batching and resolve dirty after a reaction throws in the auto-batch flush`) into a new `describe('reactive stays usable after a reaction throws (DL #243)')`. Bodies and assertions unchanged; doc comments updated to say `Found in: Design Log #243` and to drop the references to the old open decisions D2/D3. They stay **red** (plain `it`, no `it.fails`, no skip) until DL #243 is implemented. `:1311`'s expectation that the throwing reaction re-runs once on the next flush holds under today's single pass (a throw skips the wipe at `:189`, so its mark is still pending).
+**Move** `:1311` (`should flush later batches after a reaction throws inside a batch`) and `:1393` (`should keep auto-batching and resolve dirty after a reaction throws in the auto-batch flush`) into a new `describe('reactive stays usable after a reaction throws (DL #254)')`. Bodies and assertions unchanged; doc comments updated to say `Found in: Design Log #254` and to drop the references to the old open decisions D2/D3. They stay **red** (plain `it`, no `it.fails`, no skip) until DL #254 is implemented. `:1311`'s expectation that the throwing reaction re-runs once on the next flush holds under today's single pass (a throw skips the wipe at `:189`, so its mark is still pending).
 
-**Add** `describe('backward writes within a flush (DL #242)')` with 10 tests. Setup per test:
+**Add** `describe('backward writes within a flush (DL #255)')` with 10 tests. Setup per test:
 
 - `beforeEach`: `warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})`.
 - `afterEach`: `warnSpy.mockRestore()`; `vi.clearAllTimers()`; `vi.useRealTimers()` (tests 6 and 7 use fake timers, so a pending auto-batch timer never leaks).
@@ -267,7 +267,7 @@ File `packages/runtime/reactive/test/reactive.test.ts`.
 
 `MSG(reader, writer)` below denotes the full TL;DR 7 string with the given names, written out literally in each test (the test does not import the internal `droppedBackwardWriteMessage`).
 
-Test 1 is a characterization test of **intended** behaviour (comment: "Intended behaviour per Design Log #242: one forward pass per flush; this pins it, it is not a bug"). Red tests carry the bug doc comment (Bug: backward write dropped silently; Expected: one warning; Actual: none; Found in: Design Log #242).
+Test 1 is a characterization test of **intended** behaviour (comment: "Intended behaviour per Design Log #255: one forward pass per flush; this pins it, it is not a bug"). Red tests carry the bug doc comment (Bug: backward write dropped silently; Expected: one warning; Actual: none; Found in: Design Log #255).
 
 1. `should not re-run an earlier reaction within the same flush (single pass, by design)` — `batchReactions(() => setA(2))`; expect `seen` toEqual `[0, 10]` and `b()` returns `20`. Green today; must stay green.
 2. `should warn once when a later reaction writes a signal an earlier reaction read` — same act; expect `warnSpy` called exactly once with `MSG('#0', '#1')`. Red.
@@ -282,7 +282,7 @@ Test 1 is a characterization test of **intended** behaviour (comment: "Intended 
     `[jay reactive] reaction A - I was re-triggered by reaction A - II during the same flush and will not re-run until it is triggered again: reactions run once per flush, in creation order. Derive the value with createMemo (or pass a getter to createSignal) instead of setting it from an effect, or create the writing reaction before the reading one.`
     `new ReactiveTracer()` has no console flush argument, so the tracer prints nothing and the only `console.warn` call is ours. Red.
 
-Totals: tests 1, 5, 6 green before implementation; 2, 3, 4, 7, 8, 9, 10 red; the 2 moved DL #243 tests red before and after this log (they turn green only with DL #243).
+Totals: tests 1, 5, 6 green before implementation; 2, 3, 4, 7, 8, 9, 10 red; the 2 moved DL #254 tests red before and after this log (they turn green only with DL #254).
 
 Not tested: production silence — the design has no dev/prod switch (TL;DR 5); if the Q&A open item is decided the other way, a test is added then.
 
@@ -290,8 +290,8 @@ All pre-existing tests (the ~41 before `:1090`) stay green unchanged.
 
 ## Implementation Plan
 
-Phase 1: Remove the 8 multi-pass tests; move the 2 stuck-after-throw tests into the DL #243 describe; add the 10 tests above; run `yarn vitest run` in `packages/runtime/reactive`; expect 2, 3, 4, 7, 8, 9, 10 and the 2 DL #243 tests red; 1, 5, 6 and all pre-existing green.
-Phase 2: Implement `reactive.ts`, `dropped-backward-write.ts` and `reactive-with-tracing.ts` changes. All 10 DL #242 tests green; the 2 DL #243 tests stay red (expected, not this log's scope).
+Phase 1: Remove the 8 multi-pass tests; move the 2 stuck-after-throw tests into the DL #254 describe; add the 10 tests above; run `yarn vitest run` in `packages/runtime/reactive`; expect 2, 3, 4, 7, 8, 9, 10 and the 2 DL #254 tests red; 1, 5, 6 and all pre-existing green.
+Phase 2: Implement `reactive.ts`, `dropped-backward-write.ts` and `reactive-with-tracing.ts` changes. All 10 DL #255 tests green; the 2 DL #254 tests stay red (expected, not this log's scope).
 Phase 3: Readme `## Reaction ordering`; the same subsection in `agent-kit-template/developer/component-state.md` and `agent-kit-template/plugin/component-state.md` (kept in sync, diffed against each other before finishing). Then `grep -rn -A4 "createEffect" packages/jay-stack/stack-cli/agent-kit-template/` and inspect every hit (known candidates: `developer/` and `plugin/` `component-state.md`, `component-refs.md`, `component-data.md`, `plugin/component-context.md`) for an effect body that calls a setter synchronously; rewrite each as `createMemo` and list the files in Implementation Results.
 Phase 4: `yarn build`, `yarn test` at repo root; any new `[jay reactive]` warning in consumer test output is listed in Implementation Results with a verdict (real backward write to fix in a follow-up, or false positive = design bug). Then `yarn confirm`. Watch item: a paired setter adds the target to the source's `reactivesToFlush` (`reactive.ts:65`), and the source may never flush (existing behaviour, harmless); not a finding of this log.
 Phase 5: Implementation Results; status and index to `[Implemented]`.
@@ -304,14 +304,14 @@ Phase 5: Implementation Results; status and index to `[Implemented]`.
 - [ ] No allocation on the no-drop path, and none for an already-reported pair beyond the key string (code review: record time only reads the set, keys added after report, `backwardMarks` reused, set lazy).
 - [ ] Report runs after the wipe and `dirtyResolve`, on normal completion only (code review).
 - [ ] Writer attribution walks the running-reaction stack to the nearest entry of this reactive, fallback `flushCursor` — test 8 and code review.
-- [ ] The 2 stuck-after-throw tests exist under the DL #243 describe, red, unchanged in body.
+- [ ] The 2 stuck-after-throw tests exist under the DL #254 describe, red, unchanged in body.
 - [ ] Readme ordering section and agent-kit subsection present in both `developer/` and `plugin/` `component-state.md`, identical (review against Design).
 - [ ] Public surface change is exactly: the exported `DroppedBackwardWrite` interface and the protected `Reactive.reportDroppedBackwardWrites` method. `droppedBackwardWriteMessage` lives in `lib/dropped-backward-write.ts` and is not reachable from `lib/index.ts`. No version bump, no CHANGELOG (none exists).
 - [ ] `yarn test` and `yarn confirm` pass; consumer warnings recorded.
 
 ## Scope Pre-Mortem
 
-- **Stuck-after-throw bugs — out of scope, own log.** A throw in `batchReactions` leaves `inBatchReactions = true` (`:142-146`); a throw in the auto-batch flush leaves `isAutoBatchScheduled = true` (`:184-188` skipped); `dirty` never resolves (`:190` skipped). They were in scope only because the multi-pass guard added a new throw path. This design adds no throw, so they are unrelated pre-existing defects; mixing them in would enlarge review of a now-tiny change. Captured in Design Log #243; their red tests (`:1311`, `:1393`) stay in the suite under a DL #243 describe. The former `:1352` test is deleted: it pinned multi-pass retry semantics, not a bug.
+- **Stuck-after-throw bugs — out of scope, own log.** A throw in `batchReactions` leaves `inBatchReactions = true` (`:142-146`); a throw in the auto-batch flush leaves `isAutoBatchScheduled = true` (`:184-188` skipped); `dirty` never resolves (`:190` skipped). They were in scope only because the multi-pass guard added a new throw path. This design adds no throw, so they are unrelated pre-existing defects; mixing them in would enlarge review of a now-tiny change. Captured in Design Log #254; their red tests (`:1311`, `:1393`) stay in the suite under a DL #254 describe. The former `:1352` test is deleted: it pinned multi-pass retry semantics, not a bug.
 - **Consumers that already rely on a backward write** will start warning in the console. Intended; Phase 4 lists jay's own hits.
 - **Cross-instance pairing ping-pong** — unchanged, out of scope.
 - **Production noise** — bounded by dedup per `Reactive` instance; a list of 100 instances of one buggy component warns 100 times. Open Q&A item covers silencing.
@@ -336,10 +336,10 @@ Implemented 2026-12-06 on branch `reactive_flush_ordering`.
 
 **Tests (reactive package):**
 
-- Phase 1 (before `lib/` changes): 44/53 passed — tests 1, 5, 6 green; 2, 3, 4, 7, 8, 9, 10 red; the 2 DL #243 tests red. Matches the plan.
-- Phase 2 (after): 51/53 passed — all 10 DL #242 tests green; the 2 DL #243 tests red (expected, Design Log #243 scope).
+- Phase 1 (before `lib/` changes): 44/53 passed — tests 1, 5, 6 green; 2, 3, 4, 7, 8, 9, 10 red; the 2 DL #254 tests red. Matches the plan.
+- Phase 2 (after): 51/53 passed — all 10 DL #255 tests green; the 2 DL #254 tests red (expected, Design Log #254 scope).
 
-**Repo-wide:** `yarn build` passes (72 packages). All packages' tests (wsrun without exit-on-error): 4865 passed, 2 failed — the 2 DL #243 tests only. `yarn confirm`: rebuild and `build:check-types` pass; it stops at `test` on those 2 intentional red tests; `yarn format` run separately, no changes.
+**Repo-wide:** `yarn build` passes (72 packages). All packages' tests (wsrun without exit-on-error): 4865 passed, 2 failed — the 2 DL #254 tests only. `yarn confirm`: rebuild and `build:check-types` pass; it stops at `test` on those 2 intentional red tests; `yarn format` run separately, no changes.
 
 **Consumer warnings (Phase 4):** no `[jay reactive]` warning appears in any package's test output, including the runtime hydration tests that spy on `console.warn` (`hydrate-conditional.test.ts`, `coordinate-resolution.test.ts`), which pass unchanged. No backward writes found in jay's own consumers.
 
@@ -357,7 +357,7 @@ Implemented 2026-12-06 on branch `reactive_flush_ordering`.
 
 ### Verification Criteria — results
 
-- [x] Single pass kept; [x] warning once per pair with exact message; [x] no warning for forward writes / throw, later drop still warns; [x] no allocation on the no-drop path; [x] report after wipe and `dirtyResolve`; [x] writer attribution via running-reaction stack; [x] DL #243 tests moved, red, bodies unchanged; [x] readme + both agent-kit files identical; [x] public surface: `DroppedBackwardWrite` + protected `reportDroppedBackwardWrites` only; [x] build/test/confirm as above (only DL #243 reds).
+- [x] Single pass kept; [x] warning once per pair with exact message; [x] no warning for forward writes / throw, later drop still warns; [x] no allocation on the no-drop path; [x] report after wipe and `dirtyResolve`; [x] writer attribution via running-reaction stack; [x] DL #254 tests moved, red, bodies unchanged; [x] readme + both agent-kit files identical; [x] public surface: `DroppedBackwardWrite` + protected `reportDroppedBackwardWrites` only; [x] build/test/confirm as above (only DL #254 reds).
 
 ### Post-review fixes
 
@@ -365,10 +365,10 @@ Independent code review verdict: clean, non-blocking notes only. Addressed:
 
 - `DroppedBackwardWrite`: field meanings moved from trailing comments into JSDoc.
 - Readme "Reaction ordering": notes that detection runs only while the reader's reactive is flushing, so a write lost to ordering between paired reactives is not reported.
-- `reactive.test.ts` DL #242 describe: `beforeEach` console spy replaced with a `spyOnConsoleWarn()` helper (repo testing standard).
+- `reactive.test.ts` DL #255 describe: `beforeEach` console spy replaced with a `spyOnConsoleWarn()` helper (repo testing standard).
 - Agent-kit claim "reading the memo's own getter self-triggers and warns" now backed by a component test (`component.test.ts`, "should warn of a self-trigger when a memo reads its own getter"); the claim holds, wording unchanged.
 - Not changed: repeated marks for one pair within a flush are deduped at report time; bounded, accepted.
 
 ### Stuck-after-throw tests moved out (2026-12-06)
 
-The stuck-after-throw design log and its 2 red reproduction tests (referred to above as Design Log #243 and the DL #243 describe) were moved out of this branch to a separate effort, so this branch's test suite is fully green. References to #243 above are historical. Reactive tests on this branch after the move: all pass.
+The stuck-after-throw design log and its 2 red reproduction tests (referred to above as Design Log #254 and the DL #254 describe) were moved out of this branch to a separate effort, so this branch's test suite is fully green. References to #254 above are historical. Reactive tests on this branch after the move: all pass.

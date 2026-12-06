@@ -1088,7 +1088,7 @@ describe('reactive', () => {
         });
     });
 
-    describe('backward writes within a flush (DL #242)', () => {
+    describe('backward writes within a flush (DL #255)', () => {
         const backwardWriteMessage = (reader: string, writer: string) =>
             `[jay reactive] reaction ${reader} was re-triggered by reaction ${writer} during the same flush and will not re-run until it is triggered again: reactions run once per flush, in creation order. Derive the value with createMemo (or pass a getter to createSignal) instead of setting it from an effect, or create the writing reaction before the reading one.`;
         afterEach(() => {
@@ -1121,7 +1121,7 @@ describe('reactive', () => {
             return { reactive, setA, b, seen, control, warnSpy };
         }
 
-        // Intended behaviour per Design Log #242: one forward pass per flush; this pins it, it is not a bug.
+        // Intended behaviour per Design Log #255: one forward pass per flush; this pins it, it is not a bug.
         it('should not re-run an earlier reaction within the same flush (single pass, by design)', () => {
             const { reactive, setA, b, seen } = mkBackwardWriteSetup();
 
@@ -1133,7 +1133,7 @@ describe('reactive', () => {
 
         /**
          * Bug: backward write dropped silently.
-         * Found in: Design Log #242
+         * Found in: Design Log #255
          * Expected: one warning naming reader #0 and writer #1.
          * Actual: none.
          */
@@ -1148,7 +1148,7 @@ describe('reactive', () => {
 
         /**
          * Bug: backward write dropped silently.
-         * Found in: Design Log #242
+         * Found in: Design Log #255
          * Expected: one warning for the pair across two flushes.
          * Actual: none.
          */
@@ -1163,7 +1163,7 @@ describe('reactive', () => {
 
         /**
          * Bug: backward write dropped silently.
-         * Found in: Design Log #242
+         * Found in: Design Log #255
          * Expected: one warning naming reaction #0 as both reader and writer.
          * Actual: none.
          */
@@ -1217,7 +1217,7 @@ describe('reactive', () => {
 
         /**
          * Bug: backward write dropped silently.
-         * Found in: Design Log #242
+         * Found in: Design Log #255
          * Expected: a flush that threw consumes no dedup key; the later real drop warns once.
          * Actual: none.
          */
@@ -1240,7 +1240,7 @@ describe('reactive', () => {
 
         /**
          * Bug: backward write dropped silently.
-         * Found in: Design Log #242
+         * Found in: Design Log #255
          * Expected: the warning names the reaction created mid-flush (#2) as the writer.
          * Actual: none.
          */
@@ -1270,7 +1270,7 @@ describe('reactive', () => {
 
         /**
          * Bug: backward write dropped silently.
-         * Found in: Design Log #242
+         * Found in: Design Log #255
          * Expected: a paired trigger arriving mid-flush warns on the target.
          * Actual: none.
          */
@@ -1299,7 +1299,7 @@ describe('reactive', () => {
 
         /**
          * Bug: backward write dropped silently.
-         * Found in: Design Log #242
+         * Found in: Design Log #255
          * Expected: the tracing reactive names reactions as the tracer does.
          * Actual: none.
          */
