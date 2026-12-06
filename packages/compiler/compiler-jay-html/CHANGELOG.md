@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- **Fix (DL#252):** the SSR target no longer crashes with `TypeError: doParse is not a function or its
-return value is not iterable` on an invalid binding expression (`data-x="{title ^= 'x'}"`). It now returns
-  the same validation message as the element target. **Behaviour change:** an invalid binding in `class`, a
+- **Fix (DL#252):** the SSR target no longer crashes with a `TypeError` ("doParse is not a function or
+  its return value is not iterable") on an invalid binding expression (`data-x="{title ^= 'x'}"`). It now
+  returns the same validation message as the element target. **Behaviour change:** an invalid binding in `class`, a
   boolean attribute/property (`disabled`, `checked`) or an `if` condition, which SSR used to render silently
   with the binding dropped, now fails the SSR compile of that file (empty output plus a validation). Only the
   first invalid binding per file is reported on the server. `$parent` in a `class` binding now fails at compile
