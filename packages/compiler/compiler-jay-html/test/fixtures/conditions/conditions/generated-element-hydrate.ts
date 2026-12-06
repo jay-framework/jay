@@ -49,13 +49,15 @@ export function hydrate(
             adoptDynamicElement('S0/0', {}, [
                 hydrateConditional(
                     (vs) => vs.cond,
-                    () => adoptText('S0/0/0', (vs) => vs.text1),
+                    () => adoptText((vs) => vs.text1, 'S0/0/0'),
                     () => e('div', { style: { cssText: 'color:red' } }, [dt((vs) => vs.text1)]),
+                    'S0/0/0',
                 ),
                 hydrateConditional(
                     (vs) => !vs.cond,
-                    () => adoptText('S0/0/1', (vs) => vs.text2),
+                    () => adoptText((vs) => vs.text2, 'S0/0/1'),
                     () => e('div', { style: { cssText: 'color:green' } }, [dt((vs) => vs.text2)]),
+                    'S0/0/1',
                 ),
             ]),
         ) as ConditionsElement;

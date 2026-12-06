@@ -32,6 +32,9 @@ export function renderToStream(vs: AsyncArraysViewState, ctx: ServerRenderContex
         w('</span>');
         w('</div>');
     }
+    if (vs.a1.length === 0) {
+        w('<!--jc:S0/0/0-->');
+    }
     w('<div jay-async="pa1:pending">');
     w('<span');
     w(' jay-coordinate="S0/0/1">');

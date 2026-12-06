@@ -58,7 +58,8 @@ import { loadConfig, getConfigWithDefaults, isPositiveInteger, type JayConfig } 
 import { checkGetActionsReadingCookies } from '@jay-framework/plugin-validator';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
 import { buildMaterialiseOptions } from './materialise-context';
-import { checkInpResponsiveness, findInpComponentFile } from './inp-responsiveness';
+import { findInpWarnings, maskSource } from './inp-responsiveness';
+import { findComponentFile, readComponentSource, type ComponentSource } from './component-source';
 import { checkHtmlSafety } from './validate-html-safety';
 import { extractScopeBlock, splitScopeBlocks } from './scope-css';
 import { buildRouteOracle, collectPublicAssets, checkInternalLinks } from './check-internal-links';
@@ -745,26 +746,14 @@ export interface DirectDocumentAccessOptions {
 }
 
 export function checkDirectDocumentAccess(
-    jayHtmlPath: string,
+    source: ComponentSource,
     { hasA11yValidator }: DirectDocumentAccessOptions,
 ): string[] {
-    const dirname = path.dirname(jayHtmlPath);
-    const basename = path.basename(jayHtmlPath, JAY_EXTENSION);
-    const candidates = [path.join(dirname, `${basename}.ts`), path.join(dirname, 'page.ts')];
-    const compPath = candidates.find((p) => fs.existsSync(p));
-    if (!compPath) return [];
-    const compName = path.basename(compPath);
-
-    let content: string;
-    try {
-        content = fs.readFileSync(compPath, 'utf-8');
-    } catch {
-        return [];
-    }
+    const compName = source.fileName;
+    const lines = source.text.split('\n');
 
     const guideSuffix = hasA11yValidator ? FOCUS_GUIDE_SUFFIX : '';
     const warnings: string[] = [];
-    const lines = content.split('\n');
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         if (line.includes(DOM_SUPPRESS_COMMENT)) continue;
@@ -788,6 +777,64 @@ export function checkDirectDocumentAccess(
         }
     }
     return warnings;
+}
+
+// --- Touch gesture listener check (DL#248) ---
+
+/** Matched on masked code, so comments and string / template text never match. */
+const TOUCH_LISTENER_CALLS = [
+    /addEventListener\(\s*['"`]/g,
+    /\.ontouch(start|move|end|cancel)\$?\(/g,
+    /\.ontouch(start|move|end|cancel)\s*=(?!=)/g,
+];
+/** Checked on the original text at a masked `addEventListener(` match, whose event name is blanked. */
+const TOUCH_EVENT_ARGUMENT = /addEventListener\(\s*['"`]touch(start|move|end|cancel)['"`]/y;
+
+/** Separate from `jay-dom: allow`, so one comment never silences both a DOM and a gesture warning. */
+const GESTURE_SUPPRESS_COMMENT = 'jay-gesture: allow';
+
+export function checkTouchListeners(source: ComponentSource): string[] {
+    const lines = source.text.split('\n');
+    const maskedLines = maskSource(source.text).split('\n');
+    const warnings: string[] = [];
+    lines.forEach((line, index) => {
+        if (line.includes(GESTURE_SUPPRESS_COMMENT)) return;
+        const match = findTouchListener(line, maskedLines[index]);
+        if (!match) return;
+        warnings.push(
+            `[swipe-touch-listener] ${source.fileName}:${index + 1} — Touch listener "${match}" — ` +
+                'build swipes with CSS scroll-snap, or pointer events for drag. ' +
+                `Suppress with // ${GESTURE_SUPPRESS_COMMENT} on the same line. ` +
+                'See agent-kit/developer/component-refs.md#gestures',
+        );
+    });
+    return warnings;
+}
+
+/** The first touch-listener call on a line, as written in the source. */
+function findTouchListener(line: string, maskedLine: string): string | undefined {
+    for (const call of TOUCH_LISTENER_CALLS) {
+        for (const candidate of maskedLine.matchAll(call)) {
+            if (candidate[1] !== undefined) return candidate[0];
+            TOUCH_EVENT_ARGUMENT.lastIndex = candidate.index!;
+            const listener = TOUCH_EVENT_ARGUMENT.exec(line);
+            if (listener) return listener[0];
+        }
+    }
+    return undefined;
+}
+
+/** All `.ts` warnings for one component file, read once. */
+function checkComponentSource(
+    componentFile: string,
+    options: DirectDocumentAccessOptions,
+): string[] {
+    const source = readComponentSource(componentFile);
+    return [
+        ...checkDirectDocumentAccess(source, options),
+        ...findInpWarnings(source.text, source.fileName),
+        ...checkTouchListeners(source),
+    ];
 }
 
 // Same regex as route-scanner: matches [param], [[optional]], [...catchAll]
@@ -2220,7 +2267,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
     }
 
     // Validate .jay-html files
-    const inpScannedComponents = new Set<string>();
+    const scannedComponents = new Set<string>();
     for (const jayFile of jayHtmlFiles) {
         const relativePath = path.relative(projectRoot, jayFile);
         const filename = path.basename(jayFile.replace(JAY_EXTENSION, ''));
@@ -2314,16 +2361,12 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                 errors.push({ file: relativePath, message, stage: 'parse' });
             }
 
-            // Check page.ts for direct document access
-            const domWarnings = checkDirectDocumentAccess(jayFile, { hasA11yValidator });
-            for (const msg of domWarnings) {
-                warnings.push({ file: relativePath, message: msg });
-            }
-            // DL#249 — one INP scan per component file (several jay-html files can share page.ts)
-            const inpComponent = findInpComponentFile(jayFile);
-            if (inpComponent && !inpScannedComponents.has(inpComponent)) {
-                inpScannedComponents.add(inpComponent);
-                for (const msg of checkInpResponsiveness(inpComponent)) {
+            // DL#239 / #248 / #249 — `.ts` line scans, once per component file (several jay-html
+            // files can share one page.ts)
+            const componentFile = findComponentFile(jayFile);
+            if (componentFile && !scannedComponents.has(componentFile)) {
+                scannedComponents.add(componentFile);
+                for (const msg of checkComponentSource(componentFile, { hasA11yValidator })) {
                     warnings.push({ file: relativePath, message: msg });
                 }
             }

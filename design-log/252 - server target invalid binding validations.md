@@ -1,4 +1,4 @@
-# 250 — Server target: invalid binding expressions become validations, not a TypeError
+# 252 — Server target: invalid binding expressions become validations, not a TypeError
 
 **Status:** [Implemented]
 **Package:** `@jay-framework/compiler-jay-html` (server target only)
@@ -75,16 +75,16 @@ export class ServerExpressionParseError extends ServerTargetValidationError {
   }
 }
 
-// Validations of the element target's own public parse call for the same binding (DL#250).
+// Validations of the element target's own public parse call for the same binding (DL#252).
 export type ElementParse = () => string[];
 
 // parseStyleDeclarations is typed StyleDeclarations, but on a grammar failure doParse
-// returns the styleDeclarations fallback RenderFragment, which carries the message (DL#250).
+// returns the styleDeclarations fallback RenderFragment, which carries the message (DL#252).
 export function validationsOf(result: unknown): string[] {
   return result instanceof RenderFragment ? result.validations : [];
 }
 
-// Shared by doParse and doServerParse so both parse with identical options (DL#250).
+// Shared by doParse and doServerParse so both parse with identical options (DL#252).
 function parseOptions(startRule: string, vars?: Variables) {
   return {
     vars,
@@ -99,7 +99,7 @@ function parseOptions(startRule: string, vars?: Variables) {
   };
 }
 
-// Grammar failure only; never returns a fallback (DL#250).
+// Grammar failure only; never returns a fallback (DL#252).
 function doServerParse(
   expression: string,
   startRule: string,
@@ -144,7 +144,7 @@ export function parseServerCondition(expression: string, vars: Variables): Rende
   return guardServerParentBinding(doParse(expression, 'condition', vars));
 }
 
-// Server target only (DL#250): throws ServerExpressionParseError on a grammar failure.
+// Server target only (DL#252): throws ServerExpressionParseError on a grammar failure.
 export function parseServerTargetCondition(
   expression: string,
   vars: Variables,
@@ -157,7 +157,7 @@ export function parseServerTargetCondition(
 ### `jay-html-compiler-server.ts`
 
 ```ts
-// Mirrors the element renderAttributes branch order (jay-html-compiler.ts:226-252) (DL#250).
+// Mirrors the element renderAttributes branch order (jay-html-compiler.ts:226-252) (DL#252).
 function elementParseForAttribute(
   attrCanonical: string,
   attrValue: string,
@@ -199,7 +199,7 @@ Notes:
 - The parse error is thrown before the `$parent` guard runs, so a broken expression reports its parse message rather than the unsupported-feature one.
 - **Escaped quotes in messages.** The element target `textEscape`s attribute values before parsing (✅ element `:252, :321`), so its message reads `[{title ^= \'x\'}]`. The server copies that through the thunk. This is existing element behaviour and out of scope.
 - `parseClassExpression` has no `$parent` guard today. Adding one in `parseServerClassExpression` is a small, intentional widening. ✅ `grep -rn 'class="[^"]*\$parent' test/fixtures` (in `packages/compiler/compiler-jay-html`) returns no matches. Step 4 re-runs it.
-- Catch (✅ `:1164-1170`): `instanceof UnsupportedServerParentBindingError` becomes `instanceof ServerTargetValidationError`, and the return becomes `new WithValidations('', e.validations)`. Reword the comment at `:1165` to: "DL#193 / DL#250: server-unsupported bindings and invalid expressions throw a `ServerTargetValidationError` from the parse choke points, which covers all render sites uniformly."
+- Catch (✅ `:1164-1170`): `instanceof UnsupportedServerParentBindingError` becomes `instanceof ServerTargetValidationError`, and the return becomes `new WithValidations('', e.validations)`. Reword the comment at `:1165` to: "DL#193 / DL#252: server-unsupported bindings and invalid expressions throw a `ServerTargetValidationError` from the parse choke points, which covers all render sites uniformly."
 
 ## Implementation Plan
 
@@ -278,7 +278,7 @@ Implemented per the plan in `expression-compiler.ts` and `jay-html-compiler-serv
 ### Deviations
 
 1. **PEG error detection.** `doServerParse` checks `e instanceof GrammarSyntaxError`, the `SyntaxError` class that the generated `expression-parser.cjs` exports (imported as `SyntaxError as GrammarSyntaxError`). This is stricter than `e.name === 'SyntaxError'`: a native JS `SyntaxError` thrown from a grammar action is rethrown unchanged.
-2. **Text thunk helper.** The four text-node sites share a small `elementParseForText(text, variables)` helper (`parseTextExpression(textEscape(decodeHtmlEntities(text)))`), next to `elementParseForAttribute`. `:801` (`data-jay-dynamic`) passes its own inline thunk, as in the site table.
+2. **Text thunk helper.** The four text-node sites share a small `elementParseForText(text, variables)` helper (`parseTextExpression(textEscape(decodeHtmlEntities(text)))`; see "Merge with main" below), next to `elementParseForAttribute`. `:801` (`data-jay-dynamic`) passes its own inline thunk, as in the site table.
 3. **`invalid-style-binding`: the element target reports nothing (pre-existing element bug).** On a grammar failure, `parseStyleDeclarations` returns the `styleDeclarations` fallback `RenderFragment('[]', …, [message])`. The element's `renderStyleAttribute` destructures `{ declarations, hasDynamic }` from it, gets `undefined`, takes the static `cssText` branch and drops the message. So the element has 0 validations, and the planned `toEqual` parity cannot hold. Element fixes are out of scope (Decision 8), so the style fixture has two tests instead of the shared parity test:
    - `reports an invalid style binding as a validation with no output` (green): the server returns `''` and one message, `Failed to parse expression [color: {title ^= 'x'}]…`. This is the message from the element's own `parseStyleDeclarations` wrapper, taken through `validationsOf`.
    - `reports the same invalid style binding validation in the element target` (`it.fails`, with a bug doc comment): it asserts the correct parity. It flips red when the element target is fixed, and then `.fails` must be removed. **Follow-up:** make `renderStyleAttribute` pass the fallback's validations through.
@@ -291,3 +291,17 @@ Implemented per the plan in `expression-compiler.ts` and `jay-html-compiler-serv
 - `compiler-jay-html`: the committed red test is green. 7 per-kind parity tests (text, text-with-entity, class, property, boolean attribute, boolean property, if) are green. The style server test is green, and the style element-parity test is an expected fail (`it.fails`). The unknown-field test is green. The hydrate regression test is green (`toHaveLength(1)`). Server test file: 37 passed, 1 expected fail (38).
 - Existing server fixture tests and `$parent` server tests are unchanged and pass (steps 5–6).
 - `yarn confirm` (jay root): passes, exit 0.
+
+### Merge with main (string-literal escaping, Design Log #250)
+
+This log was first numbered 250; main took #250 for compiler string-literal escaping, so it was renumbered to 252 while merging main into the branch. Conflicts were resolved as follows:
+
+- `parseOptions()` now passes `escapeForGrammar` too, so `doParse` and `doServerParse` still parse with the same options as main's `doParse`.
+- Every server parse site uses main's escaping (`escapeForGrammar`, which replaces `textEscape`; the `PROPERTY` sites now escape too, as on main).
+- The element-parse thunks call exactly what main's element and hydrate targets call: text `parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)))`; `data-jay-dynamic` `parseTextExpression(escapeForGrammar(value))` (hydrate, no entity decode); `PROPERTY` `parsePropertyExpression(escapeForGrammar(value))`; generic attribute `parseAttributeExpression(escapeForGrammar(value))`; `style`, `class` and boolean bindings unescaped, as before.
+- The invalid-attribute test's expected message is unchanged: for `{title ^= 'x'}` (no `\` or backtick) `escapeForGrammar` gives the same `{title ^= \'x\'}` that `textEscape` did, which is what the element target reports.
+
+### Known behaviours (follow-ups, not changed here)
+
+- **A server parse error drops other server validations.** When a server parse throws `ServerTargetValidationError`, the server target returns only that error's validations; validations already collected elsewhere in the same file are dropped. The element target still reports them, so nothing is lost in a full build, but the server result alone is incomplete.
+- **`jay-stack validate` reports each invalid binding twice.** It validates the element target and the server target and prefixes server messages with `[SSR]` (`packages/jay-stack/stack-cli/lib/validate.ts`, `packages/jay-stack/plugin-validator/lib/validate-route-jay-html.ts`), so one invalid binding shows as an element message and an `[SSR]` message. Follow-up: de-duplicate messages the targets share.

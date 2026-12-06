@@ -76,14 +76,14 @@ function _headlessCard0HydrateRender(
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
-                adoptText('S1/0/0/0', (vs) => vs.heading),
+                adoptText((vs) => vs.heading, 'S1/0/0/0'),
                 adoptDynamicElement('S1/0/0/1', {}, [
                     hydrateForEach(
                         (vs: CardViewState) => vs.tags,
                         'id',
                         'S1/0/0/1/0',
                         (vs1: TagOfCardViewState) => [
-                            adoptText('S2/0', (vs1) => vs1.label),
+                            adoptText((vs1) => vs1.label, 'S2/0'),
                             adoptElement('S2/1', {}, [], refDismiss()),
                         ],
                         (vs1: TagOfCardViewState) => {
@@ -117,7 +117,7 @@ export function hydrate(
     const render = (viewState: PageWithFreeRefInForeachViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.pageTitle),
+                adoptText((vs) => vs.pageTitle, 'S0/0/0'),
                 childCompHydrate(
                     _HeadlessCard0,
                     (vs: PageWithFreeRefInForeachViewState) => ({ heading: 'Card Heading' }),

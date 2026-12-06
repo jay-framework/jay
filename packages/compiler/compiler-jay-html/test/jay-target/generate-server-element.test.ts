@@ -28,7 +28,7 @@ describe('generate jay-html server element', () => {
 
         /**
          * Bug: an invalid binding expression in an attribute crashes the SSR compile.
-         * Found in: review of the string-escaping fix (pre-existing on main).
+         * Found in: review of the string-escaping fix, Design Log #250 (pre-existing on main).
          * Expected: the server target reports the parse failure as a validation, the same message
          *   the element target reports for the same binding.
          * Actual: `TypeError: doParse(...) is not a function or its return value is not iterable` —
@@ -48,7 +48,7 @@ describe('generate jay-html server element', () => {
         /**
          * Bug: an invalid binding in any server render site either crashes the SSR compile
          *   (template sites) or is silently dropped (`class`, boolean attributes, `if`).
-         * Found in: Design Log #250.
+         * Found in: Design Log #252.
          * Expected: the server target returns no output and the element target's validation.
          * Actual: a TypeError, or rendered output with no validation.
          */
@@ -86,12 +86,12 @@ describe('generate jay-html server element', () => {
 
         /**
          * Bug: the element target drops the parse failure of an invalid style binding.
-         * Found in: Design Log #250 implementation (pre-existing, element target).
+         * Found in: Design Log #252 implementation (pre-existing, element target).
          * Expected: one `Failed to parse expression` validation, equal to the server's.
          * Actual: none — `renderStyleAttribute` destructures `{ declarations, hasDynamic }` from the
          *   `styleDeclarations` fallback RenderFragment, takes the static `cssText` branch and
          *   discards the fallback's validations.
-         * Marked `it.fails` until the element target is fixed (out of scope for Design Log #250).
+         * Marked `it.fails` until the element target is fixed (out of scope for Design Log #252).
          */
         it.fails(
             'reports the same invalid style binding validation in the element target',
@@ -105,7 +105,7 @@ describe('generate jay-html server element', () => {
         );
 
         /**
-         * Out of scope for Design Log #250: the server target still drops non-parse validations
+         * Out of scope for Design Log #252: the server target still drops non-parse validations
          * (unknown fields). This guards that such files keep rendering. The server's
          * `validations` are deliberately not asserted: `toEqual([])` would pin the known drop.
          * TODO: when the server surfaces non-parse validations, assert them here (equal to the
@@ -182,6 +182,14 @@ describe('generate jay-html server element', () => {
                 await readFixtureServerElementFile(folder),
             );
         });
+
+        // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
+        it('for text binding forms (DL#244)', async () => {
+            const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
     });
 
     describe('conditions', () => {
@@ -235,11 +243,88 @@ describe('generate jay-html server element', () => {
                 await readFixtureServerElementFile(folder),
             );
         });
+
+        // DL#243 Q11 — the texts around a dropped template comment render as one text.
+        it('renders texts separated by a template comment as one text (DL#243)', async () => {
+            const folder = 'basics/comment-between-texts';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        it('renders dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        // DL#242 — mixed content (dynamic text among element siblings) hydrates positionally, so its
+        // element children carry coordinates, matching the hydrate target.
+        it('emits coordinates for element siblings of mixed-content dynamic text (DL#242)', async () => {
+            const folder = 'basics/mixed-content-dynamic-text';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        it('emits coordinates for a dynamic-attribute parent with mixed content and a ref (DL#242)', async () => {
+            const folder = 'basics/dynamic-attr-with-child-ref';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        it('emits item-root coordinates for forEach items holding dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        // DL#241 G1 — forEach / if over `$parent` resolve lexically on the server target.
+        it('renders forEach and if over $parent on the server target (DL#241)', async () => {
+            const folder = 'collections/foreach-parent-collection';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
     });
 
     describe('headless instances', () => {
         it('for simple headless instance', async () => {
             const folder = 'contracts/page-with-headless-instance';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
+        it('for loose text in a headless instance body (DL#244)', async () => {
+            const folder = 'contracts/headless-instance-loose-text';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
+        // DL#241 — region-body `$parent` bindings resolve lexically to the enclosing scope var, and
+        // every adopted node carries a jay-coordinate (matching the hydrate target).
+        it('for $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
             const serverFile = await readFileAndGenerateServerElementFile(folder);
             expect(serverFile.validations).toEqual([]);
             expect(await prettify(serverFile.val)).toEqual(
@@ -377,6 +462,14 @@ describe('generate jay-html server element', () => {
                 await readFixtureServerElementFile(folder),
             );
         });
+
+        // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
+        it('for async groups among dynamic children (DL#244)', async () => {
+            const folder = 'async/async-among-dynamic';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
     });
 
     // DL#183 — the SSR-emitted coordinates for a root headless instance must match the
@@ -401,11 +494,14 @@ describe('generate jay-html server element', () => {
 
             // Element coordinates emitted by the SSR stream.
             const serverCoords = collect(serverSrc, /jay-coordinate="([^"]+)"/g);
-            // Element coordinates the hydrate target adopts.
-            const hydrateCoords = collect(
-                hydrateSrc,
-                /adopt(?:Element|Text|DynamicElement)\('([^']+)'/g,
-            );
+            // Element coordinates the hydrate target adopts. adoptText takes its coordinate last
+            // (`adoptText(accessor, 'coord')`, DL#242); the positional form has none.
+            const hydrateCoords = [
+                ...new Set([
+                    ...collect(hydrateSrc, /adopt(?:Element|DynamicElement)\('([^']+)'/g),
+                    ...collect(hydrateSrc, /adoptText\([^']*?,\s*'([^']+)'\s*\)/g),
+                ]),
+            ].sort();
             expect(serverCoords).toEqual(hydrateCoords);
 
             // The headless instance key must match on both sides.
@@ -415,6 +511,73 @@ describe('generate jay-html server element', () => {
             )?.[1];
             expect(serverKey).toBeDefined();
             expect(serverKey).toEqual(hydrateKey);
+        });
+
+        // DL#243 — every coordinate the hydrate target resolves through a coordinate comment (a text
+        // `…/tN`, a conditional that may be absent at SSR) must be written as `<!--jc:COORD-->` by the
+        // server. Text coordinates match exactly; the server also marks non-interactive conditionals.
+        for (const folder of [
+            'conditions/text-beside-conditional',
+            'basics/comment-between-texts',
+            'basics/mixed-content-dynamic-text',
+            'basics/dynamic-attr-with-child-ref',
+            'basics/phase-aware-conditionals',
+            'collections/conditional-in-foreach',
+            'basics/text-binding-forms',
+            'async/async-among-dynamic',
+            'contracts/headless-instance-loose-text',
+        ]) {
+            it(`${folder}: hydrate coordinate comments are written by the server (DL#243)`, async () => {
+                const serverSrc = await prettify(
+                    (await readFileAndGenerateServerElementFile(folder)).val,
+                );
+                const hydrateSrc = await prettify(
+                    (await readFileAndGenerateElementHydrateFile(folder)).val,
+                );
+                const all = (source: string, re: RegExp) =>
+                    [...new Set([...source.matchAll(re)].map((m) => m[1]))].sort();
+                const serverComments = all(serverSrc, /<!--jc:([^-]+)-->/g);
+                const hydrateTexts = all(
+                    hydrateSrc,
+                    /adoptText\([\s\S]*?'([^']+\/t\d+)'\s*,?\s*\)/g,
+                );
+                const hydrateConditionals = all(
+                    hydrateSrc,
+                    /hydrateConditional\([\s\S]*?,\s*'([^']+)',?\s*\)/g,
+                );
+
+                expect(serverComments.filter((c) => /\/t\d+$/.test(c))).toEqual(hydrateTexts);
+                expect(hydrateConditionals.filter((c) => !serverComments.includes(c))).toEqual([]);
+            });
+        }
+    });
+    /**
+     * Bug: string values containing a single quote (or a backslash) in jay-html are interpolated
+     * into single-quoted JS literals without escaping, so the generated code does not compile
+     * (`'the product's'`) or silently changes the value (`'a \ b'` evaluates to `a  b`).
+     * Found in: design-log/250 - compiler string literal escaping.md
+     * Expected: every static value is emitted as a JS literal that evaluates to the authored text.
+     * Actual: component props and `value`-style properties emit an unescaped `'`; text and
+     * attribute values drop `\`; SSR static attributes keep a raw `"` inside `attr="..."`;
+     * React static attributes keep a raw `"` inside `{"..."}`.
+     */
+    describe('string literal escaping (DL#250)', () => {
+        it('should escape quotes and backslashes in static text and attribute values', async () => {
+            const folder = 'basics/string-literal-escaping';
+            const generated = await readFileAndGenerateServerElementFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        it('should escape a quoted static part of a dynamic style attribute', async () => {
+            const folder = 'basics/style-with-quoted-static-part';
+            const generated = await readFileAndGenerateServerElementFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
         });
     });
 });

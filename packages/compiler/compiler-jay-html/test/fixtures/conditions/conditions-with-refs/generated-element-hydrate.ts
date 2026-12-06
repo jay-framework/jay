@@ -70,7 +70,7 @@ export function hydrate(
                         adoptElement(
                             'S0/0/0',
                             {},
-                            [adoptText('S0/0/0', (vs) => vs.text1)],
+                            [adoptText((vs) => vs.text1, 'S0/0/0')],
                             refText1(),
                         ),
                     () =>
@@ -80,6 +80,7 @@ export function hydrate(
                             [dt((vs) => vs.text1)],
                             refText1(),
                         ),
+                    'S0/0/0',
                 ),
                 hydrateConditional(
                     (vs) => !vs.cond,
@@ -88,7 +89,7 @@ export function hydrate(
                             adoptElement(
                                 'S0/0/1/0',
                                 {},
-                                [adoptText('S0/0/1/0', (vs) => vs.text2)],
+                                [adoptText((vs) => vs.text2, 'S0/0/1/0')],
                                 refText2(),
                             ),
                         ]),
@@ -96,6 +97,7 @@ export function hydrate(
                         e('div', { style: { cssText: 'color:green' } }, [
                             e('span', {}, [dt((vs) => vs.text2)], refText2()),
                         ]),
+                    'S0/0/1',
                 ),
             ]),
         ) as ConditionsWithRefsElement;

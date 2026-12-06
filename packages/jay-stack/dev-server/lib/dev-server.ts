@@ -299,7 +299,7 @@ function resolvePluginExport(pluginPath: string, exportSubpath: string): string 
 function resolvePluginModule(
     plugin: {
         pluginPath: string;
-        manifest: { module?: string };
+        manifest: { module?: string; [key: string]: unknown };
     },
     // DL#180: dev-only route components may use the compiler, so they live behind the plugin's
     // `./tools` entry rather than the compiler-free serve entry (`.`).
@@ -1926,7 +1926,31 @@ function setupSlowRenderCacheInvalidation(
         }
     };
 
-    vite.watcher.on('change', (changedPath) => {
+    // A file replaced by delete + recreate arrives as `unlink` + `add`, not `change` — always on
+    // macOS (fsevents), and elsewhere when the gap exceeds chokidar's atomic window (DL#251).
+    vite.watcher.on('change', invalidateForWatchedFile);
+    vite.watcher.on('add', invalidateForWatchedFile);
+    vite.watcher.on('unlink', (removedPath) => {
+        keepLinkedFileWatched(removedPath);
+        invalidateForWatchedFile(removedPath);
+    });
+
+    return watchLinkedFiles;
+
+    /**
+     * The node-fs watcher (Linux/Windows) closes a single-file watch when the file is removed;
+     * re-adding watches its parent folder for the name, so a recreated linked file reports `add`.
+     */
+    function keepLinkedFileWatched(removedPath: string) {
+        if (watchedFiles.has(removedPath)) vite.watcher.add(removedPath);
+    }
+
+    function logInvalidationFailure(error: unknown) {
+        getLogger().error(`[SlowRender] Cache invalidation failed: ${error}`);
+    }
+
+    /** Invalidates caches and reloads affected pages when a source file is changed, added or removed. */
+    function invalidateForWatchedFile(changedPath: string) {
         // Perf (DL#224): a change to a .ts / .d.ts / .jay-contract can alter a component's analyzed
         // exported types — directly, or transitively via an imported type. The analyzeExportedTypes
         // cache keys on the analyzed file's own mtime, which catches a direct edit but not a transitive
@@ -1935,7 +1959,13 @@ function setupSlowRenderCacheInvalidation(
         if (/\.(ts|tsx|jay-contract)$/.test(changedPath)) {
             // Incremental (DL#225): bump just this file's version so the LanguageService re-reads it and
             // re-checks dependents, keeping the rest of the program warm.
-            noteExportedTypesFileChanged(changedPath);
+            // Guarded: this runs inside the chokidar listener, where a throw would skip the cache
+            // invalidation below and escape the watcher.
+            try {
+                noteExportedTypesFileChanged(changedPath);
+            } catch (error) {
+                logInvalidationFailure(error);
+            }
         }
 
         // CSS or component files linked from jay-html.
@@ -1943,34 +1973,42 @@ function setupSlowRenderCacheInvalidation(
         // are injected into pages. Both require cache invalidation on change.
         if (watchedFiles.has(changedPath)) {
             clearServerElementCache();
-            cache.clear().then(() => {
-                getLogger().info(
-                    `[SlowRender] Cache cleared (linked file changed: ${changedPath})`,
-                );
-                // Send targeted reload for routes that use this file
-                const routes = fileToRoutes.get(changedPath);
-                if (routes && routes.size > 0) {
-                    for (const routePrefix of routes) {
-                        vite.ws.send({
-                            type: 'custom',
-                            event: 'jay:page-reload',
-                            data: { routePrefix },
-                        });
+            cache
+                .clear()
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache cleared (linked file changed: ${changedPath})`,
+                    );
+                    // Send targeted reload for routes that use this file
+                    const routes = fileToRoutes.get(changedPath);
+                    if (routes && routes.size > 0) {
+                        for (const routePrefix of routes) {
+                            vite.ws.send({
+                                type: 'custom',
+                                event: 'jay:page-reload',
+                                data: { routePrefix },
+                            });
+                        }
+                    } else {
+                        vite.ws.send({ type: 'full-reload' });
                     }
-                } else {
-                    vite.ws.send({ type: 'full-reload' });
-                }
-            });
+                })
+                .catch(logInvalidationFailure);
             return;
         }
 
         // Page jay-html files inside the pages folder
         if (changedPath.endsWith('.jay-html') && changedPath.startsWith(pagesRootFolder)) {
             clearServerElementCache();
-            cache.clear().then(() => {
-                getLogger().info(`[SlowRender] Cache cleared (jay-html changed: ${changedPath})`);
-                sendPageReload(vite, changedPath, pagesRootFolder);
-            });
+            cache
+                .clear()
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
+                    );
+                    sendPageReload(vite, changedPath, pagesRootFolder);
+                })
+                .catch(logInvalidationFailure);
             return;
         }
 
@@ -1985,12 +2023,15 @@ function setupSlowRenderCacheInvalidation(
             const dir = path.dirname(changedPath);
             const jayHtmlPath = path.join(dir, 'page.jay-html');
             clearServerElementCache();
-            cache.invalidate(jayHtmlPath).then(() => {
-                getLogger().info(
-                    `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
-                );
-                sendPageReload(vite, jayHtmlPath, pagesRootFolder);
-            });
+            cache
+                .invalidate(jayHtmlPath)
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
+                    );
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                })
+                .catch(logInvalidationFailure);
             return;
         }
 
@@ -1999,15 +2040,16 @@ function setupSlowRenderCacheInvalidation(
             // The jay-html has the same name as the contract
             const jayHtmlPath = changedPath.replace('.jay-contract', '.jay-html');
             clearServerElementCache();
-            cache.invalidate(jayHtmlPath).then(() => {
-                getLogger().info(
-                    `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
-                );
-                sendPageReload(vite, jayHtmlPath, pagesRootFolder);
-            });
+            cache
+                .invalidate(jayHtmlPath)
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
+                    );
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                })
+                .catch(logInvalidationFailure);
             return;
         }
-    });
-
-    return watchLinkedFiles;
+    }
 }

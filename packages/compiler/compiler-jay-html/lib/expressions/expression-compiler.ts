@@ -15,6 +15,7 @@ import {
 } from '@jay-framework/compiler-shared';
 import { getLogger } from '@jay-framework/logger';
 import { parse, SyntaxError as GrammarSyntaxError } from './expression-parser.cjs';
+import { escapeForGrammar } from '../jay-target/string-literal-escaping';
 
 /** DL#193 Capability A: the author-facing sigil for parent-scope access. */
 const PARENT_TOKEN = '$parent';
@@ -24,8 +25,37 @@ const PARENT_TOKEN = '$parent';
  * `level` scopes. The runtime supplies these positionally from the live parent chain
  * (`parentDataChain`, nearest-first): level 1 → `_p1`, level 2 → `_p2`, …
  */
+function typeHasPath(type: JayType, accessor: Array<string>): boolean {
+    let curr = type;
+    for (const member of accessor) {
+        if (member === '.') continue;
+        if (!isObjectType(curr) || !curr.props[member]) return false;
+        curr = curr.props[member];
+        if (isImportedType(curr)) curr = curr.type;
+        if (isRecursiveType(curr) && curr.resolvedType) curr = curr.resolvedType;
+    }
+    return true;
+}
+
 export function parentParamName(level: number): string {
     return `_p${level}`;
+}
+
+/**
+ * DL#241: the trailing `$parent` params for a getter closure built outside the grammar's
+ * `jayParams` (forEach collection getters), typed by the ancestor scope each one climbs to:
+ * `''` at depth 0, `', _p1: ListVS, _p2: PageVS'` at depth 2.
+ */
+export function parentParamList(variables: Variables, depth: number): string {
+    let params = '';
+    let scope: Variables | undefined = variables;
+    for (let i = 1; i <= depth; i++) {
+        scope = scope?.parent;
+        params += scope
+            ? `, ${parentParamName(i)}: ${scope.currentType.name}`
+            : `, ${parentParamName(i)}`;
+    }
+    return params;
 }
 
 export class Accessor {
@@ -185,11 +215,33 @@ export class Variables {
                 // Follow recursive type references
                 if (isRecursiveType(curr) && curr.resolvedType) curr = curr.resolvedType;
             } else {
-                validations.push(`the data field [${accessor.join('.')}] not found in Jay data`);
+                validations.push(this.notFoundMessage(accessor));
                 curr = JayUnknown;
             }
         });
         return new Accessor(this.currentVar, accessor, validations, curr);
+    }
+
+    /**
+     * DL#241: when a field is missing here but defined in an enclosing scope (the page, from inside a
+     * `<jay:X>` region body; the outer item, from inside a forEach), name the `$parent.` form that
+     * reaches it — authors (and agents) otherwise read "not found" as a contract mistake.
+     */
+    private notFoundMessage(accessor: Array<string>): string {
+        return `the data field [${accessor.join('.')}] not found in Jay data${this.enclosingScopeHint(accessor)}`;
+    }
+
+    /** `''`, or ` — it is defined …; reach it with $parent.x` when an enclosing scope has the path. */
+    enclosingScopeHint(accessor: Array<string>): string {
+        let scope = this.parent;
+        for (let level = 1; scope; level++, scope = scope.parent) {
+            if (typeHasPath(scope.currentType, accessor)) {
+                const climb = `${PARENT_TOKEN}.`.repeat(level);
+                const where = level === 1 ? 'in the enclosing scope' : `${level} scopes up`;
+                return ` — it is defined ${where}; reach it with ${climb}${accessor.join('.')}`;
+            }
+        }
+        return '';
     }
 
     childVariableFor(accessor: Accessor): Variables {
@@ -343,13 +395,23 @@ function getExpressionHelp(startRule: string): string {
     }
 }
 
+/**
+ * Callers pre-escape grammar input with `escapeForGrammar` (DL#250); only these rules receive raw
+ * text, so only they are escaped here — every value is escaped exactly once.
+ */
+const RULES_WITH_RAW_INPUT = new Set(['reactDynamicText', 'templateParts']);
+
+function escapeFallbackText(expression: string, startRule: string): string {
+    return RULES_WITH_RAW_INPUT.has(startRule) ? escapeForGrammar(expression) : expression;
+}
+
 function getFallbackForRule(
     startRule: string,
     expression: string,
     message: string,
 ): RenderFragment | Accessor {
     const validations = [message];
-    const escaped = expression.replace(/'/g, "\\'");
+    const escaped = escapeFallbackText(expression, startRule);
     switch (startRule) {
         case 'conditionFunc':
             return new RenderFragment('vs => false', Imports.none(), validations);
@@ -421,7 +483,7 @@ function doParse(
     }
 }
 
-/** Shared by doParse and doServerParse so both parse with identical options (DL#250). */
+/** Shared by doParse and doServerParse so both parse with identical options (DL#252). */
 function parseOptions(startRule: string, vars?: Variables) {
     return {
         vars,
@@ -432,6 +494,7 @@ function parseOptions(startRule: string, vars?: Variables) {
         dp: Imports.for(Import.dynamicProperty),
         ba: Imports.for(Import.booleanAttribute),
         cx: Imports.for(Import.classNames),
+        escapeForGrammar,
         startRule,
     };
 }
@@ -478,28 +541,8 @@ export function parseTextExpression(expression: string, vars: Variables): Render
     return doParse(expression, 'dynamicText', vars);
 }
 
-function unescapeBackslash(jsCode) {
-    return jsCode.replace(/\\(.)/g, (match, char) => {
-        if (char === '\\') {
-            return '\\'; // Retain a single backslash for '\\'
-        }
-        switch (char) {
-            case 't':
-                return '\t'; // Tab
-            case 'n':
-                return '\n'; // Newline
-            case 'r':
-                return '\r'; // Carriage return
-            default:
-                return char; // Leave other escaped characters as is
-        }
-    });
-}
-
 export function parseReactTextExpression(expression: string, vars: Variables): RenderFragment {
-    return guardReactParentBinding(
-        doParse(expression, 'reactDynamicText', vars).map((_) => unescapeBackslash(_)),
-    );
+    return guardReactParentBinding(doParse(expression, 'reactDynamicText', vars));
 }
 
 export function parseBooleanAttributeExpression(
@@ -556,13 +599,13 @@ export function parseClassExpression(expression: string, vars: Variables): Rende
  * `fragment.validations`, so a per-fragment validation would never reach the output. Instead we
  * throw a tagged error from the single parse choke points; `generateServerElementFile` catches it
  * and surfaces it as a validation. This covers every site uniformly — no risk of a missed path
- * silently emitting a broken `_pN` free variable. DL#250 reuses the mechanism for invalid
+ * silently emitting a broken `_pN` free variable. DL#252 reuses the mechanism for invalid
  * expressions.
  */
 export const UNSUPPORTED_TARGET_PARENT_MESSAGE =
     '$parent bindings are not yet supported in the server target';
 
-/** DL#250: thrown from server parse choke points; the server target reports `validations`. */
+/** DL#252: thrown from server parse choke points; the server target reports `validations`. */
 export class ServerTargetValidationError extends Error {
     constructor(readonly validations: string[]) {
         super(validations.join('\n'));
@@ -584,12 +627,12 @@ export class ServerExpressionParseError extends ServerTargetValidationError {
     }
 }
 
-/** Validations of the element target's own public parse call for the same binding (DL#250). */
+/** Validations of the element target's own public parse call for the same binding (DL#252). */
 export type ElementParse = () => string[];
 
 /**
  * `parseStyleDeclarations` is typed `StyleDeclarations`, but on a grammar failure `doParse`
- * returns the `styleDeclarations` fallback RenderFragment, which carries the message (DL#250).
+ * returns the `styleDeclarations` fallback RenderFragment, which carries the message (DL#252).
  */
 export function validationsOf(result: unknown): string[] {
     return result instanceof RenderFragment ? result.validations : [];
@@ -601,7 +644,7 @@ function guardServerParentBinding(fragment: RenderFragment): RenderFragment {
 }
 
 /**
- * DL#250: parse for the server target. Never returns a fallback: on a grammar failure it throws
+ * DL#252: parse for the server target. Never returns a fallback: on a grammar failure it throws
  * `ServerExpressionParseError` carrying the element target's message for the same binding
  * (or the server rule's own message if the element parse reports none). Any other error is a
  * compiler bug and is rethrown unchanged.
@@ -638,7 +681,7 @@ export function parseServerTemplateExpression(
     return [guardServerParentBinding(fragment), isDynamic];
 }
 
-/** Server target only (DL#250): throws `ServerTargetValidationError` on an invalid class binding. */
+/** Server target only (DL#252): throws `ServerTargetValidationError` on an invalid class binding. */
 export function parseServerClassExpression(expression: string, vars: Variables): RenderFragment {
     const elementParse = () => parseClassExpression(expression, vars).validations;
     return guardServerParentBinding(
@@ -654,6 +697,17 @@ export function parseTemplateParts(value: string): TemplatePart[] {
 }
 
 /**
+ * DL#244: the path of every `{…}` binding in a text (`{!a}` → `['a']`, `{a . b}` → `['a', 'b']`,
+ * `{.}` → `['.']`), parsed by the expression grammar. `[]` for a text that does not parse — the text
+ * compiler reports that failure.
+ */
+export function parseTextBindingPaths(text: string): string[][] {
+    if (!text) return [];
+    const paths = doParse(text, 'textBindingPaths');
+    return Array.isArray(paths) ? paths : [];
+}
+
+/**
  * Parse a condition expression without arrow function wrapping.
  * Returns the raw condition (e.g., "vs.cond" instead of "vs => vs.cond").
  * Non-throwing: validations stay on the fragment. Used by the hydrate target.
@@ -663,7 +717,7 @@ export function parseServerCondition(expression: string, vars: Variables): Rende
 }
 
 /**
- * Server target only (DL#250): like `parseServerCondition`, but throws
+ * Server target only (DL#252): like `parseServerCondition`, but throws
  * `ServerExpressionParseError` on a grammar failure. `parseServerCondition` stays non-throwing
  * because the hydrate target calls it and threads its validations.
  */

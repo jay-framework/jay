@@ -1,4 +1,12 @@
-import { ConstructContext, ReferencesManager, adoptText, adoptElement } from '../../../lib';
+import { vi } from 'vitest';
+import {
+    ConstructContext,
+    ReferencesManager,
+    adoptText,
+    adoptElement,
+    adoptDynamicElement,
+    STATIC,
+} from '../../../lib';
 import { hydrate, makeServerHTML } from './hydration-test-utils';
 
 describe('adoptText', () => {
@@ -11,7 +19,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Hello World</h1>',
             { title: 'Hello World' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -28,7 +36,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Hello</h1>',
             { title: 'Hello' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         jayElement.update({ title: 'Updated' });
@@ -42,7 +50,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Initial</h1>',
             { title: 'Initial' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -56,7 +64,7 @@ describe('adoptText', () => {
         const { root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">&lt;script&gt;alert&lt;/script&gt;</h1>',
             { title: '<script>alert</script>' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -74,7 +82,14 @@ describe('adoptText', () => {
             { title: 'Some text' },
             refManager,
             root,
-            () => adoptText('content', (vs: ViewState) => vs.title, refContent()),
+            // A text element with a ref is wrapped in adoptElement (as the compiler emits it).
+            () =>
+                adoptElement(
+                    'content',
+                    {},
+                    [adoptText((vs: ViewState) => vs.title, 'content')],
+                    refContent(),
+                ),
         );
 
         const refs = jayElement.refs as any;
@@ -89,7 +104,7 @@ describe('adoptText', () => {
         const { jayElement, root } = hydrate<ViewState>(
             '<h1 jay-coordinate="0">Hello</h1>',
             { title: 'Hello' },
-            () => adoptText('0', (vs: ViewState) => vs.title),
+            () => adoptText((vs: ViewState) => vs.title, '0'),
         );
 
         const h1 = root.querySelector('[jay-coordinate="0"]')!;
@@ -131,8 +146,8 @@ describe('adoptText', () => {
                 '</div>',
             { heading: 'Title', subtitle: 'Subtitle' },
             () => {
-                const a = adoptText('0', (vs: MultiVS) => vs.heading);
-                const b = adoptText('1', (vs: MultiVS) => vs.subtitle);
+                const a = adoptText((vs: MultiVS) => vs.heading, '0');
+                const b = adoptText((vs: MultiVS) => vs.subtitle, '1');
                 return {
                     dom: a.dom,
                     update: (vs: MultiVS) => {
@@ -157,49 +172,152 @@ describe('adoptText', () => {
         expect(root.querySelector('[jay-coordinate="1"]')!.textContent).toBe('New Sub');
     });
 
-    // adoptText with childIndex: mixed content (text + element siblings, DL#102)
-    it('adoptText with childIndex — adopts text at position when parent has mixed content', () => {
+    // Mixed content (text + element siblings): adoptText by text coordinate inside adoptDynamicElement.
+    // SSR writes `<!--jc:P/tN-->` right before the text (DL#243).
+    it('text coordinate — adopts the text after its coordinate comment', () => {
         interface MultiVS {
             count: number;
         }
 
         const { jayElement, root } = hydrate<MultiVS>(
-            '<div jay-coordinate="0">Count: 5 <button>+</button></div>',
+            '<div jay-coordinate="0"><!--jc:0/t0-->Count: 5 <button>+</button></div>',
             { count: 5 },
             () =>
-                adoptElement('0', {}, [
-                    adoptText('0', (vs: MultiVS) => `Count: ${vs.count} `, undefined, 0),
+                adoptDynamicElement('0', {}, [
+                    adoptText((vs: MultiVS) => `Count: ${vs.count} `, '0/t0'),
+                    STATIC,
                 ]),
         );
 
         const div = root.querySelector('[jay-coordinate="0"]')!;
-        expect(div.childNodes[0].textContent).toBe('Count: 5 ');
-        expect(div.querySelector('button')!.textContent).toBe('+');
-
+        const textNode = div.childNodes[1];
         jayElement.update({ count: 10 });
-        expect(div.childNodes[0].textContent).toBe('Count: 10 ');
-        expect(div.querySelector('button')!.textContent).toBe('+');
+        expect(div.innerHTML).toBe('<!--jc:0/t0-->Count: 10 <button>+</button>');
+        expect(div.childNodes[1]).toBe(textNode);
     });
 
-    it('adoptText with childIndex — text at index 1 among significant children', () => {
+    it('text coordinate — text between two element siblings', () => {
         interface MultiVS {
             middle: string;
         }
 
         const { jayElement, root } = hydrate<MultiVS>(
-            '<div jay-coordinate="0"><span>prefix</span> middle <button>suffix</button></div>',
+            '<div jay-coordinate="0"><span>prefix</span><!--jc:0/t0--> middle <button>suffix</button></div>',
             { middle: 'middle' },
             () =>
-                adoptElement('0', {}, [
-                    adoptText('0', (vs: MultiVS) => ` ${vs.middle} `, undefined, 1),
+                adoptDynamicElement('0', {}, [
+                    STATIC,
+                    adoptText((vs: MultiVS) => ` ${vs.middle} `, '0/t0'),
+                    STATIC,
                 ]),
         );
 
-        const div = root.querySelector('[jay-coordinate="0"]')!;
-        // childNodes: [span, text " middle ", button]
-        expect(div.childNodes[1].textContent).toMatch(/middle/);
-
         jayElement.update({ middle: 'updated' });
-        expect(div.childNodes[1].textContent).toMatch(/updated/);
+        expect(root.querySelector('[jay-coordinate="0"]')!.innerHTML).toBe(
+            '<span>prefix</span><!--jc:0/t0--> updated <button>suffix</button>',
+        );
+    });
+
+    it('text coordinate — adopts text that rendered whitespace-only at SSR', () => {
+        interface WsVS {
+            a: string;
+        }
+        const { jayElement, root } = hydrate<WsVS>(
+            '<div jay-coordinate="0"><!--jc:0/t0--> <b>x</b></div>',
+            { a: '' },
+            () =>
+                adoptDynamicElement('0', {}, [adoptText((vs: WsVS) => `${vs.a} `, '0/t0'), STATIC]),
+        );
+        const div = root.querySelector('[jay-coordinate="0"]')!;
+        const textNode = div.childNodes[1];
+        jayElement.update({ a: 'filled' });
+        expect(div.innerHTML).toBe('<!--jc:0/t0-->filled <b>x</b>');
+        expect(div.childNodes[1]).toBe(textNode);
+    });
+
+    it('text coordinate — creates the text after the comment when SSR rendered an empty string', () => {
+        interface TextVS {
+            text: string;
+        }
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { jayElement, root } = hydrate<TextVS>(
+            '<div jay-coordinate="0"><!--jc:0/t0--><b>x</b></div>',
+            { text: '' },
+            () =>
+                adoptDynamicElement('0', {}, [adoptText((vs: TextVS) => vs.text, '0/t0'), STATIC]),
+        );
+        jayElement.update({ text: 'filled' });
+        expect(root.querySelector('[jay-coordinate="0"]')!.innerHTML).toBe(
+            '<!--jc:0/t0-->filled<b>x</b>',
+        );
+        expect(warn).not.toHaveBeenCalled();
+        warn.mockRestore();
+    });
+
+    // Hydration runs on the SSR ViewState: a DOM text that differs from the accessor's value is a
+    // DOM mismatch — warn, and keep the text live.
+    describe('DOM text mismatch', () => {
+        interface TextVS {
+            text: string;
+        }
+
+        it('creates the node silently when SSR rendered an empty string', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const { jayElement, root } = hydrate<TextVS>(
+                '<p jay-coordinate="0"></p>',
+                { text: '' },
+                () => adoptText((vs: TextVS) => vs.text, '0'),
+            );
+            jayElement.update({ text: 'filled' });
+            expect(root.querySelector('p')!.textContent).toBe('filled');
+            expect(warn).not.toHaveBeenCalled();
+            warn.mockRestore();
+        });
+
+        it('warns when the element form finds no text node for a non-empty value', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const { jayElement, root } = hydrate<TextVS>(
+                '<p jay-coordinate="0"></p>',
+                { text: 'expected' },
+                () => adoptText((vs: TextVS) => vs.text, '0'),
+            );
+            expect(warn.mock.calls).toEqual([
+                ['[jay hydration] adoptText: DOM text "" is not "expected" at "0"'],
+            ]);
+            jayElement.update({ text: 'still live' });
+            expect(root.querySelector('p')!.textContent).toBe('still live');
+            warn.mockRestore();
+        });
+
+        it('warns when the text coordinate finds text other than the SSR value', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            hydrate<TextVS>(
+                '<div jay-coordinate="0"><!--jc:0/t0-->L0  tail<b>x</b></div>',
+                { text: 'L0 ' },
+                () =>
+                    adoptDynamicElement('0', {}, [
+                        adoptText((vs: TextVS) => vs.text, '0/t0'),
+                        STATIC,
+                    ]),
+            );
+            expect(warn.mock.calls).toEqual([
+                ['[jay hydration] adoptText: DOM text "L0  tail" is not "L0 " at "0/t0"'],
+            ]);
+            warn.mockRestore();
+        });
+
+        it('warns when the text coordinate comment is missing', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            hydrate<TextVS>('<div jay-coordinate="0">x<b>x</b></div>', { text: 'x' }, () =>
+                adoptDynamicElement('0', {}, [adoptText((vs: TextVS) => vs.text, '0/t0'), STATIC]),
+            );
+            expect(warn.mock.calls).toEqual([
+                ['[jay hydration] coordinate comment "0/t0" not found in DOM'],
+                [
+                    '[jay hydration] adoptDynamicElement "0": 2 unclaimed DOM nodes for 1 STATIC entries',
+                ],
+            ]);
+            warn.mockRestore();
+        });
     });
 });

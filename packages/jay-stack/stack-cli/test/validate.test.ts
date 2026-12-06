@@ -20,6 +20,7 @@ import {
     checkJsonLdScripts,
     checkDirectDocumentAccess,
 } from '../lib/validate';
+import { readComponentSource, type ComponentSource } from '../lib/component-source';
 import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
 import { JayEnumType, JayAtomicType } from '@jay-framework/compiler-shared';
 import { promises as fsp, readFileSync } from 'fs';
@@ -1518,19 +1519,19 @@ describe('action runtime hardening warnings (DL#234)', () => {
 describe('scroll-lock TS scan (DL#244)', () => {
     const FOCUS_GUIDE = 'agent-kit/designer/focus-and-dialogs.md';
 
-    async function writeComponent(line: string): Promise<string> {
+    async function writeComponent(line: string): Promise<ComponentSource> {
         const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dl239-'));
         await fsp.writeFile(
             path.join(dir, 'page.jay-html'),
             '<html><body><div></div></body></html>',
         );
         await fsp.writeFile(path.join(dir, 'page.ts'), line + '\n');
-        return path.join(dir, 'page.jay-html');
+        return readComponentSource(path.join(dir, 'page.ts'));
     }
 
     it('27: warns on document.body.style.overflow and points to the guide when a11y-validator is installed', async () => {
-        const jayHtml = await writeComponent("document.body.style.overflow = 'hidden';");
-        const warnings = checkDirectDocumentAccess(jayHtml, { hasA11yValidator: true });
+        const component = await writeComponent("document.body.style.overflow = 'hidden';");
+        const warnings = checkDirectDocumentAccess(component, { hasA11yValidator: true });
         expect(warnings).toHaveLength(1);
         expect(warnings[0]).toMatch(
             /^page\.ts:1 — Scroll lock via document\.body\.style\.overflow\./,
@@ -1540,8 +1541,10 @@ describe('scroll-lock TS scan (DL#244)', () => {
     });
 
     it('28: warns without a guide pointer when a11y-validator is not installed', async () => {
-        const jayHtml = await writeComponent("document.documentElement.style.overflow = 'hidden';");
-        const warnings = checkDirectDocumentAccess(jayHtml, { hasA11yValidator: false });
+        const component = await writeComponent(
+            "document.documentElement.style.overflow = 'hidden';",
+        );
+        const warnings = checkDirectDocumentAccess(component, { hasA11yValidator: false });
         expect(warnings).toHaveLength(1);
         expect(warnings[0]).toMatch(
             /^page\.ts:1 — Scroll lock via document\.documentElement\.style\.overflow\./,
@@ -1550,10 +1553,10 @@ describe('scroll-lock TS scan (DL#244)', () => {
     });
 
     it('29: is suppressed by // jay-dom: allow', async () => {
-        const jayHtml = await writeComponent(
+        const component = await writeComponent(
             "document.body.style.overflow = 'hidden'; // jay-dom: allow",
         );
-        expect(checkDirectDocumentAccess(jayHtml, { hasA11yValidator: true })).toEqual([]);
+        expect(checkDirectDocumentAccess(component, { hasA11yValidator: true })).toEqual([]);
     });
 
     /**
@@ -1572,8 +1575,8 @@ describe('scroll-lock TS scan (DL#244)', () => {
             "document.documentElement.style.setProperty('overflow-y', 'hidden');",
         ];
         for (const line of lines) {
-            const jayHtml = await writeComponent(line);
-            const warnings = checkDirectDocumentAccess(jayHtml, { hasA11yValidator: false });
+            const component = await writeComponent(line);
+            const warnings = checkDirectDocumentAccess(component, { hasA11yValidator: false });
             expect({
                 line,
                 scrollLock: warnings.filter((w) => /Scroll lock via/.test(w)).length,
@@ -1585,15 +1588,15 @@ describe('scroll-lock TS scan (DL#244)', () => {
     });
 
     it('suppresses the extended scroll-lock forms with // jay-dom: allow', async () => {
-        const jayHtml = await writeComponent(
+        const component = await writeComponent(
             "document.body.style.setProperty('overflow-y', 'hidden'); // jay-dom: allow",
         );
-        expect(checkDirectDocumentAccess(jayHtml, { hasA11yValidator: true })).toEqual([]);
+        expect(checkDirectDocumentAccess(component, { hasA11yValidator: true })).toEqual([]);
     });
 
     it('30: does not warn on popstate listeners (rejected rule; documentation-only guard)', async () => {
-        const jayHtml = await writeComponent("window.addEventListener('popstate', close);");
-        expect(checkDirectDocumentAccess(jayHtml, { hasA11yValidator: true })).toEqual([]);
+        const component = await writeComponent("window.addEventListener('popstate', close);");
+        expect(checkDirectDocumentAccess(component, { hasA11yValidator: true })).toEqual([]);
     });
 
     /**

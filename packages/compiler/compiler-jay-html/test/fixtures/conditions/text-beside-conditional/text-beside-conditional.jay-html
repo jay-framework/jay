@@ -1,0 +1,17 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    flag: boolean
+    title: string
+    tags:
+    -  label: string
+</script>
+</head>
+<body>
+<div>
+    <section><span>{title}</span> plain {title} <i if="flag">!</i> static tail</section>
+    <p forEach="tags" trackBy="label">{label} of {$parent.title} <i if="$parent.flag">!</i></p>
+</div>
+</body>
+</html>
