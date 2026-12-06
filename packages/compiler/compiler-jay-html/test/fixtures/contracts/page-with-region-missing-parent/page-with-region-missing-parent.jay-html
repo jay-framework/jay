@@ -1,0 +1,24 @@
+<html>
+<head>
+    <script type="application/jay-headless"
+            src="../page-with-region-parent-binding/gallery/gallery"
+            contract="../page-with-region-parent-binding/gallery/gallery.jay-contract"></script>
+    <script type="application/jay-data">
+data:
+    stockLabel: string
+    images:
+    -  _id: string
+       url: string
+</script>
+</head>
+<body>
+<div>
+    <jay:gallery>
+        <div class="gallery">
+            <span>{stockLabel}</span>
+            <img forEach="images" trackBy="_id" src="{url}" />
+        </div>
+    </jay:gallery>
+</div>
+</body>
+</html>

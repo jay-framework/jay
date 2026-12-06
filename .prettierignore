@@ -3,6 +3,8 @@ dist-secure
 build
 /packages/compiler/compiler/lib/expressions/expression-parser.cjs
 /packages/compiler/compiler/test/fixtures/**/*.html
+# Exact SSR output: whitespace next to <!--jc:…--> comments is significant (DL#243)
+/packages/jay-stack/dev-server/test/**/expected-ssr.html
 /packages/runtime/secure/test/**/*.html.d.ts
 /packages/runtime/secure/test/**/*.html.ts
 .vscode

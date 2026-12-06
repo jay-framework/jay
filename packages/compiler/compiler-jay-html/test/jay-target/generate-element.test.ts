@@ -191,6 +191,38 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        // DL#243 Q11 — template comments are dropped by the parser; the texts around them are merged
+        // into one text node, as the browser builds them.
+        it('for texts separated by a template comment (DL#243)', async () => {
+            const folder = 'basics/comment-between-texts';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('for dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('for forEach items whose root holds dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#241 G1 — `forEach="$parent.x"` and `if="$parent.x"` widen their getter closures
+        // (`(vs1, _p1) => _p1.tags`) so the runtime can supply the parent chain.
+        it('for forEach and if getters over $parent', async () => {
+            const folder = 'collections/foreach-parent-collection';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         // DL#193 Capability A — `$parent` at the root scope (no enclosing forEach/with-data)
         // is a compile-time error.
         it('reports $parent used at the root scope with no parent', async () => {
@@ -551,6 +583,35 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        // DL#241 — a region body binding `$parent` (text, attribute, `if`, `forEach`) compiles to
+        // widened closures, and the region mount site splices the enclosing scope as the reserved
+        // `__parentContext` prop (`vs` at the page, `vs1` for a region inside a page forEach).
+        it('generate element file with $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#241 V1 — a page field bound inside a region body without `$parent` names the fix.
+        it('suggests $parent for a page field bound in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-missing-parent';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([
+                'the data field [stockLabel] not found in Jay data — it is defined in the enclosing scope; reach it with $parent.stockLabel',
+                'forEach directive - failed to resolve forEach type [forEach=images] — it is defined in the enclosing scope; reach it with $parent.images',
+            ]);
+        });
+
+        // DL#241 — a region body reaches only the scope enclosing the `<jay:X>` tag.
+        it('reports $parent climbing past the scope enclosing a region (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding-too-deep';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([
+                '<jay:gallery> body uses $parent 2 levels up; a region body can only reach the scope enclosing the <jay:gallery> tag ($parent.x)',
+            ]);
+        });
+
         // DL#198 Design D (Case 1) — a COLLECTION of regions: a coded region (`<jay:card ref="region">`)
         // repeated under a page forEach, whose body carries a free ref (`<button ref="dismiss">`). The
         // region ref is a compCollection nested under the forEach child manager; its per-region
@@ -633,6 +694,30 @@ describe('generate jay-html element', () => {
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
+        it('for async groups among dynamic children (DL#244)', async () => {
+            const folder = 'async/async-among-dynamic';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
+        it('for text binding forms (DL#244)', async () => {
+            const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
+        it('for loose text in a headless instance body (DL#244)', async () => {
+            const folder = 'contracts/headless-instance-loose-text';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
         });
     });
 

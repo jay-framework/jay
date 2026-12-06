@@ -72,7 +72,7 @@ export function hydrate(
     const render = (viewState: BooleanAttributesHeadlessViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 adoptElement('S0/0/1', { checked: dp((vs) => vs.ch?.accepted) }, []),
                 adoptElement('S0/0/2', { checked: dp((vs) => vs.ch?.accepted) }, []),
                 adoptElement('S0/0/3', { disabled: ba((vs) => !vs.ch?.accepted) }, []),
@@ -84,7 +84,7 @@ export function hydrate(
                     (vs1: OptionOfInterestOfBooleanChoicesViewState) => [
                         adoptElement('S1/0', { checked: dp((vs1) => vs1.selected) }, []),
                         adoptElement('S1/1', { checked: dp((vs1) => vs1.selected) }, []),
-                        adoptText('S1/2', (vs1) => vs1.label),
+                        adoptText((vs1) => vs1.label, 'S1/2'),
                     ],
                     (vs1: OptionOfInterestOfBooleanChoicesViewState) => {
                         return e('label', {}, [
@@ -111,7 +111,7 @@ export function hydrate(
                             adoptElement(
                                 'S0/0/6/0',
                                 { value: dp((vs1) => vs1.id), selected: ba((vs1) => vs1.selected) },
-                                [],
+                                [adoptText((vs1) => vs1.label, 'S0/0/6/0')],
                             ),
                         ],
                         (vs1: OptionOfInterestOfBooleanChoicesViewState) => {

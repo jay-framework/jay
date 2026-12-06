@@ -186,7 +186,7 @@ function setAttribute<ViewState, S>(
 }
 
 export function conditional<ViewState>(
-    condition: (newData: ViewState) => boolean,
+    condition: (newData: ViewState, ...parents: any[]) => boolean,
     elem: () => BaseJayElement<ViewState> | TextElement<ViewState> | string,
 ): Conditional<ViewState> {
     return {
@@ -199,7 +199,7 @@ export function conditional<ViewState>(
 }
 
 export interface Conditional<ViewState> {
-    condition: (newData: ViewState) => boolean;
+    condition: (newData: ViewState, ...parents: any[]) => boolean;
     elem: () => BaseJayElement<ViewState> | TextElement<ViewState>;
 }
 
@@ -402,7 +402,7 @@ function mkWhenPendingCondition<ViewState>(
 }
 
 export function forEach<T, Item>(
-    getItems: (T) => Array<Item>,
+    getItems: (T, ...parents: any[]) => Array<Item>,
     elemCreator: (Item) => BaseJayElement<Item>,
     matchBy: string,
     dependsOnParent: boolean = false,
@@ -411,7 +411,7 @@ export function forEach<T, Item>(
 }
 
 export interface ForEach<ViewState, Item> {
-    getItems: (T) => Array<Item>;
+    getItems: (T, ...parents: any[]) => Array<Item>;
     elemCreator: (Item, String) => BaseJayElement<Item>;
     trackBy: string;
     /**
@@ -423,14 +423,14 @@ export interface ForEach<ViewState, Item> {
 }
 
 export function withData<ParentViewState, ChildViewState>(
-    accessor: (data: ParentViewState) => ChildViewState | null | undefined,
+    accessor: (data: ParentViewState, ...parents: any[]) => ChildViewState | null | undefined,
     elem: () => BaseJayElement<ChildViewState>,
 ): WithData<ParentViewState, ChildViewState> {
     return { accessor, elem };
 }
 
 export interface WithData<ParentViewState, ChildViewState> {
-    accessor: (data: ParentViewState) => ChildViewState | null | undefined;
+    accessor: (data: ParentViewState, ...parents: any[]) => ChildViewState | null | undefined;
     elem: () => BaseJayElement<ChildViewState>;
 }
 
@@ -468,7 +468,8 @@ export function mkUpdateCollection<ViewState, Item>(
     const update = (newData: ViewState) => {
         // Make the captured parent context live *before* any item update reads it.
         parentContext.update(newData);
-        const items = child.getItems(newData) || [];
+        // DL#241: a `forEach="$parent.x"` getter runs in the enclosing scope and climbs from it.
+        const items = child.getItems(newData, ...parentDataChain(parentContext)) || [];
         let isModified = items !== lastItems;
         lastItems = items;
         if (isModified) {
@@ -518,9 +519,11 @@ function mkUpdateCondition<ViewState>(
         unmount = noopMount;
     let lastResult = false;
     let childElement: BaseJayElement<ViewState> | TextElement<ViewState> = undefined;
+    const context = currentConstructionContext();
     const savedContext = saveContext();
     const update = (newData: ViewState) => {
-        const result = child.condition(newData);
+        // DL#241: an `if="$parent.x"` condition reads the live parent chain like any leaf binding.
+        const result = child.condition(newData, ...parentDataChain(context));
         if (!childElement && result) {
             restoreContext(savedContext, () => {
                 childElement = child.elem();
@@ -559,7 +562,7 @@ function mkUpdateWithData<ParentViewState, ChildViewState>(
         // DL#193: keep the captured parent context live so a `$parent` binding inside
         // this scope reads fresh enclosing-scope data.
         parentContext.update(newData);
-        const childData = child.accessor(newData);
+        const childData = child.accessor(newData, ...parentDataChain(parentContext));
         const result = childData != null;
 
         // Construct the child element when first needed

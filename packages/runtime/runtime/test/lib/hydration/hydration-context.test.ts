@@ -13,8 +13,8 @@ describe('withHydrationRootContext / ConstructContext hydration', () => {
             '<h1 jay-coordinate="0">Hello</h1>' + '<div jay-coordinate="content">Text</div>',
             { title: 'Hello', text: 'Text' },
             () => {
-                const a = adoptText('0', (vs: VS) => vs.title);
-                const b = adoptText('content', (vs: VS) => vs.text);
+                const a = adoptText((vs: VS) => vs.title, '0');
+                const b = adoptText((vs: VS) => vs.text, 'content');
                 return {
                     dom: a.dom,
                     update: (vs: VS) => {
@@ -45,7 +45,7 @@ describe('withHydrationRootContext / ConstructContext hydration', () => {
         const { jayElement, root } = hydrate(
             '<h1 jay-coordinate="0">Hello</h1>',
             { title: 'Hello' },
-            () => adoptText('0', (vs: { title: string }) => vs.title),
+            () => adoptText((vs: { title: string }) => vs.title, '0'),
         );
 
         expect(jayElement.dom).toBe(root);
@@ -81,8 +81,8 @@ describe('withHydrationRootContext / ConstructContext hydration', () => {
             '<h1 jay-coordinate="0">Original</h1>' + '<p jay-coordinate="1">Text</p>',
             { heading: 'Original', para: 'Text' },
             () => {
-                const a = adoptText('0', (vs: VS) => vs.heading);
-                const b = adoptText('1', (vs: VS) => vs.para);
+                const a = adoptText((vs: VS) => vs.heading, '0');
+                const b = adoptText((vs: VS) => vs.para, '1');
                 return {
                     dom: a.dom,
                     update: (vs: VS) => {

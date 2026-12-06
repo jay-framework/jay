@@ -92,6 +92,9 @@ export function renderToStream(vs: StringLiteralEscapingViewState, ctx: ServerRe
         w('</span>');
         w('</li>');
     }
+    if (vs.items.length === 0) {
+        w('<!--jc:S0/0/15/0-->');
+    }
     w('</ul>');
     w('</div>');
 }

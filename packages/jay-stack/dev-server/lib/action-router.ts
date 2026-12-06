@@ -269,7 +269,7 @@ export function createActionRouter(options?: ActionRouterOptions): RequestHandle
 
 /** Writes a request/response ActionExecutionResult to the express response (today's mapping). */
 function deliverResult(res: Response, result: ActionExecutionResult<unknown>): void {
-    if (result.success) {
+    if (result.success === true) {
         for (const setCookie of result.setCookies ?? []) {
             res.append('Set-Cookie', setCookie);
         }
@@ -288,7 +288,7 @@ function deliverSettled(
     polled: boolean,
 ): void {
     if (polled) res.set('Cache-Control', NO_STORE);
-    if (!settled.ok) {
+    if (settled.ok === false) {
         res.status(500).json({
             success: false,
             error: {

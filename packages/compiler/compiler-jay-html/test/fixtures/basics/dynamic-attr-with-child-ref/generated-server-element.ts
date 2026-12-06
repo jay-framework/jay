@@ -16,6 +16,7 @@ export function renderToStream(
     w('<input');
     w(' type="checkbox"');
     w(' jay-coordinate="S0/0/0" />');
+    w('<!--jc:S0/0/t0-->');
     w(escapeHtml(String(` ${vs.label} `)));
     w('</label>');
 }

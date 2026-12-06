@@ -5,21 +5,18 @@
 import {
     Import,
     Imports,
-    isArrayType,
     JayImportLink,
     JayType,
-    JayUnknown,
     mergeRefsTrees,
     mkRefsTree,
     nestRefs,
-    Ref,
     RenderFragment,
     RuntimeMode,
 } from '@jay-framework/compiler-shared';
 import { HTMLElement, NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
-import { parseAccessor, parseTextExpression, Variables } from '../expressions/expression-compiler';
-import { JayHeadlessImports, JayHtmlNamespace } from './jay-html-source-file';
+import { Variables } from '../expressions/expression-compiler';
+import { JayHeadlessImports } from './jay-html-source-file';
 import { getComponentName, isForEach } from './jay-html-helpers';
 import { Indent } from './indent';
 import {
@@ -43,7 +40,7 @@ import {
 } from './jay-html-compiler';
 
 export function renderElementBridgeNode(node: Node, context: RenderContext): RenderFragment {
-    let { variables, importedSymbols, indent } = context;
+    let { variables, indent } = context;
 
     function renderNestedComponent(
         htmlElement: HTMLElement,

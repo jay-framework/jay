@@ -66,20 +66,20 @@ export function hydrate(
     const render = (viewState: StringLiteralEscapingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
-                adoptText('S0/0/3', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
+                adoptText((vs) => vs.title, 'S0/0/3'),
                 adoptElement('S0/0/4', {}, [], refNameInput()),
                 adoptElement('S0/0/5', { 'data-label': da((vs) => `${vs.title}\'s \\ label`) }, []),
                 adoptElement('S0/0/6', { 'data-label': da((vs) => `${vs.title}\`s label`) }, []),
                 adoptElement('S0/0/9', { value: dp((vs) => `${vs.title}\'s \\ v`) }, []),
-                adoptText('S0/0/10', (vs) => `${vs.title}\'s \\ \`x`),
+                adoptText((vs) => `${vs.title}\'s \\ \`x`, 'S0/0/10'),
                 adoptDynamicElement('S0/0/15', {}, [
                     hydrateForEach(
                         (vs: StringLiteralEscapingViewState) => vs.items,
                         'id',
                         'S0/0/15/0',
                         (vs1: ItemOfStringLiteralEscapingViewState) => [
-                            adoptText('S1/1', (vs1) => vs1.name),
+                            adoptText((vs1) => vs1.name, 'S1/1'),
                         ],
                         (vs1: ItemOfStringLiteralEscapingViewState) => {
                             return e('li', { 'data-label': "item's \\ label" }, [

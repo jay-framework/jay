@@ -1,0 +1,17 @@
+name: TextBindingForms
+tags:
+  - tag: title
+    type: data
+    dataType: string
+    phase: slow
+  - tag: flag
+    type: data
+    dataType: boolean
+    phase: fast+interactive
+  - tag: product
+    type: sub-contract
+    phase: fast+interactive
+    tags:
+      - tag: name
+        type: data
+        dataType: string

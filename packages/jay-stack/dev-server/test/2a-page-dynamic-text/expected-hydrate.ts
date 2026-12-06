@@ -10,7 +10,7 @@ export function hydrate(rootElement, options) {
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/2', (vs) => `Interactive Count: ${vs.interactiveCount}`),
+                adoptText((vs) => `Interactive Count: ${vs.interactiveCount}`, 'S0/0/2'),
             ]),
         );
     return [refManager.getPublicAPI(), render];

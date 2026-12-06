@@ -83,23 +83,27 @@ function _headlessBadge0HydrateRender(
                         (vs) => vs.status === Status.success,
                         () => adoptElement('S1/0/0', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']),
+                        'S1/0/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.warning,
                         () => adoptElement('S1/0/1', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']),
+                        'S1/0/1',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.error,
                         () => adoptElement('S1/0/2', {}, []),
                         () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']),
+                        'S1/0/2',
                     ),
-                    adoptText('S1/0/3', (vs) => vs.label),
-                    adoptText('S1/0/4', (vs) => `Count: ${vs.count}`),
+                    adoptText((vs) => vs.label, 'S1/0/3'),
+                    adoptText((vs) => `Count: ${vs.count}`, 'S1/0/4'),
                     hydrateConditional(
                         (vs) => vs.featured,
                         () => adoptElement('S1/0/5', {}, []),
                         () => e('span', { class: 'badge-star' }, ['FEATURED']),
+                        'S1/0/5',
                     ),
                 ],
             ),
@@ -119,7 +123,7 @@ export function hydrate(
     const render = (viewState: PageWithStructuralBadgeViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.pageTitle),
+                adoptText((vs) => vs.pageTitle, 'S0/0/0'),
                 childCompHydrate(
                     _HeadlessBadge0,
                     (vs: PageWithStructuralBadgeViewState) => ({
