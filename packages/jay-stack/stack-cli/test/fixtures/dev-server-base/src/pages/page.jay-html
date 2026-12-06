@@ -1,0 +1,8 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+    <p id="page-url">{url}</p>
+</body>
+</html>

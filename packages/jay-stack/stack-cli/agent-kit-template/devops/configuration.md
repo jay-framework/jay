@@ -113,6 +113,43 @@ Each key above maps to one env override in the tables below (e.g. `server.action
 | `allow-no-ard`         | `JAY_VALIDATIONS_ALLOW_NO_ARD`         | `on`/`off` | `off`   | Suppress the missing `/.well-known/ard.json` nudge |
 | `allow-no-error-pages` | `JAY_VALIDATIONS_ALLOW_NO_ERROR_PAGES` | `on`/`off` | `off`   | Suppress the missing 404/5xx error-pages nudge     |
 
+## Running the dev server under a path prefix (DL#251)
+
+Set `JAY_DEV_SERVER_BASE=/x/` (or `devServer.base`) when another process reverse-proxies `/x/*`
+(HTTP **and** WebSocket) to this dev server unchanged. **Dev only** — `jay-stack serve` ignores it.
+
+- Every jay URL is served under the base: pages, `public/` files, `/x/sitemap.xml`,
+  `/x/_jay/actions/*`, `/x/_jay/action-results/*`, `/x/_jay/freeze`, `/x/_jay/health`, and Vite's
+  `/x/@vite/client` and HMR socket (`ws://<host>/x/`). The printed URLs include the base.
+- Outside the base the server answers `404`; `GET /x` redirects (`302`) to `/x/`.
+- Dev pages get `window.__jay.base = "/x"`; the action caller and freeze shortcut prefix with it.
+- **Not rewritten:** URLs authored by the site — `<a href="/about">`, `fetch('/api')` in page code,
+  and redirect `Location` values. They stay as written; the proxy in front owns them.
+
+### Dev extension hooks — `DEV_SERVER_SERVICE`
+
+Dev-only code (actions, components, route handlers — **not** `lib/init.ts`, which runs before the
+service is registered) can extend the running dev server:
+
+```ts
+addMiddleware((req, res, next) => void | Promise<void>): () => void; // returns unregister
+addUpgradeHandler(pathPrefix: string, (req, socket, head) => void): () => void;
+```
+
+- **Order:** Vite's request checks first (`#` in URL → `400`; a `Host` not allowed by
+  `devServer.allowedHosts` → `403`), then extension middlewares, then the base guard and Vite. A
+  middleware sees the **raw** `req.url`, base included.
+- **A middleware must end the response or call `next()`** — one that does neither hangs the
+  request. A throw or rejected promise answers `500`. A middleware added while a request is in
+  flight does not run for that request.
+- **Upgrade prefixes** must start and end with `/` (`/y/`); a request matches when its pathname
+  starts with the prefix (whole segments; query ignored); the longest prefix wins; registering a
+  prefix twice throws; a prefix covering the HMR socket at the base (e.g. `/`) throws. Unmatched
+  upgrades are left to Vite. The `Host` is checked before the handler (refused → `403`); **`Origin`
+  checks are the handler's job**.
+- `addUpgradeHandler` throws when the dev server was created without a shared `httpServer`
+  (`jay-stack dev` always shares one).
+
 ## Env-var value formats
 
 - **int / int bytes / int ms** — a positive integer (`staleWaitMs` allows `0`). Non-integer or

@@ -31,7 +31,10 @@ program
     .option('-p, --path <path>', 'Project root (default: cwd)')
     .option('-v, --verbose', 'Enable verbose logging output')
     .option('-q, --quiet', 'Suppress all non-error output')
-    .option('--test-mode', 'Enable test endpoints (/_jay/health, /_jay/shutdown)')
+    .option(
+        '--test-mode',
+        'Enable test endpoints (/_jay/health, /_jay/shutdown, under devServer.base)',
+    )
     .option('--timeout <seconds>', 'Auto-shutdown after N seconds (implies --test-mode)', parseInt)
     .action(async (options) => {
         try {

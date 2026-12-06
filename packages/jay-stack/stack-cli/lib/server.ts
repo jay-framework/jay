@@ -38,7 +38,18 @@ export interface StartDevServerOptions {
     logLevel?: LogLevel;
 }
 
-export async function startDevServer(options: StartDevServerOptions = {}) {
+/** A running dev server (DL#251: returned so tests can address and stop it). */
+export interface RunningDevServer {
+    port: number;
+    /** The dev base the server answers under, e.g. `/` or `/x/`. */
+    base: string;
+    httpServer: http.Server;
+    close: () => Promise<void>;
+}
+
+export async function startDevServer(
+    options: StartDevServerOptions = {},
+): Promise<RunningDevServer> {
     const projectPath = options.projectPath || process.cwd();
 
     if (projectPath !== process.cwd()) {
@@ -59,10 +70,13 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
 
     const log = getLogger();
 
+    const base = resolvedConfig.devServer.base ?? '/';
+    const baseWithSlash = base.endsWith('/') ? base : `${base}/`;
+
     const { server, viteServer, routes, service, errorPageHandler } = await mkDevServer({
         pagesRootFolder: path.resolve(resolvedConfig.devServer.pagesBase),
         projectRootFolder: process.cwd(),
-        publicBaseUrlPath: resolvedConfig.devServer.base ?? '/',
+        publicBaseUrlPath: base,
         jayRollupConfig: jayOptions,
         logLevel: options.logLevel,
         httpServer,
@@ -123,19 +137,20 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
         await generateContractDefinitionFiles(path.resolve('src'));
     })();
 
-    httpServer.listen(devServerPort, () => {
+    const listening = new Promise<void>((resolve) => httpServer.listen(devServerPort, resolve));
+    void listening.then(() => {
+        // Every jay URL is served under the dev base (DL#251).
+        const origin = `http://localhost:${devServerPort}${baseWithSlash}`;
         log.important(`🚀 Jay Stack dev server started successfully!`);
-        log.important(`📱 Dev Server: http://localhost:${devServerPort}`);
+        log.important(`📱 Dev Server: ${origin}`);
         log.important(`📁 Pages directory: ${resolvedConfig.devServer.pagesBase}`);
         if (fs.existsSync(publicPath)) {
             log.important(`📁 Public folder: ${resolvedConfig.devServer.publicFolder}`);
         }
         if (options.testMode) {
             log.important(`🧪 Test Mode: enabled`);
-            log.important(`   Health: http://localhost:${devServerPort}/_jay/health`);
-            log.important(
-                `   Shutdown: curl -X POST http://localhost:${devServerPort}/_jay/shutdown`,
-            );
+            log.important(`   Health: ${origin}_jay/health`);
+            log.important(`   Shutdown: curl -X POST ${origin}_jay/shutdown`);
             if (options.timeout) {
                 log.important(`   Timeout: ${options.timeout}s`);
             }
@@ -180,4 +195,16 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
 
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);
+
+    await listening;
+    return {
+        port: devServerPort,
+        base: baseWithSlash,
+        httpServer,
+        close: async () => {
+            httpServer.closeAllConnections();
+            await new Promise((resolve) => httpServer.close(resolve));
+            await viteServer.close();
+        },
+    };
 }

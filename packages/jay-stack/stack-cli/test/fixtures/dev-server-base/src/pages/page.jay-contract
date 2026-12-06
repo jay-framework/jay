@@ -1,0 +1,6 @@
+name: Page
+tags:
+  - tag: url
+    type: data
+    dataType: string
+    phase: fast

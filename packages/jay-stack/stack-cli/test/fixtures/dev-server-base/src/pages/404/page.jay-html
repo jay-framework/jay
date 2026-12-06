@@ -1,0 +1,14 @@
+<html>
+<head>
+    <script type="application/jay-headless" plugin="jay-stack" contract="error" key="error"></script>
+    <script type="application/jay-data">
+data:
+    </script>
+    <title>{error.title}</title>
+</head>
+<body>
+    <main>
+        <h1>{error.status} — {error.title}</h1>
+    </main>
+</body>
+</html>
