@@ -368,3 +368,7 @@ Independent code review verdict: clean, non-blocking notes only. Addressed:
 - `reactive.test.ts` DL #242 describe: `beforeEach` console spy replaced with a `spyOnConsoleWarn()` helper (repo testing standard).
 - Agent-kit claim "reading the memo's own getter self-triggers and warns" now backed by a component test (`component.test.ts`, "should warn of a self-trigger when a memo reads its own getter"); the claim holds, wording unchanged.
 - Not changed: repeated marks for one pair within a flush are deduped at report time; bounded, accepted.
+
+### Stuck-after-throw tests moved out (2026-12-06)
+
+The stuck-after-throw design log and its 2 red reproduction tests (referred to above as Design Log #243 and the DL #243 describe) were moved out of this branch to a separate effort, so this branch's test suite is fully green. References to #243 above are historical. Reactive tests on this branch after the move: all pass.
