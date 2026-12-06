@@ -1102,7 +1102,8 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
 
 /** DL#252: the element target's parse call for a text node, for validation parity. */
 function elementParseForText(text: string, variables: Variables): ElementParse {
-    return () => parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables).validations;
+    return () =>
+        parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables).validations;
 }
 
 /**
@@ -1119,7 +1120,8 @@ function elementParseForAttribute(
         return () => validationsOf(parseStyleDeclarations(attrValue, variables));
     if (attrCanonical === 'class')
         return () => parseClassExpression(attrValue, variables).validations;
-    if (type === PROPERTY) return () => parsePropertyExpression(escapeForGrammar(attrValue), variables).validations;
+    if (type === PROPERTY)
+        return () => parsePropertyExpression(escapeForGrammar(attrValue), variables).validations;
     if (type === BOOLEAN_PROPERTY)
         return () => parseBooleanPropertyExpression(attrValue, variables).validations;
     if (type === BOOLEAN_ATTRIBUTE)
