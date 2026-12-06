@@ -157,14 +157,21 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
     };
 }
 
-/** Dev-only: subscribe to jay:page-reload and reload when route prefix matches. */
+/**
+ * Dev-only: subscribe to jay:page-reload and reload when route prefix matches.
+ * The server sends a base-less `routePrefix`; under a dev base (`window.__jay.base`, DL#251) the
+ * base is stripped from the browser pathname before comparing.
+ */
 export function buildPageReloadHmrScript(): string {
     return `
       if (import.meta.hot) {
         import.meta.hot.on('jay:page-reload', (data) => {
           const prefix = data.routePrefix;
-          const pathname = window.location.pathname;
-          if (pathname === prefix || pathname.startsWith(prefix + '/')) {
+          const base = window.__jay?.base ?? '';
+          const raw = window.location.pathname;
+          const pathname = base && (raw === base || raw.startsWith(base + '/')) ? (raw.slice(base.length) || '/') : raw;
+          const matches = prefix === '/' ? pathname === '/' : (pathname === prefix || pathname.startsWith(prefix + '/'));
+          if (matches) {
             window.location.reload();
           }
         });
@@ -219,7 +226,7 @@ function buildFreezeScript(routePattern?: string, sourceFile?: string): string {
             const state = automation.getPageState();
             const route = window.location.pathname;
             const routePattern = ${routePatternLiteral};
-            const resp = await fetch('/_jay/freeze', {
+            const resp = await fetch((window.__jay?.base ?? '') + '/_jay/freeze', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ route, routePattern, viewState: state.viewState }),

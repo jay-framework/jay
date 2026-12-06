@@ -48,7 +48,7 @@ interface ActionResponse<T> {
  * Options for configuring the action caller.
  */
 export interface ActionCallerOptions {
-    /** Base URL for action endpoints (default: '') */
+    /** Base URL for action endpoints (default: `window.__jay.base` on dev pages, else '') */
     baseUrl?: string;
     /** Custom headers to include with requests */
     headers?: Record<string, string>;
@@ -75,6 +75,20 @@ let ticketCounter = 0;
 function getActionSeed(): string | undefined {
     const jay = (globalThis as unknown as { __jay?: { actionSeed?: unknown } }).__jay;
     return typeof jay?.actionSeed === 'string' ? jay.actionSeed : undefined;
+}
+
+/**
+ * The dev server's path prefix injected into dev pages as `window.__jay.base` (DL#251), e.g. `/x`.
+ * Absent in production and when the dev server runs at `/` — then action URLs stay root-relative.
+ */
+function getPageBase(): string | undefined {
+    const jay = (globalThis as unknown as { __jay?: { base?: unknown } }).__jay;
+    return typeof jay?.base === 'string' ? jay.base : undefined;
+}
+
+/** Explicit `baseUrl` option first, then the dev page base, else root-relative. */
+function resolveBaseUrl(): string {
+    return globalOptions.baseUrl ?? getPageBase() ?? '';
 }
 
 /** A fresh ticket `seed.<counter>` for this call, or undefined when there is no seed. */
@@ -268,7 +282,7 @@ export function createActionCaller<Input, Output>(
     options?: CreateActionCallerOptions,
 ): (input: Input) => Promise<Output> {
     return async (input: Input): Promise<Output> => {
-        const baseUrl = globalOptions.baseUrl ?? '';
+        const baseUrl = resolveBaseUrl();
         const useFormData = options?.acceptsFiles && hasFiles(input);
         const url = useFormData
             ? `${baseUrl}${ACTION_ENDPOINT_BASE}/${actionName}`
@@ -469,7 +483,7 @@ async function* streamChunks<Input, Chunk>(
     input: Input,
     options?: CreateActionCallerOptions,
 ): AsyncGenerator<Chunk> {
-    const baseUrl = globalOptions.baseUrl ?? '';
+    const baseUrl = resolveBaseUrl();
     const useFormData = options?.acceptsFiles && hasFiles(input);
     const ticket = deriveTicket();
     const controller = new AbortController();

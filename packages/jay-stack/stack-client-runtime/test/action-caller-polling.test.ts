@@ -151,3 +151,54 @@ describe('deferred stream caller (DL#239)', () => {
         await expect(drain(stream({}))).rejects.toMatchObject({ code: 'STREAM_ERROR' });
     });
 });
+
+/**
+ * DL#251 V4 — under a dev path prefix the page carries `window.__jay.base`; the default action
+ * caller prefixes both the action POST and the deferred-result poll with it.
+ */
+describe('action caller under a dev base (DL#251)', () => {
+    beforeEach(() => {
+        mockFetch.mockReset();
+        setActionCallerOptions({ baseUrl: undefined, headers: {}, timeout: 30000 });
+    });
+    afterEach(() => {
+        clearSeed();
+    });
+
+    function recordedUrls(): string[] {
+        return mockFetch.mock.calls.map(([url]) => url);
+    }
+
+    async function callAndPollOnce(): Promise<void> {
+        mockFetch
+            .mockResolvedValueOnce(jsonResponse({ pending: { ticket: 't' } }, 202))
+            .mockResolvedValueOnce(jsonResponse({ success: true, data: 'ok' }));
+        const call = createActionCaller<{}, string>('t.a', 'POST');
+        expect(await call({})).toBe('ok');
+    }
+
+    it('prefixes the action and the poll with window.__jay.base', async () => {
+        (globalThis as any).__jay = { actionSeed: 'nonce.mac', base: '/x' };
+        await callAndPollOnce();
+        const ticketFromHeader = mockFetch.mock.calls[0][1].headers['Jay-Action-Ticket'];
+        expect(recordedUrls()).toEqual([
+            '/x/_jay/actions/t.a',
+            `/x/_jay/action-results/${ticketFromHeader}`,
+        ]);
+    });
+
+    it('an explicit baseUrl wins over window.__jay.base', async () => {
+        (globalThis as any).__jay = { actionSeed: 'nonce.mac', base: '/x' };
+        setActionCallerOptions({ baseUrl: '/b' });
+        await callAndPollOnce();
+        const ticket = mockFetch.mock.calls[0][1].headers['Jay-Action-Ticket'];
+        expect(recordedUrls()).toEqual(['/b/_jay/actions/t.a', `/b/_jay/action-results/${ticket}`]);
+    });
+
+    it('without window.__jay.base the URLs are root-relative as before', async () => {
+        (globalThis as any).__jay = { actionSeed: 'nonce.mac' };
+        await callAndPollOnce();
+        const ticket = mockFetch.mock.calls[0][1].headers['Jay-Action-Ticket'];
+        expect(recordedUrls()).toEqual(['/_jay/actions/t.a', `/_jay/action-results/${ticket}`]);
+    });
+});

@@ -43,6 +43,46 @@ describe('buildPageReloadHmrScript', () => {
     });
 });
 
+/**
+ * DL#251 V8 — executes the page-reload listener. The server sends a base-less `routePrefix`; under a
+ * dev base the browser pathname carries the base, which the listener must strip before comparing.
+ */
+describe('buildPageReloadHmrScript reload decision (DL#251)', () => {
+    function reloadsFor(opts: { base?: string; pathname: string; routePrefix: string }): boolean {
+        let onPageReload: (data: { routePrefix: string }) => void = () => {};
+        const hotStub = {
+            on: (event: string, callback: typeof onPageReload) => {
+                if (event === 'jay:page-reload') onPageReload = callback;
+            },
+        };
+        const reloadCalls: unknown[] = [];
+        const windowStub = {
+            location: { pathname: opts.pathname, reload: () => reloadCalls.push('reload') },
+            __jay: opts.base === undefined ? undefined : { base: opts.base },
+        };
+        const script = buildPageReloadHmrScript().split('import.meta.hot').join('__hot');
+        new Function('__hot', 'window', script)(hotStub, windowStub);
+        onPageReload({ routePrefix: opts.routePrefix });
+        return reloadCalls.length > 0;
+    }
+
+    it.each([
+        { base: '/x', pathname: '/x/products', routePrefix: '/products', reloads: true },
+        { base: '/x', pathname: '/x/products/1', routePrefix: '/products', reloads: true },
+        { base: '/x', pathname: '/x/', routePrefix: '/', reloads: true },
+        { base: '/x', pathname: '/x', routePrefix: '/', reloads: true },
+        { base: '/x', pathname: '/x/about', routePrefix: '/products', reloads: false },
+        { base: '/x', pathname: '/x/productsfoo', routePrefix: '/products', reloads: false },
+        { base: undefined, pathname: '/products', routePrefix: '/products', reloads: true },
+        { base: undefined, pathname: '/', routePrefix: '/products', reloads: false },
+    ])(
+        'base $base, pathname $pathname, routePrefix $routePrefix → reloads: $reloads',
+        ({ reloads, ...opts }) => {
+            expect(reloadsFor(opts)).toEqual(reloads);
+        },
+    );
+});
+
 describe('generateClientScript', () => {
     const baseJayHtmlPath = '/src/pages/index.jay-html';
     // Disable automation for these tests to focus on core functionality

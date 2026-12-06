@@ -311,3 +311,31 @@ describe('Action Caller', () => {
         });
     });
 });
+
+/** DL#251 V4 — default base comes from `window.__jay.base` (set only on dev pages under a base). */
+describe('Action Caller under a dev base (DL#251)', () => {
+    beforeEach(() => {
+        mockFetch.mockReset();
+        setActionCallerOptions({ baseUrl: undefined, headers: {}, timeout: 30000 });
+    });
+    afterEach(() => {
+        delete (globalThis as any).__jay;
+    });
+
+    it('prefixes a POST and a GET action with window.__jay.base', async () => {
+        (globalThis as any).__jay = { base: '/x' };
+        mockFetch.mockResolvedValue(mockResponse('ok'));
+        await createActionCaller<{}, string>('t.post', 'POST')({});
+        await createActionCaller<{ q: string }, string>('t.get', 'GET')({ q: '1' });
+        expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+            '/x/_jay/actions/t.post',
+            '/x/_jay/actions/t.get?q=1',
+        ]);
+    });
+
+    it('without window.__jay.base the URL is root-relative as before', async () => {
+        mockFetch.mockResolvedValue(mockResponse('ok'));
+        await createActionCaller<{}, string>('t.post', 'POST')({});
+        expect(mockFetch.mock.calls.map(([url]) => url)).toEqual(['/_jay/actions/t.post']);
+    });
+});
