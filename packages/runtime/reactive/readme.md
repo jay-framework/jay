@@ -173,6 +173,44 @@ setB('Joe');
 reactive.flush();
 ```
 
+## Reaction ordering
+
+Reactions run in creation order, and each runs **at most once per flush**.
+
+A signal set by a reaction is seen in the same flush only by reactions created **after** the writer. A reaction
+created **before** the writer (or the writer itself) does not see the new value until something triggers it again.
+When this happens the reactive warns once per reader and writer:
+
+```
+[jay reactive] reaction #0 was re-triggered by reaction #1 during the same flush and will not re-run until it is triggered again: ...
+```
+
+A self-write such as `createReaction(() => setN(n() + 1))` also warns (the reaction is both reader and writer): it
+runs once per external trigger, not again for its own write.
+
+Why: one forward pass per flush guarantees a flush terminates even when reactions form a cycle
+(`setB(a() + 1)` / `setA(b() + 1)`, or `setN(n() + 1)`).
+
+```typescript
+// ❌ reaction 0 reads b; reaction 1, created later, sets b - reaction 0 keeps the stale value
+reactive.createReaction(() => render(b()));
+reactive.createReaction(() => setB(a() * 10));
+
+// ✅ derive the value with a getter signal (or createMemo in components)
+const [b] = reactive.createSignal(() => a() * 10);
+reactive.createReaction(() => render(b()));
+
+// ✅ if a reaction must write, create it before the reactions that read what it writes
+reactive.createReaction(() => setB(a() * 10));
+reactive.createReaction(() => render(b()));
+```
+
+In components: an effect writing a signal read by a memo or effect **declared earlier in the constructor** is
+dropped. The render reaction is created after the constructor returns, so it is never the earlier reader of a
+constructor effect's write. But reactions created **later** - in event handlers, async callbacks, or
+`createSignal(getter)` after construction - get higher indices than the render, so their writes to signals read by
+the render or by constructor reactions are dropped and warned.
+
 ## enable & disable
 
 ```typescript
