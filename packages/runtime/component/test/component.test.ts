@@ -10,6 +10,8 @@ import {
     withContext,
     ReferencesManager,
     RenderElement,
+    childComp,
+    createJayContext,
 } from '@jay-framework/runtime';
 import {
     COMPONENT_CONTEXT,
@@ -19,6 +21,7 @@ import {
     createEvent,
     createMemo,
     createPatchableSignal,
+    createReactiveContext,
     createSignal,
     forTesting,
     makeJayComponent,
@@ -442,6 +445,201 @@ describe('state management', () => {
                 expect(instance.getResourceState().resourceAllocated).toBe(true);
                 expect(instance.getResourceState().effectRunCount).toBe(2);
                 expect(instance.getResourceState().effectCleanupRunCount).toBe(1);
+            });
+        });
+
+        /**
+         * Bug: the mount reaction in mkMounts tests `if (mounted)` — the getter function,
+         * always truthy — instead of `mounted()`. The reaction reads no signal, so it never
+         * re-runs: component.unmount() never unmounts the element, and mount() after unmount
+         * never re-mounts it.
+         * Found in: packages/runtime/component/lib/component.ts (mkMounts)
+         * Expected: unmount() calls element.unmount(); mount() after unmount calls element.mount()
+         * Actual: element.mount()/unmount() are only ever called once, at creation (mount)
+         */
+        describe('mount reactivity', () => {
+            interface Name {
+                name: string;
+            }
+
+            function LabelComponent({ name }: Props<Name>, refs: LabelRefs) {
+                return { render: () => ({ label: 'hello ' + name() }) };
+            }
+
+            function renderRecordingLifecycle(calls: string[]): () => LabelElementPreRender {
+                return () => {
+                    const [refs, render] = renderLabelElement();
+                    const recordingRender = (viewState: ViewState) => {
+                        const element = render(viewState);
+                        const { mount, unmount } = element;
+                        element.mount = () => {
+                            calls.push('mount');
+                            mount();
+                        };
+                        element.unmount = () => {
+                            calls.push('unmount');
+                            unmount();
+                        };
+                        return element;
+                    };
+                    return [refs, recordingRender];
+                };
+            }
+
+            function createRecordedLabel() {
+                const calls: string[] = [];
+                const label = makeJayComponent(renderRecordingLifecycle(calls), LabelComponent);
+                const instance = label({ name: 'world' });
+                calls.length = 0;
+                return { instance, calls };
+            }
+
+            it('should unmount the element when the component is unmounted', () => {
+                const { instance, calls } = createRecordedLabel();
+                instance.unmount();
+                expect(calls).toEqual(['unmount']);
+            });
+
+            it('should re-mount the element when the component is mounted after unmount', () => {
+                const { instance, calls } = createRecordedLabel();
+                instance.unmount();
+                instance.mount();
+                expect(calls).toEqual(['unmount', 'mount']);
+            });
+
+            it('should not re-mount the element when mount is called while mounted', () => {
+                const { instance, calls } = createRecordedLabel();
+                instance.mount();
+                expect(calls).toEqual([]);
+            });
+
+            it('should retry mounting the element after a failed mount', () => {
+                const { instance, calls } = createRecordedLabel();
+                instance.unmount();
+                const { mount } = instance.element;
+                instance.element.mount = () => {
+                    instance.element.mount = mount;
+                    throw new Error('mount failed');
+                };
+
+                expect(() => instance.mount()).toThrow('mount failed');
+                instance.mount();
+                expect(calls).toEqual(['unmount', 'mount']);
+            });
+
+            it('should leave the component unmounted, with effects cleaned up, after a failed mount', () => {
+                const effectEvents: string[] = [];
+                function EffectLabel({ name }: Props<Name>, refs: LabelRefs) {
+                    createEffect(() => {
+                        effectEvents.push('run');
+                        return () => effectEvents.push('cleanup');
+                    });
+                    return { render: () => ({ label: 'hello ' + name() }) };
+                }
+                const instance = makeJayComponent(
+                    renderLabelElement,
+                    EffectLabel,
+                )({ name: 'world' });
+                instance.unmount();
+                instance.element.mount = () => {
+                    throw new Error('mount failed');
+                };
+                effectEvents.length = 0;
+
+                expect(() => instance.mount()).toThrow('mount failed');
+                expect(effectEvents).toEqual(['run', 'cleanup']);
+            });
+
+            interface EmptyViewState {}
+
+            function renderParentHosting(
+                child: (props: Name) => any,
+                parentCalls: string[] = [],
+            ): () => [{}, RenderElement<EmptyViewState, {}, JayElement<EmptyViewState, {}>>] {
+                return () => {
+                    const [refManager] = ReferencesManager.for({}, [], [], [], []);
+                    const render = (viewState: EmptyViewState) => {
+                        const element = ConstructContext.withRootContext(
+                            viewState,
+                            refManager,
+                            () => e('div', {}, [childComp(child, () => ({ name: 'world' }))]),
+                        ) as JayElement<EmptyViewState, {}>;
+                        const { mount } = element;
+                        element.mount = () => {
+                            parentCalls.push('mount');
+                            mount();
+                        };
+                        return element;
+                    };
+                    return [refManager.getPublicAPI(), render];
+                };
+            }
+
+            function ParentComponent() {
+                return { render: () => ({}) };
+            }
+
+            it('should unmount a nested child component when the parent component unmounts', () => {
+                const childCalls: string[] = [];
+                const child = makeJayComponent(
+                    renderRecordingLifecycle(childCalls),
+                    LabelComponent,
+                );
+                const parent = makeJayComponent(renderParentHosting(child), ParentComponent)({});
+                childCalls.length = 0;
+
+                parent.unmount();
+                expect(childCalls).toEqual(['unmount']);
+                parent.mount();
+                expect(childCalls).toEqual(['unmount', 'mount']);
+            });
+
+            // Locks the failure of the `mounted()`-reaction variant measured in Design Log #256 Q7.
+            it('should not re-mount the parent element when a shared context changes', () => {
+                interface ThemeContext {
+                    theme: () => string;
+                    changeTheme: (theme: string) => void;
+                }
+                const THEME_CONTEXT = createJayContext<ThemeContext>('mount-reactivity-theme');
+                const themeContext = createReactiveContext(() => {
+                    const [theme, setTheme] = createSignal('light');
+                    // A plain function: the reactive-context proxy runs it in batchReactions, so it flushes synchronously.
+                    const changeTheme = (newTheme: string) => setTheme(newTheme);
+                    return { theme, changeTheme };
+                });
+                const childEffectThemes: string[] = [];
+                function ThemedLabel(
+                    { name }: Props<Name>,
+                    refs: LabelRefs,
+                    { theme }: ThemeContext,
+                ) {
+                    createEffect(() => {
+                        childEffectThemes.push(theme());
+                    });
+                    return { render: () => ({ label: 'hello ' + name() }) };
+                }
+                function ThemedParent(props: Props<{}>, refs: {}, themeContext: ThemeContext) {
+                    return { render: () => ({}) };
+                }
+                const child = makeJayComponent(renderLabelElement, ThemedLabel, THEME_CONTEXT);
+                const parentCalls: string[] = [];
+                const parentConstructor = makeJayComponent(
+                    renderParentHosting(child, parentCalls),
+                    ThemedParent,
+                    THEME_CONTEXT,
+                );
+                const parent = withContext(THEME_CONTEXT, themeContext, () =>
+                    parentConstructor({}),
+                );
+                parent.unmount();
+                parent.mount();
+                parentCalls.length = 0;
+                childEffectThemes.length = 0;
+
+                themeContext.changeTheme('dark');
+
+                expect(childEffectThemes).toEqual(['dark']);
+                expect(parentCalls).toEqual([]);
             });
         });
 

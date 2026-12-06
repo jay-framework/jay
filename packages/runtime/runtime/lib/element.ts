@@ -73,9 +73,9 @@ export function childComp<
     if (freeRefManager && ref) {
         let teardown: (() => void) | undefined;
         mounts.push(() => {
-            // Idempotent: a jay component element is mounted twice — once by `withRootContext` at
-            // construction, once by the component's mounted-signal reaction (mkMounts). DOM/ref mounts
-            // tolerate that; the driver mints a fresh RefImpl per call, so guard against re-driving.
+            // Idempotent: the component's own mount() is guarded, but conditional/hydrate paths may call
+            // this element mount directly while already mounted. DOM/ref mounts tolerate that; the driver
+            // mints a fresh RefImpl per call, so guard against re-driving.
             if (teardown) return;
             teardown = freeRefManager.driveFreeRefsFrom(
                 (childComp as any).freeRefs,
