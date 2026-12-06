@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Agent-kit: reduced motion (DL#243).** `component-refs.md` gates `behavior: 'smooth'` on
+- **Agent-kit: reduced motion (DL#252).** `component-refs.md` gates `behavior: 'smooth'` on
   `prefers-reduced-motion` (reduced motion uses `'instant'`); `validation-guide.md` lists the new
   `design-system:` reduced-motion suppression keys.
 - **Touch listener validate warning (DL#248).** `jay-stack validate` warns `swipe-touch-listener` on

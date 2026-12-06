@@ -7,7 +7,7 @@ import {
 } from '@jay-framework/compiler-shared';
 
 /**
- * DL#243 — JS motion that ignores prefers-reduced-motion (`behavior: 'smooth'`, `element.animate(`).
+ * DL#252 — JS motion that ignores prefers-reduced-motion (`behavior: 'smooth'`, `element.animate(`).
  * File-level: a file with a `matchMedia(...prefers-reduced-motion...)` call in code passes, so the fix
  * and the escape hatch are the same thing. Comments and string text are masked before matching, so
  * neither triggers a warning nor counts as a gate. Not suppressible by key.

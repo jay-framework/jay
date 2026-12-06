@@ -1,4 +1,4 @@
-# Design Log #243 — Reduced-motion validation (stop teaching the blanket reset)
+# Design Log #252 — Reduced-motion validation (stop teaching the blanket reset)
 
 Status: **[Implemented]**. Builds on DL#145 (plugin validators), DL#151 (design-system validator), DL#188 (viewport-height validator — same shape), DL#232 (project-level validators).
 
@@ -541,3 +541,11 @@ Tests after final review: design-system-validator **221/221**, ui-kit **8/8**.
 | P1         | `@media (prefers-reduced-motion: reduce){.a{animation-timeline: scroll(); animation: none}}` still warned, though it follows the warning's own advice | `ungatedRules` now skips a declaration that a later declaration in the same rule turns off (`turnedOffLaterInSameRule`). Test: "should not warn when the same reduce rule turns the animation off after the timeline" (red first). design-system-validator 222/222 |
 | P2 (note)  | `print, (prefers-reduced-motion: reduce)` counts as reduce                                                                                            | A comma media list matches when any part matches, so the block applies to reduce users                                                                                                                                                                             |
 | P3 (limit) | Computed key ``{[`behavior`]:'smooth'}`` is not detected                                                                                              | Documented limit                                                                                                                                                                                                                                                   |
+
+## Merge prep (PR #227)
+
+- **Renumbered #243 → #252.** Main took #243 (`ssr placeholder per child`) while this branch was open; file, index row and every `DL#243` reference in files this PR adds or changes now say #252. Main's own `DL#243` references (hydration) are untouched.
+- **Scroll-driven fades no longer warn.** `checkScrollTimeline` now applies the movement rule: a rule whose named animations all have non-moving page keyframes is exempt (`animatesMovement`); no name in the rule, or keyframes not in the page CSS, still count as moving. Fixture `scroll-timeline-fade.css` — red before, green after.
+- **CSS nesting.** The sheet is unwrapped with `postcss-nested` (new direct dependency of design-system-validator; already in `yarn.lock` transitively) before analysis, so `&` resolves to the parent selector and a nested `@media (prefers-reduced-motion: reduce)` overrides its parent rule. If unwrapping throws, the sheet is checked as written. Fixtures `nested-smooth-scroll-override.css`, `nested-smooth-scroll-ungated.css`, `nested-transform-kept.css` — all red before, green after.
+- **Cleanup.** Removed the `design-tokens.test.ts` case that could no longer fail (the reduced-motion check left `design-tokens`); dropped the ui-kit CHANGELOG entry for a bug that existed only on this branch; the guide's Known limits now cover nesting and the conservative cases (`transition: all`, keyframes outside the page CSS).
+- **Not changed (documented limits):** `reduced-motion/missing` stays page-wide; `@media not print and (…)` is read as negated; `reduced-motion-js` stays per file.

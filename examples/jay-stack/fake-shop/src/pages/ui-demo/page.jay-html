@@ -95,7 +95,7 @@
     .letter-demo .letter { display: inline-block; transition: color 0.2s; }
     .letter-demo .letter:hover { color: #e91e63; }
 
-    /* Movement only for users who did not ask for reduced motion (DL#243). Fades stay above. */
+    /* Movement only for users who did not ask for reduced motion (DL#252). Fades stay above. */
     @media (prefers-reduced-motion: no-preference) {
       .carousel-track { scroll-behavior: smooth; }
       .slider::before { transition: transform 0.2s; }

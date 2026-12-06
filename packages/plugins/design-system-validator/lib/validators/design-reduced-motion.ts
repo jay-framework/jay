@@ -5,6 +5,7 @@ import postcss, {
     type Node,
     type Rule,
 } from 'postcss';
+import postcssNested from 'postcss-nested';
 import type {
     JayHtmlValidationContext,
     JayHtmlValidatorFn,
@@ -12,7 +13,7 @@ import type {
 } from '@jay-framework/compiler-shared';
 
 /**
- * DL#243 — reduced-motion checks on page CSS.
+ * DL#252 — reduced-motion checks on page CSS.
  *
  * Only **movement** counts (transform, scroll, scroll-driven and view transitions). Opacity/colour fades
  * never trigger a rule. Each declaration is reported by at most one rule; findings come in rule-table
@@ -43,7 +44,7 @@ export const validateReducedMotion: JayHtmlValidatorFn = (ctx) => {
     const overrides = ctx.validationOverrides?.['design-system'];
     const enabled = (rule: RuleKey) => overrides?.[SUPPRESS_KEYS[rule]] !== true;
 
-    const sheet = analyzeStylesheet(postcss.parse(css));
+    const sheet = analyzeStylesheet(flatten(css));
     const findings: JayHtmlValidationFinding[] = [];
     if (enabled('missing')) findings.push(...checkMissing(sheet));
     if (enabled('blanketReset')) findings.push(...checkBlanketReset(sheet));
@@ -63,6 +64,18 @@ function pageCss(ctx: JayHtmlValidationContext): string {
 }
 
 // ── Stylesheet model ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Parses with CSS nesting unwrapped (`&` resolved, nested `@media` bubbled out after its parent),
+ * so every check below sees flat rules. A sheet postcss-nested cannot process is checked as written.
+ */
+function flatten(css: string): postcss.Root {
+    try {
+        return postcss([postcssNested()]).process(css, { from: undefined }).root;
+    } catch {
+        return postcss.parse(css);
+    }
+}
 
 interface Stylesheet {
     root: postcss.Root;
@@ -260,7 +273,7 @@ function isZeroDuration(value: string): boolean {
     return value.split(',').every((part) => /^\s*0(\.0+)?m?s?\s*$/i.test(part));
 }
 
-/** A transition/animation declaration that moves (DL#243 movement table). */
+/** A transition/animation declaration that moves (DL#252 movement table). */
 function isMovement(decl: Declaration, sheet: Stylesheet): boolean {
     if (isInReduce(decl)) return false;
     const rule = ruleOf(decl);
@@ -384,7 +397,9 @@ function checkSmoothScroll(sheet: Stylesheet): JayHtmlValidationFinding[] {
 
 function checkScrollTimeline(sheet: Stylesheet): JayHtmlValidationFinding[] {
     const isScrollTimeline = (d: Declaration) =>
-        d.prop.toLowerCase() === 'animation-timeline' && !/^(auto|none)$/i.test(d.value.trim());
+        d.prop.toLowerCase() === 'animation-timeline' &&
+        !/^(auto|none)$/i.test(d.value.trim()) &&
+        animatesMovement(ruleOf(d), sheet);
     const isNone = (value: string) => value.trim().toLowerCase() === 'none';
     return ungatedRules(sheet, isScrollTimeline, ['animation', 'animation-name'], isNone).map(
         ({ selector, decl, inReduce }) =>
@@ -400,6 +415,18 @@ function checkScrollTimeline(sheet: Stylesheet): JayHtmlValidationFinding[] {
                       `Move the animation-timeline rule inside @media (prefers-reduced-motion: no-preference), or set animation: none for "${selector}" inside @media (prefers-reduced-motion: reduce).`,
                   ),
     );
+}
+
+/**
+ * The rule's animations move, or are unknown: only a rule whose every named animation has page
+ * keyframes that do not move (a fade) is exempt. No animation name in the rule counts as moving.
+ */
+function animatesMovement(rule: Rule | undefined, sheet: Stylesheet): boolean {
+    if (!rule) return true;
+    const names = declsOf(rule)
+        .filter((d) => /^animation(-name)?$/i.test(d.prop))
+        .flatMap(animationNames);
+    return names.length === 0 || names.some((name) => sheet.movingKeyframes.get(name) !== false);
 }
 
 function checkViewTransition(sheet: Stylesheet): JayHtmlValidationFinding[] {
@@ -480,7 +507,7 @@ function checkTransformKept(sheet: Stylesheet): JayHtmlValidationFinding[] {
     return [...findings.values(), ...movingTransitionsUnderReduce(sheet)];
 }
 
-/** Durations up to 1ms are a reset (`0.01ms`, `0.001s`), not motion (DL#243 movement table). */
+/** Durations up to 1ms are a reset (`0.01ms`, `0.001s`), not motion (DL#252 movement table). */
 const RESET_DURATION_MS = 1;
 
 function durationInMs(token: string): number {

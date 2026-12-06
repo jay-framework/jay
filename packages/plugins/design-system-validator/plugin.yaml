@@ -62,7 +62,7 @@ validators:
 
   - name: design-reduced-motion
     handler: validateReducedMotion
-    description: Flags page motion that ignores prefers-reduced-motion (ungated transforms, smooth scroll, scroll-driven animations, view transitions) and the blanket "*" reset (DL#243)
+    description: Flags page motion that ignores prefers-reduced-motion (ungated transforms, smooth scroll, scroll-driven animations, view transitions) and the blanket "*" reset (DL#252)
 
 projectValidators:
   - name: plugin-themes
@@ -71,4 +71,4 @@ projectValidators:
 
   - name: reduced-motion-js
     handler: validateReducedMotionJs
-    description: "Flags src files that call scroll*({ behavior: 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#243)"
+    description: "Flags src files that call scroll*({ behavior: 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#252)"

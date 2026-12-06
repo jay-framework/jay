@@ -120,11 +120,11 @@ function transitionUnderReduce(selector: string): JayHtmlValidationFinding {
     };
 }
 
-describe('validateReducedMotion (DL#243)', () => {
+describe('validateReducedMotion (DL#252)', () => {
     describe('reduced-motion/missing', () => {
         /**
          * Bug: the reduced-motion check only ran when DESIGN.md had animation tokens.
-         * Found in: DL#243 Problem 2 (design-tokens.ts validateTokens returns [] without DESIGN.md).
+         * Found in: DL#252 Problem 2 (design-tokens.ts validateTokens returns [] without DESIGN.md).
          * Expected: a transform transition on a page without DESIGN.md is reported.
          * Actual: nothing is checked.
          */
@@ -142,7 +142,7 @@ describe('validateReducedMotion (DL#243)', () => {
 
         /**
          * Bug: an opacity fade was reported as missing reduced motion.
-         * Found in: DL#243 Problem 2 (old design-tokens.test.ts expected a warning for a fade).
+         * Found in: DL#252 Problem 2 (old design-tokens.test.ts expected a warning for a fade).
          * Expected: fades are not movement, no warning.
          */
         it('should not warn on an opacity fade', async () => {
@@ -351,7 +351,7 @@ describe('validateReducedMotion (DL#243)', () => {
 
         /**
          * Bug: a reduce override counted even when an ungated rule later in the source re-enabled smooth scroll.
-         * Found in: pre-merge review of DL#243 (overriddenInReduce ignored source order).
+         * Found in: pre-merge review of DL#252 (overriddenInReduce ignored source order).
          * Expected: smooth-scroll warning, the later `smooth` wins. Actual: no finding.
          */
         it('should warn on smooth scroll when the reduce override comes before it', async () => {
@@ -408,7 +408,7 @@ describe('validateReducedMotion (DL#243)', () => {
 
         /**
          * Bug: a negated no-preference query was read as no-preference, not as reduce.
-         * Found in: final review of DL#243 (isNoPreferenceMedia / isReduceMedia).
+         * Found in: final review of DL#252 (isNoPreferenceMedia / isReduceMedia).
          * Expected: smooth scroll in `not all and (…: no-preference)` is smooth under reduce → warning.
          * Actual: no finding (treated as gated).
          */
@@ -430,7 +430,7 @@ describe('validateReducedMotion (DL#243)', () => {
 
         /**
          * Bug: motion added inside a reduce block was never flagged.
-         * Found in: final review of DL#243 (ungatedRules skipped every reduce declaration).
+         * Found in: final review of DL#252 (ungatedRules skipped every reduce declaration).
          * Expected: smooth-scroll warning. Actual: no finding.
          */
         it('should warn on smooth scroll added inside a reduce block', async () => {
@@ -474,6 +474,48 @@ describe('validateReducedMotion (DL#243)', () => {
         it('should not warn on a 0.01ms reset or transition: none inside a reduce block', async () => {
             const css = `.card { transition: opacity 200ms } ${REDUCE} { .card { transition: transform 0.01ms } .menu { transition: none; animation: none } .tile { transition-duration: 0.01ms } }`;
             expect(await validateReducedMotion(inlineCss(css))).toEqual([]);
+        });
+    });
+
+    describe('merge prep follow-ups', () => {
+        /**
+         * Bug: a scroll-driven fade (opacity keyframes) was reported as scroll-driven movement.
+         * Found in: PR #227 merge-prep review (checkScrollTimeline ignored the keyframes).
+         * Expected: no finding — fades never trigger a rule. Actual: scroll-timeline warning.
+         */
+        it('should not warn on a scroll-driven fade', async () => {
+            expect(await validateReducedMotion(makeContext('scroll-timeline-fade'))).toEqual([]);
+        });
+
+        /**
+         * Bug: a reduce override nested inside the rule (CSS nesting) was not seen.
+         * Found in: PR #227 merge-prep review (ruleOf only accepted a Rule parent).
+         * Expected: no finding. Actual: smooth-scroll warning.
+         */
+        it('should accept a reduce override nested inside the rule', async () => {
+            expect(
+                await validateReducedMotion(makeContext('nested-smooth-scroll-override')),
+            ).toEqual([]);
+        });
+
+        /**
+         * Bug: a nested `&` rule was reported with the literal selector "&.open".
+         * Expected: the resolved selector ".list.open". Actual: "&.open".
+         */
+        it('should report a nested rule by its resolved selector', async () => {
+            expect(
+                await validateReducedMotion(makeContext('nested-smooth-scroll-ungated')),
+            ).toEqual([smoothScroll('.list.open')]);
+        });
+
+        /**
+         * Bug: a nested `&:hover` transform was not matched to the reset on its parent selector.
+         * Expected: transform-kept warning. Actual: no finding.
+         */
+        it('should warn on a nested hover transform kept under reduce', async () => {
+            expect(await validateReducedMotion(makeContext('nested-transform-kept'))).toEqual([
+                transformKept('.card:hover', '.card'),
+            ]);
         });
     });
 });

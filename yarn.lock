@@ -3191,6 +3191,7 @@ __metadata:
     js-yaml: "npm:^4.1.0"
     node-html-parser: "npm:^6.1.0"
     postcss: "npm:^8.5.6"
+    postcss-nested: "npm:^6.2.0"
     postcss-selector-parser: "npm:^7.1.0"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"

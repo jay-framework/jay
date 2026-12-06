@@ -180,6 +180,10 @@ preference in that file is both the fix and the way to silence it.
 - `reduced-motion/missing` is page-wide: any `prefers-reduced-motion` block on the page, even one that
   covers a different element, silences it. The targeted rules still check each selector.
 - Inside a reduce block, a transition of 1ms or less (`0.01ms`, `0.001s`) is a reset, not motion.
+- CSS nesting is unwrapped before checking: `&.open` is reported as `.list.open`, and a
+  `@media (prefers-reduced-motion: reduce)` block nested inside a rule overrides that rule.
+- When the check cannot tell, it counts motion: `transition: all`, and an animation whose
+  `@keyframes` are not in the page CSS (e.g. from a plugin theme), are treated as movement.
 
 ## Suppression keys
 

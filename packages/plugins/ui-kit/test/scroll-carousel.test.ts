@@ -11,7 +11,7 @@ function fakeTrack() {
     return { clientWidth: 300, scrollBy: vi.fn() };
 }
 
-describe('scrollCarouselBy (DL#243)', () => {
+describe('scrollCarouselBy (DL#252)', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("should scroll with behavior 'instant' when reduced motion is preferred", () => {
@@ -35,7 +35,7 @@ describe('scrollCarouselBy (DL#243)', () => {
 
     /**
      * Bug: scrollCarouselBy called globalThis.matchMedia unguarded.
-     * Found in: final review of DL#243 (scroll-carousel.ts).
+     * Found in: final review of DL#252 (scroll-carousel.ts).
      * Expected: where matchMedia is undefined (jsdom, some webviews) it scrolls smoothly, the old behaviour.
      * Actual: TypeError: globalThis.matchMedia is not a function.
      */

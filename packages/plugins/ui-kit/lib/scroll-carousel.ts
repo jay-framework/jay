@@ -42,7 +42,7 @@ export const scrollCarousel = makeJayStackComponent<ScrollCarouselContract>()
 
 /**
  * Scrolls one page of the carousel. Under prefers-reduced-motion it jumps (`'instant'`, not `'auto'`:
- * `'auto'` defers to CSS `scroll-behavior`, which may still be `smooth`). DL#243.
+ * `'auto'` defers to CSS `scroll-behavior`, which may still be `smooth`). DL#252.
  * Without `matchMedia` (jsdom, some embedded webviews) it keeps the smooth scroll.
  */
 export function scrollCarouselBy(el: HTMLElement, direction: 1 | -1): void {

@@ -7,7 +7,7 @@ const PROJECT = resolve(__dirname, '../fixtures/reduced-motion-js/project');
 const SUGGESTION =
     "Check window.matchMedia('(prefers-reduced-motion: reduce)').matches and use behavior: 'instant' / skip the animation when it is true. See design-system-validator agent-kit/designer/reduced-motion.md.";
 
-describe('validateReducedMotionJs (DL#243)', () => {
+describe('validateReducedMotionJs (DL#252)', () => {
     // One fixture project covers all cases: ungated .ts and .tsx files warn; a file that
     // mentions prefers-reduced-motion, .d.ts, *.test.ts and test/ files are skipped.
     it('should warn per ungated file with the first matching line, skipping gated and test files', async () => {
@@ -48,7 +48,7 @@ describe('validateReducedMotionJs (DL#243)', () => {
 
         /**
          * Bug: the JS check matched raw text, so a comment that mentions the pattern warned.
-         * Found in: pre-merge review of DL#243 (reduced-motion-js.ts read raw lines).
+         * Found in: pre-merge review of DL#252 (reduced-motion-js.ts read raw lines).
          * Expected: no finding. Actual: js-motion warning on line 1.
          */
         it('should not warn on behavior: smooth inside a comment', () => {
@@ -114,7 +114,7 @@ describe('validateReducedMotionJs (DL#243)', () => {
 
         /**
          * Bug: a quoted `behavior` key was not detected (masking blanks the key text).
-         * Found in: final review of DL#243 (reduced-motion-js.ts SMOOTH_BEHAVIOR).
+         * Found in: final review of DL#252 (reduced-motion-js.ts SMOOTH_BEHAVIOR).
          * Expected: js-motion warning. Actual: no finding.
          */
         it("should warn on {'behavior':'smooth'}", () => {
