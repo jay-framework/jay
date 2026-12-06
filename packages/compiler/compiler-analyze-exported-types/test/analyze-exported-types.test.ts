@@ -1,6 +1,7 @@
 import { analyzeExportedTypes, createTypeAnalyzer } from '../lib';
 import path from 'path';
 import os from 'os';
+import fs from 'fs';
 
 import {
     JayArrayType,
@@ -226,9 +227,39 @@ describe('typescript-compiler', () => {
  * Actual: throws `File not found`.
  */
 describe('TypeAnalyzer.noteFileChanged', () => {
+    const RECREATED = path.resolve('./test/fixtures/recreated');
+
+    function copyToTempFile(fixture: string): string {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jay-recreated-'));
+        const file = path.join(dir, 'item.ts');
+        fs.copyFileSync(path.join(RECREATED, fixture), file);
+        return file;
+    }
+
     it('should accept a file that no longer exists', () => {
         const analyzer = createTypeAnalyzer();
         const removedFile = path.join(os.tmpdir(), 'jay-removed-component-does-not-exist.ts');
         expect(() => analyzer.noteFileChanged(removedFile)).not.toThrow();
+    });
+
+    it('should analyze the new content after delete + recreate', () => {
+        const analyzer = createTypeAnalyzer();
+        const file = copyToTempFile('before.ts');
+        try {
+            expect(analyzer.analyze(file)).toEqual([
+                new JayObjectType('Item', { name: JayString }),
+            ]);
+
+            fs.rmSync(file);
+            analyzer.noteFileChanged(file);
+            fs.copyFileSync(path.join(RECREATED, 'after.ts'), file);
+            analyzer.noteFileChanged(file);
+
+            expect(analyzer.analyze(file)).toEqual([
+                new JayObjectType('Item', { count: JayNumber }),
+            ]);
+        } finally {
+            fs.rmSync(path.dirname(file), { recursive: true, force: true });
+        }
     });
 });

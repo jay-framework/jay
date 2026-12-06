@@ -1959,7 +1959,13 @@ function setupSlowRenderCacheInvalidation(
         if (/\.(ts|tsx|jay-contract)$/.test(changedPath)) {
             // Incremental (DL#225): bump just this file's version so the LanguageService re-reads it and
             // re-checks dependents, keeping the rest of the program warm.
-            noteExportedTypesFileChanged(changedPath);
+            // Guarded: this runs inside the chokidar listener, where a throw would skip the cache
+            // invalidation below and escape the watcher.
+            try {
+                noteExportedTypesFileChanged(changedPath);
+            } catch (error) {
+                logInvalidationFailure(error);
+            }
         }
 
         // CSS or component files linked from jay-html.
