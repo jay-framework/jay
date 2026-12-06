@@ -63,7 +63,7 @@ export function hydrate(
     const render = (viewState: PageUsingCounterViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => `value: ${vs.counter?.count}`),
+                adoptText((vs) => `value: ${vs.counter?.count}`, 'S0/0/0'),
                 adoptElement('S0/0/1', {}, [], refAdd()),
                 adoptElement('S0/0/2', {}, [], refSubtract()),
                 adoptDynamicElement('S0/0/3', {}, [
@@ -71,11 +71,13 @@ export function hydrate(
                         (vs) => vs.counter?.isPositive === IsPositive.positive,
                         () => adoptElement('S0/0/3/0', {}, []),
                         () => e('img', { src: 'positive.jpg', alt: 'positive' }, []),
+                        'S0/0/3/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.counter?.isPositive === IsPositive.negative,
                         () => adoptElement('S0/0/3/1', {}, []),
                         () => e('img', { src: 'negative.jpg', alt: 'negative' }, []),
+                        'S0/0/3/1',
                     ),
                 ]),
             ]),

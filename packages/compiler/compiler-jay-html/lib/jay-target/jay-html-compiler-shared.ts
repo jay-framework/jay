@@ -21,8 +21,27 @@ import { JayHeadlessImports } from './jay-html-source-file';
 import { NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
 import { AsyncDirectiveTypes } from './jay-html-helpers';
-import { Accessor, parseAccessor, Variables } from '../expressions/expression-compiler';
+import {
+    Accessor,
+    parseAccessor,
+    parseAttributeExpression,
+    parseBooleanAttributeExpression,
+    parseBooleanPropertyExpression,
+    parseClassExpression,
+    parsePropertyExpression,
+    parseTextBindingPaths,
+    parseTextExpression,
+    Variables,
+} from '../expressions/expression-compiler';
+import { escapeForGrammar } from './string-literal-escaping';
 import { decode as decodeEntities } from 'he';
+import { SCOPE_ATTR } from './assign-coordinates';
+import { textHasInteractiveBindings } from './jay-html-compiler-phase';
+export {
+    escapeForGrammar,
+    escapeForJsString,
+    escapeStaticAttrForJs,
+} from './string-literal-escaping';
 
 /**
  * Filter child nodes, removing whitespace-only text nodes.
@@ -44,10 +63,6 @@ export function filterContentNodes(childNodes: Node[], onlyIfMultiple: boolean =
 // Attribute rendering constants
 // ============================================================================
 
-export function textEscape(s: string): string {
-    return s.replace(/'/g, "\\'");
-}
-
 export function decodeHtmlEntities(s: string): string {
     return decodeEntities(s);
 }
@@ -63,15 +78,6 @@ export function findHtmlStringBindings(childNodes: Node[], variables: Variables)
         }
     }
     return found;
-}
-
-/** Escape a static attribute value for embedding in a JS single-quoted string literal. */
-export function escapeForJsString(s: string): string {
-    return s
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'")
-        .replace(/\n/g, '\\n')
-        .replace(/\r/g, '\\r');
 }
 
 export const PROPERTY = 1;
@@ -113,6 +119,38 @@ export const propertyMapping: Record<string, { type: number }> = {
     default: { type: BOOLEAN_ATTRIBUTE },
     inert: { type: BOOLEAN_ATTRIBUTE },
 };
+
+/**
+ * DL#253 — the one parse of a text node's bindings. The element target renders from it and the
+ * server target takes its validations from it, so both report the same error for the same text.
+ */
+export function parseTextBinding(text: string, variables: Variables): RenderFragment {
+    return parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables);
+}
+
+/**
+ * DL#253 — the one parse of an attribute value per attribute kind (all but `style`, which every
+ * target parses with `parseStyleDeclarations`). Pre-processing (`escapeForGrammar`) lives here only.
+ * A valueless boolean attribute or property (`''`) is static and is not parsed by its callers.
+ */
+export function parseAttributeBinding(
+    attrCanonical: string,
+    attrValue: string,
+    variables: Variables,
+): RenderFragment {
+    if (attrCanonical === 'class') return parseClassExpression(attrValue, variables);
+    const type = propertyMapping[attrCanonical]?.type;
+    if (type === PROPERTY) return parsePropertyExpression(escapeForGrammar(attrValue), variables);
+    if (type === BOOLEAN_PROPERTY) return parseBooleanPropertyExpression(attrValue, variables);
+    if (type === BOOLEAN_ATTRIBUTE) return parseBooleanAttributeExpression(attrValue, variables);
+    return parseAttributeExpression(escapeForGrammar(attrValue), variables);
+}
+
+/** DL#235 — boolean attributes and boolean properties (`checked`) both SSR as present/absent. */
+export function isBooleanMapping(attrCanonical: string): boolean {
+    const type = propertyMapping[attrCanonical]?.type;
+    return type === BOOLEAN_ATTRIBUTE || type === BOOLEAN_PROPERTY;
+}
 export const attributesRequiresQuotes = /[- ]/;
 
 // ============================================================================
@@ -178,7 +216,7 @@ export function validateForEachAccessor(
     const accessor = parseAccessor(forEach, variables);
     if (accessor.resolvedType === JayUnknown)
         return new RenderFragment('', Imports.none(), [
-            `forEach directive - failed to resolve forEach type [forEach=${forEach}]`,
+            `forEach directive - failed to resolve forEach type [forEach=${forEach}]${variables.enclosingScopeHint(forEach.split('.'))}`,
         ]);
     if (!isArrayType(accessor.resolvedType))
         return new RenderFragment('', Imports.none(), [
@@ -373,6 +411,31 @@ function markAllRefsAsStubs(tree: RefsTree): RefsTree {
 }
 
 export const COORD_ATTR = 'jay-coordinate-base';
+
+/**
+ * DL#243: the coordinate of a dynamic text that hydration adopts by coordinate inside
+ * adoptDynamicElement — an interactive text among element siblings (mixed content). `null` for any
+ * other text. The server writes `<!--jc:COORD-->` right before the text; the hydrate target emits
+ * `adoptText(accessor, 'COORD')`.
+ *
+ * `<base>/t<n>` (Q10): `base` is the prefix of the parent's element children (the item scope for a
+ * forEach item root); `n` counts the parent's non-whitespace text children in template order.
+ */
+export function textCoordinate(text: Node, interactivePaths: Set<string>): string | null {
+    const content = (text as Node & { innerText?: string }).innerText || '';
+    if (parseTextBindingPaths(content).length === 0) return null;
+    if (interactivePaths.size > 0 && !textHasInteractiveBindings(content, interactivePaths))
+        return null;
+    const parent = text.parentNode as HTMLElement;
+    if (!parent || parent.rawTagName?.startsWith('jay:')) return null;
+    const siblings = filterContentNodes(parent.childNodes);
+    if (!siblings.some((node) => node.nodeType === NodeType.ELEMENT_NODE)) return null;
+    const base = parent.getAttribute('forEach')
+        ? parent.getAttribute(SCOPE_ATTR)
+        : parent.getAttribute(COORD_ATTR);
+    const index = siblings.filter((node) => node.nodeType === NodeType.TEXT_NODE).indexOf(text);
+    return `${base}/t${index}`;
+}
 
 // ============================================================================
 // Contract type helpers

@@ -10,6 +10,11 @@ The production server supports three deployment modes, all using the same build 
 | **CDN**          | Uploaded to external CDN       | `jay-stack serve --static-base-url <url> --no-serve-static` | Production with CDN                  |
 | **BaaS (fetch)** | Uploaded to CDN                | `createJayFetchHandler()`                                   | Wix, Cloudflare Workers              |
 
+> **Do not strip HTML comments from pages.** SSR writes coordinate comments (`<!--jc:…-->`) that
+> hydration uses to find dynamic text and conditionals / lists that rendered nothing. An HTML
+> minifier, proxy or CDN option that removes comments breaks hydration of those nodes (the browser
+> console shows `[jay hydration] coordinate comment "…" not found in DOM`). Minifying JS/CSS is fine.
+
 ## Self-Hosted (Default)
 
 The server serves both pages and static files. No external CDN needed.

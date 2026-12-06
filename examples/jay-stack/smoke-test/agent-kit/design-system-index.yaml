@@ -37,6 +37,12 @@ components:
     contractPath: ./src/components/inner-block/inner-block.jay-contract
     source: local
     templates: []
+  - name: ProductGallery
+    contractPath: ./src/components/product-gallery/product-gallery.jay-contract
+    source: local
+    templates:
+      - path: ./src/components/product-gallery/product-gallery.jay-html
+        variant: ''
   - name: Section
     contractPath: ./src/components/section/section.jay-contract
     source: local

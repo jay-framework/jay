@@ -25,17 +25,18 @@ function _headlessWidget1HydrateRender(options) {
                 adoptElement('S2/0/0', {}, []),
                 hydrateConditional(
                     (vs) => !vs.showBadge,
-                    () => adoptElement('S2/0/1', {}, [adoptText('S2/0/1/0', (vs) => vs.value)]),
+                    () => adoptElement('S2/0/1', {}, [adoptText((vs) => vs.value, 'S2/0/1/0')]),
                     () =>
                         e('div', { class: 'basic' }, [
                             e('span', { class: 'value' }, [dt((vs) => vs.value)]),
                         ]),
+                    'S2/0/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.showBadge,
                     () =>
                         adoptElement('S2/0/2', {}, [
-                            adoptText('S2/0/2/0', (vs) => vs.value),
+                            adoptText((vs) => vs.value, 'S2/0/2/0'),
                             adoptElement('S2/0/2/1', {}, [], refIncrement()),
                         ]),
                     () =>
@@ -43,6 +44,7 @@ function _headlessWidget1HydrateRender(options) {
                             e('span', { class: 'value' }, [dt((vs) => vs.value)]),
                             e('button', {}, ['+1'], refIncrement()),
                         ]),
+                    'S2/0/2',
                 ),
             ]),
         );

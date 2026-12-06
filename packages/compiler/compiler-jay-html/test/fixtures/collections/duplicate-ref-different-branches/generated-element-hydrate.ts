@@ -91,7 +91,7 @@ export function hydrate(
     const render = (viewState: DuplicateRefDifferentBranchesViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 adoptDynamicElement('S0/0/1', {}, [
                     hydrateForEach(
                         (vs: DuplicateRefDifferentBranchesViewState) => vs.items,
@@ -101,7 +101,7 @@ export function hydrate(
                             adoptElement(
                                 'S1/0',
                                 {},
-                                [adoptText('S1/0', (vs1) => vs1.name)],
+                                [adoptText((vs1) => vs1.name, 'S1/0')],
                                 refName(),
                             ),
                             adoptElement('S1/1', {}, [], refDeleteButton()),
@@ -121,6 +121,7 @@ export function hydrate(
                             adoptElement('S0/0/2/0', {}, [], refDeleteButton2()),
                         ]),
                     () => e('div', {}, [e('button', {}, ['Delete All'], refDeleteButton2())]),
+                    'S0/0/2',
                 ),
             ]),
         ) as DuplicateRefDifferentBranchesElement;

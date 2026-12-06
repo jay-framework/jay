@@ -34,15 +34,10 @@ import Node from 'node-html-parser/dist/nodes/node';
 import {
     Accessor,
     parseAccessor,
-    parseAttributeExpression,
-    parseBooleanAttributeExpression,
-    parseBooleanPropertyExpression,
-    parseClassExpression,
     parseComponentPropExpression,
     parseCondition,
-    parsePropertyExpression,
+    parentParamList,
     parseStyleDeclarations,
-    parseTextExpression,
     Variables,
 } from '../expressions/expression-compiler';
 import { camelCase } from '../case-utils';
@@ -85,14 +80,17 @@ import {
     buildContractRefMap,
     expandContractType,
     filterContentNodes,
+    isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
     mergeContractStubRefs,
+    parseAttributeBinding,
+    parseTextBinding,
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
-    textEscape,
-    decodeHtmlEntities,
+    escapeForGrammar,
+    escapeForJsString,
     findHtmlStringBindings,
     validateAsyncAccessor,
     validateForEachAccessor,
@@ -150,9 +148,7 @@ function renderFunctionDeclaration(preRenderType: string): string {
 }
 
 function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-    return parseTextExpression(textEscape(decodeHtmlEntities(text)), variables).map(
-        (_) => indent.firstLine + _,
-    );
+    return parseTextBinding(text, variables).map((_) => indent.firstLine + _);
 }
 
 function tryRenderHtmlStringChild(
@@ -193,7 +189,7 @@ function renderStyleAttribute(styleString: string, variables: Variables): Render
 
     // If fully static, use cssText for optimization
     if (!hasDynamic) {
-        return new RenderFragment(`style: {cssText: '${styleString.replace(/'/g, "\\'")}'}`);
+        return new RenderFragment(`style: {cssText: '${escapeForJsString(styleString)}'}`);
     }
 
     // Generate style object with dynamic and static properties
@@ -226,30 +222,18 @@ export function renderAttributes(
         if (attrCanonical === 'style') {
             renderedAttributes.push(renderStyleAttribute(attributes[attrName], variables));
         } else if (attrCanonical === 'class') {
-            let classExpression = parseClassExpression(attributes[attrName], variables);
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
+                variables,
+            );
             renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            let attributeExpression = parsePropertyExpression(attributes[attrName], variables);
-            renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_ATTRIBUTE) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
+        } else if (isBooleanMapping(attrCanonical) && attributes[attrName] === '') {
+            renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
         } else {
-            let attributeExpression = parseAttributeExpression(
-                textEscape(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
@@ -289,19 +273,31 @@ export function renderDynamicAttributes(
                 renderedAttributes.push(styleFragment);
             }
         } else if (attrCanonical === 'class') {
-            const classExpression = parseClassExpression(attributes[attrName], variables);
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
+                variables,
+            );
             if (classExpression.imports.has(Import.dynamicAttribute)) {
                 renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const attributeExpression = parsePropertyExpression(attributes[attrName], variables);
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
+                variables,
+            );
             if (attributeExpression.imports.has(Import.dynamicProperty)) {
                 renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
             const attrValue = attributes[attrName];
             if (attrValue !== '') {
-                const attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.dynamicProperty)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
@@ -311,14 +307,19 @@ export function renderDynamicAttributes(
             if (attrValue === '') {
                 // Static boolean attribute — skip for hydration
             } else {
-                const attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.booleanAttribute)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
             }
         } else {
-            const attributeExpression = parseAttributeExpression(
-                textEscape(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicAttribute)) {
@@ -432,10 +433,29 @@ function coerceStaticComponentProp(value: string, expectedType?: JayType): strin
     return undefined;
 }
 
+/**
+ * DL#241: reserved prop carrying the enclosing scope's ViewState into a headless region whose
+ * body binds `$parent`. Mirrors `PARENT_CONTEXT_PROP` in `@jay-framework/component`.
+ */
+export const PARENT_CONTEXT_PROP = '__parentContext';
+
+/**
+ * DL#241: a region body may climb one scope (`$parent.x` → the scope enclosing the `<jay:X>` tag).
+ * Climbing past it is not supported — the synthetic parent the runtime builds has no chain.
+ */
+export function regionParentDepthValidations(contractName: string, parentDepth: number): string[] {
+    return parentDepth > 1
+        ? [
+              `<jay:${contractName}> body uses $parent ${parentDepth} levels up; a region body can only reach the scope enclosing the <jay:${contractName}> tag ($parent.x)`,
+          ]
+        : [];
+}
+
 export function renderChildCompProps(
     element: HTMLElement,
     { variables }: RenderContext,
     contractProps?: ContractProp[],
+    parentContextVar?: string,
 ): RenderFragment {
     let attributes = element.attributes;
     let props = [];
@@ -466,7 +486,7 @@ export function renderChildCompProps(
         } else {
             const rawValue = attributes[attrName];
             const isStatic = !rawValue.includes('{');
-            let prop = parseComponentPropExpression(rawValue, variables);
+            let prop = parseComponentPropExpression(escapeForGrammar(rawValue), variables);
             // Use contract prop name when available (case-insensitive match) so that
             // HTML-parser lowercased attributes (e.g. productid) map to contract names (e.g. productId)
             const outputKey =
@@ -495,8 +515,14 @@ export function renderChildCompProps(
         }
     });
 
+    // DL#241: hand the enclosing scope to a region whose body binds `$parent`.
+    if (parentContextVar)
+        props.push(
+            new RenderFragment(`${PARENT_CONTEXT_PROP}: ${parentContextVar}`, Imports.none()),
+        );
+
     if (isPropsDirectAssignment) {
-        let prop = parseComponentPropExpression(attributes.props, variables);
+        let prop = parseComponentPropExpression(escapeForGrammar(attributes.props), variables);
         return RenderFragment.merge(prop, new RenderFragment('', imports, []));
     } else {
         return props
@@ -1094,12 +1120,13 @@ ${componentDefCode}`;
         });
 
         // Generate props getter (from parent ViewState to component props)
+        const outerVar = newContext.variables.currentVar;
         let propsGetterAndRefs = renderChildCompProps(
             htmlElement,
             newContext,
             headlessImport.contract?.props,
+            inlineBody.parentDepth > 0 ? outerVar : undefined,
         );
-        const outerVar = newContext.variables.currentVar;
         let getProps = `(${outerVar}: ${newContext.variables.currentType.name}) => ${propsGetterAndRefs.rendered}`;
 
         // Generate ref for the headless instance using contract types directly.
@@ -1179,6 +1206,7 @@ ${componentDefCode}`;
             [
                 ...propsGetterAndRefs.validations,
                 ...inlineBody.validations,
+                ...regionParentDepthValidations(contractName, inlineBody.parentDepth),
                 ...renderedRef.validations,
             ],
             renderedRef.refs,
@@ -1186,7 +1214,7 @@ ${componentDefCode}`;
     }
 
     if (node.nodeType === NodeType.ELEMENT_NODE && (node as HTMLElement).tagName === 'STYLE') {
-        const css = textEscape((node as HTMLElement).text);
+        const css = escapeForJsString((node as HTMLElement).text);
         return new RenderFragment(
             `${indent.firstLine}e('style', {}, ['${css}'])`,
             Imports.for(Import.element),
@@ -1338,11 +1366,16 @@ ${componentDefCode}`;
                 const { accessor: forEachAccessor, childVariables: forEachVariables } = validated;
                 const forEachAccessPath = forEachAccessor.terms;
 
-                const paramName = forEachAccessor.rootVar;
+                // DL#241: a `$parent` accessor's rootVar is the ancestor's var; the getter's own param is
+                // this scope's var (the climb is supplied by the trailing `_pN` params).
+                const paramName = variables.currentVar;
                 const paramType = variables.currentType.name;
                 const forEachFragment = forEachAccessor
                     .render()
-                    .map((_) => `(${paramName}: ${paramType}) => ${_}`);
+                    .map(
+                        (_) =>
+                            `(${paramName}: ${paramType}${parentParamList(variables, forEachAccessor.parentLevel)}) => ${_}`,
+                    );
 
                 // Track the forEach iteration type as a used component import
                 context.usedComponentImports.add(forEachVariables.currentType.name);
@@ -2018,7 +2051,9 @@ export function generateElementHydrateFile(
     ]
         .filter((_) => _ !== null && _ !== '')
         .join('\n\n');
-    return new WithValidations(renderedFile, renderedHydrate.validations);
+    // A forEach/conditional region compiles both an adopt (hydrate) and a create (element) body;
+    // a body diagnostic would otherwise be reported once per path (DL#241).
+    return new WithValidations(renderedFile, [...new Set(renderedHydrate.validations)]);
 }
 
 const CALL_INITIALIZE_WORKER = `setWorkerPort(new JayPort(new HandshakeMessageJayChannel(self)));

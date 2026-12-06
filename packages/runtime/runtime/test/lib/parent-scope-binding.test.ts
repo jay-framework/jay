@@ -4,6 +4,7 @@ import {
     element as e,
     dynamicText as dt,
     dynamicAttribute as da,
+    conditional,
 } from '../../lib/element';
 import { JayElement, ReferencesManager, ConstructContext } from '../../lib';
 
@@ -207,5 +208,76 @@ describe('DL#193 $parent binding — grandparent depth ($parent.$parent)', () =>
             'v2',
             'v2',
         ]);
+    });
+});
+
+// DL#241 G1 — `forEach="$parent.x"` and `if="$parent.x"` compile to getters widened with the
+// parent params (`(item, p) => p.tags`); the runtime must supply the live parent chain to them.
+interface TagRow {
+    id: string;
+}
+interface Tag {
+    label: string;
+}
+interface TagsVS {
+    showTags: boolean;
+    tags: Tag[];
+    rows: TagRow[];
+}
+
+function makeTagRows(data: TagsVS) {
+    const [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+    return ConstructContext.withRootContext<TagsVS, any>(data, refManager, () =>
+        de('ul', {}, [
+            forEach(
+                (vs: TagsVS) => vs.rows,
+                (row: TagRow) =>
+                    de('li', { class: 'row' }, [
+                        conditional(
+                            (row: TagRow, p: TagsVS) => p.showTags,
+                            () =>
+                                de('div', { class: 'tags' }, [
+                                    forEach(
+                                        (row: TagRow, p: TagsVS) => p.tags,
+                                        (tag: Tag) =>
+                                            e('span', { class: 'tag' }, [
+                                                dt((tag: Tag, p: TagRow) => `${tag.label}@${p.id}`),
+                                            ]),
+                                        'label',
+                                        true,
+                                    ),
+                                ]),
+                        ),
+                    ]),
+                'id',
+                true,
+            ),
+        ]),
+    );
+}
+
+const tagsOf = (el: JayElement<any, any>) =>
+    [...el.dom.querySelectorAll('.tag')].map((n) => n.textContent);
+
+describe('DL#241 $parent in forEach / if getters', () => {
+    const rows = [{ id: 'r1' }, { id: 'r2' }];
+
+    it('renders a forEach over $parent and an if over $parent', () => {
+        const el = makeTagRows({ showTags: true, tags: [{ label: 'x' }, { label: 'y' }], rows });
+        expect(tagsOf(el)).toEqual(['x@r1', 'y@r1', 'x@r2', 'y@r2']);
+    });
+
+    it('re-evaluates a $parent collection when only the parent changes (rows ref unchanged)', () => {
+        const el = makeTagRows({ showTags: true, tags: [{ label: 'x' }], rows });
+        el.update({ showTags: true, tags: [{ label: 'x' }, { label: 'z' }], rows });
+        expect(tagsOf(el)).toEqual(['x@r1', 'z@r1', 'x@r2', 'z@r2']);
+    });
+
+    it('re-evaluates a $parent condition when only the parent changes', () => {
+        const tags = [{ label: 'x' }];
+        const el = makeTagRows({ showTags: false, tags, rows });
+        expect(tagsOf(el)).toEqual([]);
+        el.update({ showTags: true, tags, rows });
+        expect(tagsOf(el)).toEqual(['x@r1', 'x@r2']);
     });
 });

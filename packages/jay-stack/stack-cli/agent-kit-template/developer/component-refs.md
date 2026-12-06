@@ -124,7 +124,7 @@ This generates both a ViewState field and a ref.
 
 Refs are the **only supported path** from TypeScript to elements Jay renders. Direct `document` access bypasses the framework and can break rendering, updates, and performance.
 
-`jay-stack validate` warns on `document.querySelector`, `document.getElementById`, `document.createElement`, and `document.addEventListener` in page and component `.ts` files. Suppress with `// jay-dom: allow` on the same line when an exception is genuinely needed.
+`jay-stack validate` warns on `document.querySelector`, `document.getElementById`, `document.createElement`, and `document.addEventListener` in page and component `.ts` files (not in comments or strings). `{ passive: true }` does not silence it. Suppress with `// jay-dom: allow` on the same line when an exception is genuinely needed.
 
 ### Do
 
@@ -139,6 +139,12 @@ Refs are the **only supported path** from TypeScript to elements Jay renders. Di
 - `document.querySelector` / `getElementById` to find template elements — use refs
 - `document.createElement` + `appendChild` for UI that belongs in jay-html — use `forEach` with ViewState
 - `document.addEventListener` for global events — use the root ref pattern (below)
+
+## Gestures
+
+- **Swipes** (tabs, carousels, galleries, swipe-to-dismiss): build them with CSS scroll snap in jay-html (`scroll-snap-type: x mandatory; overscroll-behavior-x: contain`), not touch listeners. React to the outcome with `scrollend` on the track ref. See `agent-kit/designer/swipe-gestures.md` (shipped by `@jay-framework/a11y-validator`).
+- **Real drags** (slider thumbs, resizers, drag-and-drop): pointer events on the ref — `onpointerdown` → `setPointerCapture` → `onpointermove` / `onpointerup` on the same ref — with `touch-action: none` on **that** element only, so the page still scrolls elsewhere.
+- **No touch listeners.** `jay-stack validate` warns (`swipe-touch-listener`) on `addEventListener('touchstart' | 'touchmove' | 'touchend' | 'touchcancel', …)` on `ontouch*` ref handlers, and on `el.ontouch* = …` assignments in page and component `.ts` files (not in comments or strings). `{ passive: true }` does not silence it. For a genuine multi-touch need (pinch), suppress with `// jay-gesture: allow` on the same line. It is a separate token from `// jay-dom: allow`.
 
 ## Root ref pattern — replacing `document.addEventListener`
 
@@ -189,7 +195,9 @@ refs.shell.onfocusin(({ event }) => {
   if (!keyboardNav) return;
   const el = event.target as HTMLElement;
   refs.shell.exec$(() => {
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // 'instant', not 'auto': 'auto' defers to CSS scroll-behavior, which may still be smooth.
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'nearest' });
   });
 });
 ```
@@ -255,7 +263,8 @@ refs.myInput.onclick(() => {
 });
 
 refs.scrollContainer.exec$((el) => {
-  el.scrollTo({ top: 0, behavior: 'smooth' });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' });
 });
 ```
 

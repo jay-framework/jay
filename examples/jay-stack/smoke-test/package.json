@@ -25,6 +25,7 @@
   "devDependencies": {
     "@jay-framework/dev-environment": "workspace:^",
     "@types/node": "^22.10.0",
+    "playwright": "^1.58.2",
     "typescript": "~5.7.2",
     "vitest": "^4.1.11"
   }

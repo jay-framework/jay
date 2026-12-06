@@ -29,7 +29,7 @@ export function hydrate(rootElement, options) {
                                 (vs12) => vs12.items,
                                 '_id',
                                 'S1/1',
-                                (vs2) => [adoptText('S2/1', (vs22) => vs22.count)],
+                                (vs2) => [adoptText((vs22) => vs22.count, 'S2/1')],
                                 (vs2) => {
                                     return e('div', { class: 'item' }, [
                                         e('span', { class: 'label' }, [dt((vs22) => vs22.label)]),

@@ -1,0 +1,14 @@
+<html>
+<head>
+    <script type="application/jay-headfull" src="./label" names="Label"></script>
+    <script type="application/jay-data">
+data:
+  title: string
+    </script>
+</head>
+<body>
+<div>
+    <jay:Label ref="productLabel" text="the product's \ label"/>
+</div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+name: HydrateInvalidNonInteractiveCondition
+tags:
+  - tag: slow-flag
+    type: data
+    dataType: boolean
+    phase: slow
+  - tag: interactive-flag
+    type: data
+    dataType: boolean
+    phase: fast+interactive

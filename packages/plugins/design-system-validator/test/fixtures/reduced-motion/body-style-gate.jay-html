@@ -1,0 +1,8 @@
+<body>
+  <div class="lift"></div>
+  <style>
+    @media (prefers-reduced-motion: reduce) {
+      .lift { transition: none; }
+    }
+  </style>
+</body>

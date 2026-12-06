@@ -1,0 +1,16 @@
+name: ProductGallery
+tags:
+  - tag: galleryTitle
+    type: data
+    dataType: string
+    phase: slow
+  - tag: selectedIndex
+    type: data
+    dataType: number
+    phase: fast+interactive
+  - tag: prev
+    type: interactive
+    elementType: HTMLButtonElement
+  - tag: next
+    type: interactive
+    elementType: HTMLButtonElement

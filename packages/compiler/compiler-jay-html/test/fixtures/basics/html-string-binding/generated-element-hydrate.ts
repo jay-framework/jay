@@ -50,7 +50,7 @@ export function hydrate(
     const render = (viewState: HtmlStringBindingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 adoptElement('S0/0/1', {}, [dh((vs) => vs.richContent)]),
             ]),
         ) as HtmlStringBindingElement;

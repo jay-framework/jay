@@ -52,11 +52,12 @@ export function hydrate(
     const render = (viewState: ConditionsWithStaticSiblingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptElement('S0/0/0', {}, [adoptText('S0/0/0/1', (vs) => `${vs.count} items`)]),
+                adoptElement('S0/0/0', {}, [adoptText((vs) => `${vs.count} items`, 'S0/0/0/1')]),
                 hydrateConditional(
                     (vs) => vs.showContent,
                     () => adoptElement('S0/0/1', {}, []),
                     () => e('div', {}, ['content here']),
+                    'S0/0/1',
                 ),
                 adoptElement('S0/0/2', {}, []),
             ]),

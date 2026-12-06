@@ -1,0 +1,11 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+    <div>
+        <span if="slowFlag ==">Slow</span>
+        <span if="interactiveFlag">Interactive</span>
+    </div>
+</body>
+</html>

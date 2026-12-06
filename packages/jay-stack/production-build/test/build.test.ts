@@ -37,6 +37,11 @@ async function instancesOf(pattern: string): Promise<InstanceEntry[]> {
     return instances;
 }
 
+async function cssFilesUnder(dir: string): Promise<string[]> {
+    const entries = await fs.readdir(dir, { recursive: true });
+    return entries.filter((name) => name.endsWith('.css')).map((name) => path.join(dir, name));
+}
+
 beforeAll(async () => {
     setDevLogger(createDevLogger('silent'));
     await fs.rm(buildRoot, { recursive: true, force: true });
@@ -89,6 +94,18 @@ describe('build artifacts', () => {
         expect(actionExists).toBe(true);
     });
 
+    /**
+     * DL#245 review follow-up: the `jay:head-style` / `jay:@import` CSS source-marker comments
+     * exist only for validation; the minified production CSS must not ship them.
+     */
+    it('strips jay source-marker comments from shipped CSS', async () => {
+        const cssFiles = await cssFilesUnder(frontendDir);
+        expect(cssFiles.length).toBeGreaterThan(0);
+        for (const file of cssFiles) {
+            expect(await fs.readFile(file, 'utf-8')).not.toMatch(/\/\*\s*jay:/);
+        }
+    });
+
     it('builds shared client chunks', async () => {
         const sharedManifest = JSON.parse(
             await fs.readFile(path.join(buildDir, 'frontend/shared/shared-manifest.json'), 'utf-8'),
@@ -99,6 +116,22 @@ describe('build artifacts', () => {
 });
 
 describe('route manifest', () => {
+    /**
+     * Bug: head `<style>` text leaks into built route entries.
+     * Found in: DL #244 pre-merge review — `parseHeadMeta` adds `styles` (validation only) and the
+     *   build copied the whole `headMeta` into each route / error-page entry.
+     * Expected: stored head metadata holds only what the build serves (title, meta, links).
+     * Actual: `headMeta.styles` carries the page's `<style>` text into route-manifest.json.
+     */
+    it('should not store head style text in route head metadata', () => {
+        const home = findRoute('/home');
+        expect(home.headMeta).toBeDefined();
+        expect(home.headMeta).not.toHaveProperty('styles');
+        for (const entry of Object.values(manifest.errorPages ?? {})) {
+            expect(entry.headMeta ?? {}).not.toHaveProperty('styles');
+        }
+    });
+
     it('includes index page route', async () => {
         const instances = await instancesOf('');
         expect(instances.length).toBe(1);

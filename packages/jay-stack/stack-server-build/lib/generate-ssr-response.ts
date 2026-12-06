@@ -10,6 +10,7 @@ import {
     JAY_QUERY_HYDRATE,
     type JayHtmlHeadMeta,
     TemplatePart,
+    servedHeadMeta,
 } from '@jay-framework/compiler-shared';
 import { asyncSwapScript, type ServerRenderContext } from '@jay-framework/ssr-runtime';
 import type { ViteDevServer } from 'vite';
@@ -503,7 +504,7 @@ async function compileAndLoadServerElement(
             ctx: ServerRenderContext,
         ) => void,
         headLinks: parsedJayFile.headLinks,
-        headMeta: parsedJayFile.headMeta,
+        headMeta: servedHeadMeta(parsedJayFile.headMeta),
         cssHref,
     };
 }
