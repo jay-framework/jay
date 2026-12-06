@@ -1,3 +1,5 @@
+import { droppedBackwardWriteMessage } from './dropped-backward-write';
+
 export enum MeasureOfChange {
     // noinspection JSUnusedGlobalSymbols
     NO_CHANGE,
@@ -10,6 +12,13 @@ export type Setter<T> = (t: T | Next<T>) => T;
 export type Getter<T> = () => T;
 export type Reaction = (measureOfChange: MeasureOfChange) => void;
 export type ValueOrGetter<T> = T | Getter<T>;
+export interface DroppedBackwardWrite {
+    /** Creation index of the reaction that read the signal and was re-triggered after it already ran this flush. */
+    readerIndex: number;
+    /** Creation index of the reaction whose signal write re-triggered the reader (the reader itself for a self-write). */
+    writerIndex: number;
+}
+
 export const GetterMark = Symbol.for('getterMark');
 export const SetterMark = Symbol.for('setterMark');
 type ResetStateDependence = (reactionGlobalKey: ReactiveGlobalKey) => void;
@@ -17,6 +26,9 @@ type ReactiveGlobalKey = [Reactive, number];
 type Resolve = (value: void) => void;
 
 const runningReactions: ReactiveGlobalKey[] = [];
+
+const backwardWriteKey = (readerIndex: number, writerIndex: number) =>
+    `${readerIndex}<${writerIndex}`;
 
 function pushRunningReaction(reactiveGlobalKey: ReactiveGlobalKey) {
     runningReactions.push(reactiveGlobalKey);
@@ -41,6 +53,9 @@ export class Reactive {
     private reactivesToFlush: Set<Reactive> = new Set();
     private disabled = false;
     private allowedPairedReactives = new WeakSet<Reactive>();
+    private flushCursor = -1;
+    private backwardMarks: DroppedBackwardWrite[] = [];
+    private reportedBackwardWrites: Set<string> | undefined;
 
     createSignal<T>(
         value: ValueOrGetter<T>,
@@ -115,6 +130,7 @@ export class Reactive {
 
     protected triggerReaction(index: number, measureOfChange: MeasureOfChange, paired: boolean) {
         if (!this.inBatchReactions && !paired) this.ScheduleAutoBatchRuns();
+        if (this.inFlush && index <= this.flushCursor) this.recordBackwardMark(index);
         this.batchedReactionsToRun[index] = Math.max(
             measureOfChange,
             this.batchedReactionsToRun[index] || 0,
@@ -179,8 +195,10 @@ export class Reactive {
         this.inFlush = true;
         try {
             for (let index = 0; index < this.batchedReactionsToRun.length; index++)
-                if (this.batchedReactionsToRun[index])
+                if (this.batchedReactionsToRun[index]) {
+                    this.flushCursor = index;
                     this.runReaction(index, this.batchedReactionsToRun[index]);
+                }
             if (this.isAutoBatchScheduled) {
                 this.isAutoBatchScheduled = false;
                 if (this.timeout) clearTimeout(this.timeout);
@@ -188,13 +206,60 @@ export class Reactive {
             }
             this.batchedReactionsToRun = [];
             this.dirtyResolve && this.dirtyResolve();
+            this.reportNewBackwardWrites();
         } finally {
+            this.flushCursor = -1;
+            this.backwardMarks.length = 0; // after a throw the marks stay pending, nothing was dropped
             this.inFlush = false;
             this.reactivesToFlush.forEach((reactive) => {
                 if (!reactive.inBatchReactions) reactive.flush();
             });
             this.reactivesToFlush.clear();
         }
+    }
+
+    protected reportDroppedBackwardWrites(drops: DroppedBackwardWrite[]) {
+        drops.forEach(({ readerIndex, writerIndex }) =>
+            console.warn(droppedBackwardWriteMessage(`#${readerIndex}`, `#${writerIndex}`)),
+        );
+    }
+
+    private recordBackwardMark(readerIndex: number) {
+        const writerIndex = this.currentWriterIndex();
+        if (this.reportedBackwardWrites?.has(backwardWriteKey(readerIndex, writerIndex))) return;
+        this.backwardMarks.push({ readerIndex, writerIndex });
+    }
+
+    // The innermost running reaction of this reactive; a reaction created mid-flush or nested
+    // inside another reactive's reaction is not the one at flushCursor.
+    private currentWriterIndex(): number {
+        for (let depth = runningReactions.length - 1; depth >= 0; depth--) {
+            const [reactive, reactionIndex] = runningReactions[depth];
+            if (reactive === this) return reactionIndex;
+        }
+        return this.flushCursor;
+    }
+
+    // Dedup keys are added only after a successful report, so a throwing flush consumes none.
+    private reportNewBackwardWrites() {
+        if (this.backwardMarks.length === 0) return;
+        const drops = this.uniqueUnreportedDrops();
+        this.backwardMarks.length = 0;
+        this.reportDroppedBackwardWrites(drops);
+        const reported = (this.reportedBackwardWrites ??= new Set());
+        drops.forEach(({ readerIndex, writerIndex }) =>
+            reported.add(backwardWriteKey(readerIndex, writerIndex)),
+        );
+    }
+
+    private uniqueUnreportedDrops(): DroppedBackwardWrite[] {
+        const seenKeys = new Set<string>();
+        return this.backwardMarks.filter(({ readerIndex, writerIndex }) => {
+            const key = backwardWriteKey(readerIndex, writerIndex);
+            if (seenKeys.has(key)) return false;
+            seenKeys.add(key);
+            return true;
+        });
     }
 
     enable() {
