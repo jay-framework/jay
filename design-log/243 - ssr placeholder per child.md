@@ -375,4 +375,6 @@ Playwright sweep of all 26 smoke pages: no hydration warnings (only `/throw-erro
   element (`jay-html-compiler-hydrate.ts:593`), so each one becomes a `STATIC`; if the SSR node count
   differs, the new leftover warning fires. No smoke page has this shape.
 - Headless-instance body with one element plus loose top-level text (`ensureSingleChildElement`).
-- Client anchor model (Q3).
+- Client anchor model (Q3): **not needed** (yoav, 2026-12-06). Client-rendered nodes are all owned,
+  so Kindergarten offsets are exact; nothing planned needs anchors.
+- Async `when-*`, headless loose text and the text-binding regex: **DL#244**.

@@ -39,6 +39,10 @@ A `.jay-html` file is standard HTML with jay-specific extensions.
 </html>
 ```
 
+**Wrap the body in one root element.** Text placed directly in `<body>` beside a single root element is
+not rendered, and the compiler reports it: `Text "…" is outside the body's root element and is not
+rendered. Move it inside <div>.` Move the text inside the root element.
+
 ## Head Tag Bindings
 
 `<title>`, `<meta>`, and `<link>` in `<head>` support `{binding}` syntax — the same expressions used in `<body>`. Bindings resolve against the merged ViewState at SSR time.

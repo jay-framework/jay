@@ -87,6 +87,14 @@ describe('generate jay-html server element', () => {
                 await readFixtureServerElementFile(folder),
             );
         });
+
+        // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
+        it('for text binding forms (DL#244)', async () => {
+            const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
     });
 
     describe('conditions', () => {
@@ -208,6 +216,14 @@ describe('generate jay-html server element', () => {
             expect(await prettify(serverFile.val)).toEqual(
                 await readFixtureServerElementFile(folder),
             );
+        });
+
+        // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
+        it('for loose text in a headless instance body (DL#244)', async () => {
+            const folder = 'contracts/headless-instance-loose-text';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
         });
 
         // DL#241 — region-body `$parent` bindings resolve lexically to the enclosing scope var, and
@@ -351,6 +367,14 @@ describe('generate jay-html server element', () => {
                 await readFixtureServerElementFile(folder),
             );
         });
+
+        // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
+        it('for async groups among dynamic children (DL#244)', async () => {
+            const folder = 'async/async-among-dynamic';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
     });
 
     // DL#183 — the SSR-emitted coordinates for a root headless instance must match the
@@ -404,6 +428,9 @@ describe('generate jay-html server element', () => {
             'basics/dynamic-attr-with-child-ref',
             'basics/phase-aware-conditionals',
             'collections/conditional-in-foreach',
+            'basics/text-binding-forms',
+            'async/async-among-dynamic',
+            'contracts/headless-instance-loose-text',
         ]) {
             it(`${folder}: hydrate coordinate comments are written by the server (DL#243)`, async () => {
                 const serverSrc = await prettify(

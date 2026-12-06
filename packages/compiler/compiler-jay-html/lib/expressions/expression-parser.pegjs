@@ -467,6 +467,31 @@ templatePartBinding
     return { kind: 'binding', value: raw.slice(1, -1).trim() };
   }
 
+// DL#244: the path of every `{…}` binding in a text, for phase classification. Mirrors `template`
+// (`{ [!] path }`) without resolving against Variables; static text yields nothing.
+textBindingPaths
+  = parts:(textBindingPath / textBindingStatic)* {
+    return parts.filter(function(part) { return part !== null; });
+  }
+
+textBindingStatic
+  = [^{}]+ {
+    return null;
+  }
+
+textBindingPath
+  = "{" _ bang? path:textBindingTerms _ "}" {
+    return path;
+  }
+
+textBindingTerms
+  = "." {
+    return ['.'];
+  }
+  / head:Identifier tail:(_ "." _ Identifier)* {
+    return [head].concat(tail.map(function(t) { return t[3]; }));
+  }
+
 accessorExpression
   = booleanCondition
   / accessor

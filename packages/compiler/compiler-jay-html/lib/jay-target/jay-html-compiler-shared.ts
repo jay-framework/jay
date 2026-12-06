@@ -21,7 +21,12 @@ import { JayHeadlessImports } from './jay-html-source-file';
 import { NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
 import { AsyncDirectiveTypes } from './jay-html-helpers';
-import { Accessor, parseAccessor, Variables } from '../expressions/expression-compiler';
+import {
+    Accessor,
+    parseAccessor,
+    parseTextBindingPaths,
+    Variables,
+} from '../expressions/expression-compiler';
 import { decode as decodeEntities } from 'he';
 import { SCOPE_ATTR } from './assign-coordinates';
 import { textHasInteractiveBindings } from './jay-html-compiler-phase';
@@ -387,7 +392,7 @@ export const COORD_ATTR = 'jay-coordinate-base';
  */
 export function textCoordinate(text: Node, interactivePaths: Set<string>): string | null {
     const content = (text as Node & { innerText?: string }).innerText || '';
-    if (!/\{[^}]+\}/.test(content)) return null;
+    if (parseTextBindingPaths(content).length === 0) return null;
     if (interactivePaths.size > 0 && !textHasInteractiveBindings(content, interactivePaths))
         return null;
     const parent = text.parentNode as HTMLElement;

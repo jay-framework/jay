@@ -695,6 +695,30 @@ describe('generate jay-html element', () => {
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
+
+        // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
+        it('for async groups among dynamic children (DL#244)', async () => {
+            const folder = 'async/async-among-dynamic';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
+        it('for text binding forms (DL#244)', async () => {
+            const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
+        it('for loose text in a headless instance body (DL#244)', async () => {
+            const folder = 'contracts/headless-instance-loose-text';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
     });
 
     describe('recursive HTML', () => {

@@ -14,6 +14,7 @@ import {
 const STEPS: PageInteractiveViewState[] = [
     {
         label: 'L0',
+        info: { name: 'N0' },
         empty: '',
         count: 0,
         flagA: true,
@@ -26,6 +27,7 @@ const STEPS: PageInteractiveViewState[] = [
     },
     {
         label: 'L1',
+        info: { name: 'N1' },
         empty: 'E1',
         count: 0,
         flagA: false,
@@ -38,6 +40,7 @@ const STEPS: PageInteractiveViewState[] = [
     },
     {
         label: 'L2',
+        info: { name: 'N2' },
         empty: '',
         count: 0,
         flagA: true,
@@ -47,6 +50,7 @@ const STEPS: PageInteractiveViewState[] = [
     },
     {
         label: 'L3',
+        info: { name: 'N3' },
         empty: 'E3',
         count: 0,
         flagA: false,

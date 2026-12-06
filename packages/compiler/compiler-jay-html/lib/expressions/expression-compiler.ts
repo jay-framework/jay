@@ -635,6 +635,17 @@ export function parseTemplateParts(value: string): TemplatePart[] {
 }
 
 /**
+ * DL#244: the path of every `{…}` binding in a text (`{!a}` → `['a']`, `{a . b}` → `['a', 'b']`,
+ * `{.}` → `['.']`), parsed by the expression grammar. `[]` for a text that does not parse — the text
+ * compiler reports that failure.
+ */
+export function parseTextBindingPaths(text: string): string[][] {
+    if (!text) return [];
+    const paths = doParse(text, 'textBindingPaths');
+    return Array.isArray(paths) ? paths : [];
+}
+
+/**
  * Parse a condition expression without arrow function wrapping.
  * Returns the raw condition (e.g., "vs.cond" instead of "vs => vs.cond").
  * For the server target.

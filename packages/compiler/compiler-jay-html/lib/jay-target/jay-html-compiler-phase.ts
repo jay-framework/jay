@@ -5,6 +5,7 @@
  */
 import { Contract, ContractTag, getEffectivePhase, type RenderingPhase } from '../contract';
 import { camelCase } from '../case-utils';
+import { parseTextBindingPaths } from '../expressions/expression-compiler';
 
 /**
  * Walk contract tags and collect property paths whose effective phase is 'fast+interactive'.
@@ -65,21 +66,16 @@ export function referencesParentScope(expr: string): boolean {
 }
 
 /**
- * Check whether a text string contains any `{expr}` binding whose property path
- * is in the interactive set. When `interactivePaths` is empty every binding is
- * considered non-interactive (no contract → all bindings are from fast/slow only).
+ * Check whether a text string contains any `{expr}` binding whose root is in the interactive set.
+ * When `interactivePaths` is empty every binding is considered non-interactive (no contract → all
+ * bindings are from fast/slow only). DL#244: bindings are parsed by the expression grammar; `{.}` and
+ * `$parent` roots have no phase in this scope's set and are interactive (see referencesParentScope).
  */
 export function textHasInteractiveBindings(text: string, interactivePaths: Set<string>): boolean {
     if (interactivePaths.size === 0) return false;
-    const re = /\{([^}]+)\}/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
-        // The binding expression may be `vs.prop` or just `prop`; take the root identifier.
-        const expr = m[1].trim();
-        const root = expr.split('.')[0].split('[')[0];
-        if (interactivePaths.has(root) || referencesParentScope(expr)) return true;
-    }
-    return false;
+    return parseTextBindingPaths(text).some(
+        ([root]) => root === '.' || referencesParentScope(root) || interactivePaths.has(root),
+    );
 }
 
 /**

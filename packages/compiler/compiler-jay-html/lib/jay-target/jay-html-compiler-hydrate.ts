@@ -36,6 +36,7 @@ import { pascalCase } from 'change-case';
 import { Contract } from '../contract';
 import { JayHeadlessImports } from './jay-html-source-file';
 import {
+    AsyncDirectiveTypes,
     checkAsync,
     ensureSingleChildElement,
     getComponentName,
@@ -408,6 +409,14 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
                 }
                 if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
                 const htmlChild = child as HTMLElement;
+                const asyncPosition = renderAsyncGroupPosition(htmlChild, itemContext.indent);
+                if (asyncPosition) {
+                    if (asyncPosition.rendered) {
+                        childParts.push(asyncPosition.rendered);
+                        childImports = childImports.plus(asyncPosition.imports);
+                    }
+                    continue;
+                }
                 if (
                     (isConditional(htmlChild) &&
                         conditionIsInteractive(
@@ -1046,6 +1055,19 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
  * so the runtime walk stays aligned. Dynamic (interactive) text is adopted positionally by
  * `adoptText(accessor)`; anything else is a `STATIC` placeholder.
  */
+/**
+ * DL#244 P2: the position of an async `when-*` element among adoptDynamicElement children. The server
+ * renders a group's `when-loading` inline as one `<div jay-async="p:pending">`, which the swap script
+ * later replaces 1:1, so the group is one `STATIC`; `when-resolved` / `when-rejected` have no SSR node.
+ * `null` for a non-async element.
+ */
+function renderAsyncGroupPosition(element: HTMLElement, indent: Indent): RenderFragment | null {
+    const asyncDirective = checkAsync(element);
+    if (!asyncDirective.isAsync) return null;
+    if (asyncDirective !== AsyncDirectiveTypes.loading) return RenderFragment.empty();
+    return new RenderFragment(`${indent.firstLine}STATIC`, Imports.for(Import.STATIC));
+}
+
 function renderDynamicElementTextChild(child: Node, context: HydrateContext): RenderFragment {
     const text = (child as Node & { innerText?: string }).innerText || '';
     const interactive =
@@ -1229,6 +1251,14 @@ function renderHydrateElementContent(
             }
             if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
             const htmlChild = child as HTMLElement;
+            const asyncPosition = renderAsyncGroupPosition(htmlChild, indent);
+            if (asyncPosition) {
+                if (asyncPosition.rendered) {
+                    childParts.push(asyncPosition.rendered);
+                    childImports = childImports.plus(asyncPosition.imports);
+                }
+                continue;
+            }
             if (
                 (isConditional(htmlChild) &&
                     conditionIsInteractive(

@@ -29,6 +29,10 @@
     <p class="c-slow-and-fast">{title} <em if="flagA">A</em> {label}</p>
 
 
+    <h2>Binding forms the phase classifier must parse (DL#244)</h2>
+    <p class="c-bang">{!flagA} <em if="flagB">B</em></p>
+    <p class="c-spaced-dot">{info . name} <em if="flagB">B</em></p>
+
     <h2>Absent child at the edges, or several in a row</h2>
     <p class="c-absent-start"><em if="flagB">B</em> tail</p>
     <p class="c-absent-end">head <em if="flagB">B</em></p>

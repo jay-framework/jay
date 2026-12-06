@@ -1283,6 +1283,24 @@ function extractTrackByMaps(
 }
 
 /**
+ * DL#244 P3: a body with one root element renders only that element (`ensureSingleChildElement`), so
+ * text beside it would be silently dropped on every target. Two or more elements are wrapped instead.
+ */
+function validateLooseBodyText(body: HTMLElement, validations: JayValidations) {
+    const elements = body.childNodes.filter((child) => child.nodeType === NodeType.ELEMENT_NODE);
+    if (elements.length !== 1) return;
+    const root = (elements[0] as HTMLElement).rawTagName;
+    for (const child of body.childNodes) {
+        if (child.nodeType !== NodeType.TEXT_NODE) continue;
+        const text = child.innerText.trim().replace(/\s+/g, ' ');
+        if (text)
+            validations.push(
+                `Text "${text}" is outside the body's root element and is not rendered. Move it inside <${root}>.`,
+            );
+    }
+}
+
+/**
  * DL#243 Q11: the parser drops template comments but keeps the text on either side as separate
  * nodes, while the browser builds one. Merge runs of adjacent text nodes so every target compiles
  * the text structure the browser will have.
@@ -1355,6 +1373,7 @@ export async function parseJayFile(
         validations.push(`jay file must have exactly a body tag`);
         return new WithValidations(undefined, validations);
     }
+    validateLooseBodyText(body, validations);
 
     const headlessImports = await parseHeadlessImports(
         root.querySelectorAll('script[type="application/jay-headless"]'),

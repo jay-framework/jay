@@ -359,6 +359,8 @@ function expectedTextAdoption(
         'c-empty-between': A ? `1${E}2` : E,
         'c-empty-whitespace': `${E}${A ? ' A' : ''}`,
         'c-slow-and-fast': `Slow title${A ? ' A' : ''} ${L}`,
+        'c-bang': `${!A}${B ? ' B' : ''}`,
+        'c-spaced-dot': `${L.replace('L', 'N')}${B ? ' B' : ''}`,
         'c-absent-start': `${B ? 'B ' : ''}tail`,
         'c-absent-end': `head${B ? ' B' : ''}`,
         'c-absent-two': `a ${B ? '12' : ''} z`,
@@ -462,6 +464,66 @@ function registerTextAdoptionHydrationTests(getServer: () => SmokeTestServer) {
             expect(await readTextAdoption(page)).toEqual(
                 expectedTextAdoption(TEXT_ADOPTION_STEPS[1], count),
             );
+        });
+
+        it('no [jay hydration] warnings', () => {
+            expect(warnings).toEqual([]);
+        });
+
+        it('no console errors or page errors', () => {
+            expect(errors).toEqual([]);
+        });
+    });
+}
+
+// DL#244 P2 — an async group among adoptDynamicElement children takes one position (the pending
+// placeholder, swapped 1:1 for the resolved content), so the `if`, the text and the button beside it
+// keep hydrating in place.
+function registerAsyncDataHydrationTests(getServer: () => SmokeTestServer) {
+    describe('/async-data — hydration (DL#244)', () => {
+        let browser: Browser;
+        let page: Page;
+        const warnings: string[] = [];
+        const errors: string[] = [];
+
+        const mixedText = () =>
+            page.evaluate(() =>
+                (document.querySelector('.async-mixed')?.textContent ?? '')
+                    .replace(/\s+/g, ' ')
+                    .trim(),
+            );
+        const bump = async () => {
+            await page.click('.async-mixed button');
+            await page.waitForTimeout(50);
+        };
+
+        beforeAll(async () => {
+            browser = await chromium.launch();
+            page = await browser.newPage();
+            page.on('console', (msg) => {
+                if (msg.text().includes('[jay hydration]')) warnings.push(msg.text());
+                else if (msg.type() === 'error') errors.push(msg.text());
+            });
+            page.on('pageerror', (err) => errors.push(err.message));
+            await page.goto(`${getServer().url}/async-data/`, { waitUntil: 'networkidle' });
+        }, 30000);
+
+        afterAll(async () => {
+            await browser?.close();
+        });
+
+        it('as hydrated — the resolved note sits between the absent if and the text', async () => {
+            expect(await mixedText()).toEqual('note count 0 +1');
+        });
+
+        it('bump — the if appears before the note and the count updates', async () => {
+            await bump();
+            expect(await mixedText()).toEqual('Bnote count 1 +1');
+        });
+
+        it('bump again — the if is removed, the note stays', async () => {
+            await bump();
+            expect(await mixedText()).toEqual('note count 2 +1');
         });
 
         it('no [jay hydration] warnings', () => {
@@ -612,6 +674,7 @@ describe('Smoke Test', () => {
 
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
+        registerAsyncDataHydrationTests(() => server);
 
         it('health check responds', async () => {
             const response = await fetch(`${server.url}/_jay/health`);
@@ -1023,6 +1086,7 @@ describe('Smoke Test', () => {
 
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
+        registerAsyncDataHydrationTests(() => server);
 
         it('/ — static page', async () => {
             const { status, body } = await fetchPage(server.url, '/');

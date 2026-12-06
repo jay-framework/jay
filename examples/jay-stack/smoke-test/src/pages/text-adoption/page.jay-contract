@@ -42,6 +42,14 @@ tags:
     dataType: boolean
     phase: fast+interactive
     description: False at SSR
+  - tag: info
+    type: sub-contract
+    phase: fast+interactive
+    description: DL#244 — read through a spaced-dot binding
+    tags:
+      - tag: name
+        type: data
+        dataType: string
   - tag: items
     type: sub-contract
     repeated: true
