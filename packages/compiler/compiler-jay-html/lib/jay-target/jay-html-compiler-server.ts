@@ -56,7 +56,6 @@ import {
 import {
     buildInteractivePaths,
     buildPageInteractivePaths,
-    conditionIsInteractive,
     textHasInteractiveBindings,
 } from './jay-html-compiler-phase';
 
