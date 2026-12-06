@@ -30,6 +30,11 @@ import {
 import { decode as decodeEntities } from 'he';
 import { SCOPE_ATTR } from './assign-coordinates';
 import { textHasInteractiveBindings } from './jay-html-compiler-phase';
+export {
+    escapeForGrammar,
+    escapeForJsString,
+    escapeStaticAttrForJs,
+} from './string-literal-escaping';
 
 /**
  * Filter child nodes, removing whitespace-only text nodes.
@@ -51,10 +56,6 @@ export function filterContentNodes(childNodes: Node[], onlyIfMultiple: boolean =
 // Attribute rendering constants
 // ============================================================================
 
-export function textEscape(s: string): string {
-    return s.replace(/'/g, "\\'");
-}
-
 export function decodeHtmlEntities(s: string): string {
     return decodeEntities(s);
 }
@@ -70,15 +71,6 @@ export function findHtmlStringBindings(childNodes: Node[], variables: Variables)
         }
     }
     return found;
-}
-
-/** Escape a static attribute value for embedding in a JS single-quoted string literal. */
-export function escapeForJsString(s: string): string {
-    return s
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'")
-        .replace(/\n/g, '\\n')
-        .replace(/\r/g, '\\r');
 }
 
 export const PROPERTY = 1;

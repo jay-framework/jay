@@ -96,4 +96,21 @@ describe('generate jay-html element for sandbox', () => {
             });
         });
     });
+    /**
+     * Bug: string values containing a single quote (or a backslash) in jay-html are interpolated
+     * into single-quoted JS literals without escaping, so the generated code does not compile
+     * (`'the product's'`) or silently changes the value (`'a \ b'` evaluates to `a  b`).
+     * Found in: design-log/250 - compiler string literal escaping.md
+     * Expected: every static value is emitted as a JS literal that evaluates to the authored text.
+     * Actual: component props and `value`-style properties emit an unescaped `'`; text and
+     * attribute values drop `\`; SSR static attributes keep a raw `"` inside `attr="..."`;
+     * React static attributes keep a raw `"` inside `{"..."}`.
+     */
+    describe('string literal escaping (DL#250)', () => {
+        it('should escape a single quote in a headfull component prop value', async () => {
+            const folder = 'components/prop-with-quote';
+            const generated = await readFileAndGenerateElementBridgeFile(folder);
+            expect(await prettify(generated)).toEqual(await readFixtureElementBridgeFile(folder));
+        });
+    });
 });

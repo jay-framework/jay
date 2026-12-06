@@ -299,7 +299,7 @@ function resolvePluginExport(pluginPath: string, exportSubpath: string): string 
 function resolvePluginModule(
     plugin: {
         pluginPath: string;
-        manifest: { module?: string };
+        manifest: { module?: string; [key: string]: unknown };
     },
     // DL#180: dev-only route components may use the compiler, so they live behind the plugin's
     // `./tools` entry rather than the compiler-free serve entry (`.`).

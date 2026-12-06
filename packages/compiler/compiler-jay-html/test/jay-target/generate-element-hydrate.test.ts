@@ -493,4 +493,51 @@ describe('generate jay-html element hydrate', () => {
             );
         });
     });
+    /**
+     * Bug: string values containing a single quote (or a backslash) in jay-html are interpolated
+     * into single-quoted JS literals without escaping, so the generated code does not compile
+     * (`'the product's'`) or silently changes the value (`'a \ b'` evaluates to `a  b`).
+     * Found in: design-log/250 - compiler string literal escaping.md
+     * Expected: every static value is emitted as a JS literal that evaluates to the authored text.
+     * Actual: component props and `value`-style properties emit an unescaped `'`; text and
+     * attribute values drop `\`; SSR static attributes keep a raw `"` inside `attr="..."`;
+     * React static attributes keep a raw `"` inside `{"..."}`.
+     */
+    describe('string literal escaping (DL#250)', () => {
+        it('should escape quotes and backslashes in static text and attribute values', async () => {
+            const folder = 'basics/string-literal-escaping';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('should escape a single quote in a headless component prop value', async () => {
+            const folder = 'contracts/headless-prop-with-quote';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('should escape a single quote in a headfull component prop value', async () => {
+            const folder = 'components/prop-with-quote';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('should escape a quoted static part of a dynamic style attribute', async () => {
+            const folder = 'basics/style-with-quoted-static-part';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+    });
 });

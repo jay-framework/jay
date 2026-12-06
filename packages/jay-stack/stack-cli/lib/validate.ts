@@ -49,11 +49,18 @@ import {
     type DiffEntry,
 } from '@jay-framework/compiler-inline-composition';
 import { parse as parseHtml, HTMLElement, NodeType } from 'node-html-parser';
-import { scanRoutes } from '@jay-framework/stack-route-scanner';
+import {
+    scanRoutes,
+    DEV_ONLY_META_SELECTOR,
+    type ScanResult,
+} from '@jay-framework/stack-route-scanner';
 import { loadConfig, getConfigWithDefaults, isPositiveInteger, type JayConfig } from './config';
 import { checkGetActionsReadingCookies } from '@jay-framework/plugin-validator';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
 import { buildMaterialiseOptions } from './materialise-context';
+import { findInpWarnings, maskSource } from './inp-responsiveness';
+import { findComponentFile, readComponentSource, type ComponentSource } from './component-source';
+import { checkHtmlSafety } from './validate-html-safety';
 import { extractScopeBlock, splitScopeBlocks } from './scope-css';
 import { buildRouteOracle, collectPublicAssets, checkInternalLinks } from './check-internal-links';
 import {
@@ -606,6 +613,100 @@ function checkPageComponentExport(jayHtmlPath: string): string | null {
     );
 }
 
+// --- DL#241 — dev-only page marker checks ---
+
+/**
+ * `DEV-ONLY-INVALID-CONTENT` and `DEV-ONLY-MARKER-NOT-IN-HEAD`. The route scanner treats the mere
+ * presence of the marker in `<head>` as dev-only and reads nothing else, so a wrong `content` or a
+ * marker outside `<head>` would silently mean the opposite of what the author wrote.
+ */
+function checkDevOnlyMarker(jayHtmlContent: string): string[] {
+    const root = parseHtml(jayHtmlContent, { blockTextElements: { script: true, style: true } });
+    const messages: string[] = [];
+    for (const marker of root.querySelectorAll(DEV_ONLY_META_SELECTOR)) {
+        if (!isInsideHead(marker)) {
+            messages.push(
+                'DEV-ONLY-MARKER-NOT-IN-HEAD: <meta name="jay-dev-only"> is outside <head> — it ' +
+                    'is ignored and the page ships to production.',
+            );
+            continue;
+        }
+        const content = marker.getAttribute('content');
+        if (content !== undefined && content !== 'true') {
+            messages.push(
+                `DEV-ONLY-INVALID-CONTENT: <meta name="jay-dev-only"> has content="${content}" — only ` +
+                    'content="true" (or no content) is allowed, and the page is treated as dev-only ' +
+                    'whatever the value says.',
+            );
+        }
+    }
+    return messages;
+}
+
+function isInsideHead(element: HTMLElement): boolean {
+    for (let node = element.parentNode; node; node = node.parentNode) {
+        if (node.rawTagName?.toLowerCase() === 'head') return true;
+    }
+    return false;
+}
+
+/** `DEV-ONLY-ERROR-PAGE` — the marker on a DL#218 error page, which is not a route, so it is ignored. */
+function checkDevOnlyErrorPages(scan: ScanResult, projectRoot: string): ValidationError[] {
+    const errors: ValidationError[] = [];
+    for (const errorPage of scan.errorPages ?? []) {
+        let content: string;
+        try {
+            content = fs.readFileSync(errorPage.jayHtmlPath, 'utf-8');
+        } catch {
+            continue;
+        }
+        const head = parseHtml(content).querySelector('head');
+        if (!head?.querySelector(DEV_ONLY_META_SELECTOR)) continue;
+        errors.push({
+            file: path.relative(projectRoot, errorPage.jayHtmlPath),
+            message:
+                `DEV-ONLY-ERROR-PAGE: error page "${errorPage.token}" has <meta name="jay-dev-only">, but error ` +
+                'pages are not routes — the marker is ignored and the page ships to production.',
+            suggestion: 'Remove the marker; error pages always ship.',
+            stage: 'generate',
+        });
+    }
+    return errors;
+}
+
+/**
+ * `DEV-ONLY-SHADOWS-PLUGIN-ROUTE` — a dev-only project page at a path a plugin also provides. The
+ * dev server serves the project page there, the production build serves the plugin's route, so the
+ * two diverge silently. Only package plugins provide routes (`scanPluginRoutes` skips local
+ * `src/plugins`), so local plugins are not checked.
+ */
+async function checkDevOnlyShadowsPluginRoute(
+    scan: ScanResult,
+    projectRoot: string,
+): Promise<ValidationError[]> {
+    const devOnlyRoutes = scan.routes.filter((route) => route.devOnly);
+    if (devOnlyRoutes.length === 0) return [];
+    // Lazy, like run-production: production-build is heavy and only needed when a dev-only page exists.
+    const { scanPluginRoutes } = await import('@jay-framework/production-build');
+    const pluginRoutes = await scanPluginRoutes(projectRoot, []);
+    const errors: ValidationError[] = [];
+    for (const route of devOnlyRoutes) {
+        const pluginRoute = pluginRoutes.find((candidate) => candidate.rawRoute === route.rawRoute);
+        if (!pluginRoute) continue;
+        errors.push({
+            file: path.relative(projectRoot, route.jayHtmlPath),
+            message:
+                `DEV-ONLY-SHADOWS-PLUGIN-ROUTE: dev-only page "${route.rawRoute}" has the same route as a ` +
+                `route of plugin "${pluginRoute.packageName}" — the dev server serves this page, production ` +
+                "serves the plugin's.",
+            suggestion:
+                'Move the dev-only page to a path no plugin provides, or remove the marker if the page should replace the plugin route in production too.',
+            stage: 'generate',
+        });
+    }
+    return errors;
+}
+
 // --- Direct document access check ---
 
 const DOCUMENT_ACCESS_PATTERNS = [
@@ -620,23 +721,39 @@ const DOCUMENT_ACCESS_PATTERNS = [
 
 const DOM_SUPPRESS_COMMENT = 'jay-dom: allow';
 
-function checkDirectDocumentAccess(jayHtmlPath: string): string[] {
-    const dirname = path.dirname(jayHtmlPath);
-    const basename = path.basename(jayHtmlPath, JAY_EXTENSION);
-    const candidates = [path.join(dirname, `${basename}.ts`), path.join(dirname, 'page.ts')];
-    const compPath = candidates.find((p) => fs.existsSync(p));
-    if (!compPath) return [];
-    const compName = path.basename(compPath);
+const A11Y_VALIDATOR_PACKAGE = '@jay-framework/a11y-validator';
+const FOCUS_GUIDE_SUFFIX = ' See agent-kit/designer/focus-and-dialogs.md';
 
-    let content: string;
-    try {
-        content = fs.readFileSync(compPath, 'utf-8');
-    } catch {
-        return [];
-    }
+/** DL#244 — TS patterns with their own message; the guide pointer is added only when a11y-validator ships it. */
+const SCROLL_LOCK_PATTERNS: Array<{
+    pattern: RegExp;
+    message: (match: string, guideSuffix: string) => string;
+}> = [
+    {
+        // body-style-overflow
+        // .overflow / .overflowX / .overflowY, style['overflow(-x|-y)'], style.setProperty('overflow(-x|-y)', …)
+        pattern:
+            /document\.(body|documentElement)\.style(\.overflow[XY]?\b|\[\s*['"`]overflow(-[xy])?['"`]\s*\]|\.setProperty\(\s*['"`]overflow(-[xy])?['"`])/,
+        message: (match, guideSuffix) =>
+            `Scroll lock via ${match}. Use <dialog>.showModal() with CSS html:has(dialog:modal) { overflow: hidden }. ` +
+            `Suppress with // ${DOM_SUPPRESS_COMMENT} on the same line.${guideSuffix}`,
+    },
+];
 
+export interface DirectDocumentAccessOptions {
+    /** Whether `@jay-framework/a11y-validator` is installed (its focus guide is then in the agent-kit). */
+    hasA11yValidator: boolean;
+}
+
+export function checkDirectDocumentAccess(
+    source: ComponentSource,
+    { hasA11yValidator }: DirectDocumentAccessOptions,
+): string[] {
+    const compName = source.fileName;
+    const lines = source.text.split('\n');
+
+    const guideSuffix = hasA11yValidator ? FOCUS_GUIDE_SUFFIX : '';
     const warnings: string[] = [];
-    const lines = content.split('\n');
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         if (line.includes(DOM_SUPPRESS_COMMENT)) continue;
@@ -651,8 +768,73 @@ function checkDirectDocumentAccess(jayHtmlPath: string): string[] {
                 break;
             }
         }
+        for (const { pattern, message } of SCROLL_LOCK_PATTERNS) {
+            const match = pattern.exec(line);
+            if (match) {
+                warnings.push(`${compName}:${i + 1} — ${message(match[0], guideSuffix)}`);
+                break;
+            }
+        }
     }
     return warnings;
+}
+
+// --- Touch gesture listener check (DL#248) ---
+
+/** Matched on masked code, so comments and string / template text never match. */
+const TOUCH_LISTENER_CALLS = [
+    /addEventListener\(\s*['"`]/g,
+    /\.ontouch(start|move|end|cancel)\$?\(/g,
+    /\.ontouch(start|move|end|cancel)\s*=(?!=)/g,
+];
+/** Checked on the original text at a masked `addEventListener(` match, whose event name is blanked. */
+const TOUCH_EVENT_ARGUMENT = /addEventListener\(\s*['"`]touch(start|move|end|cancel)['"`]/y;
+
+/** Separate from `jay-dom: allow`, so one comment never silences both a DOM and a gesture warning. */
+const GESTURE_SUPPRESS_COMMENT = 'jay-gesture: allow';
+
+export function checkTouchListeners(source: ComponentSource): string[] {
+    const lines = source.text.split('\n');
+    const maskedLines = maskSource(source.text).split('\n');
+    const warnings: string[] = [];
+    lines.forEach((line, index) => {
+        if (line.includes(GESTURE_SUPPRESS_COMMENT)) return;
+        const match = findTouchListener(line, maskedLines[index]);
+        if (!match) return;
+        warnings.push(
+            `[swipe-touch-listener] ${source.fileName}:${index + 1} — Touch listener "${match}" — ` +
+                'build swipes with CSS scroll-snap, or pointer events for drag. ' +
+                `Suppress with // ${GESTURE_SUPPRESS_COMMENT} on the same line. ` +
+                'See agent-kit/developer/component-refs.md#gestures',
+        );
+    });
+    return warnings;
+}
+
+/** The first touch-listener call on a line, as written in the source. */
+function findTouchListener(line: string, maskedLine: string): string | undefined {
+    for (const call of TOUCH_LISTENER_CALLS) {
+        for (const candidate of maskedLine.matchAll(call)) {
+            if (candidate[1] !== undefined) return candidate[0];
+            TOUCH_EVENT_ARGUMENT.lastIndex = candidate.index!;
+            const listener = TOUCH_EVENT_ARGUMENT.exec(line);
+            if (listener) return listener[0];
+        }
+    }
+    return undefined;
+}
+
+/** All `.ts` warnings for one component file, read once. */
+function checkComponentSource(
+    componentFile: string,
+    options: DirectDocumentAccessOptions,
+): string[] {
+    const source = readComponentSource(componentFile);
+    return [
+        ...checkDirectDocumentAccess(source, options),
+        ...findInpWarnings(source.text, source.fileName),
+        ...checkTouchListeners(source),
+    ];
 }
 
 // Same regex as route-scanner: matches [param], [[optional]], [...catchAll]
@@ -1742,7 +1924,10 @@ function resolveLinkedTags(tags: ContractTag[], contractDir: string): ContractTa
     });
 }
 
-function resolveContractLinks(contract: Contract, contractPath: string | undefined): Contract {
+export function resolveContractLinks(
+    contract: Contract,
+    contractPath: string | undefined,
+): Contract {
     if (!contractPath) return contract;
     const contractDir = path.dirname(contractPath);
     return { ...contract, tags: resolveLinkedTags(contract.tags, contractDir) };
@@ -1804,8 +1989,8 @@ async function runPluginValidators(
     parsedFiles: Array<{ relativePath: string; parsed: JayHtmlSourceFile }>,
     errors: ValidationError[],
     warnings: ValidationWarning[],
+    scannedPlugins: Map<string, ScannedPlugin>,
 ): Promise<string[]> {
-    const scannedPlugins = await scanPlugins({ projectRoot, includeDevDeps: true });
     const loadedValidators: string[] = [];
 
     for (const [, plugin] of scannedPlugins) {
@@ -1930,8 +2115,8 @@ async function runProjectValidators(
     projectRoot: string,
     errors: ValidationError[],
     warnings: ValidationWarning[],
+    scannedPlugins: Map<string, ScannedPlugin>,
 ): Promise<string[]> {
-    const scannedPlugins = await scanPlugins({ projectRoot, includeDevDeps: true });
     const loadedValidators: string[] = [];
 
     for (const [, plugin] of scannedPlugins) {
@@ -1987,6 +2172,11 @@ async function runProjectValidators(
 
 export async function validateJayFiles(options: ValidateOptions = {}): Promise<ValidationResult> {
     const projectRoot = options.projectRoot ?? process.cwd();
+    // One plugin scan per run, shared by the TS scan and both plugin passes (DL#244).
+    const scannedPlugins = await scanPlugins({ projectRoot, includeDevDeps: true });
+    const hasA11yValidator = [...scannedPlugins.values()].some(
+        (p) => p.packageName === A11Y_VALIDATOR_PACKAGE,
+    );
     const config = loadConfig(projectRoot);
     const resolvedConfig = getConfigWithDefaults(config);
 
@@ -2077,6 +2267,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
     }
 
     // Validate .jay-html files
+    const scannedComponents = new Set<string>();
     for (const jayFile of jayHtmlFiles) {
         const relativePath = path.relative(projectRoot, jayFile);
         const filename = path.basename(jayFile.replace(JAY_EXTENSION, ''));
@@ -2165,10 +2356,27 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                 });
             }
 
-            // Check page.ts for direct document access
-            const domWarnings = checkDirectDocumentAccess(jayFile);
-            for (const msg of domWarnings) {
+            // DL#241 — dev-only marker must be valid and inside <head>
+            for (const message of checkDevOnlyMarker(content)) {
+                errors.push({ file: relativePath, message, stage: 'parse' });
+            }
+
+            // DL#239 / #248 / #249 — `.ts` line scans, once per component file (several jay-html
+            // files can share one page.ts)
+            const componentFile = findComponentFile(jayFile);
+            if (componentFile && !scannedComponents.has(componentFile)) {
+                scannedComponents.add(componentFile);
+                for (const msg of checkComponentSource(componentFile, { hasA11yValidator })) {
+                    warnings.push({ file: relativePath, message: msg });
+                }
+            }
+
+            // DL#242 — html-safety rules
+            const htmlSafety = checkHtmlSafety(parsedFile.val!, jayFile);
+            for (const msg of htmlSafety.warnings)
                 warnings.push({ file: relativePath, message: msg });
+            for (const msg of htmlSafety.errors) {
+                errors.push({ file: relativePath, message: msg, stage: 'generate' });
             }
 
             // Check route params match contract params (contract→route)
@@ -2468,12 +2676,16 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
     // Resolution is by status (exact → family), so `5xx` covers every 500-class response and `404`
     // the most common 4xx. A site that accepts the plain-text fallback suppresses the nudge via `.jay`
     // `validations: { allow-no-error-pages: true }` — a project-tree concern, not a single page's markup.
+    // One scan shared by the error-page nudge and the DL#241 dev-only checks. The dev-only checks run
+    // regardless of `allow-no-error-pages`.
+    const scanResult: ScanResult = fs.existsSync(scanDir)
+        ? await scanRoutes(scanDir, { jayHtmlFilename: 'page.jay-html', compFilename: 'page.ts' })
+        : { routes: [], errorPages: [] };
+    errors.push(...checkDevOnlyErrorPages(scanResult, projectRoot));
+    errors.push(...(await checkDevOnlyShadowsPluginRoute(scanResult, projectRoot)));
+
     const allowNoErrorPages = config.validations?.['allow-no-error-pages'] === true;
     if (!allowNoErrorPages) {
-        const scanResult = await scanRoutes(scanDir, {
-            jayHtmlFilename: 'page.jay-html',
-            compFilename: 'page.ts',
-        });
         const errorPages = scanResult.errorPages ?? [];
         const tokens = new Set(errorPages.map((ep) => ep.token));
         // `404` is covered by an exact page or the `4xx` family; `5xx` only by a `5xx` family page.
@@ -2606,10 +2818,21 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
     }
 
     // --- Plugin validators (DL#145) ---
-    const pluginValidators = await runPluginValidators(projectRoot, parsedFiles, errors, warnings);
+    const pluginValidators = await runPluginValidators(
+        projectRoot,
+        parsedFiles,
+        errors,
+        warnings,
+        scannedPlugins,
+    );
 
     // --- Project-level plugin validators (DL#232) ---
-    const projectValidators = await runProjectValidators(projectRoot, errors, warnings);
+    const projectValidators = await runProjectValidators(
+        projectRoot,
+        errors,
+        warnings,
+        scannedPlugins,
+    );
 
     return {
         valid: errors.length === 0,

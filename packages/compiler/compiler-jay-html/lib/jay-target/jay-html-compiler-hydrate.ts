@@ -61,7 +61,7 @@ import {
     isValidationError,
     mergeContractStubRefs,
     resolveHeadlessImport,
-    textEscape,
+    escapeForGrammar,
     validateForEachAccessor,
     findHtmlStringBindings,
 } from './jay-html-compiler-shared';
@@ -1075,7 +1075,7 @@ function renderDynamicElementTextChild(child: Node, context: HydrateContext): Re
         (context.interactivePaths.size === 0 ||
             textHasInteractiveBindings(text, context.interactivePaths));
     if (interactive) {
-        const rendered = parseTextExpression(textEscape(text), context.variables);
+        const rendered = parseTextExpression(escapeForGrammar(text), context.variables);
         if (rendered.imports.has(Import.dynamicText)) {
             const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
             // DL#243: found by its text coordinate (the server writes `<!--jc:COORD-->` before it).
@@ -1131,7 +1131,7 @@ function renderHydrateElementContent(
     let textFragment: RenderFragment | null = null;
     const dataJayDynamic = element.getAttribute('data-jay-dynamic');
     if (dataJayDynamic) {
-        const rendered = parseTextExpression(textEscape(dataJayDynamic), variables);
+        const rendered = parseTextExpression(escapeForGrammar(dataJayDynamic), variables);
         if (rendered.imports.has(Import.dynamicText)) {
             textFragment = rendered;
         }
@@ -1145,7 +1145,7 @@ function renderHydrateElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const rendered = parseTextExpression(textEscape(text), variables);
+        const rendered = parseTextExpression(escapeForGrammar(text), variables);
         if (rendered.imports.has(Import.dynamicText)) {
             textFragment = rendered;
         }

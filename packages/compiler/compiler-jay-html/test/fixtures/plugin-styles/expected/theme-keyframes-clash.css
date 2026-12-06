@@ -4,4 +4,5 @@
 :where(:root) { --brand-ds-primary: #2563eb; }
 @keyframes brand-spin { to { transform: rotate(360deg); } }
 
+/* jay:head-style */
 @keyframes brand-spin { to { opacity: 0; } }
