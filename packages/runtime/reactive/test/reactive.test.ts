@@ -1179,20 +1179,19 @@ describe('reactive', () => {
     describe('backward writes within a flush (DL #242)', () => {
         const backwardWriteMessage = (reader: string, writer: string) =>
             `[jay reactive] reaction ${reader} was re-triggered by reaction ${writer} during the same flush and will not re-run until it is triggered again: reactions run once per flush, in creation order. Derive the value with createMemo (or pass a getter to createSignal) instead of setting it from an effect, or create the writing reaction before the reading one.`;
-        let warnSpy: MockInstance;
-
-        beforeEach(() => {
-            warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        });
-
         afterEach(() => {
-            warnSpy.mockRestore();
+            vi.restoreAllMocks();
             vi.clearAllTimers();
             vi.useRealTimers();
         });
 
+        function spyOnConsoleWarn(): MockInstance {
+            return vi.spyOn(console, 'warn').mockImplementation(() => {});
+        }
+
         // Reaction 0 reads b; reaction 1 sets b from a, so its write is backward for reaction 0.
         function mkBackwardWriteSetup(reactive: Reactive = new Reactive()) {
+            const warnSpy = spyOnConsoleWarn();
             const seen: number[] = [];
             const control = { shouldThrow: false };
             const [a, setA] = reactive.createSignal(1);
@@ -1207,7 +1206,7 @@ describe('reactive', () => {
             reactive.flush();
             expect(seen).toEqual([0, 10]);
             warnSpy.mockClear();
-            return { reactive, setA, b, seen, control };
+            return { reactive, setA, b, seen, control, warnSpy };
         }
 
         // Intended behaviour per Design Log #242: one forward pass per flush; this pins it, it is not a bug.
@@ -1227,7 +1226,7 @@ describe('reactive', () => {
          * Actual: none.
          */
         it('should warn once when a later reaction writes a signal an earlier reaction read', () => {
-            const { reactive, setA } = mkBackwardWriteSetup();
+            const { reactive, setA, warnSpy } = mkBackwardWriteSetup();
 
             reactive.batchReactions(() => setA(2));
 
@@ -1242,7 +1241,7 @@ describe('reactive', () => {
          * Actual: none.
          */
         it('should not warn again for the same reader and writer', () => {
-            const { reactive, setA } = mkBackwardWriteSetup();
+            const { reactive, setA, warnSpy } = mkBackwardWriteSetup();
 
             reactive.batchReactions(() => setA(2));
             reactive.batchReactions(() => setA(3));
@@ -1257,6 +1256,7 @@ describe('reactive', () => {
          * Actual: none.
          */
         it('should warn when a reaction re-triggers itself', () => {
+            const warnSpy = spyOnConsoleWarn();
             const reactive = new Reactive();
             const [n, setN] = reactive.createSignal(0);
             const [started, setStarted] = reactive.createSignal(false);
@@ -1273,6 +1273,7 @@ describe('reactive', () => {
         });
 
         it('should not warn for forward writes', () => {
+            const warnSpy = spyOnConsoleWarn();
             const reactive = new Reactive();
             const seen: number[] = [];
             const [a, setA] = reactive.createSignal(1);
@@ -1293,7 +1294,7 @@ describe('reactive', () => {
 
         it('should not warn when a reaction throws during the flush', () => {
             vi.useFakeTimers();
-            const { reactive, setA, control } = mkBackwardWriteSetup();
+            const { reactive, setA, control, warnSpy } = mkBackwardWriteSetup();
             control.shouldThrow = true;
 
             setA(2);
@@ -1310,7 +1311,7 @@ describe('reactive', () => {
          */
         it('should still warn for a pair after an earlier flush with that pair threw', () => {
             vi.useFakeTimers();
-            const { reactive, setA, control } = mkBackwardWriteSetup();
+            const { reactive, setA, control, warnSpy } = mkBackwardWriteSetup();
             control.shouldThrow = true;
             setA(2);
             expect(() => reactive.flush()).toThrow('boom');
@@ -1332,6 +1333,7 @@ describe('reactive', () => {
          * Actual: none.
          */
         it('should attribute the write to a reaction created mid-flush', () => {
+            const warnSpy = spyOnConsoleWarn();
             const reactive = new Reactive();
             const seen: number[] = [];
             const [a, setA] = reactive.createSignal(1);
@@ -1361,6 +1363,7 @@ describe('reactive', () => {
          * Actual: none.
          */
         it('should warn for a backward write that arrives through a paired reactive', () => {
+            const warnSpy = spyOnConsoleWarn();
             const source = new Reactive();
             const target = new Reactive();
             target.enablePairing(source);
@@ -1389,7 +1392,7 @@ describe('reactive', () => {
          * Actual: none.
          */
         it("should name reactions in the tracing reactive's warning", () => {
-            const { reactive, setA } = mkBackwardWriteSetup(
+            const { reactive, setA, warnSpy } = mkBackwardWriteSetup(
                 new ReactiveWithTracking('A', new ReactiveTracer()),
             );
 

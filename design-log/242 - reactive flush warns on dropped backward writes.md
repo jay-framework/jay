@@ -335,6 +335,7 @@ Implemented 2026-12-06 on branch `reactive_flush_ordering`.
 **Files:** `packages/runtime/reactive/lib/reactive.ts` (`DroppedBackwardWrite`, `flushCursor`, record/report/dedup, protected `reportDroppedBackwardWrites`), new internal `lib/dropped-backward-write.ts` (not re-exported from `lib/index.ts`), `lib/reactive-with-tracing.ts` (override with tracer names), `test/reactive.test.ts`, `readme.md` (`## Reaction ordering`), `agent-kit-template/developer/component-state.md` and `agent-kit-template/plugin/component-state.md` (identical subsection, verified with `diff`).
 
 **Tests (reactive package):**
+
 - Phase 1 (before `lib/` changes): 44/53 passed — tests 1, 5, 6 green; 2, 3, 4, 7, 8, 9, 10 red; the 2 DL #243 tests red. Matches the plan.
 - Phase 2 (after): 51/53 passed — all 10 DL #242 tests green; the 2 DL #243 tests red (expected, Design Log #243 scope).
 
@@ -345,6 +346,7 @@ Implemented 2026-12-06 on branch `reactive_flush_ordering`.
 **Agent-kit grep (Phase 3):** every `createEffect` in `agent-kit-template/` inspected; the only setter call inside an effect is the resize example, which sets from an event callback (outside the flush). No rewrites needed.
 
 **Deviations:**
+
 - Test 8 guards the mid-flush `createReaction` with a `writerCreated` flag (the plan's "the first time `a() === 2`").
 - The readme and agent-kit text additionally state plainly that a self-write such as `setN(n() + 1)` inside a reaction warns.
 - The warning message is assembled from string fragments in `droppedBackwardWriteMessage`; the resulting text is exactly TL;DR 7 (asserted literally by tests 2 and 10).
@@ -354,4 +356,15 @@ Implemented 2026-12-06 on branch `reactive_flush_ordering`.
 **Noted, not fixed:** in `packages/runtime/component/lib/component.ts` around `:104` the `if (mounted)` check was flagged during review as a bug; out of scope for this log, to be captured separately.
 
 ### Verification Criteria — results
+
 - [x] Single pass kept; [x] warning once per pair with exact message; [x] no warning for forward writes / throw, later drop still warns; [x] no allocation on the no-drop path; [x] report after wipe and `dirtyResolve`; [x] writer attribution via running-reaction stack; [x] DL #243 tests moved, red, bodies unchanged; [x] readme + both agent-kit files identical; [x] public surface: `DroppedBackwardWrite` + protected `reportDroppedBackwardWrites` only; [x] build/test/confirm as above (only DL #243 reds).
+
+### Post-review fixes
+
+Independent code review verdict: clean, non-blocking notes only. Addressed:
+
+- `DroppedBackwardWrite`: field meanings moved from trailing comments into JSDoc.
+- Readme "Reaction ordering": notes that detection runs only while the reader's reactive is flushing, so a write lost to ordering between paired reactives is not reported.
+- `reactive.test.ts` DL #242 describe: `beforeEach` console spy replaced with a `spyOnConsoleWarn()` helper (repo testing standard).
+- Agent-kit claim "reading the memo's own getter self-triggers and warns" now backed by a component test (`component.test.ts`, "should warn of a self-trigger when a memo reads its own getter"); the claim holds, wording unchanged.
+- Not changed: repeated marks for one pair within a flush are deduped at report time; bounded, accepted.

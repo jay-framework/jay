@@ -188,6 +188,9 @@ When this happens the reactive warns once per reader and writer:
 A self-write such as `createReaction(() => setN(n() + 1))` also warns (the reaction is both reader and writer): it
 runs once per external trigger, not again for its own write.
 
+Detection only runs while the reactive that owns the reading reaction is flushing, so a write lost to the ordering
+between paired reactives (when the reader's reactive is not mid-flush) is not reported.
+
 Why: one forward pass per flush guarantees a flush terminates even when reactions form a cycle
 (`setB(a() + 1)` / `setA(b() + 1)`, or `setN(n() + 1)`).
 

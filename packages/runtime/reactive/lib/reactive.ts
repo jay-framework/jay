@@ -13,8 +13,10 @@ export type Getter<T> = () => T;
 export type Reaction = (measureOfChange: MeasureOfChange) => void;
 export type ValueOrGetter<T> = T | Getter<T>;
 export interface DroppedBackwardWrite {
-    readerIndex: number; // the reaction whose mark was dropped
-    writerIndex: number; // the reaction running when the mark arrived
+    /** Creation index of the reaction that read the signal and was re-triggered after it already ran this flush. */
+    readerIndex: number;
+    /** Creation index of the reaction whose signal write re-triggered the reader (the reader itself for a self-write). */
+    writerIndex: number;
 }
 
 export const GetterMark = Symbol.for('getterMark');
