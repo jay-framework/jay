@@ -216,26 +216,6 @@ function getValueByPath(obj: Record<string, unknown>, path: string): unknown {
 }
 
 /**
- * Parse a binding expression like {productName} or {product.name}
- * Returns the property path or null if not a simple binding
- */
-function parseBinding(text: string): string | null {
-    const trimmed = text.trim();
-    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
-        return null;
-    }
-
-    const inner = trimmed.slice(1, -1).trim();
-
-    // Check if it's a simple property path (no operators, function calls, etc.)
-    if (/^[a-zA-Z_][a-zA-Z0-9_.]*$/.test(inner)) {
-        return inner;
-    }
-
-    return null;
-}
-
-/**
  * Check if text contains any bindings
  */
 function hasBindings(text: string): boolean {
@@ -416,9 +396,10 @@ function transformElement(
  * attribute string from the stored raw values instead; they are already escaped (`&` and `"`) or as authored.
  */
 function serializeRawAttributes(element: HTMLElement): void {
+    // A valueless attribute (`<input multiple>`) is stored as `null`, despite the `string` typing.
     element.rawAttrs = Object.entries(element.rawAttributes)
-        .map(([name, value]) =>
-            value === '' ? name : `${name}="${value.replace(/"/g, '&quot;')}"`,
+        .map(([name, value]: [string, string | null]) =>
+            !value ? name : `${name}="${value.replace(/"/g, '&quot;')}"`,
         )
         .join(' ');
 }
