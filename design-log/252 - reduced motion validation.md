@@ -549,3 +549,15 @@ Tests after final review: design-system-validator **221/221**, ui-kit **8/8**.
 - **CSS nesting.** The sheet is unwrapped with `postcss-nested` (new direct dependency of design-system-validator; already in `yarn.lock` transitively) before analysis, so `&` resolves to the parent selector and a nested `@media (prefers-reduced-motion: reduce)` overrides its parent rule. If unwrapping throws, the sheet is checked as written. Fixtures `nested-smooth-scroll-override.css`, `nested-smooth-scroll-ungated.css`, `nested-transform-kept.css` — all red before, green after.
 - **Cleanup.** Removed the `design-tokens.test.ts` case that could no longer fail (the reduced-motion check left `design-tokens`); dropped the ui-kit CHANGELOG entry for a bug that existed only on this branch; the guide's Known limits now cover nesting and the conservative cases (`transition: all`, keyframes outside the page CSS).
 - **Not changed (documented limits):** `reduced-motion/missing` stays page-wide; `@media not print and (…)` is read as negated; `reduced-motion-js` stays per file.
+
+### Final pre-merge review (after maintainer merge prep)
+
+Verdict: merge. Should-fix items handled in this PR:
+
+| #   | Finding                                                                     | Resolution                                                                                                                  |
+| --- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| F1  | CHANGELOG had a branch-history bullet ("now warn") for unreleased behaviour | Folded into the single Reduced-motion validation entry                                                                      |
+| F2  | Movement via `left`/`top`/`margin` keyframes is not detected                | Kept the property set (transform family only); documented in the guide's Known limits                                       |
+| F3  | CSS that does not parse threw (the fallback re-parsed the same input)       | `flatten` returns an empty sheet; red-first test `should return no findings instead of throwing on CSS that does not parse` |
+
+Tests: design-system-validator 226/226, tsc clean.

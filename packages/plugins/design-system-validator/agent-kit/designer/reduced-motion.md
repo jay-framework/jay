@@ -184,6 +184,9 @@ preference in that file is both the fix and the way to silence it.
   `@media (prefers-reduced-motion: reduce)` block nested inside a rule overrides that rule.
 - When the check cannot tell, it counts motion: `transition: all`, and an animation whose
   `@keyframes` are not in the page CSS (e.g. from a plugin theme), are treated as movement.
+- Only `transform`, `translate`, `scale` and `rotate` count as movement. Moving an element by
+  animating `left`, `top` or `margin` is not detected, so animate `transform` instead; it is also
+  smoother.
 
 ## Suppression keys
 

@@ -519,3 +519,16 @@ describe('validateReducedMotion (DL#252)', () => {
         });
     });
 });
+
+describe('validateReducedMotion — unparseable CSS', () => {
+    /**
+     * Bug: when postcss-nested failed, the fallback re-parsed the same CSS and threw again.
+     * Found in: PR #227 final review.
+     * Expected: no findings (other validators report broken CSS). Actual: throws "Unclosed block".
+     */
+    it('should return no findings instead of throwing on CSS that does not parse', async () => {
+        expect(
+            await validateReducedMotion(makeContext('missing-fade', { css: '.a { transform: x' })),
+        ).toEqual([]);
+    });
+});

@@ -67,13 +67,14 @@ function pageCss(ctx: JayHtmlValidationContext): string {
 
 /**
  * Parses with CSS nesting unwrapped (`&` resolved, nested `@media` bubbled out after its parent),
- * so every check below sees flat rules. A sheet postcss-nested cannot process is checked as written.
+ * so every check below sees flat rules. CSS that does not parse yields an empty sheet (no findings):
+ * reporting broken CSS is not this validator's job.
  */
 function flatten(css: string): postcss.Root {
     try {
         return postcss([postcssNested()]).process(css, { from: undefined }).root;
     } catch {
-        return postcss.parse(css);
+        return postcss.root();
     }
 }
 
