@@ -42,6 +42,9 @@ export function renderToStream(vs: CollectionsViewState, ctx: ServerRenderContex
         w('</span>');
         w('</div>');
     }
+    if (vs.things.length === 0) {
+        w('<!--jc:S0/0/1/0-->');
+    }
     w('</div>');
     w('</div>');
 }

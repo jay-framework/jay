@@ -1,0 +1,11 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+    <div>
+        <p>{!flag} <b>bang</b> { !flag }</p>
+        <p>{product . name} <b>spaced dot</b> {title}</p>
+    </div>
+</body>
+</html>

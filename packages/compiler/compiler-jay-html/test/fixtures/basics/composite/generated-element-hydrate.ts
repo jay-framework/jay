@@ -43,8 +43,8 @@ export function hydrate(
     const render = (viewState: CompositeViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.text),
-                adoptText('S0/0/2', (vs) => vs.text2),
+                adoptText((vs) => vs.text, 'S0/0/0'),
+                adoptText((vs) => vs.text2, 'S0/0/2'),
             ]),
         ) as CompositeElement;
     return [refManager.getPublicAPI() as CompositeElementRefs, render];

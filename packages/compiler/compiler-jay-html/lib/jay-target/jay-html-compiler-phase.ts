@@ -5,6 +5,7 @@
  */
 import { Contract, ContractTag, getEffectivePhase, type RenderingPhase } from '../contract';
 import { camelCase } from '../case-utils';
+import { parseTextBindingPaths } from '../expressions/expression-compiler';
 
 /**
  * Walk contract tags and collect property paths whose effective phase is 'fast+interactive'.
@@ -55,21 +56,26 @@ function mayChangeOnClient(contract: Contract | undefined): boolean {
 }
 
 /**
- * Check whether a text string contains any `{expr}` binding whose property path
- * is in the interactive set. When `interactivePaths` is empty every binding is
- * considered non-interactive (no contract → all bindings are from fast/slow only).
+ * DL#241: a `$parent` binding reads an enclosing scope (the page, from inside a region; the outer
+ * item, from inside a forEach) whose phases this scope's path set does not describe. It is always
+ * classified interactive — adopting a static value is harmless, freezing a live one is not (and a
+ * `$parent` condition cannot be evaluated as a static hydrate guard, which has no parent chain).
+ */
+export function referencesParentScope(expr: string): boolean {
+    return expr.includes('$parent');
+}
+
+/**
+ * Check whether a text string contains any `{expr}` binding whose root is in the interactive set.
+ * When `interactivePaths` is empty every binding is considered non-interactive (no contract → all
+ * bindings are from fast/slow only). DL#244: bindings are parsed by the expression grammar; `{.}` and
+ * `$parent` roots have no phase in this scope's set and are interactive (see referencesParentScope).
  */
 export function textHasInteractiveBindings(text: string, interactivePaths: Set<string>): boolean {
     if (interactivePaths.size === 0) return false;
-    const re = /\{([^}]+)\}/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
-        // The binding expression may be `vs.prop` or just `prop`; take the root identifier.
-        const expr = m[1].trim();
-        const root = expr.split('.')[0].split('[')[0];
-        if (interactivePaths.has(root)) return true;
-    }
-    return false;
+    return parseTextBindingPaths(text).some(
+        ([root]) => root === '.' || referencesParentScope(root) || interactivePaths.has(root),
+    );
 }
 
 /**
@@ -94,7 +100,7 @@ export function extractConditionIdentifiers(condition: string): string[] {
  * When `interactivePaths` is empty (no contract), all conditionals are treated as interactive.
  */
 export function conditionIsInteractive(condition: string, interactivePaths: Set<string>): boolean {
-    if (interactivePaths.size === 0) return true;
+    if (interactivePaths.size === 0 || referencesParentScope(condition)) return true;
     return extractConditionIdentifiers(condition).some((id) => interactivePaths.has(id));
 }
 
@@ -113,6 +119,7 @@ export function simplifyConditionForHydrate(
     if (condition.includes('||')) return condition;
     const terms = condition.split('&&').map((t) => t.trim());
     const interactiveTerms = terms.filter((term) => {
+        if (referencesParentScope(term)) return true;
         const ids = extractConditionIdentifiers(term);
         return ids.some((id) => interactivePaths.has(id));
     });

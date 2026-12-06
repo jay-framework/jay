@@ -144,6 +144,22 @@ describe('Slow Render Transform', () => {
         it('should resolve slow bindings on boolean attributes to presence/absence (DL#235)', async () => {
             await runSlowRenderTest('boolean-attribute-slow-bindings');
         });
+
+        /**
+         * Bug: an element with a valueless attribute crashed the transform when another attribute was resolved.
+         * Expected: `<input multiple disabled="value">` keeps `multiple` bare.
+         * Actual: "Cannot read properties of null (reading 'replace')" — node-html-parser stores a valueless
+         *   attribute as `null` in `rawAttributes`, and `serializeRawAttributes` called `.replace` on it.
+         */
+        it('should keep valueless attributes when re-serializing resolved attributes', () => {
+            const inputTag = (body: string) => renderSlow(body, 'x').match(/<input[^>]*>/)![0];
+            expect(inputTag('<input multiple disabled="value">')).toEqual(
+                '<input multiple disabled>',
+            );
+            expect(inputTag('<input multiple title="{value}">')).toEqual(
+                '<input multiple title="x">',
+            );
+        });
     });
 
     describe('Style Binding Resolution', () => {

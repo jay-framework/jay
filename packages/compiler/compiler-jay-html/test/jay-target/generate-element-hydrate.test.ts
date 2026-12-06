@@ -94,6 +94,22 @@ describe('generate jay-html element hydrate', () => {
                 await readFixtureElementHydrateFile(folder),
             );
         });
+
+        // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
+        it('for text binding forms (DL#244)', async () => {
+            const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
+        it('for async groups among dynamic children (DL#244)', async () => {
+            const folder = 'async/async-among-dynamic';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
     });
 
     describe('conditions', () => {
@@ -158,6 +174,51 @@ describe('generate jay-html element hydrate', () => {
         // DL#193 Capability A — `$parent.$parent` forces both nested hydrateForEach loops.
         it('for a $parent.$parent binding inside nested forEach', async () => {
             const folder = 'collections/foreach-parent-binding-grandparent';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#243 Q11 — texts around a dropped template comment are one text node: one adoptText (or
+        // STATIC), and a span with `{a}<!-- -->{b}` is element-only text again.
+        it('for texts separated by a template comment (DL#243)', async () => {
+            const folder = 'basics/comment-between-texts';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#242 — inside adoptDynamicElement every significant text child takes a position: dynamic
+        // text is adopted positionally (positional `adoptText(accessor)`), static text is a STATIC placeholder — on a
+        // regular element and on a forEach item root, beside interactive conditionals.
+        it('for dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // A forEach item root holding dynamic text directly (text only, with a dynamic attr, mixed with
+        // an element child) adopts that text at the item root coordinate — per-child rendering
+        // emitted nothing for a bare text node, leaving `adoptItem = () => []`.
+        it('for forEach items whose root holds dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#241 G1 — hydrateForEach / hydrateConditional getters over `$parent` are widened.
+        it('for forEach and if getters over $parent', async () => {
+            const folder = 'collections/foreach-parent-collection';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
             expect(hydrateFile.validations).toEqual([]);
             expect(await prettify(hydrateFile.val)).toEqual(
@@ -313,6 +374,14 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
+        it('for loose text in a headless instance body (DL#244)', async () => {
+            const folder = 'contracts/headless-instance-loose-text';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
         // DL#196 — a coded (`src=`) headless region flattens the card template into the page and hydrates
         // it via `makeHeadlessInstanceComponent(renderFn, card, coord)`. The two `<jay:card>` regions carry
         // the card body as source-owned markup (no slots/overrides); each hydrates its own `childComp`.
@@ -385,6 +454,25 @@ describe('generate jay-html element hydrate', () => {
             expect(await prettify(hydrateFile.val)).toEqual(
                 await readFixtureElementHydrateFile(folder),
             );
+        });
+
+        // DL#241 — `$parent` bindings in a region body are adopted (classified interactive even though
+        // the region's own contract does not list them), and childCompHydrate receives `__parentContext`.
+        it('for $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('reports $parent climbing past the scope enclosing a region once (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding-too-deep';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([
+                '<jay:gallery> body uses $parent 2 levels up; a region body can only reach the scope enclosing the <jay:gallery> tag ($parent.x)',
+            ]);
         });
 
         it('for a collection of regions each carrying a free ref (DL#198 Case 1)', async () => {

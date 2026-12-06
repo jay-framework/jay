@@ -155,6 +155,33 @@ src/pages/products/[slug]/
 
 The jay-html template uses unprefixed bindings for page data and key-prefixed bindings for plugin data.
 
+## Page data and refs inside a `<jay:X>` region
+
+A region body binds the **region's** ViewState. Page data shown inside it is bound with `$parent.` by the
+designer (`{$parent.stockLabel}`, `forEach="$parent.images"`) — nothing to wire in `page.ts`: when the page's
+`render()` changes `stockLabel`, the region re-renders it.
+
+A ref placed inside a region body that the region's contract does not declare is a **free ref**, reached
+through the region ref:
+
+```typescript
+import type { PageElementRefs } from './page.jay-html';
+
+.withInteractive((props, refs: PageElementRefs) => {
+    const [stock, setStock] = createSignal(3);
+    // <button ref="restock"> sits inside <jay:product-gallery ref="gallery">
+    refs.gallery.restock.onclick(({ viewState }) => {
+        // viewState is the GALLERY's ViewState (as for any free ref) — use page signals for page state
+        setStock((s) => s + 1);
+    });
+    return { render: () => ({ stockLabel: `In Stock ${stock()}` }) };
+});
+```
+
+`refs.restock` does not exist in that case (TypeScript reports it), even if the page contract declares
+`restock` — the ref lives in the region. See
+[designer/jay-html-components.md](../designer/jay-html-components.md#page-refs-inside-a-region-free-refs).
+
 ## Note on `.withClientDefaults()`
 
 `withClientDefaults` is only needed when a headless component is used **inside a `forEach`** and new items can be added on the client (e.g., "Add Item" button). It provides initial ViewState for instances that don't exist during SSR.
