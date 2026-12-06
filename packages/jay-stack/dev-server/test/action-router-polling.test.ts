@@ -1,6 +1,20 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createActionRouter, createActionResultRouter } from '../lib/action-router';
-import { ActionRegistry, issueSeed, __resetPolledStore } from '@jay-framework/stack-server-runtime';
+import {
+    ActionRegistry,
+    actionRegistry,
+    issueSeed,
+    __resetPolledStore,
+} from '@jay-framework/stack-server-runtime';
+import { mkDevServer } from '../lib';
+import { JayRollupConfig } from '@jay-framework/vite-plugin';
+import express from 'express';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { makeJayAction, makeJayStream } from '@jay-framework/fullstack-component';
 
 const BUDGET = 20;
@@ -218,5 +232,95 @@ describe('dev action router — deferral (DL#239)', () => {
         }
         expect(done).toBe(true);
         expect(chunks).toEqual([0, 1, 2, 3, 4]);
+    });
+});
+
+/**
+ * DL#251 V3 — under a dev base the action, deferred-result and freeze endpoints answer at the
+ * prefixed path (Vite strips the base before jay's handlers), and not at the unprefixed one.
+ */
+describe('dev action and freeze endpoints under a dev base (DL#251)', () => {
+    async function startUnderBase() {
+        const app = express();
+        const httpServer = http.createServer(app);
+        const buildFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'jay-dl251-v3-'));
+        const fixtureDir = path.resolve(__dirname, './simple-page');
+        const served: string[] = [];
+        app.use((req, res, next) => {
+            res.on('finish', () => {
+                if (res.statusCode < 400 && served[served.length - 1] !== req.originalUrl) {
+                    served.push(req.originalUrl);
+                }
+            });
+            next();
+        });
+        const devServer = await mkDevServer({
+            pagesRootFolder: fixtureDir,
+            projectRootFolder: fixtureDir,
+            buildFolder,
+            publicBaseUrlPath: '/x/',
+            jayRollupConfig: {
+                tsConfigFilePath: path.resolve(__dirname, '../../../tsconfig.json'),
+            } as JayRollupConfig,
+            logLevel: 'silent',
+            httpServer,
+            actionPollAfterMs: BUDGET,
+        });
+        app.use(devServer.server);
+        await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+        const origin = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+        return {
+            origin,
+            served,
+            close: async () => {
+                httpServer.closeAllConnections();
+                await new Promise((resolve) => httpServer.close(resolve));
+                await devServer.viteServer.close();
+                fs.rmSync(buildFolder, { recursive: true, force: true });
+            },
+        };
+    }
+
+    it('serves actions, polled results and freeze under /x/ only', async () => {
+        actionRegistry.register(
+            makeJayAction('dl251.slow').withHandler(async (input: { ms: number }) => {
+                await sleep(input.ms);
+                return 'late';
+            }),
+        );
+        const server = await startUnderBase();
+        try {
+            const t = ticket();
+            const action = await fetch(`${server.origin}/x/_jay/actions/dl251.slow`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Jay-Action-Ticket': t },
+                body: JSON.stringify({ ms: 100 }),
+            });
+            let result = await fetch(`${server.origin}/x/_jay/action-results/${t}`);
+            while (result.status === 202) {
+                await sleep(10);
+                result = await fetch(`${server.origin}/x/_jay/action-results/${t}`);
+            }
+            const freezeBody = JSON.stringify({ route: '/x/', viewState: { a: 1 } });
+            const freezeInit = {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: freezeBody,
+            };
+            const freeze = await fetch(`${server.origin}/x/_jay/freeze`, freezeInit);
+            const unprefixedFreeze = await fetch(`${server.origin}/_jay/freeze`, freezeInit);
+
+            expect(action.status).toEqual(202);
+            expect(await result.json()).toEqual({ success: true, data: 'late' });
+            expect(freeze.status).toEqual(200);
+            expect(unprefixedFreeze.status).toEqual(404);
+            expect(server.served).toEqual([
+                '/x/_jay/actions/dl251.slow',
+                `/x/_jay/action-results/${t}`,
+                '/x/_jay/freeze',
+            ]);
+        } finally {
+            await server.close();
+        }
     });
 });

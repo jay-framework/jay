@@ -1,5 +1,6 @@
 import { Connect, ViteDevServer } from 'vite';
 import { createViteServer } from './vite-factory';
+import { DevExtensions } from './dev-extensions';
 import {
     JayRoute,
     JayRoutes,
@@ -472,7 +473,7 @@ async function renderDevErrorPage(
         await sendResponse(
             vite,
             res,
-            info.url,
+            withoutDevBase(info.url, options.publicBaseUrlPath),
             route.jayHtmlPath,
             route.jayHtmlPath,
             parts,
@@ -1152,7 +1153,12 @@ async function handleClientOnlyRequest(
 
     res.status(200)
         .set({ 'Content-Type': 'text/html' })
-        .send(injectActionSeedScript(compiledPageHtml));
+        .send(
+            injectDevBaseScript(
+                injectActionSeedScript(compiledPageHtml),
+                options.publicBaseUrlPath,
+            ),
+        );
     timing?.end();
 }
 
@@ -1267,7 +1273,12 @@ async function sendResponse(
 
     res.status(statusCode)
         .set({ 'Content-Type': 'text/html' })
-        .send(injectActionSeedScript(compiledPageHtml));
+        .send(
+            injectDevBaseScript(
+                injectActionSeedScript(compiledPageHtml),
+                options.publicBaseUrlPath,
+            ),
+        );
     timing?.end();
 }
 
@@ -1550,7 +1561,11 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     // Set up graceful shutdown handlers
     setupGracefulShutdown(lifecycleManager);
 
+    // Dev extension hooks (DL#251): the upgrade dispatcher is prepended before Vite attaches HMR.
+    const devExtensions = new DevExtensions(publicBaseUrlPath!, options.httpServer);
+
     const vite = await createViteServer({
+        devExtensions,
         projectRoot: projectRootFolder,
         pagesRoot: pagesRootFolder,
         base: publicBaseUrlPath,
@@ -1695,6 +1710,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         options.jayRollupConfig,
         freezeStore,
         rescanAndMergeNewRoutes,
+        devExtensions,
     );
 
     // Register as a Jay service so plugin actions/components can inject it (DL#130)
@@ -1781,6 +1797,26 @@ function injectActionSeedScript(html: string): string {
     return html.includes('</head>') ? html.replace('</head>', `${script}</head>`) : script + html;
 }
 
+/**
+ * Injects the dev base into a page's <head> as `window.__jay.base` (DL#251), without the trailing
+ * slash (`/x/` → `"/x"`), so client code prefixes `/_jay/*` requests. No-op for base `/`.
+ */
+function injectDevBaseScript(html: string, base: string | undefined): string {
+    const pageBase = (base ?? '/').replace(/\/+$/, '');
+    if (!pageBase) return html;
+    const script = `<script>window.__jay=window.__jay||{};window.__jay.base=${JSON.stringify(pageBase)}</script>`;
+    return html.includes('</head>') ? html.replace('</head>', `${script}</head>`) : script + html;
+}
+
+/**
+ * The browser URL of an error page with the dev base removed (DL#251), matching the base-less
+ * URLs page renders pass to `transformIndexHtml` — otherwise html-proxy URLs double the base.
+ */
+function withoutDevBase(url: string, base: string | undefined): string {
+    if (!base || base === '/' || !url.startsWith(base)) return url;
+    return '/' + url.slice(base.length);
+}
+
 function setupActionRouter(
     vite: ViteDevServer,
     buildFolder: string,
@@ -1814,8 +1850,9 @@ function setupActionRouter(
 function setupFreezeEndpoint(vite: ViteDevServer, freezeStore: FreezeStore): void {
     vite.middlewares.use((req: any, res: any, next: any) => {
         if (
+            // `req.url` is base-stripped by Vite (DL#251); the unprefixed path never gets here under a base.
             req.method === 'POST' &&
-            (req.url === '/_jay/freeze' || req.originalUrl === '/_jay/freeze')
+            req.url === '/_jay/freeze'
         ) {
             let body = '';
             req.on('data', (chunk: any) => (body += chunk));

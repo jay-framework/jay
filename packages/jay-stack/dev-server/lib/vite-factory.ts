@@ -9,6 +9,7 @@ import { createServer, ViteDevServer } from 'vite';
 import { jayStackCompiler, JayRollupConfig } from '@jay-framework/compiler-jay-stack';
 import path from 'node:path';
 import type { Server } from 'node:http';
+import type { DevExtensions } from './dev-extensions';
 
 export interface CreateViteServerOptions {
     /** Project root directory */
@@ -32,6 +33,8 @@ export interface CreateViteServerOptions {
      * `undefined` → Vite's localhost-only default.
      */
     allowedHosts?: string[] | true;
+    /** Dev extension hooks + base guard installed ahead of Vite's middlewares (DL#251). */
+    devExtensions?: DevExtensions;
 }
 
 /**
@@ -50,6 +53,7 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         clearScreen = true,
         httpServer,
         allowedHosts,
+        devExtensions,
     } = options;
 
     // `allowedHosts` arrives pre-resolved from stack-cli (`.jay` devServer.allowedHosts +
@@ -67,6 +71,8 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         },
         // Use Jay Stack compiler for .jay-html and other custom transforms
         plugins: [
+            // First, so its configureServer pre-hook installs ahead of every Vite middleware (DL#251).
+            ...(devExtensions ? [devExtensions.vitePlugin()] : []),
             ...jayStackCompiler(jayRollupConfig),
             {
                 name: 'jay-stack-hmr',

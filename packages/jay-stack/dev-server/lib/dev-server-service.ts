@@ -14,6 +14,7 @@ import type { DevServerRoute } from './dev-server';
 import { getLogger } from '@jay-framework/logger';
 import { runLoadParams } from '@jay-framework/stack-server-runtime';
 import { loadPageParts } from '@jay-framework/stack-server-build';
+import type { DevExtensions, DevMiddleware, DevUpgradeHandler } from './dev-extensions';
 
 /**
  * Service marker for DevServerService.
@@ -40,6 +41,7 @@ export class DevServerService {
         private jayRollupConfig: JayRollupConfig,
         private _freezeStore?: FreezeStore,
         private rescanRoutes?: () => Promise<DevServerRoute[]>,
+        private extensions?: DevExtensions,
     ) {}
 
     private routeRegistrar?: DevServerRouteRegistrar;
@@ -69,6 +71,31 @@ export class DevServerService {
             );
         }
         return this.listRoutes();
+    }
+
+    /**
+     * Dev-only (DL#251): add a middleware that runs before every Vite middleware and the dev base
+     * guard, after Vite's request checks (`#` → 400, disallowed Host → 403). It sees the raw
+     * `req.url` (base included) and must end the response or call `next()`. Returns unregister.
+     */
+    addMiddleware(handler: DevMiddleware): () => void {
+        return this.requireExtensions().addMiddleware(handler);
+    }
+
+    /**
+     * Dev-only (DL#251): handle WebSocket/HTTP upgrades whose pathname starts with `pathPrefix`
+     * (must start and end with `/`; longest prefix wins; must not cover the HMR socket at the
+     * base). The Host is checked first; `Origin` policy is the handler's. Returns unregister.
+     * Throws when the dev server was created without `options.httpServer`.
+     */
+    addUpgradeHandler(pathPrefix: string, handler: DevUpgradeHandler): () => void {
+        return this.requireExtensions().addUpgradeHandler(pathPrefix, handler);
+    }
+
+    private requireExtensions(): DevExtensions {
+        if (!this.extensions)
+            throw new Error('Dev extension hooks are not available on this server');
+        return this.extensions;
     }
 
     /** List all page routes in the project (includes dev-only plugin routes). */

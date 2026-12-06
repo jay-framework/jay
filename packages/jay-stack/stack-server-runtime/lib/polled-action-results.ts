@@ -5,7 +5,8 @@
  * handler through this module when `server.actionPollAfterMs` is configured. If the handler
  * finishes within the budget the response is exactly as today; if the budget expires the
  * dispatcher answers `202 { pending: { ticket } }` and the client long-polls
- * `GET /_jay/action-results/<ticket>` until the result settles.
+ * `GET /_jay/action-results/<ticket>` until the result settles (in dev, relative to the dev base,
+ * DL#251: `/x/_jay/action-results/<ticket>` under `JAY_DEV_SERVER_BASE=/x/`).
  *
  * The ticket is derived on the client from a server-issued seed (SSR-injected), so the client
  * holds it from `t=0` and can resume a request the gateway cuts with `502/503/504`. The seed is

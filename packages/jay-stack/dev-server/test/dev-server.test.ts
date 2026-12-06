@@ -572,3 +572,55 @@ async function makeRequest(
         handler(req, res);
     });
 }
+
+/**
+ * DL#251 V2 (characterization — Vite's transformIndexHtml is already base-aware; guards against
+ * regressions): under base `/x/`, a page references only base-prefixed Vite URLs, and they load.
+ */
+describe('dev server page under a dev base (DL#251)', () => {
+    function scriptSources(html: string): string[] {
+        return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/g)].map((match) => match[1]);
+    }
+
+    it('emits and serves base-prefixed Vite client and html-proxy scripts', async () => {
+        const express = (await import('express')).default;
+        const os = await import('node:os');
+        const app = express();
+        const httpServer = http.createServer(app);
+        const fixtureDir = path.resolve(__dirname, './simple-page');
+        const buildFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'jay-dl251-v2-'));
+        const devServer = await mkDevServer({
+            pagesRootFolder: fixtureDir,
+            projectRootFolder: fixtureDir,
+            buildFolder,
+            publicBaseUrlPath: '/x/',
+            jayRollupConfig: {
+                tsConfigFilePath: path.resolve(__dirname, '../../../tsconfig.json'),
+            } as JayRollupConfig,
+            logLevel: 'silent',
+            httpServer,
+        });
+        app.use(devServer.server);
+        devServer.routes.forEach((route) => app.get(route.path, route.handler));
+        await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+        const origin = `http://127.0.0.1:${(httpServer.address() as any).port}`;
+        try {
+            const html = await (await fetch(`${origin}/x/`)).text();
+            const sources = scriptSources(html);
+            const statuses = await Promise.all(
+                sources.map(async (src) => (await fetch(origin + src)).status),
+            );
+
+            expect(sources).toEqual([
+                '/x/@vite/client',
+                '/x/@id/__x00__/index.html?html-proxy&index=0.js',
+            ]);
+            expect(statuses).toEqual([200, 200]);
+        } finally {
+            httpServer.closeAllConnections();
+            await new Promise((resolve) => httpServer.close(resolve));
+            await devServer.viteServer.close();
+            fs.rmSync(buildFolder, { recursive: true, force: true });
+        }
+    });
+});
