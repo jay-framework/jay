@@ -95,6 +95,20 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        /**
+         * Regression guard (Design Log #253): the hydrate target keeps the non-throwing
+         * `parseServerCondition` for non-interactive conditions, so an invalid one is a
+         * validation, not an uncaught exception.
+         */
+        it('reports an invalid non-interactive if condition as a validation without throwing', async () => {
+            const folder = 'basics/hydrate-invalid-non-interactive-condition';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toHaveLength(1);
+            expect(hydrateFile.validations[0]).toMatch(
+                /^Failed to parse expression \[slowFlag ==\]/,
+            );
+        });
+
         // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
         it('for text binding forms (DL#244)', async () => {
             const folder = 'basics/text-binding-forms';

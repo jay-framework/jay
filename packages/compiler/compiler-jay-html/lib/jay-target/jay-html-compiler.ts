@@ -34,16 +34,10 @@ import Node from 'node-html-parser/dist/nodes/node';
 import {
     Accessor,
     parseAccessor,
-    parseAttributeExpression,
-    parseBooleanAttributeExpression,
-    parseBooleanPropertyExpression,
-    parseClassExpression,
     parseComponentPropExpression,
     parseCondition,
     parentParamList,
-    parsePropertyExpression,
     parseStyleDeclarations,
-    parseTextExpression,
     Variables,
 } from '../expressions/expression-compiler';
 import { camelCase } from '../case-utils';
@@ -86,15 +80,17 @@ import {
     buildContractRefMap,
     expandContractType,
     filterContentNodes,
+    isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
     mergeContractStubRefs,
+    parseAttributeBinding,
+    parseTextBinding,
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
     escapeForGrammar,
     escapeForJsString,
-    decodeHtmlEntities,
     findHtmlStringBindings,
     validateAsyncAccessor,
     validateForEachAccessor,
@@ -152,9 +148,7 @@ function renderFunctionDeclaration(preRenderType: string): string {
 }
 
 function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-    return parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables).map(
-        (_) => indent.firstLine + _,
-    );
+    return parseTextBinding(text, variables).map((_) => indent.firstLine + _);
 }
 
 function tryRenderHtmlStringChild(
@@ -228,33 +222,18 @@ export function renderAttributes(
         if (attrCanonical === 'style') {
             renderedAttributes.push(renderStyleAttribute(attributes[attrName], variables));
         } else if (attrCanonical === 'class') {
-            let classExpression = parseClassExpression(attributes[attrName], variables);
-            renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            let attributeExpression = parsePropertyExpression(
-                escapeForGrammar(attributes[attrName]),
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
-            renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_ATTRIBUTE) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
+            renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
+        } else if (isBooleanMapping(attrCanonical) && attributes[attrName] === '') {
+            renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
         } else {
-            let attributeExpression = parseAttributeExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
@@ -294,13 +273,18 @@ export function renderDynamicAttributes(
                 renderedAttributes.push(styleFragment);
             }
         } else if (attrCanonical === 'class') {
-            const classExpression = parseClassExpression(attributes[attrName], variables);
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
+                variables,
+            );
             if (classExpression.imports.has(Import.dynamicAttribute)) {
                 renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const attributeExpression = parsePropertyExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicProperty)) {
@@ -309,7 +293,11 @@ export function renderDynamicAttributes(
         } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
             const attrValue = attributes[attrName];
             if (attrValue !== '') {
-                const attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.dynamicProperty)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
@@ -319,14 +307,19 @@ export function renderDynamicAttributes(
             if (attrValue === '') {
                 // Static boolean attribute — skip for hydration
             } else {
-                const attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.booleanAttribute)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
             }
         } else {
-            const attributeExpression = parseAttributeExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicAttribute)) {
