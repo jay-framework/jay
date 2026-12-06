@@ -20,7 +20,7 @@ function _headlessWidget0HydrateRender(options) {
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
-                adoptText('S1/0/1', (vs) => vs.value),
+                adoptText((vs) => vs.value, 'S1/0/1'),
                 adoptElement('S1/0/2', {}, [], refIncrement()),
             ]),
         );
@@ -70,11 +70,13 @@ export function hydrate(rootElement, options) {
                             refAr0(),
                         ),
                     () => childComp(_HeadlessWidget0Create, (vs) => ({ itemId: '1' }), refAr0()),
+                    'S0/0/widget:AR0',
                 ),
                 hydrateConditional(
                     (vs) => !vs.showWidget,
                     () => adoptElement('S0/0/1', {}, []),
                     () => e('p', {}, ['Widget hidden']),
+                    'S0/0/1',
                 ),
                 adoptElement('S0/0/2', {}, [], refToggleButton()),
             ]),

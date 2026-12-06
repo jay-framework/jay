@@ -51,7 +51,7 @@ export function hydrate(
             adoptElement(
                 'S0/0',
                 { style: { fontFamily: "'Open Sans'", color: dp((vs) => vs.title) } },
-                [adoptText('S0/0', (vs) => vs.title)],
+                [adoptText((vs) => vs.title, 'S0/0')],
             ),
         ) as StyleWithQuotedStaticPartElement;
     return [refManager.getPublicAPI() as StyleWithQuotedStaticPartElementRefs, render];

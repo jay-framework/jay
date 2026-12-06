@@ -1,0 +1,17 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    flag: boolean
+    label: string
+    extra: string
+</script>
+</head>
+<body>
+<div>
+    <p>head <!-- note --> {label} <b if="flag">B</b></p>
+    <p>a <!-- note --> b <em if="flag">B</em> z</p>
+    <span>{label}<!-- note -->{extra}</span>
+</div>
+</body>
+</html>

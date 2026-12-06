@@ -7,6 +7,7 @@ import {
     childCompHydrate,
     hydrateConditional,
     adoptDynamicElement,
+    STATIC,
     // @ts-ignore
 } from '/@fs{{ROOT}}/packages/runtime/runtime/dist/index.js';
 // @ts-ignore
@@ -30,20 +31,23 @@ function _headlessWidget0HydrateRender(options) {
                     (vs) => vs.status === Status.success,
                     () => adoptElement('S1/0/0', {}, []),
                     () => e('span', { class: 'icon-ok' }, ['[OK]']),
+                    'S1/0/0',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.warning,
                     () => adoptElement('S1/0/1', {}, []),
                     () => e('span', { class: 'icon-warn' }, ['[!]']),
+                    'S1/0/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.error,
                     () => adoptElement('S1/0/2', {}, []),
                     () => e('span', { class: 'icon-err' }, ['[X]']),
+                    'S1/0/2',
                 ),
                 adoptElement('S1/0/3', {}, []),
-                adoptText('S1/0/4', (vs) => `Count: ${vs.count}`),
-                ...(viewState.active ? [adoptElement('S1/0/5', {}, [])] : []),
+                adoptText((vs) => `Count: ${vs.count}`, 'S1/0/4'),
+                viewState.active ? adoptElement('S1/0/5', {}, []) : STATIC,
                 adoptElement('S1/0/6', {}, [], refBump()),
             ]),
         );
@@ -63,20 +67,23 @@ function _headlessWidget1HydrateRender(options) {
                     (vs) => vs.status === Status.success,
                     () => adoptElement('S2/0/0', {}, []),
                     () => e('span', { class: 'icon-ok' }, ['[OK]']),
+                    'S2/0/0',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.warning,
                     () => adoptElement('S2/0/1', {}, []),
                     () => e('span', { class: 'icon-warn' }, ['[!]']),
+                    'S2/0/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.error,
                     () => adoptElement('S2/0/2', {}, []),
                     () => e('span', { class: 'icon-err' }, ['[X]']),
+                    'S2/0/2',
                 ),
                 adoptElement('S2/0/3', {}, []),
-                adoptText('S2/0/4', (vs) => `Count: ${vs.count}`),
-                ...(viewState.active ? [adoptElement('S2/0/5', {}, [])] : []),
+                adoptText((vs) => `Count: ${vs.count}`, 'S2/0/4'),
+                viewState.active ? adoptElement('S2/0/5', {}, []) : STATIC,
                 adoptElement('S2/0/6', {}, [], refBump2()),
             ]),
         );

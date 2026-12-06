@@ -50,19 +50,19 @@ export function hydrate(
     const render = (viewState: AttributesViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.text),
+                adoptText((vs) => vs.text, 'S0/0/0'),
                 adoptElement('S0/0/3', { value: dp((vs) => vs.text2) }, []),
                 adoptElement(
                     'S0/0/4',
                     { checked: dp((vs) => vs.bool1), value: dp((vs) => vs.text2) },
                     [],
                 ),
-                adoptText('S0/0/6', (vs) => vs.text3),
+                adoptText((vs) => vs.text3, 'S0/0/6'),
                 adoptElement('S0/0/7', { class: da((vs) => (vs.bool1 ? 'main' : '')) }, [
-                    adoptText('S0/0/7', (vs) => vs.text3),
+                    adoptText((vs) => vs.text3, 'S0/0/7'),
                 ]),
                 adoptElement('S0/0/8', { class: da((vs) => (vs.bool1 ? 'main' : 'second')) }, [
-                    adoptText('S0/0/8', (vs) => vs.text3),
+                    adoptText((vs) => vs.text3, 'S0/0/8'),
                 ]),
                 adoptElement(
                     'S0/0/9',
@@ -75,7 +75,7 @@ export function hydrate(
                             ),
                         ),
                     },
-                    [adoptText('S0/0/9', (vs) => vs.text3)],
+                    [adoptText((vs) => vs.text3, 'S0/0/9')],
                 ),
                 adoptElement('S0/0/10', { 'data-attribute': da((vs) => vs.text) }, []),
                 adoptElement('S0/0/11', { 'data-attribute': da((vs) => `${vs.text}-abcd`) }, []),

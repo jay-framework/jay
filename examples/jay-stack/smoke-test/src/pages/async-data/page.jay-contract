@@ -10,3 +10,24 @@ tags:
     dataType: string
     phase: fast
     async: true
+
+  # DL#244: an async group among interactive siblings (adoptDynamicElement children)
+  - tag: asyncNote
+    type: data
+    dataType: string
+    phase: fast
+    async: true
+
+  - tag: shown
+    type: variant
+    dataType: boolean
+    phase: fast+interactive
+
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive
+
+  - tag: bump
+    type: interactive
+    elementType: HTMLButtonElement

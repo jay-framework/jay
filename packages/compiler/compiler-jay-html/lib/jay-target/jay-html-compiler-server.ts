@@ -40,6 +40,7 @@ import {
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    textCoordinate,
     isDirectiveAttribute,
     isValidationError,
     PROPERTY,
@@ -55,7 +56,6 @@ import {
 import {
     buildInteractivePaths,
     buildPageInteractivePaths,
-    conditionIsInteractive,
     textHasInteractiveBindings,
 } from './jay-html-compiler-phase';
 
@@ -84,6 +84,14 @@ function w(indent: Indent, code: string, imports: Imports = Imports.none()): Ren
     return new RenderFragment(`${indent.firstLine}w(${code});`, imports);
 }
 
+/**
+ * DL#243: a child that renders nothing (false `if`, empty `forEach`) leaves a coordinate comment in
+ * its place, so hydration can find it and the texts around it do not merge.
+ */
+function coordinateComment(coordinate: string | null): string {
+    return `'<!--jc:${coordinate}-->'`;
+}
+
 function renderServerNode(node: Node, context: ServerContext): RenderFragment {
     if (node.nodeType === NodeType.ELEMENT_NODE && (node as HTMLElement).tagName === 'STYLE') {
         const css = escapeForJsString((node as HTMLElement).text);
@@ -98,11 +106,16 @@ function renderServerNode(node: Node, context: ServerContext): RenderFragment {
             context.variables,
         );
         if (isDynamic) {
-            return w(
+            const text = w(
                 context.indent,
                 `escapeHtml(String(${fragment.rendered}))`,
                 Imports.for(Import.escapeHtml),
             );
+            // DL#243: text that hydration adopts by coordinate is preceded by its coordinate comment.
+            const coordinate = textCoordinate(node, context.interactivePaths);
+            return coordinate
+                ? mergeServerFragments([w(context.indent, coordinateComment(coordinate)), text])
+                : text;
         }
         // Static text — fragment.rendered is already single-quoted
         return w(context.indent, fragment.rendered);
@@ -147,8 +160,12 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
             ...context,
             indent: new Indent(indent.curr + '    '),
         });
+        const absent = w(
+            new Indent(indent.curr + '    '),
+            coordinateComment(element.getAttribute(COORD_ATTR)),
+        );
         return new RenderFragment(
-            `${indent.firstLine}if (${renderedCondition.rendered}) {\n${body.rendered}\n${indent.firstLine}}`,
+            `${indent.firstLine}if (${renderedCondition.rendered}) {\n${body.rendered}\n${indent.firstLine}} else {\n${absent.rendered}\n${indent.firstLine}}`,
             body.imports,
             [...renderedCondition.validations, ...body.validations],
         );
@@ -190,8 +207,10 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
         const itemBody = mergeServerFragments([openTag, coordinateW, children, closeTag]);
 
         const safeArrayExpr = arrayExpr.includes('?.') ? `(${arrayExpr} ?? [])` : arrayExpr;
+        const absent = w(itemIndent, coordinateComment(itemCoord));
         return new RenderFragment(
-            `${indent.firstLine}for (const ${forEachVariables.currentVar} of ${safeArrayExpr}) {\n${itemBody.rendered}\n${indent.firstLine}}`,
+            `${indent.firstLine}for (const ${forEachVariables.currentVar} of ${safeArrayExpr}) {\n${itemBody.rendered}\n${indent.firstLine}}\n` +
+                `${indent.firstLine}if (${safeArrayExpr}.length === 0) {\n${absent.rendered}\n${indent.firstLine}}`,
             itemBody.imports,
             itemBody.validations,
         );
@@ -348,6 +367,8 @@ function renderServerHeadlessInstance(
         result = [
             `${indent.firstLine}if (${renderedCondition.rendered}) {`,
             guardedBlock,
+            `${indent.firstLine}} else {`,
+            w(new Indent(indent.curr + '    '), coordinateComment(instanceCoord)).rendered,
             `${indent.firstLine}}`,
         ].join('\n');
     } else {
@@ -904,7 +925,11 @@ function renderServerElementContent(
         const childContext: ServerContext = {
             ...context,
             indent: new Indent(indent.curr + '    '),
-            parentHasInteractiveChildren: hasInteractiveChildElements(childNodes),
+            // DL#242: mixed content (dynamic text among element siblings) hydrates positionally through
+            // adoptDynamicElement too — its element children need coordinates like interactive siblings.
+            parentHasInteractiveChildren:
+                hasInteractiveChildElements(childNodes) ||
+                hasMixedContentDynamicTextInteractive(childNodes, context.interactivePaths),
         };
         // Collect async groups for this element's children
         const asyncGroups = collectAsyncGroups(childNodes);

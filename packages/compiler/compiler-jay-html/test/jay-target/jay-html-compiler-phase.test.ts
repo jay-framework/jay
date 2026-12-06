@@ -1,5 +1,8 @@
 import { Contract, ContractTag, ContractTagType } from '../../lib';
-import { buildPageInteractivePaths } from '../../lib/jay-target/jay-html-compiler-phase';
+import {
+    buildPageInteractivePaths,
+    textHasInteractiveBindings,
+} from '../../lib/jay-target/jay-html-compiler-phase';
 
 /**
  * Design Log #236: a page contract with an interactive tag made the page interactive-path set
@@ -48,5 +51,33 @@ describe('buildPageInteractivePaths', () => {
     it('adds a keyed headless import whose contract could not be loaded', () => {
         const paths = buildPageInteractivePaths(pageContract, [{ key: 'form' }]);
         expect([...paths].sort()).toEqual(['button', 'form']);
+    });
+});
+
+/**
+ * Design Log #244 P1: text bindings are classified by the expression grammar. The former regex took
+ * `split('.')[0]` of the raw binding, so `{!flag}`, `{a . b}` and `{.}` were frozen as static.
+ */
+describe('textHasInteractiveBindings', () => {
+    const interactive = new Set(['flag', 'product']);
+
+    it.each([
+        ['{flag}', true],
+        ['{!flag}', true],
+        ['{ !flag }', true],
+        ['{product . name}', true],
+        ['{.}', true],
+        ['{$parent.title}', true],
+        ['static {other} and {flag}', true],
+        ['{other}', false],
+        ['{!other}', false],
+        ['no bindings', false],
+        ['a {flag', false],
+    ])('%s -> %s', (text, expected) => {
+        expect(textHasInteractiveBindings(text, interactive)).toBe(expected);
+    });
+
+    it('treats every binding as non-interactive without a contract', () => {
+        expect(textHasInteractiveBindings('{flag}', new Set())).toBe(false);
     });
 });

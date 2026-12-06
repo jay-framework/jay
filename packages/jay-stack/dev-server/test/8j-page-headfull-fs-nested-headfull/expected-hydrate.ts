@@ -19,7 +19,7 @@ function _headlessHeader1HydrateRender(options) {
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S2/0', {}, [
                 adoptElement('S2/0/0', { src: da((vs) => vs.logoUrl) }, []),
-                adoptText('S2/0/1', (vs) => vs.cartCount),
+                adoptText((vs) => vs.cartCount, 'S2/0/1'),
                 adoptElement('S2/0/2', {}, [], refIncrement()),
             ]),
         );
@@ -41,7 +41,7 @@ function _headlessLayout0HydrateRender(options) {
                     'S2/0',
                     refAr0(),
                 ),
-                adoptText('S1/0/0', (vs) => vs.sidebarLabel),
+                adoptText((vs) => vs.sidebarLabel, 'S1/0/0'),
             ]),
         );
     return [refManager.getPublicAPI(), render];

@@ -158,8 +158,14 @@
         // output is unchanged; a `$parent` binding needs a parenthesized multi-param
         // list (`(vs, _p1, _p2) => …`).
         if (depth === 0) return vars.currentVar;
-        let params = vars.currentVar;
-        for (let i = 1; i <= depth; i++) params += `, _p${i}`;
+        // DL#241: annotate the scope param — with extra positional params TS cannot infer it from
+        // the call context (e.g. `adoptText(coord, (vs2, _p1) => vs2.label)` → `unknown`).
+        let params = `${vars.currentVar}: ${vars.currentType.name}`;
+        let scope = vars;
+        for (let i = 1; i <= depth; i++) {
+            scope = scope && scope.parent;
+            params += scope ? `, _p${i}: ${scope.currentType.name}` : `, _p${i}`;
+        }
         return `(${params})`;
     }
 
@@ -463,6 +469,31 @@ templatePartBinding
   = "{" [^{}]* "}" {
     const raw = text();
     return { kind: 'binding', value: raw.slice(1, -1).trim() };
+  }
+
+// DL#244: the path of every `{…}` binding in a text, for phase classification. Mirrors `template`
+// (`{ [!] path }`) without resolving against Variables; static text yields nothing.
+textBindingPaths
+  = parts:(textBindingPath / textBindingStatic)* {
+    return parts.filter(function(part) { return part !== null; });
+  }
+
+textBindingStatic
+  = [^{}]+ {
+    return null;
+  }
+
+textBindingPath
+  = "{" _ bang? path:textBindingTerms _ "}" {
+    return path;
+  }
+
+textBindingTerms
+  = "." {
+    return ['.'];
+  }
+  / head:Identifier tail:(_ "." _ Identifier)* {
+    return [head].concat(tail.map(function(t) { return t[3]; }));
   }
 
 accessorExpression

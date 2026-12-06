@@ -30,5 +30,8 @@ export function renderToStream(vs: ForeachParentBindingViewState, ctx: ServerRen
         w('</span>');
         w('</li>');
     }
+    if (vs.items.length === 0) {
+        w('<!--jc:S0/0/0-->');
+    }
     w('</ul>');
 }

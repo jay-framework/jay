@@ -11,9 +11,10 @@ export function renderToStream(
     const { write: w } = ctx;
     w('<div');
     w(' jay-coordinate="S0/0">');
+    w('<!--jc:S0/0/t0-->');
     w(escapeHtml(String(`Count: ${vs.count} `)));
     w('<button');
-    w('>');
+    w(' jay-coordinate="S0/0/0">');
     w('+');
     w('</button>');
     w('</div>');

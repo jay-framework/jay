@@ -54,16 +54,16 @@ export function hydrate(
     const render = (viewState: CollectionsViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 adoptDynamicElement('S0/0/1', {}, [
                     hydrateForEach(
                         (vs: CollectionsViewState) => vs.things,
                         'id',
                         'S0/0/1/0',
                         (vs1: ThingOfCollectionsViewState) => [
-                            adoptText('S1/0', (vs1) => vs1.name),
-                            adoptText('S1/1', (vs1) => vs1.completed),
-                            adoptText('S1/2', (vs1) => vs1.cost),
+                            adoptText((vs1) => vs1.name, 'S1/0'),
+                            adoptText((vs1) => vs1.completed, 'S1/1'),
+                            adoptText((vs1) => vs1.cost, 'S1/2'),
                         ],
                         (vs1: ThingOfCollectionsViewState) => {
                             return e('div', {}, [

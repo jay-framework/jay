@@ -140,6 +140,35 @@ export function currentConstructionContext() {
 }
 
 /**
+ * DL#241 (restores DL#193 Phase 2a): the synthetic parent context a component's root should
+ * adopt, handed off out-of-band because the generated render signature
+ * `(viewState) => withRootContext(...)` has no slot to thread it. {@link makeJayComponent} wraps
+ * its first render in {@link withSyntheticParentContext} seeding this;
+ * {@link ConstructContext.withRootContext} (and the hydration analog) *consume* it — clearing it
+ * immediately so nested `childComp` roots built during the same render do not inherit it.
+ */
+let pendingSyntheticParent: ConstructContext<any> | undefined = undefined;
+
+export function withSyntheticParentContext<Returns>(
+    parent: ConstructContext<any> | undefined,
+    callback: () => Returns,
+): Returns {
+    const prev = pendingSyntheticParent;
+    pendingSyntheticParent = parent;
+    try {
+        return callback();
+    } finally {
+        pendingSyntheticParent = prev;
+    }
+}
+
+function consumePendingSyntheticParent(): ConstructContext<any> | undefined {
+    const parent = pendingSyntheticParent;
+    pendingSyntheticParent = undefined;
+    return parent;
+}
+
+/**
  * Collect the live data of a context's ancestor scopes, nearest-first (DL#193,
  * Capability A). Leaf binding helpers spread this into the binding closure as the
  * extra params the compiler emits for `$parent` accessors, e.g. `dt((vs, p) => p.x)`
@@ -178,9 +207,9 @@ export class ConstructContext<ViewState> {
 
     /**
      * Back-pointer to the enclosing scope's context (DL#193, Capability A).
-     * Set for data-scope switches (`forItem`/`forAsync`); undefined at component
-     * boundaries (root / hydration-child contexts), which is what keeps `$parent`
-     * from reaching across a component boundary (DL#84 isolation preserved).
+     * Set for data-scope switches (`forItem`/`forAsync`). Undefined at component boundaries
+     * (root / hydration-child contexts) — except a headless region whose page-owned body binds
+     * `$parent`, which adopts a synthetic parent built from the `__parentContext` prop (DL#241).
      */
     parent?: ConstructContext<any>;
 
@@ -341,6 +370,7 @@ export class ConstructContext<ViewState> {
         elementConstructor: () => BaseJayElement<ViewState>,
         sanitizeHtml?: (html: string) => string,
     ): JayElement<ViewState, Refs> {
+        const syntheticParent = consumePendingSyntheticParent();
         let context = new ConstructContext(
             viewState,
             true,
@@ -350,6 +380,9 @@ export class ConstructContext<ViewState> {
             undefined,
             sanitizeHtml,
         );
+        // DL#241: adopt the synthetic parent so a region body's `$parent` (`_p1`) leaves resolve
+        // against the enclosing scope via `parentDataChain`. The page root stays parent-less.
+        if (syntheticParent) context.parent = syntheticParent;
         let element = withContext(CONSTRUCTION_CONTEXT_MARKER, context, () =>
             wrapWithModifiedCheck(currentConstructionContext().currData, elementConstructor()),
         );
@@ -374,6 +407,7 @@ export class ConstructContext<ViewState> {
         elementConstructor: () => BaseJayElement<ViewState>,
     ): JayElement<ViewState, Refs> {
         const parentContext = currentConstructionContext();
+        const syntheticParent = consumePendingSyntheticParent();
         const context = new ConstructContext(
             viewState,
             false,
@@ -381,6 +415,8 @@ export class ConstructContext<ViewState> {
             parentContext?._coordinateMap,
             parentContext?._rootElement,
         );
+        // DL#241: same synthetic-parent adoption as withRootContext, for the hydration path.
+        if (syntheticParent) context.parent = syntheticParent;
         const element = withContext(CONSTRUCTION_CONTEXT_MARKER, context, () =>
             wrapWithModifiedCheck(currentConstructionContext().currData, elementConstructor()),
         );
