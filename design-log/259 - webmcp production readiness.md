@@ -1,6 +1,6 @@
 # Design Log #259 — WebMCP Plugin Production Readiness
 
-**Status: [Design]**. Follow-up to [DL#91](91%20-%20webmcp%20plugin%20for%20jay-stack.md).
+**Status: [Implemented]**. Follow-up to [DL#91](91%20-%20webmcp%20plugin%20for%20jay-stack.md).
 Source: ora scan of `jay-framework.dev`, 2026-12-07. `webmcp` is the largest required check the site can
 realistically pass (8 points). ora scanned all 7 bundles and found no `modelContext` registration.
 
@@ -115,3 +115,49 @@ mc.registerTool({
 - Sites with the plugin ship `runtime-automation` in production. That is what installing it asks for.
 - Renaming the tools breaks anyone who scripted the kebab-case names. The plugin is pre-1.0 and was
   effectively dev-only.
+
+## Implementation Results
+
+Implemented as designed in plan steps 1–3, plus two fixes the live check (step 4) found.
+
+- **Manifest flag**: `PluginManifest.automation` (`compiler-shared/lib/plugin-resolution.ts`),
+  `PluginWithInit.automation` (`stack-server-runtime/lib/plugin-init-discovery.ts`),
+  `webmcp/plugin.yaml` sets it.
+- **Hydration entry**: `generateRouteHydrationEntry({ enableAutomation })` emits the wrap / register /
+  `window.__jay.automation` / `jay:automation-ready` sequence after the client inits, with no freeze
+  script. Passed to route and error-page entries (`InstanceBuildContext.enableAutomation`).
+  Fixtures: `production-build/test/fixtures/hydration-entry/{with,without}-automation.entry.ts.txt`.
+- **webmcp**: `document.modelContext ?? navigator.modelContext`; `get_page_state`,
+  `list_interactions`, `trigger_interaction`, `fill_input`; semantic `click_|fill_|toggle_<snake_ref>`
+  (`toKebab` → `toSnake`). Annotations: get/list `{ readOnlyHint, untrustedContentHint }`,
+  trigger/fill/semantic `{ untrustedContentHint }` (they return the ViewState).
+- **Docs**: agent-kit `plugin/plugin-structure.md` gained a "Page-wide Flags" section (`global`,
+  `automation`). The plugin has no README of its own.
+
+### Deviations
+
+1. **Automation is detected before the shared chunks, from plugin.yaml alone.** The design put the check in
+   client-init discovery (`build-pipeline.ts:232-260`). But every `@jay-framework/*` import in the route
+   bundle is external (`instance-client-build.ts:42`) and resolved through the import map built from the
+   shared chunks (step 0d), which run before that discovery. The first live build failed in the browser
+   with `Failed to resolve module specifier "@jay-framework/runtime-automation"`. Now
+   `discoverAutomationPlugins()` runs before step 0d and adds `@jay-framework/runtime-automation` to the
+   shared chunks when any npm plugin sets the flag. It no longer also requires the plugin to export a
+   `_clientInit`, which matches TL;DR 3 ("when any installed plugin sets it").
+2. **Shared-chunk manifest prefix bug (pre-existing).** `parseViteManifest` matched chunks by
+   `outputBase.startsWith(varName)`, so `runtime_automation-<hash>.js` was mapped to
+   `@jay-framework/runtime` and the import map pointed `runtime` at the wrong file. It now uses the Vite
+   manifest entry `name`, with a `${varName}-` prefix as fallback. Regression test:
+   `production-build/test/shared-chunks-build.test.ts`.
+
+### Verification
+
+- Tests: production-build 116/116, webmcp 68/68, stack-server-runtime 205/205, compiler-shared 134/134;
+  `tsc` clean in all four.
+- Live: `examples/jay-stack/fake-shop` (has the plugin installed) → `jay-stack-cli build --no-minify` logs
+  `Automation enabled by: webmcp`; `jay-stack-cli serve` + headless Chromium with a stub
+  `document.modelContext`: on `/cart` and `/products`, `window.__jay.automation` is set and the four
+  generic tools register with the annotations above; `get_page_state` returns the products ViewState.
+  Nothing registered on `navigator.modelContext`.
+- Not done: `npx ax webmcp-audit` / ora re-scan of `jay-framework.dev`. The website is not in this repo; run
+  it after the plugin is released and installed there.

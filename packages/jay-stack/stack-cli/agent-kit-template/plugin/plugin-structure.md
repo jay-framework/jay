@@ -118,6 +118,22 @@ agentkit: agentkit-handler
 description: Configure My Plugin
 ```
 
+### Page-wide Flags
+
+- `global: true` — run the plugin's client `init` on every page, even pages that use none of its
+  components (WebMCP, analytics).
+- `automation: true` — the plugin needs `AutomationAPI` on the page in production. The build then
+  wraps every page with `wrapWithAutomation`, sets `window.__jay.automation` and dispatches
+  `jay:automation-ready` (the dev server always does this). The client init should wait for that
+  event. Every site that installs the plugin ships `@jay-framework/runtime-automation`, so set it
+  only when the plugin is built on automation. Only npm plugins are detected today.
+
+```yaml
+name: webmcp
+global: true
+automation: true
+```
+
 ### Contract Entry Fields
 
 - `name` — Contract name (used in `contract="..."` in jay-html)

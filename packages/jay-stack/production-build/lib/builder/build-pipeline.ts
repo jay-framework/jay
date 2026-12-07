@@ -124,6 +124,21 @@ async function computeBuildHash(buildDir: string): Promise<string> {
     return hash.digest('hex').slice(0, 12);
 }
 
+/**
+ * DL#259: names of installed npm plugins whose plugin.yaml sets `automation: true`.
+ * Local plugins are not detected (they are skipped by production client-init discovery too).
+ */
+async function discoverAutomationPlugins(projectRoot: string): Promise<string[]> {
+    const { discoverPluginsWithInit } = await import('@jay-framework/stack-server-runtime');
+    try {
+        const plugins = await discoverPluginsWithInit({ projectRoot });
+        return plugins.filter((p) => p.automation && !p.isLocal).map((p) => p.name);
+    } catch (err: any) {
+        getLogger().warn(`[Build] Automation plugin discovery failed: ${err.message}`);
+        return [];
+    }
+}
+
 export async function buildVersion(options: BuildOptions): Promise<RouteManifest> {
     const logger = getLogger();
     const buildDir = path.join(options.buildRoot, `v${options.version}`);
@@ -163,13 +178,24 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         logger.important(`[Build] Plugin client packages: ${pluginClientPackages.join(', ')}`);
     }
 
+    // 0c'. DL#259: plugins that declare `automation: true` need AutomationAPI on every page.
+    // Decided before the shared chunks, since the hydration entry then imports runtime-automation
+    // (externalized like every @jay-framework package, so it must be a shared chunk).
+    const automationPlugins = await discoverAutomationPlugins(options.projectRoot);
+    const enableAutomation = automationPlugins.length > 0;
+    if (enableAutomation) {
+        logger.important(`[Build] Automation enabled by: ${automationPlugins.join(', ')}`);
+    }
+
     // 0d. Build shared client chunks → frontend/shared/
     const sharedOutputDir = path.join(frontendDir, 'shared');
     const { manifest: sharedManifest } = await buildSharedChunks(
         sharedOutputDir,
         options.projectRoot,
         options.minify ?? true,
-        pluginClientPackages,
+        enableAutomation
+            ? [...pluginClientPackages, '@jay-framework/runtime-automation']
+            : pluginClientPackages,
     );
 
     // 0d. Discover actions for manifest
@@ -282,6 +308,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         tsConfigFilePath: options.tsConfigFilePath,
         minify: options.minify ?? true,
         clientInits,
+        enableAutomation,
     };
 
     // 0f. Discover plugin routes
@@ -550,6 +577,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
                 outputPath: entryPath,
                 keyedParts: pageParts.keyedPartModules,
                 clientInits,
+                enableAutomation,
             });
 
             const clientResult = await buildInstanceClient(
