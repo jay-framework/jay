@@ -3,7 +3,7 @@
     <script type="application/jay-data">
 data:
    title: string
-   richContent: html-string
+   richContent: html-content
     </script>
 </head>
 <body>

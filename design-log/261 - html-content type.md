@@ -1,6 +1,6 @@
 # Design Log #261 — `html-content`: a Multi-Format Content Type Replacing `html-string`
 
-**Status: [Design]**. Enables [DL#257](257%20-%20markdown%20representations%20of%20pages.md) (markdown
+**Status: [Implemented]**. Enables [DL#257](257%20-%20markdown%20representations%20of%20pages.md) (markdown
 target). Touches [DL#242](242%20-%20html-string%20xss%20sanitization.md) (html-safety) and
 [DL#144](144%20-%20per-route%20server%20elements.md) (per-route compilation).
 
@@ -161,3 +161,55 @@ designer/validation-guide.md, devops/source-editing.md, plugin/contracts-guide.m
 - Breaking type rename, for one external consumer.
 - Content authored as markdown is held twice on the server (HTML + markdown) in the slow cache.
 - `toClientViewState` is one more generated function per route.
+
+## Implementation Results
+
+Implemented with DL#257, on the same branch. Plan steps 1–6 are done. Step 7 (the website) is in another
+repository and is not done here.
+
+**What was built**
+
+- Runtime: `runtime/lib/html-content.ts` (`HtmlContent`, `htmlOf`, `markdownOf`). The internal descriptor
+  is renamed `HtmlChild` / `isHtmlChild`. `applyHtmlContent` compares `htmlOf(...)` strings.
+  `ssr-runtime` re-exports `htmlOf`, `markdownOf` and `HtmlContent`, which adds a new dependency on
+  `@jay-framework/runtime`.
+- Compiler: `JayHtmlContent`, `isHtmlContentType`, `typeUsesHtmlContent`, and `findHtmlContentBindings`.
+  `Import.htmlContent` is added to every target whose types use `html-content`. The server target and the
+  slow render emit `htmlOf(...)`. `html-string` in a contract or in inline data fails with
+  `… was renamed to [html-content] (DL#261)`.
+- `toClientViewState`: `jay-target/client-view-state-projection.ts` generates named `projectN(v)`
+  functions per path, covering page paths, `forEach`, and `__headlessInstances` keys (static and
+  `forEach`-suffixed keys). Prod (`fetch-page-handler.ts`, `render-error-page.ts`) and dev
+  (`generate-ssr-response.ts`) apply it to the slow and fast `init()` payloads.
+- The markdown plugin returns `{ html, markdown: body }` from `markdown-pages`, and from the fast phase of
+  `markdown-content` and `markdown-live`. `data-files` infers `html-content`.
+- Docs and agent-kit were renamed, and a "comes in two forms" section was added to `contracts/syntax.md`,
+  `plugin/contracts-guide.md` and `developer/html-safety.md`.
+
+**Tests**
+
+- runtime `html-content.test.ts`: 8/8.
+- view-state-merge: 24/24, including the object-merge case. ✅ The ⚠️ assumption above holds: an
+  `html-content` object merges as a leaf.
+- compiler-jay-html jay-target: 417 passed, 1 expected fail. This includes the renamed `html-content-binding`
+  fixtures, the new `html-content-slow-binding`, `slow-html-content-object`,
+  `page-with-html-content-projection` (nested `forEach` + headless instance) and
+  `client-view-state-projection.test.ts`.
+- Smoke test `/html-content` (dev + prod): the object value renders its HTML, and the page carries no
+  markdown (`not.toMatch(/This should be bold\*\*/)`).
+
+**Deviations**
+
+1. **No identity `toClientViewState`.** A route with no `html-content` exports none, and callers use
+   `serverElement.toClientViewState ?? (vs => vs)`. This means no generated code for the common case.
+2. **Validation codes renamed too:** `HTML-STRING-TRUST` → `HTML-CONTENT-TRUST`, and `allow-html-string` →
+   `allow-html-content`, keeping the codes in step with the type (no backward compatibility, per
+   CLAUDE.md).
+3. **Fixed two existing bugs met on the way:**
+   - A slow-phase `html-content` on a page with interactive bindings failed to compile in the server target.
+     Html-content now emits `w(htmlOf(…))` whatever its phase.
+   - An `html-content` sole child of a `forEach` item was escaped (server) or rendered with `dt` (hydrate
+     create callbacks of `forEach` and `if`). Both now go through `tryRenderHtmlContentChild`.
+4. **Client-only dev pages** (`disableSSR`) still send the full objects to the client. That path has no
+   server element, so it has no `toClientViewState`. Accepted, since it is dev only.
+5. **`markdown-live` client re-render** stays a plain HTML string. The client never needs `markdown`.

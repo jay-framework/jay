@@ -12,7 +12,11 @@ export const page = makeJayStackComponent<PageContract>()
         return Pipeline.ok({}).toPhaseOutput(() => ({
             viewState: {
                 title: '<b>This should be escaped</b>',
-                richContent: '<b>This should be bold</b> and <em>italic</em>',
+                // DL#261: object form — HTML targets render `html`; the markdown target reads `markdown`.
+                richContent: {
+                    html: '<b>This should be bold</b> and <em>italic</em>',
+                    markdown: '**This should be bold** and *italic*',
+                },
             },
             carryForward: {},
         }));

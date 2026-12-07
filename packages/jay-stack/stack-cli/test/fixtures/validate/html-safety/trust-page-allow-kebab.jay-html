@@ -3,7 +3,7 @@
     <script type="application/jay-data" contract="./trust-page.jay-contract"></script>
     <script type="application/jay-validations">
 jay-stack:
-  allow-html-string: ["rich-text"]
+  allow-html-content: ["rich-text"]
     </script>
 </head>
 <body>

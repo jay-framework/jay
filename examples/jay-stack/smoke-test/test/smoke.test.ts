@@ -657,6 +657,78 @@ function registerDeferredPollingTests(getServer: () => SmokeTestServer) {
 }
 
 // =========================================================================
+// DL#257 — markdown twins of pages (negotiation, `.md` URLs, discovery headers, markdown 404).
+// Registered in both dev and production-self-hosted modes: both serve the same markdown.
+// =========================================================================
+
+function registerMarkdownTwinTests(getServer: () => SmokeTestServer) {
+    describe('DL#257 — markdown twins', () => {
+        const base = () => getServer().url;
+        const HTML_CONTENT_MD =
+            '# \\<b>This should be escaped\\</b>\n\n**This should be bold** and *italic*\n';
+        // The frontmatter (title/description/canonical from the head tags) is covered by the
+        // /index.md test; these compare the page body.
+        const withoutFrontmatter = (body: string) => body.replace(/^---\n[\s\S]*?\n---\n\n/, '');
+
+        async function get(pagePath: string, accept?: string) {
+            const response = await fetch(`${base()}${pagePath}`, {
+                headers: accept ? { Accept: accept } : {},
+            });
+            return { response, body: await response.text() };
+        }
+
+        it('Accept: text/markdown returns the markdown of the page', async () => {
+            const { response, body } = await get('/html-content/', 'text/markdown');
+            expect(response.status).toBe(200);
+            expect(response.headers.get('content-type')).toEqual('text/markdown; charset=utf-8');
+            expect(response.headers.get('vary')).toMatch(/(^|, )Accept$/);
+            // html-content: the producer's markdown (DL#261); text is escaped.
+            expect(withoutFrontmatter(body)).toEqual(HTML_CONTENT_MD);
+        });
+
+        it('/x.md serves the same markdown', async () => {
+            const { response, body } = await get('/html-content.md');
+            expect(response.status).toBe(200);
+            expect(withoutFrontmatter(body)).toEqual(HTML_CONTENT_MD);
+        });
+
+        it('the HTML page links its markdown twin (Link header + head tag) and varies on Accept', async () => {
+            const { response, body } = await get('/html-content/', 'text/html,*/*');
+            expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+            expect(response.headers.get('vary')).toMatch(/(^|, )Accept$/);
+            expect(response.headers.get('link')).toEqual(
+                '</html-content.md>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"',
+            );
+            expect(body).toMatch(
+                /<link rel="alternate" type="text\/markdown" href="\/html-content\.md" \/>/,
+            );
+        });
+
+        it('/index.md is the home page, with frontmatter from the head tags', async () => {
+            const { body } = await get('/index.md');
+            expect(body).toMatch(
+                /^---\ntitle: "Smoke Test Home"\ndescription: "Home page for the smoke test example"\ncanonical: "\/"\n---\n\n# Smoke Test Home\n/,
+            );
+        });
+
+        it('a markdown-pages page returns its source markdown, not its HTML', async () => {
+            const { response, body } = await get('/markdown/hello.md');
+            expect(response.status).toBe(200);
+            expect(body).toMatch(
+                /# Hello from Markdown\n\nThis is a \*\*test post\*\* rendered from a markdown file\.\n\n```javascript\nconst greeting = 'hello';\n```\n$/,
+            );
+        });
+
+        it('an unknown path with markdown accepted returns the markdown 404 page', async () => {
+            const { response, body } = await get('/does-not-exist', 'text/markdown');
+            expect(response.status).toBe(404);
+            expect(response.headers.get('content-type')).toEqual('text/markdown; charset=utf-8');
+            expect(body).toMatch(/\n# 404 — Page Not Found\n/);
+        });
+    });
+}
+
+// =========================================================================
 // Tests
 // =========================================================================
 
@@ -675,6 +747,7 @@ describe('Smoke Test', () => {
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
+        registerMarkdownTwinTests(() => server);
 
         it('health check responds', async () => {
             const response = await fetch(`${server.url}/_jay/health`);
@@ -884,12 +957,14 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Button: Featured/);
         });
 
-        it('/html-string — string is escaped, html-string is not', async () => {
-            const { status, body } = await fetchPage(server.url, '/html-string/');
+        it('/html-content — string is escaped, html-content is not', async () => {
+            const { status, body } = await fetchPage(server.url, '/html-content/');
             expect(status).toBe(200);
             expectPage(body);
             expect(body).toMatch(/&lt;b&gt;This should be escaped&lt;\/b&gt;/);
             expect(body).toMatch(/<b>This should be bold<\/b> and <em>italic<\/em>/);
+            // DL#261: the client init payload carries only the HTML, never the markdown.
+            expect(body).not.toMatch(/This should be bold\*\*/);
         });
 
         it('/headless-props — keyed headless component with YAML body props', async () => {
@@ -1087,6 +1162,7 @@ describe('Smoke Test', () => {
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
+        registerMarkdownTwinTests(() => server);
 
         it('/ — static page', async () => {
             const { status, body } = await fetchPage(server.url, '/');
@@ -1229,11 +1305,13 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Button: Featured/);
         });
 
-        it('/html-string — string is escaped, html-string is not', async () => {
-            const { status, body } = await fetchPage(server.url, '/html-string/');
+        it('/html-content — string is escaped, html-content is not', async () => {
+            const { status, body } = await fetchPage(server.url, '/html-content/');
             expect(status).toBe(200);
             expect(body).toMatch(/&lt;b&gt;This should be escaped&lt;\/b&gt;/);
             expect(body).toMatch(/<b>This should be bold<\/b> and <em>italic<\/em>/);
+            // DL#261: the client init payload carries only the HTML, never the markdown.
+            expect(body).not.toMatch(/This should be bold\*\*/);
         });
 
         it('/headless-props — keyed headless component with YAML body props', async () => {

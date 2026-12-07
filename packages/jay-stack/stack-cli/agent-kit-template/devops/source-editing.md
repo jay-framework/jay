@@ -54,7 +54,7 @@ Send a point or a rectangle (iframe-relative CSS pixels); receive the resolved s
     html,                   // one-level HTML of the element (open tag + authored attrs + inline text;
                             //   grandchildren elided) — the single content field
     rect: { x, y, width, height },  // on-screen box, for overlaying a highlight
-    contentFromBinding?: true,      // set when the element is generated from a bound value (html-string)
+    contentFromBinding?: true,      // set when the element is generated from a bound value (html-content)
   } | null,
   stack: [              // enclosing data scopes, innermost → outermost (plain wrappers omitted)
     { kind: 'forEach', lines, itemId },        // itemId = runtime trackBy record id

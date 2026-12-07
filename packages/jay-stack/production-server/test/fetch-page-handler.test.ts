@@ -255,3 +255,79 @@ describe('fetchPageRequest head defaults (DL#260)', () => {
         ]);
     });
 });
+
+// DL#257 — the markdown twin is rendered from the same merged ViewState, with the same headers.
+describe('fetchPageRequest markdown (DL#257)', () => {
+    const mdRoute: RouteEntry = { ...route, markdownElementPath: 'route.markdown-element.js' };
+    const mdManifest: RouteManifest = {
+        ...manifest,
+        routes: [mdRoute],
+        siteHeadTags: [{ tag: 'title', children: 'Product A' }],
+    };
+    const mdMatch: MatchResult = { ...match, route: mdRoute };
+    const store = {
+        ...storeWith(entry('slow-name', 0)),
+        loadModule: async (p: string) => {
+            expect(p).toEqual('route.markdown-element.js');
+            return {
+                renderMarkdown: async (vs: any, md: any) => {
+                    md.open('h1');
+                    md.text(vs.name);
+                    md.close();
+                },
+            };
+        },
+    } as unknown as ArtifactStore;
+
+    async function serveAs(format: 'html' | 'markdown', target: MatchResult = mdMatch) {
+        const response = await fetchPageRequest(
+            target,
+            target === mdMatch ? mdManifest : manifest,
+            new URL('http://localhost/products/a'),
+            store,
+            '/',
+            {},
+            undefined,
+            { format, discovery: { sitemap: true, llms: false } },
+        );
+        const headers: Record<string, string> = {};
+        response.headers.forEach((value, key) => (headers[key] = value));
+        return { status: response.status, body: await response.text(), headers };
+    }
+
+    it('renders markdown with frontmatter, its own ETag, Vary and Link', async () => {
+        const res = await serveAs('markdown');
+
+        expect(res.status).toEqual(200);
+        expect(res.body).toEqual('---\ntitle: "Product A"\n---\n\n# slow-name\n');
+        expect(res.headers['content-type']).toEqual('text/markdown; charset=utf-8');
+        expect(res.headers['etag']).toEqual('"abc-md"');
+        expect(res.headers['cache-control']).toEqual('public, max-age=3600');
+        expect(res.headers['vary']).toEqual('Accept');
+        expect(res.headers['link']).toEqual(
+            '</products/a.md>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"',
+        );
+    });
+
+    it('gives the HTML representation Vary, Link and the head alternate link', async () => {
+        const res = await serveAs('html');
+
+        expect(res.headers['content-type']).toEqual('text/html; charset=utf-8');
+        expect(res.headers['vary']).toEqual('Accept');
+        expect(res.headers['link']).toEqual(
+            '</products/a.md>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"',
+        );
+        expect(res.body).toMatch(
+            /<link rel="alternate" type="text\/markdown" href="\/products\/a\.md"\s*\/?>/,
+        );
+    });
+
+    it('serves HTML without Vary when the route has no markdown element', async () => {
+        const res = await serveAs('markdown', match);
+
+        expect(res.headers['content-type']).toEqual('text/html; charset=utf-8');
+        expect(res.headers['vary']).toBeUndefined();
+        expect(res.headers['link']).toEqual('</sitemap.xml>; rel="sitemap"');
+        expect(renderedName(res.body)).toEqual('slow-name');
+    });
+});

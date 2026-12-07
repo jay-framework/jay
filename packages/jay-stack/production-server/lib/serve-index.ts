@@ -13,7 +13,12 @@ export {
     parseCacheEntry,
 } from './serve/artifact-store';
 export { matchRoutes, type MatchResult, type RouteMatch } from './serve/route-matcher';
-export { resolveRequest, type ResolveResult } from './serve/resolve-request';
+export {
+    resolveRequest,
+    resolvePageRequest,
+    type ResolveResult,
+    type PageRequest,
+} from './serve/resolve-request';
 export {
     InstanceRenderer,
     type InstanceRendererOptions,

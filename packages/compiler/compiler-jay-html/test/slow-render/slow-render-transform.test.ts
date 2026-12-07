@@ -211,8 +211,8 @@ describe('Slow Render Transform', () => {
      * `string` slow value containing markup became live HTML, and a literal `&amp;` in an attribute
      * with a slow binding was decoded to a bare `&`.
      * Found in: design-log/242 - html-string xss sanitization.md (Problem rows 6, 6b, 6d)
-     * Expected: non-html-string slow text is escaped; slow attribute values escape `&` and `"` once;
-     *   html-string slow text stays raw (trusted markup).
+     * Expected: non-html-content slow text is escaped; slow attribute values escape `&` and `"` once;
+     *   html-content slow text stays raw (trusted markup).
      * Actual: `<img src=x onerror=alert(1)>` was emitted as an element; `A &amp; {name}` became `A & x<y`.
      */
     describe('Slow value escaping (DL#242)', () => {
@@ -274,8 +274,13 @@ describe('Slow Render Transform', () => {
             await runSlowRenderTest('slow-attribute-backslash');
         });
 
-        it('keeps html-string slow value raw', async () => {
-            await runSlowRenderTest('slow-html-string-raw');
+        it('keeps html-content slow value raw', async () => {
+            await runSlowRenderTest('slow-html-content-raw');
+        });
+
+        // DL#261: an object html-content value inlines its `html` (not `[object Object]`).
+        it('inlines the html of an object html-content slow value', async () => {
+            await runSlowRenderTest('slow-html-content-object');
         });
 
         it('compiles escaped slow text without double-escape or re-decode', async () => {

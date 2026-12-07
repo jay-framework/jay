@@ -2,6 +2,8 @@ import type { RouteManifest } from '../types';
 import type { ArtifactStore } from './artifact-store';
 import type { InstanceRenderer } from './instance-renderer';
 import { matchRoutes, type MatchResult } from './route-matcher';
+import { prefersMarkdown, stripMarkdownSuffix } from '@jay-framework/stack-server-runtime';
+import { siteServesMarkdown } from './markdown';
 
 export type ResolveResult =
     | { kind: 'matched'; match: MatchResult }
@@ -53,4 +55,37 @@ export async function resolveRequest(
         // notFound → fall through to the next matching route
     }
     return { kind: 'notFound' };
+}
+
+export interface PageRequest {
+    resolved: ResolveResult;
+    /** The page path the response is for: the request path, `.md` suffix stripped (DL#257). */
+    pathname: string;
+    format: 'html' | 'markdown';
+}
+
+/**
+ * {@link resolveRequest} plus markdown negotiation (DL#257): `Accept: text/markdown` preferred over
+ * HTML selects markdown; `/x.md` / `/index.md` serve the markdown of `/x` / `/` — unless a real
+ * route matches the `.md` path itself (static files are served before this).
+ */
+export async function resolvePageRequest(
+    manifest: RouteManifest,
+    pathname: string,
+    accept: string | null | undefined,
+    store: ArtifactStore,
+    renderer?: InstanceRenderer,
+): Promise<PageRequest> {
+    const resolved = await resolveRequest(manifest, pathname, store, renderer);
+    if (!siteServesMarkdown(manifest)) return { resolved, pathname, format: 'html' };
+    const negotiated = prefersMarkdown(accept) ? 'markdown' : 'html';
+    if (resolved.kind !== 'notFound') return { resolved, pathname, format: negotiated };
+
+    const pagePath = stripMarkdownSuffix(pathname);
+    if (pagePath === undefined) return { resolved, pathname, format: negotiated };
+    return {
+        resolved: await resolveRequest(manifest, pagePath, store, renderer),
+        pathname: pagePath,
+        format: 'markdown',
+    };
 }

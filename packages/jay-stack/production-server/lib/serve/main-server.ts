@@ -3,7 +3,8 @@ import { Readable } from 'node:stream';
 import path from 'node:path';
 import { getLogger } from '@jay-framework/logger';
 import { FilesystemArtifactStore } from './artifact-store';
-import { resolveRequest } from './resolve-request';
+import { resolvePageRequest } from './resolve-request';
+import { detectDiscoveryLinks } from './markdown';
 import { InstanceRenderer } from './instance-renderer';
 import { fetchPageRequest } from './fetch-page-handler';
 import { renderErrorPage } from './render-error-page';
@@ -104,6 +105,8 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
     }
 
     const staticBaseUrl = options.publicBasePath ?? '/';
+    // DL#257 — discovery files for the page `Link` header (generated at build, fixed per version).
+    const discovery = detectDiscoveryLinks(options.serveStatic !== false ? frontendDir : undefined);
     const startTime = Date.now();
 
     const server = http.createServer(async (req, res) => {
@@ -159,9 +162,10 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
             }
 
             const currentManifest = await artifacts.readManifest();
-            const resolved = await resolveRequest(
+            const { resolved, pathname, format } = await resolvePageRequest(
                 currentManifest,
                 url.pathname,
+                req.headers.accept,
                 artifacts,
                 renderer,
             );
@@ -185,19 +189,23 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
 
             if (resolved.kind === 'notFound') {
                 // DL#218 — no route matched: render the 404 error page (plain-text fallback inside).
-                const response = await renderErrorPage(currentManifest, artifacts, staticBaseUrl, {
-                    status: 404,
-                    url: url.pathname,
-                });
+                const response = await renderErrorPage(
+                    currentManifest,
+                    artifacts,
+                    staticBaseUrl,
+                    { status: 404, url: url.pathname },
+                    { format, discovery },
+                );
                 await pipeFetchResponse(response, res);
                 return;
             }
 
             const cookies = parseCookies(req.headers.cookie);
+            const pageUrl = pathname === url.pathname ? url : new URL(pathname + url.search, url);
             const response = await fetchPageRequest(
                 resolved.match,
                 currentManifest,
-                url,
+                pageUrl,
                 artifacts,
                 staticBaseUrl,
                 cookies,
@@ -206,6 +214,8 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                     actionPollAfterMs: options.actionPollAfterMs,
                     staleWaitMs: options.staleWaitMs,
                     freshnessHeader: options.freshnessHeader,
+                    format,
+                    discovery,
                 },
             );
             await pipeFetchResponse(response, res);

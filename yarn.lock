@@ -3019,6 +3019,7 @@ __metadata:
     "@jay-framework/logger": "workspace:^"
     "@jay-framework/runtime": "workspace:^"
     "@jay-framework/secure": "workspace:^"
+    "@jay-framework/ssr-runtime": "workspace:^"
     "@testing-library/jest-dom": "npm:^6.2.0"
     "@types/js-beautify": "npm:^1"
     "@types/js-yaml": "npm:^4.0.9"
@@ -3691,6 +3692,7 @@ __metadata:
   resolution: "@jay-framework/ssr-runtime@workspace:packages/runtime/ssr-runtime"
   dependencies:
     "@jay-framework/dev-environment": "workspace:^"
+    "@jay-framework/runtime": "workspace:^"
     "@types/node": "npm:^20.11.5"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"

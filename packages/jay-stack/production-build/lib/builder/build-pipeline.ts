@@ -469,8 +469,11 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
                 options.projectRoot,
                 options.tsConfigFilePath,
                 options.minify ?? true,
+                options.site?.markdown !== false,
             );
             entry.serverElementPath = path.relative(backendDir, serverElementPath);
+            if (seResult.markdownElementFile)
+                entry.markdownElementPath = path.relative(backendDir, seResult.markdownElementFile);
 
             if (seResult.cssFile) {
                 const srcCss = path.join(backendRouteDir, seResult.cssFile);
@@ -684,6 +687,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
             options.minify ?? true,
             sharedManifest,
             buildDir,
+            options.site?.markdown !== false,
         );
         logger.important(
             `[Build] Error pages compiled: ${Object.keys(errorPageEntries).join(', ')}`,

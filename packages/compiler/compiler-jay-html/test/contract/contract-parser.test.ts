@@ -3,7 +3,7 @@ import {
     JAY_CONTRACT_EXTENSION,
     JayBoolean,
     JayEnumType,
-    JayHtmlString,
+    JayHtmlContent,
     JayNumber,
     JayString,
     JayPromiseType,
@@ -69,7 +69,25 @@ describe('parse contract', () => {
         });
     });
 
-    it('should parse html-string dataType', () => {
+    it('should parse html-content dataType', () => {
+        const contract = `
+        name: content
+        tags:
+          - tag: richText
+            type: data
+            dataType: html-content
+        `;
+
+        const result = parseContract(contract, 'contract.jay-contract');
+        expect(result.validations).toEqual([]);
+        expect(result.val).toEqual({
+            name: 'content',
+            tags: [{ tag: 'richText', type: [ContractTagType.data], dataType: JayHtmlContent }],
+        });
+    });
+
+    // DL#261: html-string is removed, not aliased.
+    it('rejects the removed html-string dataType with a rename message', () => {
         const contract = `
         name: content
         tags:
@@ -79,11 +97,9 @@ describe('parse contract', () => {
         `;
 
         const result = parseContract(contract, 'contract.jay-contract');
-        expect(result.validations).toEqual([]);
-        expect(result.val).toEqual({
-            name: 'content',
-            tags: [{ tag: 'richText', type: [ContractTagType.data], dataType: JayHtmlString }],
-        });
+        expect(result.validations).toEqual([
+            'Tag [richText] dataType [html-string] was renamed to [html-content] (DL#261)',
+        ]);
     });
 
     it('should parse contract with sub-contract', () => {

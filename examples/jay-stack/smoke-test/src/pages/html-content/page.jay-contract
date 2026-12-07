@@ -8,6 +8,6 @@ tags:
 
   - tag: richContent
     type: data
-    dataType: html-string
+    dataType: html-content
     phase: fast
-    description: HTML content (should NOT be escaped)
+    description: HTML content (should NOT be escaped); object form with markdown (DL#261)

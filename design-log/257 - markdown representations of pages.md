@@ -1,6 +1,6 @@
 # Design Log #257 — Markdown Representations of Pages (a markdown server target)
 
-**Status: [Design]**. Child of [DL#212](212%20-%20agent-readability%20of%20generated%20sites.md).
+**Status: [Implemented]**. Child of [DL#212](212%20-%20agent-readability%20of%20generated%20sites.md).
 Source: ora scan of `jay-framework.dev`, 2026-12-07. Six failing checks share one missing capability.
 
 ## Decisions for the Implementer (TL;DR)
@@ -259,3 +259,101 @@ mermaid fences included. HTML-only content (e.g. CMS rich text) appears as a raw
 - One more compiled module per route (small; same lifecycle as the server element).
 - Every page response gets `Vary: Accept`, which splits CDN cache entries by `Accept`.
 - Markdown quality depends on semantic markup, which Jay's a11y validators already push.
+
+## Implementation Results
+
+Plan steps 1–7 are done. For step 8, the smoke-test example (dev and prod) stands in for the website, which
+lives in another repository.
+
+**What was built**
+
+- **Compiler** (`compiler-jay-html/lib/jay-target/jay-html-compiler-markdown.ts`):
+  - `generateMarkdownElementFile(jayFile)` emits `renderMarkdown(vs, md)`.
+  - Landmarks are selected statically (`isSelectedLandmark`, `containsLandmark`, `hasMain`).
+  - `if` and `forEach` become code. Headless instances use the server target's key computation. Async
+    groups are awaited, emitting the resolved or rejected branch and never the loading one.
+  - `html-content` emits `md.raw(markdownOf(…))`, and `pre` content is re-parsed.
+  - `jay-markdown` is in `DIRECTIVE_ATTRIBUTES`, so the HTML targets strip it.
+- **Runtime** (`ssr-runtime/lib/markdown.ts`): `MarkdownBuilder` (`open` / `close` / `text` / `raw`)
+  builds a small tree, and its serializer writes CommonMark/GFM. Also exported: `renderMarkdownBody` and
+  `RenderMarkdown`.
+- **Negotiation** (`stack-server-runtime/lib/markdown-negotiation.ts`, shared by prod, the fetch handler and
+  dev):
+  - `prefersMarkdown`: an explicit `text/markdown` with q ≥ the best HTML type. `*/*` and `text/*` do not
+    count.
+  - `stripMarkdownSuffix`, `markdownUrlFor`, `pageLinkHeader`, `varyOnAccept`, `markdownAlternateTag`.
+  - `frontmatterFromHeadTags` (title, description, canonical), `markdownFrontmatter`,
+    `fallbackNotFoundMarkdown`.
+- **Build:** `server-element-compile.ts` compiles `route.markdown-element.js` beside the server element (a
+  second Vite input). It sets `markdownElementPath` on routes and error pages, unless `site.markdown: false`.
+- **Prod:**
+  - `resolvePageRequest` tries the request path first, so a real route or instance at `/x.md` wins. On
+    `notFound` it tries the stripped path.
+  - `fetchPageRequest` gets `format` and `discovery` options. The markdown branch forks after the head tags
+    are merged.
+  - `renderErrorPage` renders the error page's markdown element, else the `# Not found` fallback.
+  - Wired into `main-server.ts` and `jay-fetch-handler`. `detectDiscoveryLinks` checks `frontendDir` for
+    `sitemap.xml` and `llms.txt` at startup.
+- **Dev:**
+  - `generateSSRPageMarkdown` compiles and caches the markdown element from the original jay-html, with
+    the same invalidation as the server element.
+  - `sendResponse` branches on negotiation.
+  - `markdownTwinRewrite` is mounted by stack-cli before the page router. It rewrites `/x.md` → `/x` unless a
+    static route's path is the `.md` path.
+  - The error fallback (`sendFallbackError`) answers in markdown when markdown was negotiated.
+- **Validation:**
+  - `jay-stack validate` compiles the markdown target (`[Markdown] …`).
+  - The SEO validator extends the missing-`<main>` message and adds multiple-`<main>`, `<main>` under
+    `if`/`forEach` and unmarked-`<aside>` warnings, plus an error for an invalid `jay-markdown` value.
+- **Agent-kit:** `designer/markdown.md`, listed in the designer `INSTRUCTIONS.md`.
+
+**Tests**
+
+- compiler-jay-html `generate-markdown-element.test.ts`: 12/12. It covers 11 fixtures under
+  `test/fixtures/markdown-target/`: `main-only`, `landmarks-outside-main` (article, include/exclude/unmarked
+  aside, include on a footer block, an article inside an excluded aside), `exclude-inside-main`, `no-main`,
+  `two-mains`, `main-in-headless-instance`, `main-under-if`, `semantic-elements`, `control-flow` (+ the
+  generated module), `html-content` (with and without `markdown`), and `async-group`. The strip fixture
+  `basics/jay-markdown-stripped` covers the element, hydrate and server targets.
+- ssr-runtime `markdown.test.ts`: 36 tests in the package, all passing.
+- stack-server-runtime `markdown-negotiation.test.ts`: 28/28.
+- production-server: 140/140, including `markdown.test.ts` (`.md` resolution, real-route-wins, markdown 404,
+  opt-out) and 3 markdown cases in `fetch-page-handler.test.ts` (frontmatter, its own ETag, Vary, Link,
+  head alternate tag).
+- seo-validator: 84/84 (6 new).
+- Smoke test: 138/138, with 6 new markdown-twin tests in both dev and prod. They cover negotiation, `/x.md`,
+  `/index.md` with frontmatter, Link/Vary and the head tag, the markdown-pages source markdown, and the
+  markdown 404 from the designed 404 page.
+
+**Deviations**
+
+1. **Builder and serializer are split between compiler and runtime.** The compiled module calls a
+   `MarkdownBuilder` (`renderMarkdown(vs, md)`, not `ctx`). The compiler decides _what_ is emitted, and
+   ssr-runtime decides _how_ it is written. This keeps markdown escaping and list/table layout in one
+   tested place instead of in generated code.
+2. **Fixtures are `expected.md` + `view-state.json`**, not `expected.md.ts`. The test compiles and runs the
+   generated module and compares the markdown it writes. One fixture (`control-flow`) also pins the
+   generated module.
+3. **The markdown module is untyped** (`vs: any`). It has no ViewState type import, because the module only
+   reads.
+4. **The `<main>` under `if`/`forEach` warning lives in the SEO validator**, not the compiler. Compiler
+   validations are errors that fail the build (`checkValidationErrors`).
+5. **The markdown response gets its own ETag** (`"…-md"`). It is the same data but different bytes, and the
+   response varies on `Accept`.
+6. **Dev `.md` routing:** dev routes run their handler directly, so a dynamic route (`/markdown/[slug]`)
+   would take `hello.md` as a slug and 404. Dev therefore rewrites `.md` before routing and leaves alone only
+   a static route at that exact path. Prod gets the same outcome by falling through `notFound`.
+7. **`Link` lists discovery files only when they exist.** Prod checks `frontendDir`. Dev lists `sitemap.xml`
+   (real or placeholder) always, and `llms.txt` when `public/llms.txt` exists. Error pages get `Vary` but no
+   `Link` or alternate tag, since an error has no twin.
+8. **`createJayFetchHandler` now renders the 404 error page** for unmatched paths (it used to send plain
+   `Not Found`), so that it can answer in markdown. This matches `jay-stack serve`.
+9. **Not covered:** dev `disableSSR` pages and frozen pages (`_jay_freeze`) serve HTML only. A dev markdown
+   compile failure logs a warning and serves HTML, mirroring the SSR fallback. The wix-deploy
+   `build-entry.ts` branch is tracked in that repository, as planned.
+
+### Rebase onto DL#260 (head defaults)
+
+- The markdown frontmatter is built from the head tags **after** DL#260's `fillDefaultHeadTags`, in both prod (`fetch-page-handler.ts`) and dev (`generateSSRPageMarkdown` takes the same `headDefaults`), so a site with `baseUrl` gets the default `canonical` in its frontmatter.
+- Dev currently never fills these defaults: `dev-server.ts` `defaults()` drops `options.site` (a DL#260 bug, filed separately). The smoke twin tests compare the body without frontmatter; `/index.md` still covers the frontmatter.
+- The `<link rel="alternate">` tag lands before the og defaults in dev and after them in prod; order is not significant.

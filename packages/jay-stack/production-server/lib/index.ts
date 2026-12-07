@@ -50,7 +50,12 @@ export {
     parseCacheEntry,
 } from './serve/artifact-store';
 export { matchRoutes, type MatchResult, type RouteMatch } from './serve/route-matcher';
-export { resolveRequest, type ResolveResult } from './serve/resolve-request';
+export {
+    resolveRequest,
+    resolvePageRequest,
+    type ResolveResult,
+    type PageRequest,
+} from './serve/resolve-request';
 export {
     InstanceRenderer,
     type InstanceRendererOptions,
@@ -67,7 +72,8 @@ export {
     toInstanceRef,
 } from './shared/instance-key';
 export { fetchPageRequest } from './serve/fetch-page-handler';
-export { renderErrorPage } from './serve/render-error-page';
+export { renderErrorPage, type ErrorPageOptions } from './serve/render-error-page';
+export { siteServesMarkdown, detectDiscoveryLinks } from './serve/markdown';
 export {
     fetchActionRequest,
     fetchActionResultRequest,

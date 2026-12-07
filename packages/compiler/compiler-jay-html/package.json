@@ -65,6 +65,7 @@
     "@caiogondim/strip-margin": "^1.0.0",
     "@jay-framework/4-react": "workspace:^",
     "@jay-framework/dev-environment": "workspace:^",
+    "@jay-framework/ssr-runtime": "workspace:^",
     "@testing-library/jest-dom": "^6.2.0",
     "@types/js-beautify": "^1",
     "@types/node": "^20.11.5",
