@@ -6,9 +6,14 @@ import { readJayConfig } from '../read-jay-config.js';
 
 /**
  * Project-level SEO/discovery checks (DL#232, moved out of core `validate.ts`): robots.txt presence,
- * site.baseUrl / site.name (DL#175/#213), and ARD presence + shape (DL#214). Decision C: the context
+ * site.baseUrl / site.name (DL#175/#213), site.logo / site.ogImage (DL#260), and ARD presence + shape
+ * (DL#214). Decision C: the context
  * is only `{ projectRoot }`, so `.jay` config is read here, not passed in.
  */
+function isAbsoluteUrl(value: string): boolean {
+    return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) || value.startsWith('//');
+}
+
 export const validateProject: ProjectValidatorFn = async (ctx) => {
     const { projectRoot } = ctx;
     const findings: ProjectValidationFinding[] = [];
@@ -31,7 +36,7 @@ export const validateProject: ProjectValidatorFn = async (ctx) => {
             severity: 'warning',
             file: '.jay',
             message:
-                'site.baseUrl not configured — sitemap.xml will not be generated in production.',
+                'site.baseUrl not configured — sitemap.xml, canonical URLs and og:url will not be generated in production.',
             suggestion: 'Add to .jay config:\n  site:\n    baseUrl: https://your-domain.com',
         });
     }
@@ -45,6 +50,33 @@ export const validateProject: ProjectValidatorFn = async (ctx) => {
                 'site.name not configured — Organization/WebSite JSON-LD and llms.txt will not be emitted, reducing how well search engines and agents understand the site.',
             suggestion:
                 'Add to .jay config:\n  site:\n    name: Your Site Name\n    logo: /logo.png\n    description: What your site is about',
+        });
+    }
+
+    // DL#260 — site.logo / site.ogImage must exist when they point into public/.
+    for (const key of ['logo', 'ogImage'] as const) {
+        const value = config.site?.[key];
+        if (typeof value !== 'string' || isAbsoluteUrl(value)) continue;
+        const rel = value.split(/[?#]/)[0].replace(/^\/+/, '');
+        if (!fs.existsSync(path.resolve(projectRoot, 'public', rel))) {
+            findings.push({
+                severity: 'error',
+                file: '.jay',
+                message: `site.${key} "${value}" not found in public/ — the served URL would be dead.`,
+                suggestion: `Add public/${rel}, or point site.${key} at an existing file or an absolute URL.`,
+            });
+        }
+    }
+
+    // DL#260 — the default og:image comes from site.ogImage, falling back to site.logo.
+    if (!config.site?.ogImage && !config.site?.logo) {
+        findings.push({
+            severity: 'warning',
+            file: '.jay',
+            message:
+                'No og:image source — neither site.ogImage nor site.logo is set, so pages that do not set og:image get no social preview image.',
+            suggestion:
+                'Add to .jay config:\n  site:\n    ogImage: /social.png   # 1200x630 recommended',
         });
     }
 

@@ -1,5 +1,10 @@
-import type { JayHtmlHeadMeta, JayHtmlScript } from '@jay-framework/stack-server-runtime';
+import type {
+    JayHtmlHeadMeta,
+    JayHtmlScript,
+    SiteHeadDefaults,
+} from '@jay-framework/stack-server-runtime';
 import type { HeadTag } from '@jay-framework/fullstack-component';
+import type { SiteJsonLdConfig } from './builder/generate-site-json-ld';
 
 export interface RouteManifest {
     version: string;
@@ -14,6 +19,11 @@ export interface RouteManifest {
      * when `site.name` is not configured.
      */
     siteHeadTags?: HeadTag[];
+    /**
+     * Site config for the render-time head defaults (canonical, `og:*`), copied from `.jay` `site`
+     * at build (DL#260). Values are computed per request by `fillDefaultHeadTags`.
+     */
+    siteDefaults?: SiteHeadDefaults;
     /**
      * Compiled error pages keyed by status token (`"404"`, `"502"`, `"5xx"`, …) (DL#218).
      * Resolved by status (exact → family), never by URL — kept out of `routes[]` so they are
@@ -155,14 +165,8 @@ export interface BuildOptions {
     minify?: boolean;
     /** Site base URL for sitemap generation (e.g. "https://example.com"). */
     siteBaseUrl?: string;
-    /** Site identity for Organization + WebSite JSON-LD generation (DL#213). */
-    site?: {
-        name?: string;
-        baseUrl?: string;
-        logo?: string;
-        description?: string;
-        sameAs?: string[];
-    };
+    /** Site identity for site JSON-LD (DL#213) and render-time head defaults (DL#260). */
+    site?: SiteJsonLdConfig;
 }
 
 export interface ServerElementModule {

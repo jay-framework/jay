@@ -18,8 +18,10 @@ import type { HeadTag } from '@jay-framework/fullstack-component';
 import type { DevServerPagePart } from './load-page-parts';
 import {
     mergeHeadTags,
+    fillDefaultHeadTags,
     serializeHeadTags,
     serializeScripts,
+    type HeadDefaultsContext,
 } from '@jay-framework/stack-server-runtime';
 import type { TrackByMap } from '@jay-framework/view-state-merge';
 import {
@@ -161,6 +163,8 @@ export async function generateSSRPageHtml(
     headTags?: HeadTag[],
     /** Script tags with jay-script="allow" (DL#149) */
     scripts?: JayHtmlScript[],
+    /** Request path + site config for canonical / og:* defaults (DL#260); absent → none */
+    headDefaults?: HeadDefaultsContext,
 ): Promise<string> {
     const jayHtmlPath = path.join(jayHtmlDir, jayHtmlFilename);
 
@@ -248,7 +252,9 @@ export async function generateSSRPageHtml(
     const tagSources: HeadTag[][] = [];
     if (headTags && headTags.length > 0) tagSources.push(headTags);
     const headMetaTags = headMetaToHeadTags(cached.headMeta, viewState);
-    const mergedTags = mergeHeadTags(tagSources, headMetaTags);
+    const mergedTags = headDefaults
+        ? fillDefaultHeadTags(mergeHeadTags(tagSources, headMetaTags), headDefaults)
+        : mergeHeadTags(tagSources, headMetaTags);
     const hasCustomTitle = mergedTags.some((t) => t.tag.toLowerCase() === 'title');
     const titleTag = hasCustomTitle ? '' : '    <title>Vite + TS</title>\n';
     const headTagsHtml = mergedTags.length > 0 ? serializeHeadTags(mergedTags) : '';

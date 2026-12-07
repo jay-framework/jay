@@ -12,6 +12,7 @@ export * from './action-registry';
 export * from './plugin-init-discovery';
 export * from './plugin-scanner';
 export * from './head-tags';
+export * from './head-defaults';
 export * from './cookies';
 export * from './error-view-state';
 export * from './action-request';

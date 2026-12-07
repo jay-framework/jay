@@ -1226,6 +1226,8 @@ async function sendResponse(
             undefined,
             headTags,
             scripts,
+            // DL#260: canonical / og:* defaults for successful pages only (never error responses).
+            statusCode === 200 ? { path: url, site: options.site } : undefined,
         );
     } catch (err) {
         // Fall back to client-only rendering
