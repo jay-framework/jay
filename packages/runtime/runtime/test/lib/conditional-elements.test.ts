@@ -410,6 +410,7 @@ describe('conditional mount propagation (DL#257)', () => {
         const jayElement = makeShow({ show: false }, probe);
         jayElement.unmount();
         jayElement.update({ show: true });
+        expect(probe.mounted).toBe(true);
         jayElement.update({ show: false });
         expect(probe.mounted).toBe(false);
     });

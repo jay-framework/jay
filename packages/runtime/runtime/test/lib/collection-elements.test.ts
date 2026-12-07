@@ -505,6 +505,7 @@ describe('collection-element mount propagation (DL#257)', () => {
         );
         jayElement.unmount();
         jayElement.update({ rows: [{ id: 'a' }, { id: 'b' }] });
+        expect(probes.get('b').mounted).toBe(true);
         jayElement.update({ rows: [{ id: 'a' }] });
         expect(probes.get('b').mounted).toBe(false);
     });
