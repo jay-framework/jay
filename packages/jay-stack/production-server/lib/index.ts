@@ -21,6 +21,7 @@ export { generateSitemap, buildUrlFromManifest } from './builder/generate-sitema
 export { generateSiteJsonLd, type SiteJsonLdConfig } from './builder/generate-site-json-ld';
 export { generateLlmsTxt, type LlmsTxtSiteConfig } from './builder/generate-llms-txt';
 export { generateRobotsTxtIfAbsent } from './builder/generate-robots-txt';
+export { isAuthoredPublicFile } from './builder/authored-public-file';
 
 export { startMainServer, type MainServerOptions } from './serve/main-server';
 export { startRendererServer, type RendererServerOptions } from './renderer/renderer-server';

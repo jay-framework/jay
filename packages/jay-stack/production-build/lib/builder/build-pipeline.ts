@@ -15,6 +15,7 @@ import {
     generateSiteJsonLd,
     generateLlmsTxt,
     generateRobotsTxtIfAbsent,
+    isAuthoredPublicFile,
     FilesystemArtifactStore,
 } from '@jay-framework/production-server';
 import { scanProductionPluginRoutes } from './plugin-routes';
@@ -132,6 +133,10 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
     logger.important(`[Build] Starting production build v${options.version}`);
     logger.important(`[Build] Project: ${options.projectRoot}`);
 
+    // DL#256 — a full build is a function of the sources only: wipe this version's folder so no
+    // previous build's output (generated robots.txt/llms.txt, files deleted from public/, dropped
+    // instances' *.cache.json) lingers or feeds computeBuildHash. Other versions are untouched.
+    await fs.rm(buildDir, { recursive: true, force: true });
     await fs.mkdir(backendDir, { recursive: true });
     await fs.mkdir(frontendDir, { recursive: true });
 
@@ -704,29 +709,21 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         logger.important(`[Build] Sitemap generated: ${urlCount} URLs`);
     }
 
-    // robots.txt — generate a default only when the author hasn't shipped one (DL#214). The
-    // public/ copy above already placed any author file into frontendDir, so this never clobbers.
+    // robots.txt — generate a default only when the author hasn't shipped public/robots.txt
+    // (DL#214, DL#256: "authored" is decided from public/, not the output).
     const robotsWritten = await generateRobotsTxtIfAbsent(
+        options.projectRoot,
         path.join(frontendDir, 'robots.txt'),
         siteConfig?.baseUrl,
     );
     if (robotsWritten) logger.important('[Build] robots.txt generated');
 
     // llms.txt — a markdown index of the site for LLMs (DL#214). Requires site.name (the H1);
-    // like the sitemap, generate-if-absent so an author file in public/ wins.
-    if (siteConfig?.name) {
+    // an author's public/llms.txt wins (DL#256: decided from public/, same rule as rebuild).
+    if (siteConfig?.name && !(await isAuthoredPublicFile(options.projectRoot, 'llms.txt'))) {
         const llmsPath = path.join(frontendDir, 'llms.txt');
-        let authored = false;
-        try {
-            await fs.access(llmsPath);
-            authored = true; // author shipped public/llms.txt — don't clobber
-        } catch {
-            // absent — generate
-        }
-        if (!authored) {
-            const count = await generateLlmsTxt(manifest, buildStore, siteConfig, llmsPath);
-            logger.important(`[Build] llms.txt generated: ${count} pages`);
-        }
+        const count = await generateLlmsTxt(manifest, buildStore, siteConfig, llmsPath);
+        logger.important(`[Build] llms.txt generated: ${count} pages`);
     }
 
     const sourceHash = await computeBuildHash(buildDir);

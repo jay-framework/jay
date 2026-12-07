@@ -1,6 +1,6 @@
 # Design Log #256 — Agent-Discovery Catalog Conformance (ARD URNs, AI Catalog, api-catalog)
 
-**Status: [Design]**. Follow-up to [DL#214](214%20-%20agent-discovery%20files.md),
+**Status: [Implemented]** (2026-12-07, see Implementation Results). Follow-up to [DL#214](214%20-%20agent-discovery%20files.md),
 [DL#216](216%20-%20agent-skills%20publishing.md) and [DL#217](217%20-%20static%20response%20headers.md).
 Source: ora scan of `jay-framework.dev`, 2026-12-07 (score 51/C). See website DL #07.
 
@@ -143,3 +143,38 @@ When `site.baseUrl` is set, also warn if `<publisher>` is neither the baseUrl ho
   serve time by render-on-miss (DL#227). A full build re-renders every instance anyway; render-on-miss
   re-adds the rest on first request.
 - Wiping makes a same-version build under a live server unavailable for longer (see TL;DR 6).
+
+## Implementation Results (2026-12-07)
+
+All five plan steps landed. `yarn build`, `yarn build:check-types` and root `yarn test` pass.
+
+1. **Validator** — `validate-ard.ts`: URN regex as designed; `validateArdDocument(doc, { hasAlias, baseUrl })`;
+   `checkArdFiles(projectRoot, { baseUrl })`, with `seo-project-validator.ts` passing `site.baseUrl`. New exports
+   `ardPublisher()` and `trustIdentityDomain()`. seo-validator 97/97.
+   - `trustManifest.identity` is a string (`ard.cddl`: "SPIFFE, DID, or FQDN URI"). The domain comes from
+     `spiffe://`/`https://` hosts, `did:web:`, or a bare FQDN. Forms with no domain (`did:key:…`) are not
+     alignment-checked. "Align" = the identity domain equals the publisher or is a subdomain of it.
+   - The baseUrl check accepts a publisher equal to the host or a parent of it (`www.example.com` → `example.com`).
+2. **api-catalog** — `buildApiCatalog` is exported and takes `baseUrl`. It puts the catalog context
+   `{ anchor: "<baseUrl>/.well-known/api-catalog", item: [...] }` first and keeps the `anchor: "/"`
+   `agent-skills` context. Without `site.baseUrl` the anchor/href are root-relative. **Deviation:**
+   `PublishSkillsOptions.baseUrl` is new, and `command.ts` reads `.jay` `site.baseUrl` itself because
+   `ConsoleContext` does not carry site config. agent-skills 12/12.
+3. **Content type** — prod: exact-path check in `fetchStaticFile`, exported as `API_CATALOG_CONTENT_TYPE`.
+   Dev: `setWellKnownHeaders`. Tests: production-server 132/132, stack-cli 334/334.
+4. **Build** — `fs.rm(buildDir)` before the `mkdir`s. New `production-server/lib/builder/authored-public-file.ts`
+   (`isAuthoredPublicFile`, exported). **Signature change:**
+   `generateRobotsTxtIfAbsent(projectRoot, outputPath, baseUrl)`. `rebuild` skips llms.txt when
+   `public/llms.txt` exists. New `production-build/test/two-builds.test.ts` + fixture
+   `test/fixtures/two-builds-project/` cover every case in the plan; production-build 119/119. ✅ Verified the
+   test fails (3 cases) with the wipe removed.
+   - **Finding (test-only):** `loadPageModule` (`build-pipeline.ts:338-341`) uses `import()` on a fixed
+     `backend/server/...` path, so a second `buildVersion` in the **same process** reuses the first build's page
+     module (Node's ESM cache). The CLI runs one build per process, so this is not a product bug today. The
+     fixture reads its posts from `posts.json` at render time rather than editing `page.ts` between builds.
+     If in-process re-builds become a workflow (e.g. a build server), that import needs cache-busting.
+5. **Agent-kit** — `developer/seo-guide.md`: FQDN URN grammar, `specVersion`, `trustManifest`, baseUrl warning.
+   Also updated `agent-skills/agent-kit/developer/publish-skills-guide.md` (api-catalog `item` + content type).
+
+Not done here: the Verification steps against the live website (`jay-stack validate`, `curl -I`, ora re-scan)
+need the website repo and a deploy.

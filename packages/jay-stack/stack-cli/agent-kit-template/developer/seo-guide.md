@@ -175,9 +175,10 @@ Agentic Resource Discovery ([ARD v0.91](https://agenticresourcediscovery.org/spe
 
 ```json
 {
+  "specVersion": "1.0",
   "entries": [
     {
-      "identifier": "urn:air:acme:weather:node",
+      "identifier": "urn:air:acme.com:weather:node",
       "displayName": "Weather Data Node",
       "type": "application/mcp-server-card+json",
       "url": "https://api.acme.com/mcp/weather.json",
@@ -189,7 +190,11 @@ Agentic Resource Discovery ([ARD v0.91](https://agenticresourcediscovery.org/spe
 }
 ```
 
-Each entry **requires**: `identifier` (URN `urn:air:<publisher>:<namespace>:<name>`), `displayName`, `type` (an IANA media type), and **exactly one** of `url` or `data`. `representativeQueries` (2–5) is strongly recommended — agents use it to find your resource. `ard.json` is pinned to v0.91 ("Proposal" status — expect the schema to move).
+Each entry **requires**: `identifier` (URN `urn:air:<publisher-domain>:<name>[:<kind>]` — the publisher is your **lowercase domain**, e.g. `urn:air:example.com:docs:index`; `urn:air:acme:docs:index` is rejected by every consumer; at most three components, use `/` or `.` to organize names), `displayName`, `type` (an IANA media type), and **exactly one** of `url` or `data`. `representativeQueries` (2–5) is strongly recommended — agents use it to find your resource. `ard.json` is pinned to v0.91 ("Proposal" status — expect the schema to move). Validation warns when the publisher domain is not your `site.baseUrl` host (or a parent of it).
+
+**`specVersion: "1.0"`** — keep it at the top level. ARD ignores it, but the AI Catalog schema (the `ai-catalog.json` alias) requires it, so it lets the alias stay a byte-copy. It is an error when the alias exists, a warning otherwise.
+
+**`trustManifest`** (optional) — when present it must carry `identity` (a SPIFFE ID, DID, or FQDN URI), and that identity's domain must match the URN publisher domain; validation warns when it does not.
 
 **Predecessor alias:** ARD renamed `ai-catalog.json` → `ard.json`. For older clients, also write a copy at `public/.well-known/ai-catalog.json`. `ard.json` is canonical; validation warns if only the alias exists or the two differ.
 

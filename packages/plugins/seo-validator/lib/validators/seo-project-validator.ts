@@ -52,7 +52,7 @@ export const validateProject: ProjectValidatorFn = async (ctx) => {
     // absence; validate the ARD v0.91 shape when present. Suppress the absence nudge via `.jay`
     // `validations: { allow-no-ard: true }`.
     const allowNoArd = config.validations?.['allow-no-ard'] === true;
-    const ardResult = await checkArdFiles(projectRoot);
+    const ardResult = await checkArdFiles(projectRoot, { baseUrl: config.site?.baseUrl });
     if (ardResult.absent) {
         if (!allowNoArd) {
             findings.push({

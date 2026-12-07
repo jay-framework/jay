@@ -2,6 +2,7 @@ import type { RouteManifest, RouteEntry } from '../types';
 import { rebuildInstance } from './rebuild-instance';
 import { generateSitemap } from '../builder/generate-sitemap';
 import { generateLlmsTxt } from '../builder/generate-llms-txt';
+import { isAuthoredPublicFile } from '../builder/authored-public-file';
 import { matchRoutes } from '../serve/route-matcher';
 import { FilesystemArtifactStore } from '../serve/artifact-store';
 import { initializeServices } from '../shared/init-services';
@@ -125,9 +126,10 @@ export async function rebuild(options: RebuildOptions): Promise<RebuildResult> {
         }
 
         // Regenerate llms.txt after successful rebuild (DL#214) — titles/descriptions may have
-        // changed. Requires site.name (the H1); regenerated unconditionally, like the sitemap.
+        // changed. Requires site.name (the H1). An author's public/llms.txt wins (DL#256), same
+        // rule as the full build.
         const site = options.site ?? (options.siteBaseUrl ? { baseUrl: options.siteBaseUrl } : {});
-        if (site.name) {
+        if (site.name && !(await isAuthoredPublicFile(options.projectRoot, 'llms.txt'))) {
             const llmsPath = path.join(frontendDir, 'llms.txt');
             const count = await generateLlmsTxt(manifest, store, site, llmsPath);
             logger.info(`[Rebuild] llms.txt regenerated: ${count} pages`);
