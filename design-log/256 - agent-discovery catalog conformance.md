@@ -27,6 +27,13 @@ Source: ora scan of `jay-framework.dev`, 2026-12-07 (score 51/C). See website DL
    the website's `npm run serve`). Prod: `production-server/lib/serve/fetch-static-handler.ts:40`
    (special-case the exact path before the extension lookup). Dev: `stack-cli/lib/server.ts:27`
    (`setWellKnownHeaders`).
+6. **Generated `llms.txt`/`robots.txt` go stale on incremental builds.** `build-pipeline.ts:715-730` (and
+   `generateRobotsTxtIfAbsent`) treat an existing file **in the output dir** as author-provided. A file left
+   by the *previous build* counts too, so a second `npm run build` never regenerates it. ✅ Reproduced on the
+   website: after changing `site.baseUrl` and adding `/about`, the rebuilt `sitemap.xml` was correct, but
+   `robots.txt` still pointed at the old host and `llms.txt` lacked `/about`. A clean `build/` fixed both.
+   Fix: decide "authored" by checking **`public/<file>`** (the real author source), and always overwrite
+   the output copy otherwise.
 
 ## Problem
 
