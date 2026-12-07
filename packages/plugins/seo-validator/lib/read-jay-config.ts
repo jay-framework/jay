@@ -8,7 +8,7 @@ import { parse as parseYaml } from 'yaml';
  * itself. Mirrors the `site`/`validations` shape of stack-cli's `JayConfig` (but owns no types there).
  */
 export interface SeoProjectConfig {
-    site?: { baseUrl?: string; name?: string };
+    site?: { baseUrl?: string; name?: string; logo?: string; ogImage?: string };
     validations?: { 'allow-no-ard'?: boolean };
 }
 

@@ -1,6 +1,7 @@
 import { JayRollupConfig } from '@jay-framework/rollup-plugin';
 import type { LogLevel } from '@jay-framework/logger';
 import type { Server } from 'node:http';
+import type { SiteHeadDefaults } from '@jay-framework/stack-server-runtime';
 
 export interface DevServerOptions {
     publicBaseUrlPath?: string;
@@ -49,4 +50,6 @@ export interface DevServerOptions {
     actionBodyLimitBytes?: number;
     /** Long-request poll budget in ms (DL#239); absent → off */
     actionPollAfterMs?: number;
+    /** `.jay` `site` config for render-time canonical / `og:*` head defaults (DL#260). */
+    site?: SiteHeadDefaults;
 }

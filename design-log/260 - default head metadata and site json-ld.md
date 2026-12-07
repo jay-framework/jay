@@ -1,6 +1,6 @@
 # Design Log #260 — Default Head Metadata (canonical, Open Graph) and Richer Site JSON-LD
 
-**Status: [Design]**. Extends [DL#213](213%20-%20json-ld%20structured%20data%20generation.md),
+**Status: [Implemented]**. Extends [DL#213](213%20-%20json-ld%20structured%20data%20generation.md),
 [DL#127](127%20-%20SEO%20head%20injection.md) and [DL#148](148%20-%20head%20tag%20bindings.md).
 Source: ora scan of `jay-framework.dev`, 2026-12-07.
 
@@ -128,3 +128,52 @@ site:
 - Authors who set these tags by hand keep control: page values win, and the defaults only fill gaps.
 - `og:image` falls back to the logo, which is often the wrong aspect ratio; the warning nudges to
   `site.ogImage`.
+
+## Implementation Results
+
+Phases 1–4 implemented. Phase 5 (the website dropping its hand-written tags) happens in the website repo.
+
+| Phase | Where                                                                                                                                         |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `stack-server-runtime/lib/head-defaults.ts` (`fillDefaultHeadTags`, `resolveSiteUrl`, `SiteHeadDefaults`); `test/head-defaults.test.ts`       |
+| 2     | `manifest.siteDefaults` written in `build-pipeline.ts`; prod `fetch-page-handler.ts`; dev `generate-ssr-response.ts` (new `headDefaults` arg) |
+| 3     | `generate-site-json-ld.ts`: `contactPoint` on Organization, `SoftwareApplication` node from `site.product`; `JAY_SITE_OG_IMAGE` env override  |
+| 4     | `seo-validator/lib/validators/seo-project-validator.ts`: logo/ogImage existence (error), og:image source (warning), baseUrl message           |
+
+### Deviations
+
+1. **Helper lives in `stack-server-runtime`, not `production-server/lib/serve/`.** `stack-server-build` (dev) does
+   not depend on `production-server`; both depend on `stack-server-runtime`, which already holds `mergeHeadTags`.
+   `generateSiteJsonLd` now reuses its exported `resolveSiteUrl`.
+2. **`siteDefaults` also carries `logo`.** The `site.ogImage ?? site.logo` fallback is done in the helper, so dev
+   (which reads `.jay` directly via the new `DevServerOptions.site`, passed from `stack-cli/lib/server.ts`) and
+   prod resolve it the same way. The build still only copies config.
+3. **Error pages get no defaults at all** (not only no canonical/`og:url`): prod `render-error-page.ts` is untouched,
+   and dev passes `headDefaults` only when `statusCode === 200`.
+4. **og:image source warning is project-level only.** The project validator can't see whether every page sets its
+   own `og:image`, so it warns whenever neither `site.ogImage` nor `site.logo` is set.
+5. **Config shapes:** `BuildOptions.site` and `ProductionContext.site` now reuse `SiteJsonLdConfig` instead of
+   re-declaring the shape; `JayConfig.site` (stack-cli) adds the three fields, typed with the exported
+   `SiteContactPoint` / `SiteProduct`. `contactPoint` and `offers` accept one object or a list.
+6. **Validator tests** follow the existing temp-dir style of `seo-project-validator.test.ts` rather than fixture
+   folders.
+
+### Observed behavior change
+
+`og:type: website` and `og:title` (when a title exists) are now added to every successful page, even without
+any `site` config. One dev-server full-HTML expectation (`dev-server.test.ts`, simple page) was updated for this.
+
+### Test results
+
+| Package              | Result    |
+| -------------------- | --------- |
+| stack-server-runtime | 215 / 215 |
+| production-server    | 136 / 136 |
+| seo-validator        | 82 / 82   |
+| stack-server-build   | 64 / 64   |
+| production-build     | 113 / 113 |
+| dev-server           | 823 / 823 |
+| stack-cli            | 333 / 333 |
+
+`yarn build:check-types` passes. Two `hydration.test.ts` "SSR disabled > page loads without errors" cases
+(8e, 8f) timed out once on a cold first run and passed on every rerun; unrelated to this change.

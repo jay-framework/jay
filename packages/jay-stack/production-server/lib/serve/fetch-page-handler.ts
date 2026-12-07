@@ -4,6 +4,7 @@ import type { ArtifactStore } from './artifact-store';
 import {
     renderFastChangingData,
     mergeHeadTags,
+    fillDefaultHeadTags,
     serializeHeadTags,
     serializeScripts,
     headMetaToHeadTags,
@@ -177,10 +178,15 @@ export async function fetchPageRequest(
     if (slowHeadTags) headTagSources.push(...slowHeadTags);
     if (fastResult.headTags) headTagSources.push(fastResult.headTags);
     const templateHeadTags = headMetaToHeadTags(route.headMeta, fullViewState);
-    const headTags =
+    const mergedHeadTags =
         headTagSources.length > 0 || templateHeadTags.length > 0
             ? mergeHeadTags(headTagSources, templateHeadTags)
             : [];
+    // Fill canonical / og:* gaps from the request path and site config (DL#260).
+    const headTags = fillDefaultHeadTags(mergedHeadTags, {
+        path: requestUrl.pathname,
+        site: manifest.siteDefaults,
+    });
     const hasCustomTitle = headTags.some((t) => t.tag?.toLowerCase() === 'title');
     const titleTag = hasCustomTitle ? '' : '    <title>Vite + TS</title>\n';
     const preconnectTags = headTags.filter(

@@ -57,6 +57,24 @@ interface HeadTag {
 { tag: 'script', attrs: { type: 'application/ld+json' }, children: JSON.stringify(structuredData) }
 ```
 
+## Default Canonical and Open Graph Tags
+
+Every rendered page (dev and production) gets these head tags **when the page did not set them** — template `<head>`, component and plugin tags always win:
+
+| Tag                  | Value                                                  | Needs          |
+| -------------------- | ------------------------------------------------------ | -------------- |
+| `link rel=canonical` | `site.baseUrl` + request path (no query)               | `site.baseUrl` |
+| `og:url`             | the canonical href (yours if you set one)              | a canonical    |
+| `og:type`            | `website`                                              | —              |
+| `og:title`           | the page `<title>`                                     | a title        |
+| `og:description`     | the page `meta description`                            | a description  |
+| `og:site_name`       | `site.name`                                            | `site.name`    |
+| `og:image`           | `site.ogImage`, else `site.logo` (resolved to baseUrl) | one of the two |
+
+So don't hand-write canonical/OG tags that equal these defaults. Set them yourself only when they differ: a per-page `og:image` (e.g. a blog post cover), `og:type: article`, or a query-dependent canonical (pagination). Error pages get no defaults.
+
+`jay-stack validate` errors when a relative `site.logo` / `site.ogImage` is missing from `public/`, and warns when `site.baseUrl` is unset (no canonical) or there is no `og:image` source.
+
 ## Structured Data (JSON-LD)
 
 JSON-LD tells search engines and AI agents what a page _is_ (a product, article, recipe…). There are three ways to emit it — pick by where the data lives:
@@ -81,6 +99,12 @@ site:
   sameAs:
     - https://twitter.com/example
     - https://github.com/example
+  contactPoint: # optional → Organization.contactPoint
+    contactType: support
+    url: https://github.com/example/issues
+  product: # optional → SoftwareApplication node with offers
+    applicationCategory: DeveloperApplication
+    offers: { price: '0', priceCurrency: USD }
 ```
 
 Without `site.name`, no site-level JSON-LD is emitted (validation warns). Site-level JSON-LD is a **production** artifact (like `sitemap.xml`) — the dev server does not inject it.

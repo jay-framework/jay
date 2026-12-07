@@ -18,7 +18,13 @@ export type {
 } from './types';
 
 export { generateSitemap, buildUrlFromManifest } from './builder/generate-sitemap';
-export { generateSiteJsonLd, type SiteJsonLdConfig } from './builder/generate-site-json-ld';
+export {
+    generateSiteJsonLd,
+    type SiteJsonLdConfig,
+    type SiteContactPoint,
+    type SiteProduct,
+    type SiteProductOffer,
+} from './builder/generate-site-json-ld';
 export { generateLlmsTxt, type LlmsTxtSiteConfig } from './builder/generate-llms-txt';
 export { generateRobotsTxtIfAbsent } from './builder/generate-robots-txt';
 

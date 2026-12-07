@@ -665,6 +665,17 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
     const siteConfig =
         options.site ?? (options.siteBaseUrl ? { baseUrl: options.siteBaseUrl } : undefined);
     const siteHeadTags = generateSiteJsonLd(siteConfig);
+    // Render-time head defaults (DL#260): the build only copies config; values are per request.
+    const siteDefaults: RouteManifest['siteDefaults'] =
+        siteConfig &&
+        (siteConfig.baseUrl || siteConfig.name || siteConfig.ogImage || siteConfig.logo)
+            ? {
+                  ...(siteConfig.baseUrl && { baseUrl: siteConfig.baseUrl }),
+                  ...(siteConfig.name && { name: siteConfig.name }),
+                  ...(siteConfig.ogImage && { ogImage: siteConfig.ogImage }),
+                  ...(siteConfig.logo && { logo: siteConfig.logo }),
+              }
+            : undefined;
 
     const manifest: RouteManifest = {
         version: options.version,
@@ -674,6 +685,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         actions,
         plugins,
         ...(siteHeadTags.length > 0 && { siteHeadTags }),
+        ...(siteDefaults && { siteDefaults }),
         ...(errorPageEntries &&
             Object.keys(errorPageEntries).length > 0 && { errorPages: errorPageEntries }),
     };

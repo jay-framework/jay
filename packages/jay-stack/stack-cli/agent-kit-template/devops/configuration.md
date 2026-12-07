@@ -40,14 +40,19 @@ devServer: # dev server (`jay-stack dev`)
   # allowedHosts: true   # or disable the host check entirely (dev only)
   sourceEditing: false # inject source-editing markers (DL#219); dev only
 
-site: # site identity → JSON-LD (DL#213)
+site: # site identity → JSON-LD (DL#213) + canonical/og:* head defaults (DL#260)
   baseUrl: https://example.com
   name: Example Co
-  logo: /logo.png
+  logo: /logo.png # must exist in public/ when relative
+  ogImage: /social.png # default og:image; falls back to logo
   description: We make examples.
   sameAs:
     - https://x.com/example
     - https://github.com/example
+  contactPoint: { contactType: support, url: https://example.com/help }
+  product: # SoftwareApplication JSON-LD
+    applicationCategory: DeveloperApplication
+    offers: { price: '0', priceCurrency: USD }
 
 server: # runtime (`jay-stack dev` and `jay-stack serve`)
   actionBodyLimitBytes: 1048576 # JSON action body cap; over it → 413
@@ -80,15 +85,18 @@ Each key above maps to one env override in the tables below (e.g. `server.action
 | `sourceEditing`  | `JAY_DEV_SERVER_SOURCE_EDITING`  | `on`/`off`     | `off`              | Inject source-editing markers (DL#219)           |
 | `base`           | `JAY_DEV_SERVER_BASE`            | path           | `/`                | Public base URL path the dev server mounts under |
 
-### `site.*` — site identity (JSON-LD, DL#213)
+### `site.*` — site identity (JSON-LD DL#213, head defaults DL#260)
 
-| `.jay` key    | Env override           | Type   | Default | Meaning                                 |
-| ------------- | ---------------------- | ------ | ------- | --------------------------------------- |
-| `baseUrl`     | `JAY_SITE_BASE_URL`    | URL    | —       | Site base URL                           |
-| `name`        | `JAY_SITE_NAME`        | string | —       | Site/organization name                  |
-| `logo`        | `JAY_SITE_LOGO`        | URL    | —       | Logo URL (absolute or baseUrl-relative) |
-| `description` | `JAY_SITE_DESCRIPTION` | string | —       | Short site description                  |
-| `sameAs`      | `JAY_SITE_SAME_AS`     | csv    | —       | Social/profile URLs (`sameAs`)          |
+| `.jay` key     | Env override           | Type   | Default | Meaning                                                  |
+| -------------- | ---------------------- | ------ | ------- | -------------------------------------------------------- |
+| `baseUrl`      | `JAY_SITE_BASE_URL`    | URL    | —       | Site base URL; drives canonical + `og:url`               |
+| `name`         | `JAY_SITE_NAME`        | string | —       | Site/organization name; drives `og:site_name`            |
+| `logo`         | `JAY_SITE_LOGO`        | URL    | —       | Logo URL (absolute or baseUrl-relative)                  |
+| `ogImage`      | `JAY_SITE_OG_IMAGE`    | URL    | `logo`  | Default `og:image` (absolute or baseUrl-relative)        |
+| `description`  | `JAY_SITE_DESCRIPTION` | string | —       | Short site description                                   |
+| `sameAs`       | `JAY_SITE_SAME_AS`     | csv    | —       | Social/profile URLs (`sameAs`)                           |
+| `contactPoint` | —                      | object | —       | Organization `contactPoint` (one object or a list)       |
+| `product`      | —                      | object | —       | `SoftwareApplication` JSON-LD (`applicationCategory`, …) |
 
 ### `server.*` — runtime (`jay-stack dev` and `jay-stack serve`)
 

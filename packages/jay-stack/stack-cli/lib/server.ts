@@ -70,6 +70,7 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
         sourceEditing: resolvedConfig.devServer.sourceEditing,
         actionBodyLimitBytes: resolveActionBodyLimitBytes(config),
         actionPollAfterMs: resolveActionPollAfterMs(config),
+        site: resolvedConfig.site,
     });
 
     app.use(server);

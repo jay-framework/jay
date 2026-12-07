@@ -190,3 +190,68 @@ describe('fetchPageRequest freshness (DL#226)', () => {
         expect(res.headers['jay-freshness']).toBeUndefined();
     });
 });
+
+// DL#260 — canonical / og:* defaults are filled after the head-tag merge, from the request path.
+describe('fetchPageRequest head defaults (DL#260)', () => {
+    async function headTagLines(routeOverride: Partial<RouteEntry>, url: string) {
+        const r: RouteEntry = { ...route, ...routeOverride };
+        const response = await fetchPageRequest(
+            { ...match, route: r },
+            {
+                ...manifest,
+                routes: [r],
+                siteDefaults: { baseUrl: 'https://example.com', name: 'Example' },
+            },
+            new URL(url),
+            storeWith(entry('a', 0)),
+            '/',
+            {},
+        );
+        const head = /<head>([\s\S]*?)<\/head>/.exec(await response.text())![1];
+        return head
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => /^<(title|meta property|link rel="canonical")/.test(l));
+    }
+
+    it('fills canonical and og:* from the request path and the merged title', async () => {
+        expect(
+            await headTagLines(
+                { headMeta: { title: [{ kind: 'static', value: 'A' }], meta: [], links: [] } },
+                'http://localhost/products/a?ref=x',
+            ),
+        ).toEqual([
+            '<title>A</title>',
+            '<link rel="canonical" href="https://example.com/products/a" />',
+            '<meta property="og:url" content="https://example.com/products/a" />',
+            '<meta property="og:type" content="website" />',
+            '<meta property="og:title" content="A" />',
+            '<meta property="og:site_name" content="Example" />',
+        ]);
+    });
+
+    it('keeps a template canonical and derives og:url from it', async () => {
+        expect(
+            await headTagLines(
+                {
+                    headMeta: {
+                        meta: [],
+                        links: [
+                            {
+                                rel: 'canonical',
+                                href: [{ kind: 'static', value: 'https://example.com/own' }],
+                            },
+                        ],
+                    },
+                },
+                'http://localhost/products/a',
+            ),
+        ).toEqual([
+            '<title>Vite + TS</title>', // the page set no title: no og:title
+            '<link rel="canonical" href="https://example.com/own" />',
+            '<meta property="og:url" content="https://example.com/own" />',
+            '<meta property="og:type" content="website" />',
+            '<meta property="og:site_name" content="Example" />',
+        ]);
+    });
+});

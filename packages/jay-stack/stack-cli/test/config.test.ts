@@ -242,6 +242,7 @@ describe('applyEnvOverrides (DL#240)', () => {
                 'JAY_DEV_SERVER_BASE',
                 'JAY_SITE_BASE_URL',
                 'JAY_SITE_NAME',
+                'JAY_SITE_OG_IMAGE',
                 'JAY_SITE_LOGO',
                 'JAY_SITE_DESCRIPTION',
                 'JAY_SITE_SAME_AS',

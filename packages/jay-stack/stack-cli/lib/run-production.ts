@@ -6,6 +6,7 @@ import { setDevLogger, createDevLogger, getLogger, type LogLevel } from '@jay-fr
 import { surfaceValidationIssues } from './run-validate';
 import { generatePageDefinitionFiles } from './generate-page-definition-files';
 import { generateContractDefinitionFiles } from './generate-contract-definition-files';
+import type { SiteJsonLdConfig } from '@jay-framework/production-server';
 import { loadConfig, resolveActionBodyLimitBytes, resolveActionPollAfterMs } from './config';
 
 export interface ProductionContext {
@@ -16,14 +17,11 @@ export interface ProductionContext {
     tsConfigFilePath: string;
     /** Site base URL from .jay config (site.baseUrl), used for sitemap generation. */
     siteBaseUrl?: string;
-    /** Full site identity from .jay config (site.*), used for Organization/WebSite JSON-LD (DL#213). */
-    site?: {
-        name?: string;
-        baseUrl?: string;
-        logo?: string;
-        description?: string;
-        sameAs?: string[];
-    };
+    /**
+     * Full site identity from .jay config (site.*), used for site JSON-LD (DL#213) and the
+     * render-time head defaults (DL#260).
+     */
+    site?: SiteJsonLdConfig;
 }
 
 export async function resolveProductionContext(

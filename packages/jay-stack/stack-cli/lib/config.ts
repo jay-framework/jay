@@ -3,6 +3,7 @@ import path from 'path';
 import YAML from 'yaml';
 import { getLogger } from '@jay-framework/logger';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
+import type { SiteContactPoint, SiteProduct } from '@jay-framework/production-server';
 
 export interface JayConfig {
     devServer?: {
@@ -41,6 +42,12 @@ export interface JayConfig {
         description?: string;
         /** Social/profile URLs for the Organization `sameAs` (DL#213). */
         sameAs?: string[];
+        /** Site-wide social image (absolute or baseUrl-relative) for the default `og:image` (DL#260). */
+        ogImage?: string;
+        /** Organization `contactPoint` JSON-LD (DL#260). */
+        contactPoint?: SiteContactPoint | SiteContactPoint[];
+        /** Product described as `SoftwareApplication` JSON-LD with `offers` (DL#260). */
+        product?: SiteProduct;
     };
     /** Runtime settings for both `jay-stack dev` and `jay-stack serve` (DL#234). */
     server?: {
@@ -205,6 +212,7 @@ export const ENV_OVERRIDES: OverrideEntry[] = [
     { env: 'JAY_SITE_LOGO', path: ['site', 'logo'], parse: parseNonEmptyString },
     { env: 'JAY_SITE_DESCRIPTION', path: ['site', 'description'], parse: parseNonEmptyString },
     { env: 'JAY_SITE_SAME_AS', path: ['site', 'sameAs'], parse: parseCsvList },
+    { env: 'JAY_SITE_OG_IMAGE', path: ['site', 'ogImage'], parse: parseNonEmptyString },
     // server.*
     {
         env: 'JAY_SERVER_ACTION_BODY_LIMIT_BYTES',
