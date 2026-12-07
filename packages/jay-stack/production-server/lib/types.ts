@@ -41,6 +41,8 @@ export interface ErrorPageEntry {
     token: string;
     /** Per-page server element path (relative to backend dir). */
     serverElementPath: string;
+    /** Per-page markdown element path (DL#257) — the markdown 404/5xx body. */
+    markdownElementPath?: string;
     /** Per-page CSS file path (relative to frontend dir). */
     routeCssPath?: string;
     /** Per-page hydrate script path (relative to frontend dir). */
@@ -79,6 +81,8 @@ export interface RouteEntry {
     componentExport?: string;
     /** Per-route server element path (DL#144). Shared across all instances. */
     serverElementPath?: string;
+    /** Per-route markdown element path (DL#257). Absent when `site.markdown: false`. */
+    markdownElementPath?: string;
     /** Per-route CSS file path (DL#144). Extracted from route-level server element compilation. */
     routeCssPath?: string;
     /** Per-route hydrate script path (DL#144). Shared across all instances. */
@@ -174,6 +178,16 @@ export interface ServerElementModule {
         vs: object,
         ctx: import('@jay-framework/ssr-runtime').ServerRenderContext,
     ) => void;
+    /**
+     * Projects `html-content` values to their HTML for the client `init()` payload (DL#261).
+     * Absent when the route has no `html-content` — the ViewState is sent as is.
+     */
+    toClientViewState?: (vs: object) => object;
+}
+
+/** A compiled markdown element (DL#257): the markdown twin of {@link ServerElementModule}. */
+export interface MarkdownElementModule {
+    renderMarkdown: import('@jay-framework/ssr-runtime').RenderMarkdown;
 }
 
 export interface PageModule {

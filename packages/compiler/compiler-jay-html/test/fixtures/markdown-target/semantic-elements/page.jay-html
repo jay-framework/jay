@@ -1,0 +1,55 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    link: string
+    image: string
+    name: string
+    </script>
+</head>
+<body>
+<main>
+    <h1>Heading 1</h1>
+    <h2>Heading 2</h2>
+    <h3>Heading 3</h3>
+    <h4>Heading 4</h4>
+    <h5>Heading 5</h5>
+    <h6>Heading 6</h6>
+    <p>Some <strong>bold</strong>, <b>also bold</b>, <em>italic</em>, <i>also italic</i> and <code>code</code> text.</p>
+    <p>Visit <a href="{link}">the docs</a> or <a href="/static">a static page</a>.</p>
+    <p><img src="{image}" alt="A {name}"/></p>
+    <p>Line one<br/>Line two</p>
+    <p>Tom &amp; Jerry use *stars* and [brackets].</p>
+    <section>
+        <div><div>Nested wrappers add nothing</div></div>
+    </section>
+    <ul>
+        <li>First</li>
+        <li>Second
+            <ol>
+                <li>Nested one</li>
+                <li>Nested two</li>
+            </ol>
+        </li>
+    </ul>
+    <pre><code class="language-ts">const x = 1;
+console.log(x);</code></pre>
+    <table>
+        <thead><tr><th>Name</th><th>Value</th></tr></thead>
+        <tbody>
+            <tr><td>a</td><td>1</td></tr>
+            <tr><td>b | c</td><td>2</td></tr>
+        </tbody>
+    </table>
+    <blockquote><p>Quoted text.</p></blockquote>
+    <hr/>
+    <script jay-script="allow">console.log('dropped')</script>
+    <style>.dropped {}</style>
+    <svg><text>dropped</text></svg>
+    <form><input name="q"/><button>Search</button></form>
+    <select><option>dropped</option></select>
+    <textarea>dropped</textarea>
+    <p>The end.</p>
+</main>
+</body>
+</html>

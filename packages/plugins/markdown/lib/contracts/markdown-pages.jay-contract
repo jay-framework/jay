@@ -23,7 +23,7 @@ tags:
 
   - tag: content
     type: data
-    dataType: html-string
+    dataType: html-content
     phase: slow
     description: Rendered HTML from markdown body
 

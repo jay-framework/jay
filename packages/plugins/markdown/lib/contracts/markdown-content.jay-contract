@@ -9,5 +9,5 @@ props:
 tags:
   - tag: html
     type: data
-    dataType: html-string
+    dataType: html-content
     phase: slow

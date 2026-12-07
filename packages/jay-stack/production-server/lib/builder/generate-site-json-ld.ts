@@ -38,6 +38,8 @@ export interface SiteJsonLdConfig {
     ogImage?: string;
     contactPoint?: SiteContactPoint | SiteContactPoint[];
     product?: SiteProduct;
+    /** Serve markdown twins of pages (DL#257). Default `true`; `false` opts out. */
+    markdown?: boolean;
 }
 
 function jsonLdTag(node: Record<string, unknown>): HeadTag {

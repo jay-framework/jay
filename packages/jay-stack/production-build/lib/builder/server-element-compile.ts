@@ -5,6 +5,7 @@ import { jayStackCompiler } from '@jay-framework/compiler-jay-stack';
 import {
     parseJayFile,
     generateServerElementFile,
+    generateMarkdownElementFile,
     generateElementHydrateFile,
     JAY_IMPORT_RESOLVER,
     JayHtmlSourceFile,
@@ -30,6 +31,13 @@ export interface ServerElementCompileResult {
     headMeta?: JayHtmlHeadMeta;
     /** Passthrough `<script jay-script="allow">` tags from the jay-html template (DL#149 Phase 2). */
     scripts?: JayHtmlScript[];
+    /** The markdown element (DL#257) beside the server element, when compiled. */
+    markdownElementFile?: string;
+}
+
+/** `route.server-element.js` → `route.markdown-element.js` (DL#257). */
+export function markdownElementPathFor(serverElementPath: string): string {
+    return serverElementPath.replace(/\.server-element\.js$/, '.markdown-element.js');
 }
 
 export async function compileServerElement(
@@ -41,17 +49,22 @@ export async function compileServerElement(
     tsConfigFilePath?: string,
     sourceDir?: string,
     minifyCss: boolean = true,
+    /** Also compile the markdown element (DL#257). */
+    markdown: boolean = false,
 ): Promise<ServerElementCompileResult> {
-    const jayFile: WithValidations<JayHtmlSourceFile> = await parseJayFile(
-        jayHtmlContent,
-        jayHtmlFilename,
-        jayHtmlDir,
-        { relativePath: tsConfigFilePath },
-        JAY_IMPORT_RESOLVER,
-        projectRoot,
-        sourceDir,
-    );
-    const parsedJayFile = checkValidationErrors(jayFile);
+    const parse = async () =>
+        checkValidationErrors(
+            (await parseJayFile(
+                jayHtmlContent,
+                jayHtmlFilename,
+                jayHtmlDir,
+                { relativePath: tsConfigFilePath },
+                JAY_IMPORT_RESOLVER,
+                projectRoot,
+                sourceDir,
+            )) as WithValidations<JayHtmlSourceFile>,
+        );
+    const parsedJayFile = await parse();
 
     const serverElementCode = checkValidationErrors(generateServerElementFile(parsedJayFile));
 
@@ -60,6 +73,14 @@ export async function compileServerElement(
 
     const tsPath = outputPath.replace(/\.js$/, '.ts');
     await fs.writeFile(tsPath, serverElementCode as string, 'utf-8');
+
+    // DL#257: the markdown element, from its own parse (coordinate assignment mutates the tree).
+    const markdownOutputPath = markdown ? markdownElementPathFor(outputPath) : undefined;
+    const markdownTsPath = markdownOutputPath?.replace(/\.js$/, '.ts');
+    if (markdownTsPath) {
+        const markdownCode = checkValidationErrors(generateMarkdownElementFile(await parse()));
+        await fs.writeFile(markdownTsPath, markdownCode as string, 'utf-8');
+    }
 
     const jayOptions: JayRollupConfig = { tsConfigFilePath };
 
@@ -73,7 +94,12 @@ export async function compileServerElement(
             minify: false,
             ssr: true,
             rollupOptions: {
-                input: { [path.basename(outputPath, '.js')]: tsPath },
+                input: {
+                    [path.basename(outputPath, '.js')]: tsPath,
+                    ...(markdownOutputPath && {
+                        [path.basename(markdownOutputPath, '.js')]: markdownTsPath!,
+                    }),
+                },
                 external: [/^node:/, /^@jay-framework\//],
                 output: {
                     entryFileNames: '[name].js',
@@ -85,6 +111,7 @@ export async function compileServerElement(
     });
 
     await fs.rm(tsPath, { force: true });
+    if (markdownTsPath) await fs.rm(markdownTsPath, { force: true });
 
     let cssFile: string | undefined;
     let cssImports: string[] | undefined;
@@ -108,6 +135,7 @@ export async function compileServerElement(
         cssImports,
         headMeta: servedHeadMeta(parsedJayFile.headMeta),
         scripts: parsedJayFile.scripts,
+        ...(markdownOutputPath && { markdownElementFile: markdownOutputPath }),
     };
 }
 
@@ -126,6 +154,8 @@ export async function compileRouteServerElement(
     projectRoot: string,
     tsConfigFilePath?: string,
     minifyCss: boolean = true,
+    /** Also compile the markdown element (DL#257). */
+    markdown: boolean = false,
 ): Promise<ServerElementCompileResult> {
     const jayHtmlContent = await fs.readFile(jayHtmlPath, 'utf-8');
     const sourceDir = path.dirname(jayHtmlPath);
@@ -142,6 +172,7 @@ export async function compileRouteServerElement(
         tsConfigFilePath,
         sourceDir,
         minifyCss,
+        markdown,
     );
 }
 

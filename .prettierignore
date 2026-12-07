@@ -10,3 +10,5 @@ build
 .vscode
 .yarn
 /packages/compiler/compiler-jay-html/test/fixtures/plugin-styles/**/*.css
+# Exact markdown-target output (DL#257): prettier rewrites `*em*` → `_em_` and pads tables
+/packages/compiler/compiler-jay-html/test/fixtures/markdown-target/**/*.md

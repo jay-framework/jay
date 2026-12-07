@@ -38,7 +38,7 @@ import {
     getComponentName,
 } from '../jay-target/jay-html-helpers';
 import { escapeForGrammar } from '../jay-target/jay-html-compiler-shared';
-import { generateTypes } from '../jay-target/jay-html-compile-types';
+import { generateTypes, typeImports } from '../jay-target/jay-html-compile-types';
 import { Indent } from '../jay-target/indent';
 import {
     elementNameToJayType,
@@ -571,7 +571,7 @@ export function generateElementFileReactTarget(
         );
     let renderedFile = [
         renderImports(
-            renderedImplementation.imports,
+            renderedImplementation.imports.plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             jayFile.imports,
             importerMode,

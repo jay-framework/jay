@@ -318,6 +318,11 @@ function resolveType(
             } else {
                 types[prop] = checkAsync(new JayArrayType(new JayRecursiveType(referencePath)));
             }
+        } else if (data[propKey] === 'html-string') {
+            let [, ...pathTail] = path;
+            validations.push(
+                `type [html-string] found at [${['data', ...pathTail, prop].join('.')}] was renamed to [html-content] (DL#261)`,
+            );
         } else {
             let [, ...pathTail] = path;
             validations.push(

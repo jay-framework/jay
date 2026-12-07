@@ -6,7 +6,7 @@
 import {
     Imports,
     isArrayType,
-    isHtmlStringType,
+    isHtmlContentType,
     isPromiseType,
     JayUnknown,
     mkRef,
@@ -67,14 +67,14 @@ export function decodeHtmlEntities(s: string): string {
     return decodeEntities(s);
 }
 
-export function findHtmlStringBindings(childNodes: Node[], variables: Variables): string[] {
+export function findHtmlContentBindings(childNodes: Node[], variables: Variables): string[] {
     const found: string[] = [];
     for (const child of childNodes) {
         if (child.nodeType !== NodeType.TEXT_NODE) continue;
         const text = (child.innerText || '').trim();
         for (const m of text.matchAll(/\{([^}]+)\}/g)) {
             const accessor = parseAccessor(m[1], variables);
-            if (isHtmlStringType(accessor.resolvedType)) found.push(m[1]);
+            if (isHtmlContentType(accessor.resolvedType)) found.push(m[1]);
         }
     }
     return found;
@@ -178,6 +178,9 @@ const DIRECTIVE_ATTRIBUTES = new Set([
     // DL#231 — editing-policy marker (`jay-policy="<name>"`) on a plain element or region tag. Read only
     // by the editing-policy engine; never a component prop or a rendered attribute.
     'jay-policy',
+    // DL#257 — markdown landmark selection (`jay-markdown="include|exclude"`). Read only by the
+    // markdown target; never a rendered attribute.
+    'jay-markdown',
     AsyncDirectiveTypes.loading.directive,
     AsyncDirectiveTypes.resolved.directive,
     AsyncDirectiveTypes.rejected.directive,

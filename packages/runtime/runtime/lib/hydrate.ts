@@ -22,11 +22,11 @@ import {
 import {
     normalizeMount,
     normalizeUpdates,
-    isHtmlContent,
+    isHtmlChild,
     applyHtmlContent,
     setStyleProperty,
     type Attributes,
-    type HtmlContent,
+    type HtmlChild,
     type FreeRefDriver,
 } from './element';
 import type { PrivateRef } from './node-reference';
@@ -282,7 +282,7 @@ function collectChild<ViewState>(
 export function adoptElement<ViewState>(
     coordinate: string,
     attributes: Attributes<ViewState>,
-    children: (BaseJayElement<ViewState> | HtmlContent<ViewState>)[] = [],
+    children: (BaseJayElement<ViewState> | HtmlChild<ViewState>)[] = [],
     ref?: PrivateRef<ViewState, BaseJayElement<ViewState>>,
 ): BaseJayElement<ViewState> {
     const base = adoptBase(coordinate, attributes, ref);
@@ -290,7 +290,7 @@ export function adoptElement<ViewState>(
     const { element, updates, mounts, unmounts } = base;
 
     for (const child of children) {
-        if (isHtmlContent(child)) {
+        if (isHtmlChild(child)) {
             applyHtmlContent(child, element, updates, true);
             continue;
         }

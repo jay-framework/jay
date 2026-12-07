@@ -48,6 +48,8 @@ export interface JayConfig {
         contactPoint?: SiteContactPoint | SiteContactPoint[];
         /** Product described as `SoftwareApplication` JSON-LD with `offers` (DL#260). */
         product?: SiteProduct;
+        /** Serve markdown twins of pages (DL#257). Default `true`; `false` opts out. */
+        markdown?: boolean;
     };
     /** Runtime settings for both `jay-stack dev` and `jay-stack serve` (DL#234). */
     server?: {

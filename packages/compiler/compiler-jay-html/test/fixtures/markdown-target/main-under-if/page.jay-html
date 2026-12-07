@@ -1,0 +1,15 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    ready: boolean
+    title: string
+    </script>
+</head>
+<body>
+<div>
+    <nav><a href="/">Home</a></nav>
+    <div if="ready"><main><h1>{title}</h1></main></div>
+</div>
+</body>
+</html>

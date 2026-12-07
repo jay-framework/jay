@@ -7,7 +7,7 @@ function inferType(value: unknown): string {
     if (typeof value === 'number') return 'number';
     if (typeof value === 'boolean') return 'boolean';
     if (typeof value === 'string') {
-        if (value.startsWith('<')) return 'html-string';
+        if (value.startsWith('<')) return 'html-content';
         return 'string';
     }
     return 'string';
@@ -94,7 +94,7 @@ function tagToYaml(tag: InferredTag, indent: number): string {
 
 export interface GeneratedSchema {
     yaml: string;
-    /** DL#242 — one warning per field inferred as html-string (raw HTML). */
+    /** DL#242 — one warning per field inferred as html-content (raw HTML). */
     warnings: string[];
 }
 
@@ -139,19 +139,19 @@ export async function generateSchemaWithWarnings(contentDir: string): Promise<Ge
         ...tags.map((t) => tagToYaml(t, 1)),
     ];
 
-    const warnings = inferredHtmlStringPaths(tags).map(
+    const warnings = inferredHtmlContentPaths(tags).map(
         (field) =>
-            `${dataFile}: field ${field} was inferred as html-string (raw HTML) because its value starts with <. ` +
+            `${dataFile}: field ${field} was inferred as html-content (raw HTML) because its value starts with <. ` +
             `Declare it string if it is text. See agent-kit/developer/html-safety.md.`,
     );
     return { yaml: lines.join('\n') + '\n', warnings };
 }
 
-function inferredHtmlStringPaths(tags: InferredTag[], prefix = ''): string[] {
+function inferredHtmlContentPaths(tags: InferredTag[], prefix = ''): string[] {
     return tags.flatMap((tag) => {
         const tagPath = prefix ? `${prefix}.${tag.tag}` : tag.tag;
-        if (tag.dataType === 'html-string') return [tagPath];
-        return tag.tags ? inferredHtmlStringPaths(tag.tags, tagPath) : [];
+        if (tag.dataType === 'html-content') return [tagPath];
+        return tag.tags ? inferredHtmlContentPaths(tag.tags, tagPath) : [];
     });
 }
 

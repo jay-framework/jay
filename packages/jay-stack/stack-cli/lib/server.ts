@@ -1,6 +1,6 @@
 import express, { Express } from 'express';
 import http from 'node:http';
-import { mkDevServer } from '@jay-framework/dev-server';
+import { mkDevServer, markdownTwinRewrite } from '@jay-framework/dev-server';
 import getPort from 'get-port';
 import path from 'path';
 import fs from 'fs';
@@ -66,6 +66,11 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
 
     const log = getLogger();
 
+    // DL#257 — markdown twins (on unless `site.markdown: false`); dev serves a sitemap placeholder
+    // when public/ has none, and llms.txt only when the author ships one.
+    const markdown = config.site?.markdown !== false;
+    const publicPath = path.resolve(resolvedConfig.devServer.publicFolder);
+
     const { server, viteServer, routes, service, errorPageHandler } = await mkDevServer({
         pagesRootFolder: path.resolve(resolvedConfig.devServer.pagesBase),
         projectRootFolder: process.cwd(),
@@ -78,12 +83,16 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
         actionBodyLimitBytes: resolveActionBodyLimitBytes(config),
         actionPollAfterMs: resolveActionPollAfterMs(config),
         site: resolvedConfig.site,
+        markdown,
+        markdownDiscovery: {
+            sitemap: true,
+            llms: fs.existsSync(path.join(publicPath, 'llms.txt')),
+        },
     });
 
     app.use(server);
 
     // Dev sitemap placeholder — only if no static sitemap.xml exists in public/
-    const publicPath = path.resolve(resolvedConfig.devServer.publicFolder);
     if (!fs.existsSync(path.join(publicPath, 'sitemap.xml'))) {
         app.get('/sitemap.xml', (_req, res) => {
             res.type('application/xml').send(
@@ -117,6 +126,8 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
             pageRouter.get(route.path, route.handler);
         });
     });
+    // `/x.md` → the markdown of `/x` (DL#257); public files were served above.
+    app.use(markdownTwinRewrite(() => routes, markdown));
     app.use(pageRouter);
 
     void (async () => {
