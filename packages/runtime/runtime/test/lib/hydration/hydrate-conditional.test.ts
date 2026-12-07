@@ -9,6 +9,7 @@ import {
     dynamicText as dt,
 } from '../../../lib';
 import { hydrate } from './hydration-test-utils';
+import { mkMountProbe } from '../probe-element';
 
 describe('hydrateConditional (if=true at SSR)', () => {
     interface ViewState {
@@ -757,5 +758,39 @@ describe('hydrateConditional — coordinate comment (DL#243)', () => {
             '[jay hydration] adoptDynamicElement "c": 0 unclaimed DOM nodes for 1 STATIC entries',
         ]);
         warnSpy.mockRestore();
+    });
+});
+
+/**
+ * Bug: hydrateConditional mounts a child shown while the hydrated element is unmounted.
+ * Found in: lib/hydrate.ts hydrateConditional show path always calls created.mount().
+ * Expected: the child is not mounted until the hydrated element mounts. See Design Log #257.
+ * Actual: the child is mounted when shown.
+ */
+describe('hydrateConditional mount propagation (DL#257)', () => {
+    interface ViewState {
+        show: boolean;
+    }
+
+    it('should not mount a child shown while the hydrated element is unmounted', () => {
+        const probe = mkMountProbe();
+        const { jayElement } = hydrate<ViewState>(
+            '<div jay-coordinate="container"><!--jc:container/0--></div>',
+            { show: false },
+            () =>
+                adoptDynamicElement<ViewState>('container', {}, [
+                    hydrateConditional(
+                        (vs) => vs.show,
+                        () => adoptElement<ViewState>('container/0', {}, []),
+                        () => e('span', {}, [probe.element()]),
+                        'container/0',
+                    ),
+                ]),
+        );
+        jayElement.unmount();
+        jayElement.update({ show: true });
+        expect(probe.mounted).toBe(false);
+        jayElement.mount();
+        expect(probe.mounted).toBe(true);
     });
 });

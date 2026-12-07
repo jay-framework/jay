@@ -1,4 +1,4 @@
-import { ITEM_ADDED, ITEM_REMOVED, listCompare, MatchResult } from '@jay-framework/list-compare';
+import { listCompare } from '@jay-framework/list-compare';
 import { RandomAccessLinkedList as List } from '@jay-framework/list-compare';
 import { Kindergarten, KindergartenGroup } from './kindergarden';
 import {
@@ -24,6 +24,7 @@ import {
     normalizeUpdates,
     isHtmlContent,
     applyHtmlContent,
+    applyListChanges,
     setStyleProperty,
     type Attributes,
     type HtmlContent,
@@ -405,6 +406,7 @@ export function hydrateConditional<ViewState>(
     let group: KindergartenGroup | undefined;
     let created: BaseJayElement<ViewState> | undefined = wasTrue ? adopted : undefined;
     let visible = wasTrue;
+    let isMounted = false;
 
     const update = (newData: ViewState) => {
         if (!group) return;
@@ -426,7 +428,7 @@ export function hydrateConditional<ViewState>(
 
         if (result && !visible && created) {
             group.ensureNode(created.dom);
-            created.mount();
+            if (isMounted) created.mount();
         } else if (!result && visible && created) {
             group.removeNode(created.dom);
             created.unmount();
@@ -441,9 +443,13 @@ export function hydrateConditional<ViewState>(
         dom: (wasTrue && adopted ? adopted.dom : undefined) as any,
         update,
         mount: () => {
+            if (isMounted) return;
+            isMounted = true;
             if (created && visible) created.mount();
         },
         unmount: () => {
+            if (!isMounted) return;
+            isMounted = false;
             if (created && visible) created.unmount();
         },
         _setGroup: (g: KindergartenGroup, comments: CoordinateComments) => {
@@ -566,12 +572,17 @@ export function hydrateForEach<ViewState, Item>(
         }
     }
 
+    let isMounted = false;
     const mount = () => {
+        if (isMounted) return;
+        isMounted = true;
         lastItemsList.forEach((_value, elem) => {
             if (elem && elem.mount !== noopMount) elem.mount();
         });
     };
     const unmount = () => {
+        if (!isMounted) return;
+        isMounted = false;
         lastItemsList.forEach((_value, elem) => {
             if (elem && elem.unmount !== noopMount) elem.unmount();
         });
@@ -610,7 +621,7 @@ export function hydrateForEach<ViewState, Item>(
                 },
             );
             lastItemsList = itemsList;
-            applyListChanges(group, instructions);
+            applyListChanges(group, instructions, isMounted);
             itemsList.forEach((value, elem) => elem.update(value));
         } else if (dependsOnParent) {
             // Gate 1 weakened for `$parent`-dependent scopes: items are structurally
@@ -714,26 +725,5 @@ export function childCompHydrate<
             mount: normalizeMount(mounts),
             unmount: normalizeMount(unmounts),
         };
-    });
-}
-
-/**
- * Apply list changes to the DOM via KindergartenGroup.
- * (Same logic as in element.ts but exported for hydration use.)
- */
-function applyListChanges<Item>(
-    group: KindergartenGroup,
-    instructions: Array<MatchResult<Item, BaseJayElement<Item>>>,
-) {
-    instructions.forEach((instruction) => {
-        if (instruction.action === ITEM_ADDED) {
-            group.ensureNode(instruction.elem.dom, instruction.pos);
-            instruction.elem.mount();
-        } else if (instruction.action === ITEM_REMOVED) {
-            group.removeNodeAt(instruction.pos);
-            instruction.elem.unmount();
-        } else {
-            group.moveNode(instruction.fromPos, instruction.pos);
-        }
     });
 }

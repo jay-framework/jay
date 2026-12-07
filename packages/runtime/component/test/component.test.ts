@@ -594,6 +594,62 @@ describe('state management', () => {
                 expect(childCalls).toEqual(['unmount', 'mount']);
             });
 
+            interface Row {
+                id: string;
+                name: string;
+            }
+            interface RowsViewState {
+                rows: Row[];
+            }
+
+            function renderParentWithRowChildren(
+                child: (props: Name) => any,
+            ): () => [{}, RenderElement<RowsViewState, {}, JayElement<RowsViewState, {}>>] {
+                return () => {
+                    const [refManager] = ReferencesManager.for({}, [], [], [], []);
+                    const render = (viewState: RowsViewState) =>
+                        ConstructContext.withRootContext(viewState, refManager, () =>
+                            de('ul', {}, [
+                                forEach(
+                                    (vs: RowsViewState) => vs.rows,
+                                    (row: Row) =>
+                                        e('li', {}, [
+                                            childComp(child, (row: Row) => ({ name: row.name })),
+                                        ]),
+                                    'id',
+                                ),
+                            ]),
+                        ) as JayElement<RowsViewState, {}>;
+                    return [refManager.getPublicAPI(), render];
+                };
+            }
+
+            /**
+             * Design Log #257: the enclosing element's unmount must reach a child component
+             * inside a forEach item, so the child's effect cleanup runs.
+             */
+            it('should clean up the effect of a child component in a forEach item when the parent unmounts', () => {
+                const effectEvents: string[] = [];
+                function EffectLabel({ name }: Props<Name>, refs: LabelRefs) {
+                    createEffect(() => {
+                        effectEvents.push('run');
+                        return () => effectEvents.push('cleanup');
+                    });
+                    return { render: () => ({ label: 'hello ' + name() }) };
+                }
+                const child = makeJayComponent(renderLabelElement, EffectLabel);
+                function RowsParent() {
+                    return { render: () => ({ rows: [{ id: 'a', name: 'world' }] }) };
+                }
+                const parent = makeJayComponent(renderParentWithRowChildren(child), RowsParent)({});
+                effectEvents.length = 0;
+
+                parent.unmount();
+                expect(effectEvents).toEqual(['cleanup']);
+                parent.mount();
+                expect(effectEvents).toEqual(['cleanup', 'run']);
+            });
+
             // Locks the failure of the `mounted()`-reaction variant measured in Design Log #256 Q7.
             it('should not re-mount the parent element when a shared context changes', () => {
                 interface ThemeContext {

@@ -8,6 +8,7 @@ import {
 } from '../../lib/';
 import { JayElement, ReferencesManager } from '../../lib';
 import { ConstructContext } from '../../lib';
+import { mkMountProbe } from './probe-element';
 
 describe('withData-element', () => {
     interface ParentViewState {
@@ -454,5 +455,50 @@ describe('withData-element', () => {
             );
             expect(branches).toEqual(['L', 'L']);
         });
+    });
+});
+
+/**
+ * Bug: withData never forwards mount/unmount to its child.
+ * Found in: lib/element.ts mkUpdateWithData returns its `mount`/`unmount` variables while they are
+ *   still noopMount (reassigned later inside update), and dynamicElementNS drops noopMount children.
+ * Expected: unmounting the enclosing element unmounts the withData child; mounting re-mounts it.
+ *   See Design Log #257.
+ * Actual: the child stays mounted.
+ */
+describe('withData mount propagation (DL#257)', () => {
+    it('should unmount and re-mount the withData child with the enclosing element', () => {
+        const probe = mkMountProbe();
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        const jayElement = ConstructContext.withRootContext(
+            { inner: { value: 1 } },
+            refManager,
+            () =>
+                de('div', {}, [
+                    withData((vs: { inner: { value: number } }) => vs.inner, probe.element),
+                ]),
+        );
+        jayElement.unmount();
+        expect(probe.mounted).toBe(false);
+        jayElement.mount();
+        expect(probe.mounted).toBe(true);
+    });
+
+    it('should not mount a withData child shown while the enclosing element is unmounted', () => {
+        const probe = mkMountProbe();
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        const jayElement = ConstructContext.withRootContext(
+            { inner: null } as { inner: { value: number } | null },
+            refManager,
+            () =>
+                de('div', {}, [
+                    withData((vs: { inner: { value: number } | null }) => vs.inner, probe.element),
+                ]),
+        );
+        jayElement.unmount();
+        jayElement.update({ inner: { value: 1 } });
+        expect(probe.mounted).toBe(false);
+        jayElement.mount();
+        expect(probe.mounted).toBe(true);
     });
 });
