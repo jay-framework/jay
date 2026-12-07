@@ -1,4 +1,4 @@
-import { MarkdownBuilder } from '../lib';
+import { MarkdownBuilder, renderMarkdownToStream } from '../lib';
 
 /** DL#257 — the markdown builder the compiled markdown element writes to. */
 function build(write: (md: MarkdownBuilder) => void): string {
@@ -109,5 +109,112 @@ describe('MarkdownBuilder', () => {
             md.close();
         });
         expect(out).toEqual('x\n');
+    });
+});
+
+// DL#257 "Streaming" — blocks are written when they close, not at the end.
+describe('MarkdownBuilder streaming', () => {
+    function streaming() {
+        const chunks: string[] = [];
+        return { chunks, md: new MarkdownBuilder((chunk) => chunks.push(chunk)) };
+    }
+
+    it('writes each block when it closes, through pass-through containers', () => {
+        const { chunks, md } = streaming();
+        md.open('main');
+        md.open('section');
+        md.open('h1');
+        md.text('Title');
+        md.close();
+        expect(chunks).toEqual(['# Title']);
+        md.open('p');
+        md.text('Body');
+        md.close();
+        expect(chunks).toEqual(['# Title', '\n\nBody']);
+        md.close();
+        md.close();
+        md.end();
+        expect(chunks).toEqual(['# Title', '\n\nBody', '\n']);
+    });
+
+    it('buffers an atomic block (list) until its outermost close', () => {
+        const { chunks, md } = streaming();
+        md.open('ul');
+        md.open('li');
+        md.text('a');
+        md.open('ol');
+        md.open('li');
+        md.text('b');
+        md.close();
+        md.close();
+        md.close();
+        expect(chunks).toEqual([]);
+        md.close();
+        expect(chunks).toEqual(['- a\n  1. b']);
+    });
+
+    it('writes an inline run as its paragraph when the next block opens', () => {
+        const { chunks, md } = streaming();
+        md.open('div');
+        md.text('Hello ');
+        md.open('strong');
+        md.text('world');
+        md.close();
+        expect(chunks).toEqual([]);
+        md.open('hr');
+        expect(chunks).toEqual(['Hello **world**']);
+        md.close();
+        md.close();
+        md.end();
+        expect(chunks.join('')).toEqual('Hello **world**\n\n---\n');
+    });
+
+    it('writes a markdown block (html-content) immediately', () => {
+        const { chunks, md } = streaming();
+        md.open('main');
+        md.raw('## From the CMS\n\nText.');
+        expect(chunks).toEqual(['## From the CMS\n\nText.']);
+    });
+
+    it('waits for an async value, having written what came before', async () => {
+        let resolve!: (v: string) => void;
+        const later = new Promise<string>((r) => (resolve = r));
+        const chunks: string[] = [];
+        const done = renderMarkdownToStream(
+            async (vs, md) => {
+                md.open('h1');
+                md.text(vs.title);
+                md.close();
+                const value = await vs.later;
+                md.open('p');
+                md.text(value);
+                md.close();
+            },
+            { title: 'Now', later },
+            (chunk) => chunks.push(chunk),
+        );
+        await Promise.resolve();
+        expect(chunks).toEqual(['# Now']);
+        resolve('Later');
+        expect(await done).toBeUndefined();
+        expect(chunks.join('')).toEqual('# Now\n\nLater\n');
+    });
+
+    it('appends a render error as the last block, after closing what is open', async () => {
+        const chunks: string[] = [];
+        const failure = new Error('stock service down');
+        const error = await renderMarkdownToStream(
+            async (_vs, md) => {
+                md.open('main');
+                md.open('ul');
+                md.open('li');
+                md.text('first');
+                throw failure;
+            },
+            {},
+            (chunk) => chunks.push(chunk),
+        );
+        expect(error).toEqual(failure);
+        expect(chunks.join('')).toEqual('- first\n\n> **Error:** stock service down\n');
     });
 });

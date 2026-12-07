@@ -322,6 +322,36 @@ describe('fetchPageRequest markdown (DL#257)', () => {
         );
     });
 
+    it('streams the markdown and appends a render error as the last block', async () => {
+        const failing = {
+            ...store,
+            loadModule: async () => ({
+                renderMarkdown: async (vs: any, md: any) => {
+                    md.open('h1');
+                    md.text(vs.name);
+                    md.close();
+                    throw new Error('reviews unavailable');
+                },
+            }),
+        } as unknown as ArtifactStore;
+        const response = await fetchPageRequest(
+            mdMatch,
+            mdManifest,
+            new URL('http://localhost/products/a'),
+            failing,
+            '/',
+            {},
+            undefined,
+            { format: 'markdown' },
+        );
+
+        expect(response.status).toEqual(200);
+        expect(response.body).toBeInstanceOf(ReadableStream);
+        expect(await response.text()).toEqual(
+            '---\ntitle: "Product A"\n---\n\n# slow-name\n\n> **Error:** reviews unavailable\n',
+        );
+    });
+
     it('serves HTML without Vary when the route has no markdown element', async () => {
         const res = await serveAs('markdown', match);
 

@@ -27,7 +27,7 @@ import { getPageParts } from './page-parts';
 import { classify, applyFreshness, FRESHNESS_HEADER, type FreshnessState } from './freshness';
 import type { InstanceRenderer } from './instance-renderer';
 import type { CacheEntry, MarkdownElementModule } from '../types';
-import { renderMarkdownBody } from '@jay-framework/ssr-runtime';
+import { renderMarkdownToStream } from '@jay-framework/ssr-runtime';
 
 /** Default max time (ms) a request waits for the refresh of an `expired` instance (DL#226). */
 export const DEFAULT_STALE_WAIT_MS = 2000;
@@ -224,9 +224,6 @@ export async function fetchPageRequest(
         const markdownElement: MarkdownElementModule = await artifacts.loadModule(
             route.markdownElementPath,
         );
-        const body =
-            frontmatterFromHeadTags(headTags) +
-            (await renderMarkdownBody(markdownElement.renderMarkdown, fullViewState));
         const headers = applyFreshness(
             fastResult.responseHeaders || {},
             cached,
@@ -234,7 +231,22 @@ export async function fetchPageRequest(
             Date.now(),
             { freshnessHeader },
         );
-        console.log(`GET ${match.pathname} [markdown] ${Date.now() - t0}ms`);
+        // Streamed block by block (DL#257, "Streaming"): a large page is never held whole.
+        const markdownEncoder = new TextEncoder();
+        const body = new ReadableStream({
+            async start(controller) {
+                const write = (s: string) => controller.enqueue(markdownEncoder.encode(s));
+                write(frontmatterFromHeadTags(headTags));
+                const error = await renderMarkdownToStream(
+                    markdownElement.renderMarkdown,
+                    fullViewState,
+                    write,
+                );
+                controller.close();
+                if (error) console.error(`[Markdown] ${match.pathname}:`, error);
+                console.log(`GET ${match.pathname} [markdown] ${Date.now() - t0}ms`);
+            },
+        });
         return new Response(body, {
             headers: representationHeaders({
                 'Content-Type': MARKDOWN_CONTENT_TYPE,

@@ -5,6 +5,7 @@
  * element does, and calls the builder below with the selected elements, text and `html-content`
  * values. The compiler decides *what* is emitted (landmark selection, dropped elements, `if` /
  * `forEach` / headless instances / async groups); this module decides *how* it is written as markdown.
+ * The markdown is written while it is built, block by block, so a large page is never held whole.
  */
 
 interface MdElement {
@@ -24,10 +25,28 @@ interface MdRaw {
 }
 type MdNode = MdElement | MdText | MdRaw;
 
-/** Builder the compiled `renderMarkdown` writes to. */
+/** Where a {@link MarkdownBuilder} writes its markdown, chunk by chunk. */
+export type MarkdownWrite = (chunk: string) => void;
+
+/**
+ * Builder the compiled `renderMarkdown` writes to. It streams (DL#257, "Streaming"): a block is
+ * written as soon as it closes, if every element around it is a pass-through container. Only the
+ * block being built, and inline text waiting for its paragraph, are kept in memory.
+ */
 export class MarkdownBuilder {
     private readonly root: MdElement = { kind: 'element', tag: '#root', attrs: {}, children: [] };
     private readonly stack: MdElement[] = [this.root];
+    /** Open elements that are not pass-through: while any is open, content is buffered. */
+    private buffering = 0;
+    private wroteBlock = false;
+    private ended = false;
+    private readonly chunks: string[] = [];
+    private readonly write: MarkdownWrite;
+
+    /** Without `write`, the markdown is collected for {@link toString}. */
+    constructor(write?: MarkdownWrite) {
+        this.write = write ?? ((chunk) => this.chunks.push(chunk));
+    }
 
     private get current(): MdElement {
         return this.stack[this.stack.length - 1];
@@ -43,12 +62,20 @@ export class MarkdownBuilder {
             attrs: strAttrs,
             children: [],
         };
+        // A block ends the inline run before it: write that run as its paragraph.
+        if (this.buffering === 0 && !INLINE_TAGS.has(el.tag)) this.flushChildren(this.current);
         this.current.children.push(el);
         this.stack.push(el);
+        if (!isPassThrough(el.tag)) this.buffering++;
     }
 
     close(): void {
-        if (this.stack.length > 1) this.stack.pop();
+        if (this.stack.length <= 1) return;
+        const el = this.stack.pop()!;
+        if (!isPassThrough(el.tag)) this.buffering--;
+        // An inline element waits for its paragraph; a closed block is written now. Its earlier
+        // siblings were written when it opened, so it is the parent's only child.
+        if (this.buffering === 0 && !INLINE_TAGS.has(el.tag)) this.flushChildren(this.current);
     }
 
     /** A text value (escaped where it would read as markdown syntax). */
@@ -60,12 +87,53 @@ export class MarkdownBuilder {
 
     /** A markdown block, emitted as is (`markdownOf(html-content)`). */
     raw(markdown: string): void {
-        if (markdown && markdown.trim() !== '')
-            this.current.children.push({ kind: 'raw', markdown });
+        if (!markdown || markdown.trim() === '') return;
+        if (this.buffering === 0) this.flushChildren(this.current);
+        this.current.children.push({ kind: 'raw', markdown });
+        if (this.buffering === 0) this.flushChildren(this.current);
     }
 
+    /** Append an error as the last block, after closing what is open (DL#257, "Streaming"). */
+    error(err: unknown): void {
+        this.closeAll();
+        const message = err instanceof Error ? err.message : String(err);
+        this.open('blockquote');
+        this.open('p');
+        this.open('strong');
+        this.text('Error:');
+        this.close();
+        this.text(` ${message}`);
+        this.close();
+        this.close();
+    }
+
+    /** Close what is open and write the rest. Called once, after the render. */
+    end(): void {
+        if (this.ended) return;
+        this.closeAll();
+        this.flushChildren(this.root);
+        if (this.wroteBlock) this.write('\n');
+        this.ended = true;
+    }
+
+    /** The collected markdown (only without a `write` callback). Ends the builder. */
     toString(): string {
-        return renderMarkdownTree(this.root);
+        this.end();
+        return this.chunks.join('');
+    }
+
+    private closeAll(): void {
+        while (this.stack.length > 1) this.close();
+    }
+
+    /** Write a container's buffered children as blocks and release them. */
+    private flushChildren(container: MdElement): void {
+        if (container.children.length === 0) return;
+        for (const block of blocks(container.children)) {
+            this.write(this.wroteBlock ? `\n\n${block}` : block);
+            this.wroteBlock = true;
+        }
+        container.children.length = 0;
     }
 }
 
@@ -103,6 +171,23 @@ const INLINE_TAGS = new Set([
     'var',
     'wbr',
 ]);
+
+/** Blocks whose markdown depends on all their children: written whole, at their close. */
+const ATOMIC_TAGS = new Set([
+    ...Object.keys(HEADINGS),
+    'p',
+    'hr',
+    'ul',
+    'ol',
+    'pre',
+    'blockquote',
+    'table',
+]);
+
+/** A container whose markdown is just its children's blocks (`main`, `div`, `section`, …). */
+function isPassThrough(tag: string): boolean {
+    return !INLINE_TAGS.has(tag) && !ATOMIC_TAGS.has(tag);
+}
 
 function isBlock(node: MdNode): boolean {
     if (node.kind === 'raw') return true;
@@ -319,18 +404,33 @@ function table(node: MdElement): string[] {
     return [[line(header), line(Array(width).fill('---')), ...body.map(line)].join('\n')];
 }
 
-/** Serialize a built tree to markdown: blocks separated by one blank line, ending in a newline. */
-function renderMarkdownTree(root: MdElement): string {
-    const out = blocks(root.children).join('\n\n');
-    return out ? out + '\n' : '';
-}
-
 /** What a compiled markdown element exports (DL#257). */
 export type RenderMarkdown = (vs: any, md: MarkdownBuilder) => Promise<void>;
 
+/**
+ * Run a compiled `renderMarkdown`, writing the markdown as it is built. Async values are awaited
+ * in place; a render error is appended as the last block and returned, for the caller to log.
+ */
+export async function renderMarkdownToStream(
+    render: RenderMarkdown,
+    vs: object,
+    write: MarkdownWrite,
+): Promise<unknown | undefined> {
+    const md = new MarkdownBuilder(write);
+    let error: unknown;
+    try {
+        await render(vs, md);
+    } catch (err) {
+        error = err;
+        md.error(err);
+    }
+    md.end();
+    return error;
+}
+
 /** Run a compiled `renderMarkdown` and return the markdown body. */
 export async function renderMarkdownBody(render: RenderMarkdown, vs: object): Promise<string> {
-    const md = new MarkdownBuilder();
-    await render(vs, md);
-    return md.toString();
+    const chunks: string[] = [];
+    await renderMarkdownToStream(render, vs, (chunk) => chunks.push(chunk));
+    return chunks.join('');
 }

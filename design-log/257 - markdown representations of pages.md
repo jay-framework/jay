@@ -358,3 +358,41 @@ lives in another repository.
 - Dev currently never fills these defaults: `dev-server.ts` `defaults()` drops `options.site` (a DL#260 bug, filed separately). The smoke twin tests compare the body without frontmatter; `/index.md` still covers the frontmatter.
 - The `<link rel="alternate">` tag lands before the og defaults in dev and after them in prod; order is not significant.
 - Fixed: `defaults()` now passes `site` through, so dev fills the DL#260 defaults too, and the smoke twin tests compare the full body, frontmatter included, in both dev and prod.
+
+### Streaming (review feedback)
+
+**Problem.** `MarkdownBuilder` kept the whole page as a tree under `root` and rendered it at the end, so a large page (for example a design log on the website, served through `html-content`) was held in memory several times over: the tree, the rendered string and the response body. The HTML SSR streams (`fetch-page-handler.ts`, `renderToStream`); the markdown did not.
+
+**Decisions (from review):**
+- Stream when a top-level node closes. For now, nothing finer-grained than that.
+- Async values: wait in place. There is no out-of-order swap as in the HTML, because the markdown has no loading state.
+- Render error: append it at the end of the markdown, as `> **Error:** <message>`. The status stays as already sent.
+
+**Design.**
+- "Top level" means the root **or a pass-through container**. A pass-through is any block element that is not atomic: `main`, `article`, `section`, `div`, `header`, `aside`, …. Without that, `<main>`, the root's only child on a landmark page, would hold the whole page.
+- Atomic blocks are `h1`–`h6`, `p`, `hr`, `ul`/`ol`, `pre`, `blockquote` and `table`. Their markdown depends on all their children, so each is buffered until its outermost `close` and then written whole.
+- The builder counts the open non-pass-through elements (`buffering`). While the count is 0, content is written as it closes:
+  - A block that closes is written.
+  - A block that opens first writes the run of inline nodes before it, as that run's paragraph.
+  - `raw()` (`markdownOf(html-content)`) is written immediately.
+- Written nodes are released, so memory holds only the open path, the block being built and any pending inline run.
+- Separators are written before a block, never after (`\n\n` once a block has been written, `\n` at `end()`). An empty block therefore writes nothing, with no look-ahead.
+- The output is byte-identical to the tree renderer: the same `blocks` / `blockNode` functions are applied, one block at a time.
+- API changes:
+  - `new MarkdownBuilder(write?)` streams to `write`, or collects for `toString()` when `write` is omitted.
+  - New `renderMarkdownToStream(render, vs, write)`. It catches a render error, calls `md.error(err)`, which closes what is open and appends the error, then `end()`, and returns the error for the caller to log.
+  - `renderMarkdownBody` collects the stream.
+  - The compiled `renderMarkdown` is unchanged.
+- Production: the markdown response is a `ReadableStream` (frontmatter, then the blocks). Dev and the error pages still buffer (`renderMarkdownBody`), as dev's HTML does.
+- Behavior change: a render error no longer makes dev fall back to HTML. It is appended to the markdown, and only a compile error still falls back.
+
+**Results.**
+- The existing builder tests (36) and all 11 compiler fixtures pass unchanged; the output is identical.
+- New ssr-runtime tests:
+  - a block is written at its close through pass-through containers
+  - a list is buffered until its outermost close
+  - an inline run is written as a paragraph when a block opens
+  - `raw` is written immediately
+  - an async value is awaited after earlier blocks are written
+  - an error is appended after closing what is open
+- New production test: a streamed `Response` with the error appended, status 200.
