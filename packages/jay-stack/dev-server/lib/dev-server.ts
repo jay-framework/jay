@@ -386,6 +386,7 @@ function defaults(options: DevServerOptions): DevServerOptions {
         sourceEditing: options.sourceEditing,
         actionBodyLimitBytes: options.actionBodyLimitBytes,
         actionPollAfterMs: options.actionPollAfterMs,
+        site: options.site,
         markdown: options.markdown,
         markdownDiscovery: options.markdownDiscovery,
     };

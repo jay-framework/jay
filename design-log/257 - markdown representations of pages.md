@@ -357,3 +357,4 @@ lives in another repository.
 - The markdown frontmatter is built from the head tags **after** DL#260's `fillDefaultHeadTags`, in both prod (`fetch-page-handler.ts`) and dev (`generateSSRPageMarkdown` takes the same `headDefaults`), so a site with `baseUrl` gets the default `canonical` in its frontmatter.
 - Dev currently never fills these defaults: `dev-server.ts` `defaults()` drops `options.site` (a DL#260 bug, filed separately). The smoke twin tests compare the body without frontmatter; `/index.md` still covers the frontmatter.
 - The `<link rel="alternate">` tag lands before the og defaults in dev and after them in prod; order is not significant.
+- Fixed: `defaults()` now passes `site` through, so dev fills the DL#260 defaults too, and the smoke twin tests compare the full body, frontmatter included, in both dev and prod.

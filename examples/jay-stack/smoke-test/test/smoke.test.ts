@@ -666,9 +666,9 @@ function registerMarkdownTwinTests(getServer: () => SmokeTestServer) {
         const base = () => getServer().url;
         const HTML_CONTENT_MD =
             '# \\<b>This should be escaped\\</b>\n\n**This should be bold** and *italic*\n';
-        // The frontmatter (title/description/canonical from the head tags) is covered by the
-        // /index.md test; these compare the page body.
-        const withoutFrontmatter = (body: string) => body.replace(/^---\n[\s\S]*?\n---\n\n/, '');
+        // The frontmatter carries the DL#260 default canonical, in dev and prod alike.
+        const frontmatter = (pagePath: string) =>
+            `---\ncanonical: "https://smoke-test.example.com${pagePath}"\n---\n\n`;
 
         async function get(pagePath: string, accept?: string) {
             const response = await fetch(`${base()}${pagePath}`, {
@@ -683,13 +683,13 @@ function registerMarkdownTwinTests(getServer: () => SmokeTestServer) {
             expect(response.headers.get('content-type')).toEqual('text/markdown; charset=utf-8');
             expect(response.headers.get('vary')).toMatch(/(^|, )Accept$/);
             // html-content: the producer's markdown (DL#261); text is escaped.
-            expect(withoutFrontmatter(body)).toEqual(HTML_CONTENT_MD);
+            expect(body).toEqual(frontmatter('/html-content/') + HTML_CONTENT_MD);
         });
 
         it('/x.md serves the same markdown', async () => {
             const { response, body } = await get('/html-content.md');
             expect(response.status).toBe(200);
-            expect(withoutFrontmatter(body)).toEqual(HTML_CONTENT_MD);
+            expect(body).toEqual(frontmatter('/html-content') + HTML_CONTENT_MD);
         });
 
         it('the HTML page links its markdown twin (Link header + head tag) and varies on Accept', async () => {
