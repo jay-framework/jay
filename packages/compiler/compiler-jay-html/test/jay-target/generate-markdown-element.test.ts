@@ -6,7 +6,8 @@ import { fixtureFilePath, readFileAndGenerateMarkdownElementFile } from '../test
 
 /**
  * DL#257 — the markdown server target. Each fixture under `markdown-target/<case>/` has a
- * `page.jay-html`, a `view-state.json` and the `expected.md` its compiled `renderMarkdown` writes.
+ * `page.jay-html`, the `generated-markdown-element.ts` it compiles to, a `view-state.json` and the
+ * `expected.md` its compiled `renderMarkdown` writes.
  */
 async function loadRenderMarkdown(folder: string) {
     const generated = await readFileAndGenerateMarkdownElementFile(folder);
@@ -29,6 +30,15 @@ async function readExpected(folder: string) {
     return fs.readFile(fixtureFilePath(folder, 'expected.md'), 'utf-8');
 }
 
+async function expectGeneratedModule(folder: string) {
+    const { code } = await loadRenderMarkdown(folder);
+    expect(await prettify(code)).toEqual(
+        await prettify(
+            await fs.readFile(fixtureFilePath(folder, 'generated-markdown-element.ts'), 'utf-8'),
+        ),
+    );
+}
+
 describe('generate jay-html markdown element (DL#257)', () => {
     describe.each([
         // Q2 — landmark selection
@@ -46,6 +56,10 @@ describe('generate jay-html markdown element (DL#257)', () => {
         'html-content',
     ])('%s', (name) => {
         const folder = `markdown-target/${name}`;
+        it('emits the generated module', async () => {
+            await expectGeneratedModule(folder);
+        });
+
         it('renders the expected markdown', async () => {
             const { renderMarkdown } = await loadRenderMarkdown(folder);
             const vs = await readJson(folder, 'view-state.json');
@@ -53,6 +67,10 @@ describe('generate jay-html markdown element (DL#257)', () => {
                 await readExpected(folder),
             );
         });
+    });
+
+    it('emits the generated module for async groups (no loading branch)', async () => {
+        await expectGeneratedModule('markdown-target/async-group');
     });
 
     it('renders the resolved and rejected branches of async groups, never the loading one', async () => {
@@ -67,18 +85,5 @@ describe('generate jay-html markdown element (DL#257)', () => {
             stock: Promise.reject(new Error('out of service')),
         };
         expect(await renderMarkdownBody(renderMarkdown, vs)).toEqual(await readExpected(folder));
-    });
-
-    it('emits the generated module for control flow', async () => {
-        const folder = 'markdown-target/control-flow';
-        const { code } = await loadRenderMarkdown(folder);
-        expect(await prettify(code)).toEqual(
-            await prettify(
-                await fs.readFile(
-                    fixtureFilePath(folder, 'generated-markdown-element.ts'),
-                    'utf-8',
-                ),
-            ),
-        );
     });
 });
