@@ -127,6 +127,8 @@ async function approveAll(entries) {
 }
 
 async function main() {
+  // DL #258: never publish a package without homepage/repository/bugs/keywords.
+  run('node scripts/check-package-metadata.mjs', { stdio: 'inherit' });
   checkLogin();
 
   let entries = listStaged();

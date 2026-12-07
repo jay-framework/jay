@@ -4,6 +4,17 @@
   "type": "module",
   "description": "TypeScript CommonJS to ESM bridge for seamless TypeScript utility access",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/compiler/typescript-bridge"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "directories": {
     "lib": "lib"
