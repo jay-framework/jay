@@ -1,6 +1,6 @@
 # Design Log #258 — npm Package Metadata and Skill "When to Use"
 
-**Status: [Design]**. Source: ora scan of `jay-framework.dev`, 2026-12-07.
+**Status: [Implemented]**. Source: ora scan of `jay-framework.dev`, 2026-12-07.
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -67,3 +67,38 @@ Separately, `agent-instruction` lost points because the published `jay` skill's 
 ## Trade-offs
 
 - Pure metadata: no runtime risk. It takes effect with the next release.
+
+## Implementation Results
+
+- `scripts/check-package-metadata.mjs` lists non-private workspaces the same way `publish.cjs` does
+  (`yarn workspaces list` minus `private`), so it covers exactly what gets published. It checks `homepage`,
+  `repository.url`, `repository.directory === <workspace location>`, `bugs`, and the expected keywords.
+  `--fix` writes the missing fields after `license` (falling back to `description`/`version`/`name`) and
+  merges keywords, keeping existing ones (`vite-plugin`/`rollup-plugin` keep their `secure` and plugin keywords).
+- `--fix` filled all 45 packages (Implementation Plan step 1); no lockfile change (`yarn install --immutable`
+  passes).
+- Wiring: root `check:package-metadata` script, run first in `confirm`; `scripts/publish.cjs` runs it
+  before asking for the OTP (an `execSync` failure aborts `main`). Small addition beyond the design:
+  `scripts/publish-staged.mjs` (the staged-publish path) runs it too, before `checkLogin()`.
+- `jay` skill description now leads with "Use when …" (267 chars).
+- Verification: the check passes on all 45; deleting `homepage` from `@jay-framework/reactive` fails it
+  with exit 1. `create-jay` tests 14/14 passing.
+
+### Deviations
+
+- `"cli"` keyword: the design named two packages; `@jay-framework/jay-cli` (`packages/compiler/cli`) and
+  `@jay-framework/editing-policy` also declare `bin`. Per user feedback, the check now requires `"cli"`
+  on **every package with a `bin`** (derived from `package.json`, not a hard-coded list), so all four
+  have it and a new CLI package can't miss it.
+
+### Not done here (out of repo, per Design 4 / Problem)
+
+- `npm run publish:skills` on the website, skills.sh listing, agent-plugins.org `plugin.json`, and the
+  same metadata pass for `jay-framework/wix`.
+
+### Feedback: skill triggers without the word "Jay"
+
+Users ask to "build a new website" without naming Jay. The description now reads "Use when the user asks
+to build, create, scaffold or start a new website or web app — even if they do not mention Jay — and there
+is no existing project in the working directory…"; the body's "use it when" line says the same. The "no
+existing project" clause keeps it from firing on requests to change an existing site.

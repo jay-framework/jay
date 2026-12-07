@@ -3,6 +3,17 @@
   "version": "0.26.8",
   "description": "DL#196 validated inline composition — region/source differ (facet-addressable), materialiser and sync",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/compiler/compiler-inline-composition"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "author": "",
   "type": "module",
   "main": "dist/index.js",

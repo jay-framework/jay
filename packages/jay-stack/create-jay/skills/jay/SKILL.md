@@ -1,12 +1,12 @@
 ---
 name: jay
-description: Create a new Jay Stack project from scratch — the preconditions to check first and the scaffolding command that generates a working project. Hands off to the in-project CLAUDE.md and agent-kit for actually building pages, components, and plugins.
+description: Use when the user asks to build, create, scaffold or start a new website or web app — even if they do not mention Jay — and there is no existing project in the working directory. Checks the preconditions, runs the non-interactive `npm create jay` command to scaffold a Jay Stack project, then hands off to the in-project CLAUDE.md and agent-kit for building pages, components and plugins.
 ---
 
 # Create a new Jay project
 
-A short, ordered playbook for scaffolding a brand-new Jay Stack project. Use it when there is **no Jay
-project yet** and you need to bootstrap one.
+A short, ordered playbook for scaffolding a brand-new Jay Stack project. Use it when the user wants a
+**new website or web app** (whether or not they name Jay) and there is **no project yet** to build in.
 
 **Scope — bootstrapping only.** This skill gets a project onto disk and running. It does **not** teach
 how to build pages, components, contracts, or plugins — that guidance ships _inside_ the scaffolded
