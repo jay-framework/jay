@@ -140,9 +140,12 @@ export class Reactive {
         try {
             return func();
         } finally {
-            this.flush();
-            this.inBatchReactions = false;
-            this.dirtyResolve();
+            try {
+                this.flush();
+            } finally {
+                this.inBatchReactions = false;
+                this.dirtyResolve();
+            }
         }
     }
 
@@ -181,19 +184,25 @@ export class Reactive {
             for (let index = 0; index < this.batchedReactionsToRun.length; index++)
                 if (this.batchedReactionsToRun[index])
                     this.runReaction(index, this.batchedReactionsToRun[index]);
-            if (this.isAutoBatchScheduled) {
-                this.isAutoBatchScheduled = false;
-                if (this.timeout) clearTimeout(this.timeout);
-                this.timeout = undefined;
-            }
             this.batchedReactionsToRun = [];
-            this.dirtyResolve && this.dirtyResolve();
         } finally {
+            // Runs even when a reaction throws, so the instance can schedule and resolve again.
+            // Must precede the paired-reactive flushes below, which may throw too.
             this.inFlush = false;
+            this.clearAutoBatchSchedule();
+            this.dirtyResolve && this.dirtyResolve();
             this.reactivesToFlush.forEach((reactive) => {
                 if (!reactive.inBatchReactions) reactive.flush();
             });
             this.reactivesToFlush.clear();
+        }
+    }
+
+    private clearAutoBatchSchedule() {
+        if (this.isAutoBatchScheduled) {
+            this.isAutoBatchScheduled = false;
+            if (this.timeout) clearTimeout(this.timeout);
+            this.timeout = undefined;
         }
     }
 
