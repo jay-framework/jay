@@ -52,6 +52,16 @@ describe('fetchStaticFile headers (DL#217)', () => {
         expect(res!.headers.get('Access-Control-Allow-Origin')).toBe('*');
     });
 
+    it('serves the extensionless api-catalog as an RFC 9727 linkset (DL#256)', async () => {
+        await write('.well-known/api-catalog', '{"linkset":[]}');
+
+        const res = await fetchStaticFile('/.well-known/api-catalog', dir);
+        expect(res!.headers.get('content-type')).toBe(
+            'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+        );
+        expect(res!.headers.get('access-control-allow-origin')).toBe('*');
+    });
+
     it('does NOT add CORS to a normal asset outside /.well-known', async () => {
         await write('index.html', '<!doctype html>');
 

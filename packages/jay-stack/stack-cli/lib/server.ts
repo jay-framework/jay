@@ -14,10 +14,15 @@ import { generatePageDefinitionFiles } from './generate-page-definition-files';
 import { generateContractDefinitionFiles } from './generate-contract-definition-files';
 import { getLogger, type LogLevel } from '@jay-framework/logger';
 
+/** RFC 9727 media type for `/.well-known/api-catalog` (DL#256). */
+const API_CATALOG_CONTENT_TYPE =
+    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
+
 /**
  * `express.static` `setHeaders` callback that mirrors production for agent-readiness resources
  * (DL#217): everything under `/.well-known/` is served CORS-open, with `SKILL.md` as
- * `text/markdown` and skill archives (`.gz`) as `application/gzip`. Exported so the dev-serving
+ * `text/markdown`, skill archives (`.gz`) as `application/gzip`, and `api-catalog` as the RFC 9727
+ * linkset type (DL#256 — it has no extension, so express would guess). Exported so the dev-serving
  * test guards the real behavior rather than a copy.
  */
 export function setWellKnownHeaders(
@@ -28,6 +33,8 @@ export function setWellKnownHeaders(
         res.setHeader('Access-Control-Allow-Origin', '*');
         if (filePath.endsWith('.md')) res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
         if (filePath.endsWith('.gz')) res.setHeader('Content-Type', 'application/gzip');
+        if (filePath.endsWith(`${path.sep}.well-known${path.sep}api-catalog`))
+            res.setHeader('Content-Type', API_CATALOG_CONTENT_TYPE);
     }
 }
 

@@ -52,9 +52,10 @@ describe('seo-validator validateProject (DL#232 — moved from core)', () => {
             root,
             ARD,
             JSON.stringify({
+                specVersion: '1.0',
                 entries: [
                     {
-                        identifier: 'urn:air:acme:shop:catalog',
+                        identifier: 'urn:air:example.com:shop:catalog',
                         displayName: 'Catalog',
                         type: 'application/mcp-server-card+json',
                         url: 'https://example.com/mcp',

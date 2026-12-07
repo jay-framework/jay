@@ -6,8 +6,21 @@
  * via agent-kit (developer/publish-skills-guide.md).
  */
 import * as path from 'node:path';
+import { readFileSync } from 'node:fs';
+import YAML from 'yaml';
 import { makeCliCommand, CONSOLE_CONTEXT } from '@jay-framework/fullstack-component';
 import { publishSkills } from './publish.js';
+
+/** `.jay` `site.baseUrl`, used for absolute api-catalog links (DL#256). Missing/invalid → undefined. */
+function readSiteBaseUrl(projectRoot: string): string | undefined {
+    try {
+        const baseUrl = YAML.parse(readFileSync(path.join(projectRoot, '.jay'), 'utf8'))?.site
+            ?.baseUrl;
+        return typeof baseUrl === 'string' && baseUrl ? baseUrl : undefined;
+    } catch {
+        return undefined;
+    }
+}
 
 export const publishSkillsCommand = makeCliCommand('publish-skills')
     .withServices(CONSOLE_CONTEXT)
@@ -26,6 +39,7 @@ export const publishSkillsCommand = makeCliCommand('publish-skills')
                     config: input.config
                         ? path.resolve(console.projectRoot, input.config)
                         : undefined,
+                    baseUrl: readSiteBaseUrl(console.projectRoot),
                     log: (msg) => console.log(msg),
                 });
 
