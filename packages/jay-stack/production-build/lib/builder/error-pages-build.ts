@@ -150,6 +150,7 @@ export async function buildErrorPages(
                 outputPath: entryPath,
                 keyedParts: pageParts.keyedPartModules,
                 clientInits: ctx.clientInits,
+                enableAutomation: ctx.enableAutomation,
             });
 
             const clientResult = await buildInstanceClient(

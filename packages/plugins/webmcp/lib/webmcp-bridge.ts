@@ -1,6 +1,6 @@
 import type { AutomationAPI } from '@jay-framework/runtime-automation';
-import type { ToolDescriptor } from './webmcp-types';
-import './webmcp-types'; // side-effect: augments Navigator
+import type { ModelContextContainer, ToolDescriptor } from './webmcp-types';
+import './webmcp-types'; // side-effect: augments Document and Navigator
 
 import {
     makeGetPageStateTool,
@@ -17,12 +17,12 @@ import { buildSemanticTools } from './semantic-tools';
  * @returns Cleanup function that unregisters everything.
  */
 export function setupWebMCP(automation: AutomationAPI): () => void {
-    if (!navigator.modelContext) {
-        console.warn('[WebMCP] navigator.modelContext not available — skipping registration');
+    // document.modelContext is the current draft; navigator.modelContext is the deprecated fallback
+    const mc = document.modelContext ?? navigator.modelContext;
+    if (!mc) {
+        console.warn('[WebMCP] document.modelContext not available — skipping registration');
         return () => {};
     }
-
-    const mc = navigator.modelContext;
 
     // ── Generic tools (stable set, always registered) ───────────────────
     const genericTools = [
@@ -76,7 +76,7 @@ export function setupWebMCP(automation: AutomationAPI): () => void {
  * Build semantic tools, register them, and return the tool descriptors.
  */
 function buildAndRegisterSemanticTools(
-    mc: Pick<Navigator['modelContext'] & object, 'registerTool'>,
+    mc: Pick<ModelContextContainer, 'registerTool'>,
     automation: AutomationAPI,
 ): ToolDescriptor[] {
     const tools = buildSemanticTools(automation);

@@ -96,13 +96,14 @@ async function parseViteManifest(
     const manifest: Record<string, string> = {};
     for (const [, entry] of Object.entries(raw) as [string, any][]) {
         if (!entry.isEntry) continue;
+        // Exact match on the entry name: a prefix match maps `runtime_automation-<hash>.js` to
+        // `@jay-framework/runtime` (DL#259).
         const outputBase = path.basename(entry.file as string, '.js');
-        for (const [varName, pkg] of varNameToPackage) {
-            if (outputBase.startsWith(varName)) {
-                manifest[pkg] = entry.file;
-                break;
-            }
-        }
+        const varName =
+            (entry.name as string | undefined) ??
+            [...varNameToPackage.keys()].find((v) => outputBase.startsWith(`${v}-`));
+        const pkg = varName && varNameToPackage.get(varName);
+        if (pkg) manifest[pkg] = entry.file;
     }
 
     const sharedManifestPath = path.join(outputDir, 'shared-manifest.json');
