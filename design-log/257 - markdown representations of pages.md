@@ -364,11 +364,13 @@ lives in another repository.
 **Problem.** `MarkdownBuilder` kept the whole page as a tree under `root` and rendered it at the end, so a large page (for example a design log on the website, served through `html-content`) was held in memory several times over: the tree, the rendered string and the response body. The HTML SSR streams (`fetch-page-handler.ts`, `renderToStream`); the markdown did not.
 
 **Decisions (from review):**
+
 - Stream when a top-level node closes. For now, nothing finer-grained than that.
 - Async values: wait in place. There is no out-of-order swap as in the HTML, because the markdown has no loading state.
 - Render error: append it at the end of the markdown, as `> **Error:** <message>`. The status stays as already sent.
 
 **Design.**
+
 - "Top level" means the root **or a pass-through container**. A pass-through is any block element that is not atomic: `main`, `article`, `section`, `div`, `header`, `aside`, …. Without that, `<main>`, the root's only child on a landmark page, would hold the whole page.
 - Atomic blocks are `h1`–`h6`, `p`, `hr`, `ul`/`ol`, `pre`, `blockquote` and `table`. Their markdown depends on all their children, so each is buffered until its outermost `close` and then written whole.
 - The builder counts the open non-pass-through elements (`buffering`). While the count is 0, content is written as it closes:
@@ -387,6 +389,7 @@ lives in another repository.
 - Behavior change: a render error no longer makes dev fall back to HTML. It is appended to the markdown, and only a compile error still falls back.
 
 **Results.**
+
 - The existing builder tests (36) and all 11 compiler fixtures pass unchanged; the output is identical.
 - New ssr-runtime tests:
   - a block is written at its close through pass-through containers
