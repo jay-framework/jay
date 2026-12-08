@@ -625,7 +625,7 @@ describe('state management', () => {
             }
 
             /**
-             * Design Log #257: the enclosing element's unmount must reach a child component
+             * Design Log #264: the enclosing element's unmount must reach a child component
              * inside a forEach item, so the child's effect cleanup runs.
              */
             it('should clean up the effect of a child component in a forEach item when the parent unmounts', () => {
@@ -650,7 +650,7 @@ describe('state management', () => {
                 expect(effectEvents).toEqual(['cleanup', 'run']);
             });
 
-            // Locks the failure of the `mounted()`-reaction variant measured in Design Log #256 Q7.
+            // Locks the failure of the `mounted()`-reaction variant measured in Design Log #263 Q7.
             it('should not re-mount the parent element when a shared context changes', () => {
                 interface ThemeContext {
                     theme: () => string;

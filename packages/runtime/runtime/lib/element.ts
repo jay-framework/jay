@@ -436,7 +436,7 @@ export interface WithData<ParentViewState, ChildViewState> {
 
 /**
  * Applies list-compare instructions to the DOM. An added item is mounted only when the
- * enclosing collection is mounted (DL#257). A removed item is always unmounted: it may hold
+ * enclosing collection is mounted (DL#264). A removed item is always unmounted: it may hold
  * a child component that mounted itself at construction, and once removed nothing else
  * could reach it.
  */

@@ -746,10 +746,10 @@ describe('hydrateForEach — coordinate comment of an empty list (DL#243)', () =
  * Bug: an item created by hydrateForEach while the enclosing element is unmounted is mounted
  *   anyway (shared applyListChanges always calls elem.mount()).
  * Found in: lib/element.ts applyListChanges, called from lib/hydrate.ts hydrateForEach.
- * Expected: the new item is mounted only when the enclosing element mounts. See Design Log #257.
+ * Expected: the new item is mounted only when the enclosing element mounts. See Design Log #264.
  * Actual: the new item is mounted immediately.
  */
-describe('hydrateForEach mount propagation (DL#257)', () => {
+describe('hydrateForEach mount propagation (DL#264)', () => {
     it('should not mount an item added while the hydrated element is unmounted', () => {
         const probes = new Map<string, MountProbe>();
         const { jayElement } = hydrate<ViewState>(

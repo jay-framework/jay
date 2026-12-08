@@ -373,10 +373,10 @@ describe('collection-element', () => {
  * Found in: lib/element.ts mkUpdateCollection — `attach.mount` / `attach.unmount` are referenced, not called.
  * Expected: mounting/unmounting the element that holds a forEach mounts/unmounts every current item
  *   (and the refs / child components inside it); an item added while unmounted is mounted only when
- *   the enclosing element mounts. See Design Log #257.
+ *   the enclosing element mounts. See Design Log #264.
  * Actual: item mount/unmount is never invoked by the enclosing element; added items are always mounted.
  */
-describe('collection-element mount propagation (DL#257)', () => {
+describe('collection-element mount propagation (DL#264)', () => {
     interface Row {
         id: string;
     }
@@ -480,7 +480,7 @@ describe('collection-element mount propagation (DL#257)', () => {
     });
 
     /**
-     * Bug guard (DL#257 review B1): gating unmount on removal while unmounted would leak a
+     * Bug guard (DL#264 review B1): gating unmount on removal while unmounted would leak a
      * self-mounted childComp — it is dropped from the item list and no later ancestor unmount reaches it.
      * Expected: an item removed while the enclosing element is unmounted ends unmounted.
      */
@@ -589,7 +589,7 @@ describe('collection-element mount propagation (DL#257)', () => {
     /**
      * Bug: a subtree built while an ancestor is unmounted mounts its own nested descendants.
      * Found in: lib/element.ts applyListChanges always mounts added items, so the nested forEach of
-     *   a newly added item mounts its own items at construction. See Design Log #257 (TL;DR 4, Q4).
+     *   a newly added item mounts its own items at construction. See Design Log #264 (TL;DR 4, Q4).
      * Expected: the nested item is not mounted until the root mounts, then mounted exactly once.
      * Actual: the nested item is mounted when its enclosing item is added.
      * Also discriminates the Design's `isMounted` start value: it is red if it starts `true`.

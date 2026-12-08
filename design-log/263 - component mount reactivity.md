@@ -1,4 +1,4 @@
-# 256 - component mount reactivity
+# 263 - component mount reactivity
 
 **Status:** [Implemented]
 
@@ -242,7 +242,7 @@ With the direct-call fix: 5/5 `mount reactivity` green. 2a was red before the fi
 
 ### Code review round 2 follow-ups
 
-- **Renumbered** from 254 to 256 (254/255 are taken by other open branches).
+- **Renumbered** from 254 to 256 (254/255 are taken by other open branches), then to 263 (256–262 are taken on main).
 - **Deviation — failed `mount()` rolls back fully**: the catch now runs `batchReactions(() => setMounted(false))`, `reactive.disable()` and resets `isMounted = false` before rethrowing, so a failed mount leaves the component in the same state as before the call (effects cleaned up, reactive disabled). Before this, a following `unmount()` was a no-op and left effects running. New test "should leave the component unmounted, with effects cleaned up, after a failed mount" was red before the change (`expected ['run'] to equal ['run', 'cleanup']`), green after.
 - **Decision — failure handling is asymmetric on purpose**: a failed `mount()` is retryable (rolled back to unmounted); a failed `unmount()` is not (`isMounted` is already `false`, so a second `unmount()` is a no-op and the element may stay partially mounted). `unmount()` still always runs `disable()` (`finally`), so no reactions keep running. Unmount failures are rare teardown errors; retrying a half-done teardown is not worth extra state.
 - The `mkMounts` comment now says a signal read would subscribe whatever reaction is running when `mount()`/`unmount()` is called. `renderParentHosting`'s `parentCalls` defaults to `[]`.

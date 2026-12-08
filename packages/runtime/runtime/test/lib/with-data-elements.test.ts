@@ -463,10 +463,10 @@ describe('withData-element', () => {
  * Found in: lib/element.ts mkUpdateWithData returns its `mount`/`unmount` variables while they are
  *   still noopMount (reassigned later inside update), and dynamicElementNS drops noopMount children.
  * Expected: unmounting the enclosing element unmounts the withData child; mounting re-mounts it.
- *   See Design Log #257.
+ *   See Design Log #264.
  * Actual: the child stays mounted.
  */
-describe('withData mount propagation (DL#257)', () => {
+describe('withData mount propagation (DL#264)', () => {
     it('should unmount and re-mount the withData child with the enclosing element', () => {
         const probe = mkMountProbe();
         let [refManager, []] = ReferencesManager.for({}, [], [], [], []);

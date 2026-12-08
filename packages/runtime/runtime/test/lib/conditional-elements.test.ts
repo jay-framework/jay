@@ -376,10 +376,10 @@ describe('conditional-element', () => {
  *   the enclosing element is unmounted.
  * Found in: lib/element.ts mkUpdateCondition returns `mount`/`unmount` while still noopMount
  *   (reassigned later in update); dynamicElementNS drops noopMount children; show always mounts.
- * Expected: the child follows the enclosing element's mount state. See Design Log #257.
+ * Expected: the child follows the enclosing element's mount state. See Design Log #264.
  * Actual: the child stays mounted on unmount, and is mounted when shown while unmounted.
  */
-describe('conditional mount propagation (DL#257)', () => {
+describe('conditional mount propagation (DL#264)', () => {
     interface ShowViewState {
         show: boolean;
     }
@@ -401,7 +401,7 @@ describe('conditional mount propagation (DL#257)', () => {
     });
 
     /**
-     * Bug guard (DL#257 review B1): gating unmount on hide while unmounted would leave a
+     * Bug guard (DL#264 review B1): gating unmount on hide while unmounted would leave a
      * self-mounted childComp running while hidden.
      * Expected: a child shown and then hidden while the enclosing element is unmounted ends unmounted.
      */
@@ -428,7 +428,7 @@ describe('conditional mount propagation (DL#257)', () => {
     /**
      * Bug: a subtree built while an ancestor is unmounted mounts its own nested descendants.
      * Found in: lib/element.ts a forEach inside a conditional branch first shown while the root is
-     *   unmounted mounts its items at construction. See Design Log #257 (TL;DR 4, Q4).
+     *   unmounted mounts its items at construction. See Design Log #264 (TL;DR 4, Q4).
      * Expected: the nested item is not mounted until the root mounts, then mounted exactly once.
      * Actual: the nested item is mounted when the branch is shown.
      * Also discriminates the Design's `isMounted` start value: it is red if it starts `true`.

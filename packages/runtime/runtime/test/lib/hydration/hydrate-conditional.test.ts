@@ -764,10 +764,10 @@ describe('hydrateConditional — coordinate comment (DL#243)', () => {
 /**
  * Bug: hydrateConditional mounts a child shown while the hydrated element is unmounted.
  * Found in: lib/hydrate.ts hydrateConditional show path always calls created.mount().
- * Expected: the child is not mounted until the hydrated element mounts. See Design Log #257.
+ * Expected: the child is not mounted until the hydrated element mounts. See Design Log #264.
  * Actual: the child is mounted when shown.
  */
-describe('hydrateConditional mount propagation (DL#257)', () => {
+describe('hydrateConditional mount propagation (DL#264)', () => {
     interface ViewState {
         show: boolean;
     }
