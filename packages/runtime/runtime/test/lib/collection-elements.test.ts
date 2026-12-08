@@ -1,4 +1,11 @@
-import { forEach, dynamicElement as de, element as e, dynamicText as dt } from '../../lib/element';
+import {
+    forEach,
+    conditional,
+    dynamicElement as de,
+    element as e,
+    dynamicText as dt,
+} from '../../lib/element';
+import { mkMountProbe, mkSelfMountingProbe, MountProbe } from './probe-element';
 import { JayElement, HTMLElementCollectionProxy, ReferencesManager } from '../../lib';
 import { ConstructContext } from '../../lib';
 
@@ -358,5 +365,269 @@ describe('collection-element', () => {
             expect(tableCells[2]).toHaveTextContent('789');
             expect(tableCells[3]).toHaveTextContent('101');
         });
+    });
+});
+
+/**
+ * Bug: forEach never forwards mount/unmount to its items.
+ * Found in: lib/element.ts mkUpdateCollection — `attach.mount` / `attach.unmount` are referenced, not called.
+ * Expected: mounting/unmounting the element that holds a forEach mounts/unmounts every current item
+ *   (and the refs / child components inside it); an item added while unmounted is mounted only when
+ *   the enclosing element mounts. See Design Log #264.
+ * Actual: item mount/unmount is never invoked by the enclosing element; added items are always mounted.
+ */
+describe('collection-element mount propagation (DL#264)', () => {
+    interface Row {
+        id: string;
+    }
+    interface RowsViewState {
+        rows: Row[];
+    }
+
+    function makeRows(data: RowsViewState, probes: Map<string, MountProbe>) {
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        return ConstructContext.withRootContext(data, refManager, () =>
+            de('div', {}, [
+                forEach(
+                    (vs: RowsViewState) => vs.rows,
+                    (row: Row) => {
+                        const probe = mkMountProbe();
+                        probes.set(row.id, probe);
+                        return e('div', { id: row.id }, [probe.element()]);
+                    },
+                    'id',
+                ),
+            ]),
+        );
+    }
+
+    function mountedStates(probes: Map<string, MountProbe>) {
+        return [...probes.entries()].map(([id, probe]) => [id, probe.mounted]);
+    }
+
+    it('mounts existing items at construction', () => {
+        const probes = new Map<string, MountProbe>();
+        makeRows({ rows: [{ id: 'a' }, { id: 'b' }] }, probes);
+        expect(mountedStates(probes)).toEqual([
+            ['a', true],
+            ['b', true],
+        ]);
+    });
+
+    it('should unmount existing items when the enclosing element is unmounted', () => {
+        const probes = new Map<string, MountProbe>();
+        const jayElement = makeRows({ rows: [{ id: 'a' }, { id: 'b' }] }, probes);
+        jayElement.unmount();
+        expect(mountedStates(probes)).toEqual([
+            ['a', false],
+            ['b', false],
+        ]);
+    });
+
+    it('should re-mount existing items after an unmount → mount round-trip', () => {
+        const probes = new Map<string, MountProbe>();
+        const jayElement = makeRows({ rows: [{ id: 'a' }, { id: 'b' }] }, probes);
+        jayElement.unmount();
+        jayElement.mount();
+        expect(mountedStates(probes)).toEqual([
+            ['a', true],
+            ['b', true],
+        ]);
+    });
+
+    it('should unmount and re-mount items added after construction', () => {
+        const probes = new Map<string, MountProbe>();
+        const jayElement = makeRows({ rows: [{ id: 'a' }] }, probes);
+        jayElement.update({ rows: [{ id: 'a' }, { id: 'b' }] });
+        jayElement.unmount();
+        expect(mountedStates(probes)).toEqual([
+            ['a', false],
+            ['b', false],
+        ]);
+        jayElement.mount();
+        expect(mountedStates(probes)).toEqual([
+            ['a', true],
+            ['b', true],
+        ]);
+    });
+
+    it('should not mount an item added while the enclosing element is unmounted', () => {
+        const probes = new Map<string, MountProbe>();
+        const jayElement = makeRows({ rows: [{ id: 'a' }] }, probes);
+        jayElement.unmount();
+        jayElement.update({ rows: [{ id: 'a' }, { id: 'b' }] });
+        expect(mountedStates(probes)).toEqual([
+            ['a', false],
+            ['b', false],
+        ]);
+        jayElement.mount();
+        expect(mountedStates(probes)).toEqual([
+            ['a', true],
+            ['b', true],
+        ]);
+    });
+
+    it('should not re-mount an item removed while the enclosing element is unmounted', () => {
+        const probes = new Map<string, MountProbe>();
+        const jayElement = makeRows({ rows: [{ id: 'a' }, { id: 'b' }] }, probes);
+        jayElement.unmount();
+        jayElement.update({ rows: [{ id: 'a' }] });
+        jayElement.mount();
+        expect(mountedStates(probes)).toEqual([
+            ['a', true],
+            ['b', false],
+        ]);
+    });
+
+    /**
+     * Bug guard (DL#264 review B1): gating unmount on removal while unmounted would leak a
+     * self-mounted childComp — it is dropped from the item list and no later ancestor unmount reaches it.
+     * Expected: an item removed while the enclosing element is unmounted ends unmounted.
+     */
+    it('should unmount a self-mounting item child that is added and removed while the enclosing element is unmounted', () => {
+        const probes = new Map<string, MountProbe>();
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        const jayElement = ConstructContext.withRootContext(
+            { rows: [{ id: 'a' }] } as RowsViewState,
+            refManager,
+            () =>
+                de('div', {}, [
+                    forEach(
+                        (vs: RowsViewState) => vs.rows,
+                        (row: Row) => {
+                            const probe = mkSelfMountingProbe();
+                            probes.set(row.id, probe);
+                            return e('div', { id: row.id }, [probe.element()]);
+                        },
+                        'id',
+                    ),
+                ]),
+        );
+        jayElement.unmount();
+        jayElement.update({ rows: [{ id: 'a' }, { id: 'b' }] });
+        expect(probes.get('b').mounted).toBe(true);
+        jayElement.update({ rows: [{ id: 'a' }] });
+        expect(probes.get('b').mounted).toBe(false);
+    });
+
+    describe('nested in a conditional', () => {
+        interface NestedViewState {
+            show: boolean;
+            rows: Row[];
+        }
+
+        function makeNested(data: NestedViewState, probes: Map<string, MountProbe>) {
+            let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+            return ConstructContext.withRootContext(data, refManager, () =>
+                de('div', {}, [
+                    conditional(
+                        (vs: NestedViewState) => vs.show,
+                        () =>
+                            de('ul', {}, [
+                                forEach(
+                                    (vs: NestedViewState) => vs.rows,
+                                    (row: Row) => {
+                                        const probe = mkMountProbe();
+                                        probes.set(row.id, probe);
+                                        return e('li', {}, [probe.element()]);
+                                    },
+                                    'id',
+                                ),
+                            ]),
+                    ),
+                ]),
+            );
+        }
+
+        it('should unmount items when the conditional holding the forEach hides', () => {
+            const probes = new Map<string, MountProbe>();
+            const jayElement = makeNested({ show: true, rows: [{ id: 'a' }] }, probes);
+            jayElement.update({ show: false, rows: [{ id: 'a' }] });
+            expect(mountedStates(probes)).toEqual([['a', false]]);
+            jayElement.update({ show: true, rows: [{ id: 'a' }] });
+            expect(mountedStates(probes)).toEqual([['a', true]]);
+        });
+
+        it('should unmount items of a forEach inside a conditional when the root unmounts', () => {
+            const probes = new Map<string, MountProbe>();
+            const jayElement = makeNested({ show: true, rows: [{ id: 'a' }] }, probes);
+            jayElement.unmount();
+            expect(mountedStates(probes)).toEqual([['a', false]]);
+        });
+    });
+
+    it('should unmount a conditional child inside an item when the root unmounts', () => {
+        const probes = new Map<string, MountProbe>();
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        const jayElement = ConstructContext.withRootContext(
+            { rows: [{ id: 'a' }] },
+            refManager,
+            () =>
+                de('div', {}, [
+                    forEach(
+                        (vs: RowsViewState) => vs.rows,
+                        (row: Row) => {
+                            const probe = mkMountProbe();
+                            probes.set(row.id, probe);
+                            return de('div', {}, [conditional(() => true, probe.element)]);
+                        },
+                        'id',
+                    ),
+                ]),
+        );
+        jayElement.unmount();
+        expect(mountedStates(probes)).toEqual([['a', false]]);
+    });
+
+    it('should mount each initial item exactly once', () => {
+        const probes = new Map<string, MountProbe>();
+        const jayElement = makeRows({ rows: [{ id: 'a' }, { id: 'b' }] }, probes);
+        jayElement.mount();
+        expect([...probes.values()].map((probe) => probe.mountCount)).toEqual([1, 1]);
+    });
+
+    /**
+     * Bug: a subtree built while an ancestor is unmounted mounts its own nested descendants.
+     * Found in: lib/element.ts applyListChanges always mounts added items, so the nested forEach of
+     *   a newly added item mounts its own items at construction. See Design Log #264 (TL;DR 4, Q4).
+     * Expected: the nested item is not mounted until the root mounts, then mounted exactly once.
+     * Actual: the nested item is mounted when its enclosing item is added.
+     * Also discriminates the Design's `isMounted` start value: it is red if it starts `true`.
+     */
+    it('should not mount a nested forEach item of an item added while the root is unmounted', () => {
+        interface NestedRow {
+            id: string;
+            inner: Row[];
+        }
+        const innerProbes = new Map<string, MountProbe>();
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        const jayElement = ConstructContext.withRootContext(
+            { rows: [] as NestedRow[] },
+            refManager,
+            () =>
+                de('div', {}, [
+                    forEach(
+                        (vs: { rows: NestedRow[] }) => vs.rows,
+                        () =>
+                            de('div', {}, [
+                                forEach(
+                                    (row: NestedRow) => row.inner,
+                                    (inner: Row) => {
+                                        const probe = mkMountProbe();
+                                        innerProbes.set(inner.id, probe);
+                                        return e('span', {}, [probe.element()]);
+                                    },
+                                    'id',
+                                ),
+                            ]),
+                        'id',
+                    ),
+                ]),
+        );
+        jayElement.unmount();
+        jayElement.update({ rows: [{ id: 'a', inner: [{ id: 'a1' }] }] });
+        expect(innerProbes.get('a1').mountCount).toBe(0);
+        jayElement.mount();
+        expect(innerProbes.get('a1').mountCount).toBe(1);
     });
 });

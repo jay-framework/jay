@@ -1,0 +1,22 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+    <div>
+        <pre class="static"><code class="language-ts">export interface Item &#123;
+    name: string;
+
+    count: number;
+&#125;</code></pre>
+        <pre class="leading-newline">
+first line
+    indented</pre>
+        <pre class="sole-binding">{sample}</pre>
+        <pre class="mixed">name: {name}
+    count:  {count}</pre>
+        <pre class="elements"><span>a</span> <span>b</span>
+<b>{name}</b></pre>
+    </div>
+</body>
+</html>

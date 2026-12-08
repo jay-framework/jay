@@ -74,9 +74,9 @@ export function childComp<
     if (freeRefManager && ref) {
         let teardown: (() => void) | undefined;
         mounts.push(() => {
-            // Idempotent: a jay component element is mounted twice — once by `withRootContext` at
-            // construction, once by the component's mounted-signal reaction (mkMounts). DOM/ref mounts
-            // tolerate that; the driver mints a fresh RefImpl per call, so guard against re-driving.
+            // Idempotent: the component's own mount() is guarded, but conditional/hydrate paths may call
+            // this element mount directly while already mounted. DOM/ref mounts tolerate that; the driver
+            // mints a fresh RefImpl per call, so guard against re-driving.
             if (teardown) return;
             teardown = freeRefManager.driveFreeRefsFrom(
                 (childComp as any).freeRefs,
@@ -435,15 +435,21 @@ export interface WithData<ParentViewState, ChildViewState> {
     elem: () => BaseJayElement<ChildViewState>;
 }
 
-function applyListChanges<Item>(
+/**
+ * Applies list-compare instructions to the DOM. An added item is mounted only when the
+ * enclosing collection is mounted (DL#264). A removed item is always unmounted: it may hold
+ * a child component that mounted itself at construction, and once removed nothing else
+ * could reach it.
+ */
+export function applyListChanges<Item>(
     group: KindergartenGroup,
     instructions: Array<MatchResult<Item, BaseJayElement<Item>>>,
+    isMounted: boolean,
 ) {
-    // todo add update
     instructions.forEach((instruction) => {
         if (instruction.action === ITEM_ADDED) {
             group.ensureNode(instruction.elem.dom, instruction.pos);
-            instruction.elem.mount();
+            if (isMounted) instruction.elem.mount();
         } else if (instruction.action === ITEM_REMOVED) {
             group.removeNodeAt(instruction.pos);
             instruction.elem.unmount();
@@ -459,8 +465,17 @@ export function mkUpdateCollection<ViewState, Item>(
 ): [updateFunc<ViewState>, MountFunc, MountFunc] {
     let lastItems = [];
     let lastItemsList = new List<Item, BaseJayElement<Item>>([], child.trackBy);
-    let mount = () => lastItemsList.forEach((value, attach) => attach.mount);
-    let unmount = () => lastItemsList.forEach((value, attach) => attach.unmount);
+    let isMounted = false;
+    const mount = () => {
+        if (isMounted) return;
+        isMounted = true;
+        lastItemsList.forEach((_value, item) => item.mount());
+    };
+    const unmount = () => {
+        if (!isMounted) return;
+        isMounted = false;
+        lastItemsList.forEach((_value, item) => item.unmount());
+    };
     // DL#193: the parent context is made live in place (resolves the former TODO here),
     // so item leaves binding `{$parent.…}` read fresh parent data.
     let parentContext = currentConstructionContext();
@@ -497,7 +512,7 @@ export function mkUpdateCollection<ViewState, Item>(
                 },
             );
             lastItemsList = itemsList;
-            applyListChanges(group, instructions);
+            applyListChanges(group, instructions, isMounted);
             itemsList.forEach((value, elem) => elem.update(value));
         } else if (dependsOnParent) {
             // Gate 1 weakened for `$parent`-dependent scopes: the items are structurally
@@ -516,10 +531,19 @@ function mkUpdateCondition<ViewState>(
     child: Conditional<ViewState>,
     group: KindergartenGroup,
 ): [updateFunc<ViewState>, MountFunc, MountFunc] {
-    let mount = noopMount,
-        unmount = noopMount;
+    let isMounted = false;
     let lastResult = false;
     let childElement: BaseJayElement<ViewState> | TextElement<ViewState> = undefined;
+    const mount = () => {
+        if (isMounted) return;
+        isMounted = true;
+        if (lastResult) childElement.mount();
+    };
+    const unmount = () => {
+        if (!isMounted) return;
+        isMounted = false;
+        if (lastResult) childElement.unmount();
+    };
     const context = currentConstructionContext();
     const savedContext = saveContext();
     const update = (newData: ViewState) => {
@@ -529,14 +553,12 @@ function mkUpdateCondition<ViewState>(
             restoreContext(savedContext, () => {
                 childElement = child.elem();
             });
-            mount = () => lastResult && childElement.mount();
-            unmount = () => childElement.unmount();
         }
 
         if (result) {
             if (!lastResult) {
                 group.ensureNode(childElement.dom);
-                childElement.mount();
+                if (isMounted) childElement.mount();
             }
             childElement.update(newData);
         } else if (lastResult) {
@@ -552,10 +574,19 @@ function mkUpdateWithData<ParentViewState, ChildViewState>(
     child: WithData<ParentViewState, ChildViewState>,
     group: KindergartenGroup,
 ): [updateFunc<ParentViewState>, MountFunc, MountFunc] {
-    let mount = noopMount,
-        unmount = noopMount;
+    let isMounted = false;
     let lastResult = false;
     let childElement: BaseJayElement<ChildViewState> | undefined = undefined;
+    const mount = () => {
+        if (isMounted) return;
+        isMounted = true;
+        if (lastResult) childElement!.mount();
+    };
+    const unmount = () => {
+        if (!isMounted) return;
+        isMounted = false;
+        if (lastResult) childElement!.unmount();
+    };
     const parentContext = currentConstructionContext();
     const savedContext = saveContext();
 
@@ -572,15 +603,13 @@ function mkUpdateWithData<ParentViewState, ChildViewState>(
             childElement = restoreContext(savedContext, () =>
                 withContext(CONSTRUCTION_CONTEXT_MARKER, childContext, () => child.elem()),
             );
-            mount = () => lastResult && childElement!.mount();
-            unmount = () => childElement!.unmount();
         }
 
         // Handle mounting/unmounting based on condition
         if (result) {
             if (!lastResult) {
                 group.ensureNode(childElement!.dom);
-                childElement!.mount();
+                if (isMounted) childElement!.mount();
             }
             // Update child with child data, not parent data
             const childContext = parentContext.forAsync(childData);

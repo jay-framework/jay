@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.26.8 (2026-12-06)
+
 - **Reduced-motion validation (DL#252).** New page validator `design-reduced-motion` with six
   **warnings**: `reduced-motion/missing`, `blanket-reset`, `smooth-scroll`, `scroll-timeline`,
   `view-transition` and `transform-kept`. Pages only; reads linked, head and body `<style>` CSS. New

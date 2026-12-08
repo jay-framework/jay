@@ -1088,6 +1088,140 @@ describe('reactive', () => {
         });
     });
 
+    describe('reactive stays usable after a reaction throws (DL #254)', () => {
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        /**
+         * Bug: a reaction throwing inside batchReactions leaves inBatchReactions stuck true,
+         * so every later batch returns early without flushing.
+         * Found in: Design Log #254
+         * Expected: act 2 flushes; R runs once with 1; T is retried once (T = 2); dirty resolves.
+         * Actual: act 2 returns early without flushing; R = 0.
+         */
+        it('should flush later batches after a reaction throws inside a batch', async () => {
+            const reactive = new Reactive();
+            let throwsLeft = 0;
+            const reactionT = vi.fn();
+            const reactionR = vi.fn();
+            const [g, setG] = reactive.createSignal(0);
+            const [u, setU] = reactive.createSignal(0);
+            // Creation order matters: T is reaction 0, R is reaction 1.
+            reactive.createReaction(() => {
+                reactionT(g());
+                if (throwsLeft > 0) {
+                    throwsLeft--;
+                    throw new Error('boom');
+                }
+            });
+            reactive.createReaction(() => reactionR(u()));
+            reactive.flush();
+            reactionT.mockClear();
+            reactionR.mockClear();
+            throwsLeft = 1;
+
+            expect(() => reactive.batchReactions(() => setG(1))).toThrow('boom');
+            expect(reactionT).toHaveBeenCalledTimes(1);
+            expect(reactionR).toHaveBeenCalledTimes(0);
+            expect(throwsLeft).toBe(0);
+
+            expect(() => reactive.batchReactions(() => setU(1))).not.toThrow();
+            expect(reactionR).toHaveBeenCalledTimes(1);
+            expect(reactionR).toHaveBeenLastCalledWith(1);
+            expect(reactionT).toHaveBeenCalledTimes(2);
+            await reactive.toBeClean();
+        }, 1000);
+
+        /**
+         * Bug: a reaction throwing in the auto-batch flush leaves isAutoBatchScheduled stuck true
+         * (later sets never auto-flush) and never resolves dirty (toBeClean hangs).
+         * Found in: Design Log #254
+         * Red today BY TIMEOUT: the first await toBeClean() never resolves.
+         * Expected: act 1 throws from the timer and dirty resolves; act 2 schedules one timer,
+         * which runs R once with 1 and leaves no timer pending.
+         * Actual: toBeClean() hangs after act 1.
+         */
+        it('should keep auto-batching and resolve dirty after a reaction throws in the auto-batch flush', async () => {
+            vi.useFakeTimers();
+            const reactive = new Reactive();
+            let shouldThrow = false;
+            const reactionT = vi.fn();
+            const reactionR = vi.fn();
+            const [g, setG] = reactive.createSignal(0);
+            const [u, setU] = reactive.createSignal(0);
+            // Creation order matters: T is reaction 0, R is reaction 1.
+            reactive.createReaction(() => {
+                reactionT(g());
+                if (shouldThrow) throw new Error('auto-batch boom');
+            });
+            reactive.createReaction(() => reactionR(u()));
+            reactive.flush();
+            reactionT.mockClear();
+            reactionR.mockClear();
+            shouldThrow = true;
+
+            setG(1);
+            expect(vi.getTimerCount()).toBe(1);
+            expect(() => vi.runAllTimers()).toThrow('auto-batch boom');
+            await reactive.toBeClean();
+
+            shouldThrow = false;
+            setU(1);
+            expect(vi.getTimerCount()).toBe(1);
+            vi.runAllTimers();
+            expect(reactionR).toHaveBeenCalledTimes(1);
+            expect(reactionR).toHaveBeenLastCalledWith(1);
+            expect(vi.getTimerCount()).toBe(0);
+        }, 1000);
+        /**
+         * Guard (DL #254, Q7): a paired reactive's flush throwing inside the source's
+         * paired-flush loop must not skip the source's own resets, which this design
+         * moves into flush's finally ahead of that loop.
+         * Expected: the source resolves dirty and keeps auto-batching; the paired
+         * reactive keeps flushing once its reaction stops throwing.
+         */
+        it('should keep both reactives usable when a paired reactive throws during the paired flush', async () => {
+            vi.useFakeTimers();
+            const B = new Reactive();
+            const [b1, setB1] = B.createSignal(0);
+            const [b2, setB2] = B.createSignal(0);
+            const reactionOnB2 = vi.fn();
+            // B must own a reaction on b1 so that setB1 auto-batches B and B's flush flushes A.
+            B.createReaction(() => b1());
+            B.createReaction(() => reactionOnB2(b2()));
+
+            const A = new Reactive();
+            A.enablePairing(B);
+            let shouldThrow = false;
+            const reactionOnB1 = vi.fn();
+            A.createReaction(() => {
+                reactionOnB1(b1());
+                if (shouldThrow) throw new Error('paired boom');
+            });
+            reactionOnB1.mockClear();
+            reactionOnB2.mockClear();
+            shouldThrow = true;
+
+            setB1(1);
+            expect(vi.getTimerCount()).toBe(1);
+            expect(() => vi.runAllTimers()).toThrow('paired boom');
+            await B.toBeClean();
+            await A.toBeClean();
+
+            shouldThrow = false;
+            setB2(1);
+            expect(vi.getTimerCount()).toBe(1);
+            vi.runAllTimers();
+            expect(reactionOnB2).toHaveBeenCalledTimes(1);
+            expect(reactionOnB2).toHaveBeenLastCalledWith(1);
+            expect(vi.getTimerCount()).toBe(0);
+
+            A.batchReactions(() => setB1(2));
+            expect(reactionOnB1).toHaveBeenLastCalledWith(2);
+        }, 1000);
+    });
+
     describe('backward writes within a flush (DL #255)', () => {
         const backwardWriteMessage = (reader: string, writer: string) =>
             `[jay reactive] reaction ${reader} was re-triggered by reaction ${writer} during the same flush and will not re-run until it is triggered again: reactions run once per flush, in creation order. Derive the value with createMemo (or pass a getter to createSignal) instead of setting it from an effect, or create the writing reaction before the reading one.`;
@@ -1314,6 +1448,84 @@ describe('reactive', () => {
             expect(warnSpy).toHaveBeenCalledWith(
                 '[jay reactive] reaction A - I was re-triggered by reaction A - II during the same flush and will not re-run until it is triggered again: reactions run once per flush, in creation order. Derive the value with createMemo (or pass a getter to createSignal) instead of setting it from an effect, or create the writing reaction before the reading one.',
             );
+        });
+    });
+    describe('tracing stays balanced after a reaction throws (DL #262)', () => {
+        /**
+         * Bug: ReactiveWithTracking.flush has no try/finally, so a reaction throwing inside
+         * flush skips reactiveTracer.flushEnd and leaves the tracer indentation two spaces deep
+         * for every later trace line.
+         * Found in: design-log/262 - reactive tracing flush end after a reaction throws.md
+         * Expected: 'A - flush end' is logged at the throw, later lines are unindented.
+         * Actual: no 'flush end'; later lines are prefixed with '  '.
+         */
+        it('should log flush end and keep later trace lines unindented when a reaction throws in flush', () => {
+            const tracer = new ReactiveTracer();
+            const A = new ReactiveWithTracking('A', tracer);
+            const [a1, setA1] = A.createSignal(1);
+            let shouldThrow = false;
+            A.createReaction(() => {
+                a1();
+                if (shouldThrow) throw new Error('reaction failed');
+            });
+            shouldThrow = true;
+            expect(() => A.batchReactions(() => setA1(2))).toThrow('reaction failed');
+            shouldThrow = false;
+            A.batchReactions(() => setA1(3));
+
+            expect(tracer.log).toEqual([
+                'A - createSignal A1',
+                'A - I: (A1) -> () --> ()',
+                'A - batch: -> (A1) --> (A - I)',
+                'A - flush!!!',
+                '  A - I: (A1) -> () --> ()',
+                'A - flush end',
+                'A - batch: -> (A1) --> (A - I)',
+                'A - flush!!!',
+                '  A - I: (A1) -> () --> ()',
+                'A - flush end',
+            ]);
+        });
+
+        /**
+         * Bug: same missing try/finally, through pairing. A paired reaction throwing during the
+         * source's paired flush skips both the paired and the source flushEnd, leaking four spaces.
+         * Found in: design-log/262 - reactive tracing flush end after a reaction throws.md
+         * Expected: '  A - flush end' then 'B - flush end' at the throw; later lines unindented.
+         * Actual: neither 'flush end' is logged; later lines are prefixed with '    '.
+         */
+        it('should log both flush ends and keep later trace lines unindented when a paired reaction throws', () => {
+            const runOrder = new ReactiveTracer();
+            const B = new ReactiveWithTracking('B', runOrder);
+            const [b1, setB1] = B.createSignal(1);
+            const A = new ReactiveWithTracking('A', runOrder);
+            A.enablePairing(B);
+            let shouldThrow = false;
+            A.createReaction(() => {
+                b1();
+                if (shouldThrow) throw new Error('paired reaction failed');
+            });
+            shouldThrow = true;
+            expect(() => B.batchReactions(() => setB1(2))).toThrow('paired reaction failed');
+            shouldThrow = false;
+            B.batchReactions(() => setB1(3));
+
+            expect(runOrder.log).toEqual([
+                'B - createSignal B1',
+                'A - I: (B1) -> () --> ()',
+                'B - batch: -> (B1) --> (A - I)',
+                'B - flush!!!',
+                '  A - flush!!!',
+                '    A - I: (B1) -> () --> ()',
+                '  A - flush end',
+                'B - flush end',
+                'B - batch: -> (B1) --> (A - I)',
+                'B - flush!!!',
+                '  A - flush!!!',
+                '    A - I: (B1) -> () --> ()',
+                '  A - flush end',
+                'B - flush end',
+            ]);
         });
     });
 });

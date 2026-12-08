@@ -399,3 +399,31 @@ lives in another repository.
   - an async value is awaited after earlier blocks are written
   - an error is appended after closing what is open
 - New production test: a streamed `Response` with the error appended, status 200.
+
+### Field finding: the jay-framework.dev home page (CSS-driven markup)
+
+The home page's markdown twin came out garbled. It was not a builder bug: the page puts meaning in CSS, which the markdown target never reads.
+
+| HTML shows    | Comes from                                                 | Markdown got                              |
+| ------------- | ---------------------------------------------------------- | ----------------------------------------- |
+| Separate tabs | touching `<label>`s spaced by `display: flex`              | `ContractJay HTMLTypesComponent`          |
+| Code lines    | one `<div class="code-line">` per line, `white-space: pre` | one paragraph per line, `-` / `<` escaped |
+| Indentation   | `&nbsp;` runs                                              | trimmed                                   |
+| `{` `}`       | `.cb::before { content: '{' }`                             | missing                                   |
+
+**Decisions.**
+
+- **No space between touching inline elements.** Touching inline elements are often intended (`H<sub>2</sub>O`, `<a>Jay</a>'s`); a browser with CSS off also shows `ContractJay HTML`.
+- **No validation rule** for labels of radio/checkbox inputs: it would flag every radio and checkbox control regardless of use. Rejected as too aggressive.
+- **Guides, framed as accessibility, not markdown.** The tabs were copied from ui-kit `tabs.md`, which also had a keyboard bug: `hidden` radios are `display: none`, so the tabs could not be switched from the keyboard.
+  - ui-kit `agent-kit/designer/tabs.md`: a native radio group (`<fieldset>` + `<legend>`, inputs inside their labels, hidden with `.visually-hidden`), panels shown with `.tabs:has(…:checked)`, each panel a `<section aria-labelledby>` with its own heading, the tab bar `jay-markdown="exclude"`. Dropped the `role="tab"` advice: a label is not focusable, so it cannot be a tab.
+  - a11y-validator `a11y-patterns.md` (Checkbox and Radio): a radio/checkbox that drives CSS must stay focusable — `.visually-hidden`, never `hidden` / `display: none`.
+  - `examples/jay-stack/fake-shop/agent-kit` (generated copy): synced `tabs.md` and its `INSTRUCTIONS.md` row.
+
+**Open — needs its own DL.** The code panels cannot be rewritten as `<pre><code>` today. Probe (one `<pre>` with indentation and `&#123;`/`&#125;`, compiled per target):
+
+| Target   | Result                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------- |
+| markdown | ✓ newlines, indentation and literal braces kept                                              |
+| server   | ✗ whitespace collapsed (`expression-parser.pegjs:436` `template` joins words with one space) |
+| element  | ✗ compile error: `&#123;` is decoded to `{` and parsed as a binding                          |

@@ -12,6 +12,9 @@ type="text/markdown">` tag. An unknown path asked for as markdown gets the 404 p
   New designer guide: `agent-kit/designer/markdown.md`.
 - **Behaviour change:** `createJayFetchHandler` now renders the 404 error page for unmatched paths, as
   `jay-stack serve` does, instead of plain `Not Found`.
+
+## 0.26.8 (2026-12-06)
+
 - **Agent-kit: reduced motion (DL#252).** `component-refs.md` gates `behavior: 'smooth'` on
   `prefers-reduced-motion` (reduced motion uses `'instant'`); `validation-guide.md` lists the new
   `design-system:` reduced-motion suppression keys.

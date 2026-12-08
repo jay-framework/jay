@@ -225,6 +225,21 @@ describe('generate jay-html server element', () => {
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
         });
+
+        // DL#262 — whitespace inside `<pre>` is written as is, after a newline the browser drops.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
     });
 
     describe('conditions', () => {
@@ -559,6 +574,8 @@ describe('generate jay-html server element', () => {
             'basics/phase-aware-conditionals',
             'collections/conditional-in-foreach',
             'basics/text-binding-forms',
+            'basics/preformatted',
+            'basics/literal-braces',
             'async/async-among-dynamic',
             'contracts/headless-instance-loose-text',
         ]) {

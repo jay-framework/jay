@@ -200,8 +200,11 @@ export class ReactiveWithTracking extends Reactive {
 
     flush() {
         this.reactiveTracer.flush(this.name);
-        super.flush();
-        this.reactiveTracer.flushEnd(this.name);
+        try {
+            super.flush();
+        } finally {
+            this.reactiveTracer.flushEnd(this.name);
+        }
     }
 
     protected reportDroppedBackwardWrites(drops: DroppedBackwardWrite[]) {
