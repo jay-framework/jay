@@ -1,0 +1,23 @@
+import { hydrateCompositeJayComponent } from '@jay-framework/stack-client-runtime';
+import { deepMergeViewStates } from '@jay-framework/view-state-merge';
+import { hydrate } from 'jay-route-hydrate';
+import { page as pagePart } from './page';
+
+import { init as clientInit0 } from '@acme/webmcp/client';
+
+const trackByMap = {"items":"id"};
+
+export async function init(slowViewState, fastViewState, fastCarryForward, clientInitData) {
+    if (clientInit0?._clientInit) await clientInit0._clientInit(clientInitData['webmcp'] || {});
+    const viewState = deepMergeViewStates(slowViewState, fastViewState, trackByMap);
+    const target = document.getElementById('target');
+    const rootElement = target.firstElementChild;
+    const parts = [
+        pagePart && pagePart.comp ? { comp: pagePart.comp, contextMarkers: pagePart.contexts || [] } : null
+    ].filter(p => p !== null);
+    const pageComp = hydrateCompositeJayComponent(
+        hydrate, viewState, fastCarryForward,
+        parts, trackByMap, rootElement
+    );
+    return pageComp({});
+}

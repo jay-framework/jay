@@ -24,6 +24,7 @@ import {
     parentDataChain,
 } from './context';
 import { PrivateRef } from './node-reference';
+import { htmlOf, type HtmlContent } from './html-content';
 
 const STYLE = 'style';
 
@@ -629,23 +630,29 @@ export function dynamicText<ViewState>(
     };
 }
 
-export interface HtmlContent<ViewState> {
+/** A `dh()` child: an element's sole child bound to an `html-content` value (DL#261). */
+export interface HtmlChild<ViewState> {
     __htmlContent: true;
-    htmlAccessor: (vs: ViewState, ...parents: any[]) => string;
+    htmlAccessor: (vs: ViewState, ...parents: any[]) => HtmlContent;
 }
 
 export function dynamicHtml<ViewState>(
-    htmlContent: (vs: ViewState, ...parents: any[]) => string,
-): HtmlContent<ViewState> {
+    htmlContent: (vs: ViewState, ...parents: any[]) => HtmlContent,
+): HtmlChild<ViewState> {
     return { __htmlContent: true, htmlAccessor: htmlContent };
 }
 
-export function isHtmlContent(child: any): child is HtmlContent<any> {
+export function isHtmlChild(child: any): child is HtmlChild<any> {
     return child && child.__htmlContent;
 }
 
+/**
+ * Render an `html-content` child as `innerHTML`. Compares the HTML strings (`htmlOf`), not the
+ * values: a producer that rebuilds the `{ html, markdown }` object on each update must not reset
+ * `innerHTML` when the HTML is unchanged (DL#261).
+ */
 export function applyHtmlContent<ViewState>(
-    child: HtmlContent<ViewState>,
+    child: HtmlChild<ViewState>,
     parentElement: Element,
     updates: updateFunc<ViewState>[],
     skipInitial: boolean = false,
@@ -653,12 +660,12 @@ export function applyHtmlContent<ViewState>(
     const accessor = child.htmlAccessor;
     const context = currentConstructionContext();
     const sanitize = context.sanitizeHtml;
-    let content = accessor(context.currData, ...parentDataChain(context));
+    let content = htmlOf(accessor(context.currData, ...parentDataChain(context)));
     if (!skipInitial) {
         parentElement.innerHTML = sanitize ? sanitize(content) : content;
     }
     updates.push((newData: ViewState) => {
-        const newContent = accessor(newData, ...parentDataChain(context));
+        const newContent = htmlOf(accessor(newData, ...parentDataChain(context)));
         if (newContent !== content) {
             parentElement.innerHTML = sanitize ? sanitize(newContent) : newContent;
             content = newContent;
@@ -667,7 +674,7 @@ export function applyHtmlContent<ViewState>(
 }
 
 type ElementChildren<ViewState> = Array<
-    BaseJayElement<ViewState> | TextElement<ViewState> | HtmlContent<ViewState> | string
+    BaseJayElement<ViewState> | TextElement<ViewState> | HtmlChild<ViewState> | string
 >;
 const elementNS =
     (ns: string) =>
@@ -680,7 +687,7 @@ const elementNS =
         let { e, updates, mounts, unmounts } = createBaseElement(ns, tagName, attributes, ref);
 
         children.forEach((child) => {
-            if (isHtmlContent(child)) {
+            if (isHtmlChild(child)) {
                 applyHtmlContent(child, e, updates);
                 return;
             }
@@ -713,7 +720,7 @@ type DynamicElementChildren<ViewState> = Array<
     | WithData<ViewState, any>
     | TextElement<ViewState>
     | BaseJayElement<ViewState>
-    | HtmlContent<ViewState>
+    | HtmlChild<ViewState>
     | When<ViewState, any>
     | string
 >;
@@ -730,7 +737,7 @@ export const dynamicElementNS =
 
         let kindergarten = new Kindergarten(e);
         children.forEach((child) => {
-            if (isHtmlContent(child)) {
+            if (isHtmlChild(child)) {
                 applyHtmlContent(child, e, updates);
                 return;
             }

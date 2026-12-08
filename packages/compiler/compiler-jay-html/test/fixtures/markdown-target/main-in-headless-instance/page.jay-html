@@ -1,0 +1,22 @@
+<html>
+<head>
+    <script type="application/jay-headless"
+            plugin="test-rich-card"
+            contract="rich-card"></script>
+    <script type="application/jay-data">
+data:
+    siteName: string
+    </script>
+</head>
+<body>
+<div>
+    <nav>{siteName}</nav>
+    <jay:rich-card cardId="intro">
+        <main>
+            <h1>{title}</h1>
+            <div>{body}</div>
+        </main>
+    </jay:rich-card>
+</div>
+</body>
+</html>

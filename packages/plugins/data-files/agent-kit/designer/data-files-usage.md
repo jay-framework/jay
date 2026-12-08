@@ -69,7 +69,7 @@ tags:
     dataType: string
   - tag: bio
     type: data
-    dataType: html-string # rendered HTML content
+    dataType: html-content # rendered HTML content
 ```
 
 **Required:** one tag must have `meta.slug: "true"` — this is the item identifier for routing and lookup.

@@ -1,0 +1,15 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+<div>
+    <main><h1>{title}</h1></main>
+    <aside jay-markdown="include">Author bio</aside>
+    <aside jay-markdown="exclude">Ad</aside>
+</div>
+</body>
+</html>

@@ -35,11 +35,11 @@ function serializeInteractions(interactions: Interaction[]) {
 }
 
 /**
- * get-page-state: Returns the current ViewState with guidance on coordinates.
+ * get_page_state: Returns the current ViewState with guidance on coordinates.
  */
 export function makeGetPageStateTool(automation: AutomationAPI): ToolDescriptor {
     return withLogging({
-        name: 'get-page-state',
+        name: 'get_page_state',
         description:
             'Get current page state (ViewState) — all data displayed on the page as JSON. ' +
             'Arrays in the ViewState correspond to forEach lists in the UI. ' +
@@ -50,6 +50,7 @@ export function makeGetPageStateTool(automation: AutomationAPI): ToolDescriptor 
             type: 'object',
             properties: {},
         },
+        annotations: { readOnlyHint: true, untrustedContentHint: true },
         execute: () => {
             const { viewState } = automation.getPageState();
             return jsonResult('Current page state:', viewState);
@@ -58,11 +59,11 @@ export function makeGetPageStateTool(automation: AutomationAPI): ToolDescriptor 
 }
 
 /**
- * list-interactions: Returns available interactions grouped by ref, serialized.
+ * list_interactions: Returns available interactions grouped by ref, serialized.
  */
 export function makeListInteractionsTool(automation: AutomationAPI): ToolDescriptor {
     return withLogging({
-        name: 'list-interactions',
+        name: 'list_interactions',
         description:
             'List all interactive elements on the page, grouped by ref name. ' +
             'Each group has items with coordinate strings that identify specific elements. ' +
@@ -73,6 +74,7 @@ export function makeListInteractionsTool(automation: AutomationAPI): ToolDescrip
             type: 'object',
             properties: {},
         },
+        annotations: { readOnlyHint: true, untrustedContentHint: true },
         execute: () => {
             const { interactions } = automation.getPageState();
             return jsonResult('Available interactions:', serializeInteractions(interactions));
@@ -81,14 +83,14 @@ export function makeListInteractionsTool(automation: AutomationAPI): ToolDescrip
 }
 
 /**
- * trigger-interaction: Trigger any event on any element by coordinate string.
+ * trigger_interaction: Trigger any event on any element by coordinate string.
  */
 export function makeTriggerInteractionTool(automation: AutomationAPI): ToolDescriptor {
     return withLogging({
-        name: 'trigger-interaction',
+        name: 'trigger_interaction',
         description:
             'Trigger an event on a UI element by its coordinate string. ' +
-            'Use list-interactions to discover available coordinates. ' +
+            'Use list_interactions to discover available coordinates. ' +
             'Default event is "click".',
         inputSchema: {
             type: 'object',
@@ -104,6 +106,7 @@ export function makeTriggerInteractionTool(automation: AutomationAPI): ToolDescr
             },
             required: ['coordinate'],
         },
+        annotations: { untrustedContentHint: true },
         execute: (params) => {
             const coord = parseCoordinate(params.coordinate as string);
             const event = (params.event as string) || 'click';
@@ -122,16 +125,16 @@ export function makeTriggerInteractionTool(automation: AutomationAPI): ToolDescr
 }
 
 /**
- * fill-input: Set a value on an input/textarea/select element and trigger the appropriate event.
+ * fill_input: Set a value on an input/textarea/select element and trigger the appropriate event.
  * For checkbox/radio inputs, pass "true" or "false" to set the checked state.
  */
 export function makeFillInputTool(automation: AutomationAPI): ToolDescriptor {
     return withLogging({
-        name: 'fill-input',
+        name: 'fill_input',
         description:
             'Set a value on an input, textarea, or select element and trigger an update event. ' +
             'For checkbox/radio inputs, pass "true" or "false" to toggle the checked state. ' +
-            'Use list-interactions to find input coordinates.',
+            'Use list_interactions to find input coordinates.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -146,6 +149,7 @@ export function makeFillInputTool(automation: AutomationAPI): ToolDescriptor {
             },
             required: ['coordinate', 'value'],
         },
+        annotations: { untrustedContentHint: true },
         execute: (params) => {
             const coord = parseCoordinate(params.coordinate as string);
             const value = params.value as string;

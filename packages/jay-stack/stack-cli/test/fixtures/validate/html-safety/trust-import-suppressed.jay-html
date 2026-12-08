@@ -4,7 +4,7 @@
             plugin="article"
             contract="article"
             key="article"
-            jay-validations="HTML-STRING-TRUST"></script>
+            jay-validations="HTML-CONTENT-TRUST"></script>
     <script type="application/jay-data">
 data:
     </script>

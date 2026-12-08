@@ -1,6 +1,7 @@
 import {
     parseJayFile,
     generateServerElementFile,
+    generateMarkdownElementFile,
     JAY_IMPORT_RESOLVER,
     type ServerElementOptions,
     type JayHtmlScript,
@@ -12,14 +13,22 @@ import {
     TemplatePart,
     servedHeadMeta,
 } from '@jay-framework/compiler-shared';
-import { asyncSwapScript, type ServerRenderContext } from '@jay-framework/ssr-runtime';
+import {
+    asyncSwapScript,
+    renderMarkdownBody,
+    type RenderMarkdown,
+    type ServerRenderContext,
+} from '@jay-framework/ssr-runtime';
 import type { ViteDevServer } from 'vite';
 import type { HeadTag } from '@jay-framework/fullstack-component';
 import type { DevServerPagePart } from './load-page-parts';
 import {
     mergeHeadTags,
+    fillDefaultHeadTags,
     serializeHeadTags,
     serializeScripts,
+    type HeadDefaultsContext,
+    frontmatterFromHeadTags,
 } from '@jay-framework/stack-server-runtime';
 import type { TrackByMap } from '@jay-framework/view-state-merge';
 import {
@@ -42,6 +51,8 @@ import { getLogger } from '@jay-framework/logger';
 
 interface CachedServerModule {
     renderToStream: (vs: object, ctx: ServerRenderContext) => void;
+    /** Projects html-content values to their HTML for the hydration payload (DL#261). */
+    toClientViewState?: (vs: object) => object;
     headLinks: Array<{ rel: string; href: string; attributes: Record<string, string> }>;
     headMeta?: JayHtmlHeadMeta;
     cssHref?: string;
@@ -54,11 +65,20 @@ interface CachedServerModule {
  */
 const serverModuleCache = new Map<string, CachedServerModule>();
 
+interface CachedMarkdownModule {
+    renderMarkdown: RenderMarkdown;
+    headMeta?: JayHtmlHeadMeta;
+}
+
+/** Cache of compiled markdown element modules (DL#257), keyed and invalidated like the above. */
+const markdownModuleCache = new Map<string, CachedMarkdownModule>();
+
 /**
  * Invalidate the cached server element module for a jay-html file.
  * Called when the source file changes (via file watcher).
  */
 export function invalidateServerElementCache(jayHtmlPath: string): void {
+    markdownModuleCache.delete(jayHtmlPath);
     if (serverModuleCache.delete(jayHtmlPath)) {
         getLogger().info(`[SSR] Invalidated server element cache for ${jayHtmlPath}`);
     }
@@ -69,6 +89,7 @@ export function invalidateServerElementCache(jayHtmlPath: string): void {
  */
 export function clearServerElementCache(): void {
     serverModuleCache.clear();
+    markdownModuleCache.clear();
 }
 
 // ============================================================================
@@ -161,6 +182,8 @@ export async function generateSSRPageHtml(
     headTags?: HeadTag[],
     /** Script tags with jay-script="allow" (DL#149) */
     scripts?: JayHtmlScript[],
+    /** Request path + site config for canonical / og:* defaults (DL#260); absent → none */
+    headDefaults?: HeadDefaultsContext,
 ): Promise<string> {
     const jayHtmlPath = path.join(jayHtmlDir, jayHtmlFilename);
 
@@ -225,9 +248,10 @@ export async function generateSSRPageHtml(
     // Async swap scripts replace pending placeholders with resolved/rejected content
     const asyncScripts = asyncResults.filter((r) => r !== '').join('');
 
-    // Step 3: Build hydration script
+    // Step 3: Build hydration script. DL#261: the client gets only the HTML of html-content values.
+    const toClient = cached.toClientViewState ?? ((vs: object) => vs);
     const hydrationScript = generateHydrationScript(
-        viewState,
+        toClient(viewState),
         carryForward,
         parts,
         jayHtmlImportPath,
@@ -235,7 +259,9 @@ export async function generateSSRPageHtml(
         clientInitData,
         projectInit,
         pluginInits,
-        options,
+        options.slowViewState
+            ? { ...options, slowViewState: toClient(options.slowViewState) }
+            : options,
         asyncOutcomes,
     );
 
@@ -248,7 +274,9 @@ export async function generateSSRPageHtml(
     const tagSources: HeadTag[][] = [];
     if (headTags && headTags.length > 0) tagSources.push(headTags);
     const headMetaTags = headMetaToHeadTags(cached.headMeta, viewState);
-    const mergedTags = mergeHeadTags(tagSources, headMetaTags);
+    const mergedTags = headDefaults
+        ? fillDefaultHeadTags(mergeHeadTags(tagSources, headMetaTags), headDefaults)
+        : mergeHeadTags(tagSources, headMetaTags);
     const hasCustomTitle = mergedTags.some((t) => t.tag.toLowerCase() === 'title');
     const titleTag = hasCustomTitle ? '' : '    <title>Vite + TS</title>\n';
     const headTagsHtml = mergedTags.length > 0 ? serializeHeadTags(mergedTags) : '';
@@ -392,6 +420,91 @@ ${headExtras ? headExtras + '\n' : ''}    <style>
 }
 
 /**
+ * Render the markdown twin of a page (DL#257): frontmatter from the merged head tags, then the
+ * markdown element's body. Like {@link generateSSRPageHtml}, it compiles from the original jay-html
+ * and renders the merged slow+fast ViewState, so slow-rendered content is never baked in.
+ */
+export async function generateSSRPageMarkdown(
+    vite: ViteDevServer,
+    jayHtmlContent: string,
+    jayHtmlFilename: string,
+    jayHtmlDir: string,
+    viewState: object,
+    buildFolder: string,
+    projectRoot: string,
+    routeDir: string,
+    tsConfigFilePath?: string,
+    sourceDir?: string,
+    headTags?: HeadTag[],
+    headDefaults?: HeadDefaultsContext,
+): Promise<string> {
+    const jayHtmlPath = path.join(jayHtmlDir, jayHtmlFilename);
+    let cached = markdownModuleCache.get(jayHtmlPath);
+    if (!cached) {
+        cached = await compileAndLoadMarkdownElement(
+            vite,
+            jayHtmlContent,
+            jayHtmlFilename,
+            jayHtmlDir,
+            buildFolder,
+            projectRoot,
+            routeDir,
+            tsConfigFilePath,
+            sourceDir,
+        );
+        markdownModuleCache.set(jayHtmlPath, cached);
+    }
+    const tagSources: HeadTag[][] = headTags && headTags.length > 0 ? [headTags] : [];
+    const merged = mergeHeadTags(tagSources, headMetaToHeadTags(cached.headMeta, viewState));
+    // DL#260: the same canonical gap-filling as the HTML, so the frontmatter matches production.
+    const mergedTags = headDefaults ? fillDefaultHeadTags(merged, headDefaults) : merged;
+    return (
+        frontmatterFromHeadTags(mergedTags) +
+        (await renderMarkdownBody(cached.renderMarkdown, viewState))
+    );
+}
+
+async function compileAndLoadMarkdownElement(
+    vite: ViteDevServer,
+    jayHtmlContent: string,
+    jayHtmlFilename: string,
+    jayHtmlDir: string,
+    buildFolder: string,
+    projectRoot: string,
+    routeDir: string,
+    tsConfigFilePath?: string,
+    sourceDir?: string,
+): Promise<CachedMarkdownModule> {
+    const parsedJayFile = checkValidationErrors(
+        await parseJayFile(
+            jayHtmlContent,
+            jayHtmlFilename,
+            jayHtmlDir,
+            { relativePath: tsConfigFilePath },
+            JAY_IMPORT_RESOLVER,
+            projectRoot,
+            sourceDir,
+        ),
+    );
+    const code = checkValidationErrors(generateMarkdownElementFile(parsedJayFile));
+
+    const outDir = path.join(buildFolder, 'pre-rendered', routeDir);
+    await fs.mkdir(outDir, { recursive: true });
+    const outPath = path.join(outDir, jayHtmlFilename.replace('.jay-html', '.markdown-element.ts'));
+    await fs.writeFile(outPath, rebaseRelativeImports(code, jayHtmlDir, outDir), 'utf-8');
+
+    // build/ is outside Vite's watcher — drop the stale module before loading (see server element).
+    const existing = vite.moduleGraph.getModuleById(outPath);
+    if (existing) vite.moduleGraph.invalidateModule(existing);
+    const markdownModule = await vite.ssrLoadModule(outPath);
+
+    return {
+        renderMarkdown: markdownModule.renderMarkdown as RenderMarkdown,
+        headMeta: servedHeadMeta(parsedJayFile.headMeta),
+    };
+}
+
+/**
  * Rebase relative import paths in generated code from one directory to another.
  * The compiler calculates import paths relative to the source jay-html directory,
  * but the generated server-element file lives in a different directory (build/pre-rendered/{routeDir}/).
@@ -503,6 +616,7 @@ async function compileAndLoadServerElement(
             vs: object,
             ctx: ServerRenderContext,
         ) => void,
+        toClientViewState: serverModule.toClientViewState as ((vs: object) => object) | undefined,
         headLinks: parsedJayFile.headLinks,
         headMeta: servedHeadMeta(parsedJayFile.headMeta),
         cssHref,

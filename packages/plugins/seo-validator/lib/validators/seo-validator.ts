@@ -12,6 +12,20 @@ function isComponent(filePath: string): boolean {
     return normalized.includes('/components/');
 }
 
+/** The `jay-markdown` attribute (DL#257) and its two values. */
+const JAY_MARKDOWN = 'jay-markdown';
+const JAY_MARKDOWN_VALUES = ['include', 'exclude'];
+
+function ancestors(el: any): any[] {
+    const out: any[] = [];
+    for (let p = el.parentNode; p; p = p.parentNode) out.push(p);
+    return out;
+}
+
+function tagOf(el: any): string | undefined {
+    return el.rawTagName?.toLowerCase();
+}
+
 function isSuppressed(ctx: Parameters<JayHtmlValidatorFn>[0], rule: string): boolean {
     return ctx.validationOverrides?.seo?.[rule] === true;
 }
@@ -23,7 +37,11 @@ export const validate: JayHtmlValidatorFn = (ctx) => {
     let hasH1 = false;
     let h1Count = 0;
     let lastHeadingLevel = 0;
-    let hasMain = false;
+    let mainCount = 0;
+    /** `<aside>` outside `<main>` without a `jay-markdown` mark (DL#257). */
+    let unmarkedAsides = 0;
+    /** `<main>` under `if` / `forEach` — the markdown twin may be empty (DL#257 Q6). */
+    let conditionalMains = 0;
     const LARGE_IMAGE_THRESHOLD = 200;
     let hasLargeImage = false;
     let hasFetchPriorityHigh = false;
@@ -119,8 +137,40 @@ export const validate: JayHtmlValidatorFn = (ctx) => {
             }
         }
 
+        // --- Rule: jay-markdown takes `include` or `exclude` (DL#257) ---
+        const markdownMark = el.getAttribute?.(JAY_MARKDOWN);
+        if (markdownMark !== undefined && !JAY_MARKDOWN_VALUES.includes(markdownMark)) {
+            findings.push({
+                severity: 'error',
+                message: `Invalid ${JAY_MARKDOWN}="${markdownMark}" on <${tag}>`,
+                suggestion:
+                    `Use ${JAY_MARKDOWN}="include" to put the element in the page's markdown, or ` +
+                    `${JAY_MARKDOWN}="exclude" to leave it out. See agent-kit/designer/markdown.md`,
+                element: `<${tag}>`,
+                attribute: JAY_MARKDOWN,
+            });
+        }
+
         if (tag === 'main') {
-            hasMain = true;
+            mainCount++;
+            if (
+                ancestors(el).some(
+                    (a) =>
+                        a.getAttribute?.('if') !== undefined ||
+                        a.getAttribute?.('forEach') !== undefined,
+                )
+            )
+                conditionalMains++;
+        }
+
+        if (
+            tag === 'aside' &&
+            markdownMark === undefined &&
+            !ancestors(el).some(
+                (a) => tagOf(a) === 'main' || a.getAttribute?.(JAY_MARKDOWN) !== undefined,
+            )
+        ) {
+            unmarkedAsides++;
         }
 
         // --- Rule: heading hierarchy ---
@@ -169,15 +219,51 @@ export const validate: JayHtmlValidatorFn = (ctx) => {
             });
         }
 
-        if (!hasMain) {
+        if (mainCount === 0) {
             findings.push({
                 severity: 'warning',
                 message:
-                    'Page has no <main> landmark — helps search engines identify primary content',
+                    'Page has no <main> landmark — helps search engines identify primary content, ' +
+                    "and without it the page's markdown twin holds the whole page, menu and footer included",
                 suggestion:
                     'Wrap the primary page content in a <main> element. ' +
-                    'Each page should have one <main> landmark.',
+                    'Each page should have one <main> landmark. See agent-kit/designer/markdown.md',
                 element: '<main>',
+            });
+        } else if (mainCount > 1) {
+            findings.push({
+                severity: 'warning',
+                message: `Page has ${mainCount} <main> elements — HTML allows one visible <main>`,
+                suggestion:
+                    'Keep one <main> for the primary content; use <section> or <article> for the rest.',
+                element: '<main>',
+            });
+        }
+
+        if (conditionalMains > 0) {
+            findings.push({
+                severity: 'warning',
+                message:
+                    '<main> is inside an if/forEach — when it is not rendered, the page markdown twin is empty',
+                suggestion:
+                    'Keep <main> unconditional and put the if/forEach inside it. ' +
+                    'See agent-kit/designer/markdown.md',
+                element: '<main>',
+            });
+        }
+
+        if (unmarkedAsides > 0) {
+            findings.push({
+                severity: 'warning',
+                message:
+                    `${unmarkedAsides === 1 ? 'An <aside>' : `${unmarkedAsides} <aside> elements`} outside <main> ` +
+                    `${unmarkedAsides === 1 ? 'has' : 'have'} no ${JAY_MARKDOWN} mark — included in the page markdown twin by default`,
+                suggestion:
+                    `Mark it ${JAY_MARKDOWN}="include" for editorial content (related reading, author bio) ` +
+                    `or ${JAY_MARKDOWN}="exclude" for promotional content (ads, newsletter sign-up, cross-sell). ` +
+                    'See agent-kit/designer/markdown.md',
+                element: '<aside>',
+                attribute: JAY_MARKDOWN,
             });
         }
 

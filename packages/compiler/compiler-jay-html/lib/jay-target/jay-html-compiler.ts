@@ -61,7 +61,7 @@ import {
     isWithData,
     getComponentName,
 } from './jay-html-helpers';
-import { generateTypes } from './jay-html-compile-types';
+import { generateTypes, typeImports } from './jay-html-compile-types';
 import { Indent } from './indent';
 import {
     elementNameToJayType,
@@ -91,7 +91,7 @@ import {
     resolveHeadlessImport,
     escapeForGrammar,
     escapeForJsString,
-    findHtmlStringBindings,
+    findHtmlContentBindings,
     validateAsyncAccessor,
     validateForEachAccessor,
 } from './jay-html-compiler-shared';
@@ -151,28 +151,28 @@ function renderTextNode(variables: Variables, text: string, indent: Indent): Ren
     return parseTextBinding(text, variables).map((_) => indent.firstLine + _);
 }
 
-function tryRenderHtmlStringChild(
+export function tryRenderHtmlContentChild(
     childNodes: Node[],
     variables: Variables,
     indent: Indent,
 ): RenderFragment | null {
-    const htmlStringBindings = findHtmlStringBindings(childNodes, variables);
-    if (htmlStringBindings.length === 0) return null;
+    const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
+    if (htmlContentBindings.length === 0) return null;
 
     if (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
         ]);
     }
 
     const text = (childNodes[0].innerText || '').trim();
-    if (text !== `{${htmlStringBindings[0]}}`) {
+    if (text !== `{${htmlContentBindings[0]}}`) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
         ]);
     }
 
-    const accessor = parseAccessor(htmlStringBindings[0], variables);
+    const accessor = parseAccessor(htmlContentBindings[0], variables);
     const accessorCode = accessor.render();
     return new RenderFragment(
         `${indent.firstLine}dh(${variables.currentVar} => ${accessorCode.rendered})`,
@@ -710,18 +710,18 @@ export function renderNode(node: Node, context: RenderContext): RenderFragment {
 
         let childNodes = filterContentNodes(node.childNodes, true);
 
-        const htmlStringChild = tryRenderHtmlStringChild(
+        const htmlContentChild = tryRenderHtmlContentChild(
             childNodes,
             contextForChildren.variables,
             contextForChildren.indent.child().noFirstLineBreak(),
         );
-        if (htmlStringChild) {
+        if (htmlContentChild) {
             let attributes = renderAttributes(htmlElement, contextForChildren);
             let renderedRef = renderElementRef(htmlElement, contextForChildren);
             return e(
                 htmlElement.rawTagName,
                 attributes,
-                htmlStringChild,
+                htmlContentChild,
                 renderedRef,
                 newContext.indent,
             );
@@ -1779,7 +1779,9 @@ export function generateElementDefinitionFile(
 
         return [
             renderImports(
-                renderedImplementation.imports.plus(Import.jayElement),
+                renderedImplementation.imports
+                    .plus(Import.jayElement)
+                    .plus(typeImports(jayFile.types)),
                 ImportsFor.definition,
                 jayFile.imports,
                 RuntimeMode.MainTrusted,
@@ -1871,7 +1873,10 @@ export function generateElementFile(
 
     const renderedFile = [
         renderImports(
-            renderedImplementation.imports.plus(Import.element).plus(Import.jayElement),
+            renderedImplementation.imports
+                .plus(Import.element)
+                .plus(Import.jayElement)
+                .plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             filteredImports,
             importerMode,
@@ -1928,7 +1933,8 @@ export function generateElementBridgeFile(jayFile: JayHtmlSourceFile): string {
             renderedImplementation.imports
                 .plus(Import.element)
                 .plus(Import.jayElement)
-                .plus(renderedBridge.imports),
+                .plus(renderedBridge.imports)
+                .plus(typeImports(jayFile.types)),
             ImportsFor.elementSandbox,
             jayFile.imports,
             RuntimeMode.WorkerSandbox,
@@ -2038,7 +2044,7 @@ export function generateElementHydrateFile(
 
     const renderedFile = [
         renderImports(
-            hydrateImports,
+            hydrateImports.plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             filteredHydrateImports,
             importerMode,
@@ -2074,7 +2080,9 @@ export function generateSandboxRootFile(jayFile: JayHtmlSourceFile): string {
             Import.handshakeMessageJayChannel,
             Import.jayPort,
             Import.setWorkerPort,
-        ).plus(renderedSandboxRoot.imports),
+        )
+            .plus(renderedSandboxRoot.imports)
+            .plus(typeImports(jayFile.types)),
         ImportsFor.elementSandbox,
         jayFile.imports,
         RuntimeMode.WorkerSandbox,

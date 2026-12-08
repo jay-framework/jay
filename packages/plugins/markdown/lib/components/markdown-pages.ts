@@ -127,7 +127,8 @@ export const markdownPages = makeJayStackComponent()
         return phaseOutput(
             {
                 title,
-                content: html,
+                // DL#261: html-content carries the source markdown for the markdown target (DL#257).
+                content: { html, markdown: body },
                 description: frontmatter.description ?? '',
                 date: frontmatter.date ? new Date(frontmatter.date).toISOString() : '',
                 tags,

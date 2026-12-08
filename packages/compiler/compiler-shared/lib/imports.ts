@@ -66,6 +66,14 @@ export const Import = {
         'dynamicText as dt',
         ImportsFor.implementation,
     ),
+    /** The `html-content` value type (DL#261), used by generated ViewState types. */
+    htmlContent: importStatementFragment(
+        JAY_RUNTIME,
+        'type HtmlContent',
+        ImportsFor.definition,
+        ImportsFor.implementation,
+        ImportsFor.elementSandbox,
+    ),
     dynamicHtml: importStatementFragment(
         JAY_RUNTIME,
         'dynamicHtml as dh',
@@ -356,6 +364,12 @@ export const Import = {
     ),
     escapeHtml: importStatementFragment(JAY_SSR_RUNTIME, 'escapeHtml', ImportsFor.implementation),
     escapeAttr: importStatementFragment(JAY_SSR_RUNTIME, 'escapeAttr', ImportsFor.implementation),
+    htmlOfServer: importStatementFragment(JAY_SSR_RUNTIME, 'htmlOf', ImportsFor.implementation),
+    markdownOfServer: importStatementFragment(
+        JAY_SSR_RUNTIME,
+        'markdownOf',
+        ImportsFor.implementation,
+    ),
     ServerRenderContext: importStatementFragment(
         JAY_SSR_RUNTIME,
         'type ServerRenderContext',

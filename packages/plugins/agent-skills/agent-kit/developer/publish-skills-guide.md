@@ -51,7 +51,7 @@ This writes, under `public/.well-known/agent-skills/`:
 | `<name>/SKILL.md`      | the authored skill, served at a predictable path            |
 | `<name>/<name>.tar.gz` | only when the skill ships assets (`type: "archive"`)        |
 | `index.json`           | every skill with `name`/`type`/`description`/`url`/`digest` |
-| `../api-catalog`       | a linkset advertising the index (RFC 9727)                  |
+| `../api-catalog`       | a linkset whose `item` links list the index (RFC 9727)      |
 
 Each `index.json` entry carries a **`digest`** = `sha256:<hex>` over the served artifact's bytes. A
 compliant agent refetches the `url`, hashes it, and **refuses** the skill if the hash doesn't match.
@@ -96,7 +96,12 @@ that recomputes the digests and clears the failure.
 Files under `public/.well-known/` are served at `/.well-known/*` in both dev and production. Jay
 sets the response headers the spec expects out of the box (DL#217): `Access-Control-Allow-Origin: *`
 on every `/.well-known/*` response, `SKILL.md` as `text/markdown`, skill archives as
-`application/gzip`, and `index.json` as `application/json`. No extra configuration is required.
+`application/gzip`, `index.json` as `application/json`, and `api-catalog` as
+`application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"` (DL#256). No extra
+configuration is required.
+
+The api-catalog's anchor and `item` hrefs are absolute when `.jay` sets `site.baseUrl`. `item` links
+you add by hand to `public/.well-known/api-catalog` are kept on re-publish.
 
 If you front the site with a CDN/reverse proxy that strips or overrides headers, make sure it
 preserves the CORS header and content-types above.

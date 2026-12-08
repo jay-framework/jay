@@ -18,9 +18,16 @@ export type {
 } from './types';
 
 export { generateSitemap, buildUrlFromManifest } from './builder/generate-sitemap';
-export { generateSiteJsonLd, type SiteJsonLdConfig } from './builder/generate-site-json-ld';
+export {
+    generateSiteJsonLd,
+    type SiteJsonLdConfig,
+    type SiteContactPoint,
+    type SiteProduct,
+    type SiteProductOffer,
+} from './builder/generate-site-json-ld';
 export { generateLlmsTxt, type LlmsTxtSiteConfig } from './builder/generate-llms-txt';
 export { generateRobotsTxtIfAbsent } from './builder/generate-robots-txt';
+export { isAuthoredPublicFile } from './builder/authored-public-file';
 
 export { startMainServer, type MainServerOptions } from './serve/main-server';
 export { startRendererServer, type RendererServerOptions } from './renderer/renderer-server';
@@ -43,7 +50,12 @@ export {
     parseCacheEntry,
 } from './serve/artifact-store';
 export { matchRoutes, type MatchResult, type RouteMatch } from './serve/route-matcher';
-export { resolveRequest, type ResolveResult } from './serve/resolve-request';
+export {
+    resolveRequest,
+    resolvePageRequest,
+    type ResolveResult,
+    type PageRequest,
+} from './serve/resolve-request';
 export {
     InstanceRenderer,
     type InstanceRendererOptions,
@@ -60,7 +72,8 @@ export {
     toInstanceRef,
 } from './shared/instance-key';
 export { fetchPageRequest } from './serve/fetch-page-handler';
-export { renderErrorPage } from './serve/render-error-page';
+export { renderErrorPage, type ErrorPageOptions } from './serve/render-error-page';
+export { siteServesMarkdown, detectDiscoveryLinks } from './serve/markdown';
 export {
     fetchActionRequest,
     fetchActionResultRequest,

@@ -5,17 +5,21 @@ import type { ModelContextContainer } from '../lib';
 import type { Interaction } from '@jay-framework/runtime-automation';
 
 describe('WebMCP Bridge', () => {
-    let originalModelContext: ModelContextContainer | undefined;
+    let originalDocumentContext: ModelContextContainer | undefined;
+    let originalNavigatorContext: ModelContextContainer | undefined;
 
     beforeEach(() => {
-        originalModelContext = navigator.modelContext;
+        originalDocumentContext = document.modelContext;
+        originalNavigatorContext = navigator.modelContext;
     });
 
     afterEach(() => {
-        (navigator as any).modelContext = originalModelContext;
+        (document as any).modelContext = originalDocumentContext;
+        (navigator as any).modelContext = originalNavigatorContext;
     });
 
-    it('should gracefully no-op when navigator.modelContext is absent', () => {
+    it('should gracefully no-op when modelContext is absent', () => {
+        (document as any).modelContext = undefined;
         (navigator as any).modelContext = undefined;
         const automation = createMockAutomation();
 
@@ -25,9 +29,36 @@ describe('WebMCP Bridge', () => {
         cleanup(); // should not throw
     });
 
+    it('should register on document.modelContext before navigator.modelContext', () => {
+        const documentMc = createMockModelContext();
+        const navigatorMc = createMockModelContext();
+        (document as any).modelContext = documentMc;
+        (navigator as any).modelContext = navigatorMc;
+
+        setupWebMCP(createMockAutomation());
+
+        expect([...documentMc._tools.keys()]).toEqual([
+            'get_page_state',
+            'list_interactions',
+            'trigger_interaction',
+            'fill_input',
+        ]);
+        expect(navigatorMc._tools.size).toBe(0);
+    });
+
+    it('should fall back to navigator.modelContext', () => {
+        const mc = createMockModelContext();
+        (document as any).modelContext = undefined;
+        (navigator as any).modelContext = mc;
+
+        setupWebMCP(createMockAutomation());
+
+        expect(mc._tools.size).toBe(4);
+    });
+
     it('should register generic and semantic tools', () => {
         const mc = createMockModelContext();
-        (navigator as any).modelContext = mc;
+        (document as any).modelContext = mc;
         const automation = createMockAutomation({
             interactions: [
                 {
@@ -46,33 +77,33 @@ describe('WebMCP Bridge', () => {
         setupWebMCP(automation);
 
         // 4 generic + 1 semantic
-        expect(mc._tools.has('get-page-state')).toBe(true);
-        expect(mc._tools.has('list-interactions')).toBe(true);
-        expect(mc._tools.has('trigger-interaction')).toBe(true);
-        expect(mc._tools.has('fill-input')).toBe(true);
-        expect(mc._tools.has('click-btn')).toBe(true);
+        expect(mc._tools.has('get_page_state')).toBe(true);
+        expect(mc._tools.has('list_interactions')).toBe(true);
+        expect(mc._tools.has('trigger_interaction')).toBe(true);
+        expect(mc._tools.has('fill_input')).toBe(true);
+        expect(mc._tools.has('click_btn')).toBe(true);
     });
 
     it('should register semantic tools from cart interactions', () => {
         const mc = createMockModelContext();
-        (navigator as any).modelContext = mc;
+        (document as any).modelContext = mc;
         const automation = createMockAutomation({ interactions: cartInteractions() });
 
         setupWebMCP(automation);
 
         // 4 generic + 6 semantic = 10
         expect(mc._tools.size).toBe(10);
-        expect(mc._tools.has('click-decrease-btn')).toBe(true);
-        expect(mc._tools.has('click-increase-btn')).toBe(true);
-        expect(mc._tools.has('click-remove-btn')).toBe(true);
-        expect(mc._tools.has('fill-name-input')).toBe(true);
-        expect(mc._tools.has('fill-price-input')).toBe(true);
-        expect(mc._tools.has('click-add-btn')).toBe(true);
+        expect(mc._tools.has('click_decrease_btn')).toBe(true);
+        expect(mc._tools.has('click_increase_btn')).toBe(true);
+        expect(mc._tools.has('click_remove_btn')).toBe(true);
+        expect(mc._tools.has('fill_name_input')).toBe(true);
+        expect(mc._tools.has('fill_price_input')).toBe(true);
+        expect(mc._tools.has('click_add_btn')).toBe(true);
     });
 
     it('should cleanup all tools via unregisterTool', () => {
         const mc = createMockModelContext();
-        (navigator as any).modelContext = mc;
+        (document as any).modelContext = mc;
         const automation = createMockAutomation({
             interactions: [
                 {
@@ -97,7 +128,7 @@ describe('WebMCP Bridge', () => {
 
     it('should regenerate semantic tools when interactions change', () => {
         const mc = createMockModelContext();
-        (navigator as any).modelContext = mc;
+        (document as any).modelContext = mc;
 
         // Start with 2 forEach items
         const interactions: Interaction[] = [
@@ -121,7 +152,7 @@ describe('WebMCP Bridge', () => {
 
         setupWebMCP(automation);
 
-        const tool1 = mc._tools.get('click-remove-btn')!;
+        const tool1 = mc._tools.get('click_remove_btn')!;
         expect(tool1.inputSchema.properties.coordinate.enum).toEqual([
             'item-1/removeBtn',
             'item-2/removeBtn',
@@ -135,7 +166,7 @@ describe('WebMCP Bridge', () => {
         });
         (automation as any)._notifyStateChange();
 
-        const tool2 = mc._tools.get('click-remove-btn')!;
+        const tool2 = mc._tools.get('click_remove_btn')!;
         expect(tool2.inputSchema.properties.coordinate.enum).toEqual([
             'item-1/removeBtn',
             'item-2/removeBtn',
@@ -145,7 +176,7 @@ describe('WebMCP Bridge', () => {
 
     it('should not regenerate semantic tools when only viewState changes', () => {
         const mc = createMockModelContext();
-        (navigator as any).modelContext = mc;
+        (document as any).modelContext = mc;
 
         const automation = createMockAutomation({
             interactions: [
@@ -176,7 +207,7 @@ describe('WebMCP Bridge', () => {
 
     it('should expose window.webmcp.tools() console API', () => {
         const mc = createMockModelContext();
-        (navigator as any).modelContext = mc;
+        (document as any).modelContext = mc;
         const automation = createMockAutomation({
             interactions: [
                 {
@@ -200,13 +231,13 @@ describe('WebMCP Bridge', () => {
 
         const tools = webmcp.tools();
         expect(tools.length).toBe(5); // 4 generic + 1 semantic
-        expect(tools.map((t: any) => t.name)).toContain('get-page-state');
-        expect(tools.map((t: any) => t.name)).toContain('click-btn');
+        expect(tools.map((t: any) => t.name)).toContain('get_page_state');
+        expect(tools.map((t: any) => t.name)).toContain('click_btn');
     });
 
     it('should remove window.webmcp on cleanup', () => {
         const mc = createMockModelContext();
-        (navigator as any).modelContext = mc;
+        (document as any).modelContext = mc;
         const automation = createMockAutomation();
 
         const cleanup = setupWebMCP(automation);

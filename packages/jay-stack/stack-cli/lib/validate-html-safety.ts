@@ -1,7 +1,7 @@
 /**
  * DL#242 — html-safety validate rules.
  *
- * - `HTML-STRING-TRUST` (warning): a jay-html text binding resolves to an `html-string` contract tag.
+ * - `HTML-CONTENT-TRUST` (warning): a jay-html text binding resolves to an `html-content` contract tag.
  * - `RAW-HTML-SINK` (warning): a raw HTML DOM sink in the component `.ts` beside the jay-html.
  * - `INLINE-EVENT-HANDLER` (error): an `on*` attribute on an HTML/SVG element.
  * - `JAVASCRIPT-URL` (error): a static URL attribute with a `javascript:`, `vbscript:` or `data:text/html` URL.
@@ -12,7 +12,7 @@ import path from 'path';
 import fs from 'fs';
 import type { HTMLElement } from 'node-html-parser';
 import type { Contract, ContractTag, JayHtmlSourceFile } from '@jay-framework/compiler-jay-html';
-import { camelCase, isHtmlStringType } from '@jay-framework/compiler-shared';
+import { camelCase, isHtmlContentType } from '@jay-framework/compiler-shared';
 import { resolveContractLinks } from './validate';
 
 /** Runs all four rules for one jay-html file: warnings and errors by severity. */
@@ -22,7 +22,7 @@ export function checkHtmlSafety(
 ): { warnings: string[]; errors: string[] } {
     return {
         warnings: [
-            ...checkHtmlStringTrust(jayHtml, path.dirname(jayHtmlPath)),
+            ...checkHtmlContentTrust(jayHtml, path.dirname(jayHtmlPath)),
             ...checkRawHtmlSinks(jayHtmlPath),
         ],
         errors: [...checkInlineEventHandlers(jayHtml), ...checkJavascriptUrls(jayHtml)],
@@ -40,9 +40,9 @@ function spellingKey(tagPath: string): string {
 const GUIDE = 'See agent-kit/developer/html-safety.md.';
 const VALIDATIONS_SCRIPT = '<script type="application/jay-validations">';
 
-export function checkHtmlStringTrust(jayHtml: JayHtmlSourceFile, pageDir?: string): string[] {
-    const allowed = new Set([...allowList(jayHtml, 'allow-html-string')].map(spellingKey));
-    return findHtmlStringBindings(jayHtml, pageDir)
+export function checkHtmlContentTrust(jayHtml: JayHtmlSourceFile, pageDir?: string): string[] {
+    const allowed = new Set([...allowList(jayHtml, 'allow-html-content')].map(spellingKey));
+    return findHtmlContentBindings(jayHtml, pageDir)
         .filter((binding) => !binding.suppressedOnImport)
         .filter(
             (binding) =>
@@ -51,11 +51,11 @@ export function checkHtmlStringTrust(jayHtml: JayHtmlSourceFile, pageDir?: strin
         )
         .map(
             ({ qualifiedPath, element }) =>
-                `HTML-STRING-TRUST: {${qualifiedPath}} on <${element}> is html-string and is rendered as raw HTML. ` +
-                `Jay does not sanitize html-string anywhere (server, slow phase, client). ` +
+                `HTML-CONTENT-TRUST: {${qualifiedPath}} on <${element}> is html-content and is rendered as raw HTML. ` +
+                `Jay does not sanitize html-content anywhere (server, slow phase, client). ` +
                 `Bind only trusted markup, or sanitize it at the source on the server, then add it to ` +
-                `jay-stack: { allow-html-string: ["${qualifiedPath}"] } in this page's application/jay-validations script, ` +
-                `or add jay-validations="HTML-STRING-TRUST" on the headless import. ${GUIDE}`,
+                `jay-stack: { allow-html-content: ["${qualifiedPath}"] } in this page's application/jay-validations script, ` +
+                `or add jay-validations="HTML-CONTENT-TRUST" on the headless import. ${GUIDE}`,
         );
 }
 
@@ -133,7 +133,7 @@ export function checkRawHtmlSinks(jayHtmlPath: string): string[] {
         if (!found || isSinkSuppressed(line, lines[index - 1])) return;
         warnings.push(
             `RAW-HTML-SINK: Raw HTML sink "${found.sink}" at ${fileName}:${index + 1}. ` +
-                `Use a text binding, or an html-string tag with data sanitized at the source. ` +
+                `Use a text binding, or an html-content tag with data sanitized at the source. ` +
                 `Suppress with // jay-validations: RAW-HTML-SINK <reason> on the same or preceding line. ${GUIDE}`,
         );
     });
@@ -174,9 +174,9 @@ function domElements(root: HTMLElement): HTMLElement[] {
     return result;
 }
 
-// --- html-string binding resolution ---
+// --- html-content binding resolution ---
 
-interface HtmlStringBinding {
+interface HtmlContentBinding {
     /** Path as written in the allow list: `<key>.<tag path>`, or the tag path for un-keyed sources. */
     qualifiedPath: string;
     /** Contract tag path without the key. */
@@ -204,7 +204,10 @@ const SIMPLE_PATH = /^[a-zA-Z_$][\w$]*(\.[a-zA-Z_$][\w$]*)*$/;
  * `<with-data accessor>`), resolving each text binding against contracts whose `link:` sub-contracts are
  * resolved, so linked tags are addressed through the linking tag (e.g. `article.author.bio`).
  */
-function findHtmlStringBindings(jayHtml: JayHtmlSourceFile, pageDir?: string): HtmlStringBinding[] {
+function findHtmlContentBindings(
+    jayHtml: JayHtmlSourceFile,
+    pageDir?: string,
+): HtmlContentBinding[] {
     const keyed = new Map<string, BindingSource>();
     const byContractName = new Map<string, BindingSource>();
     for (const imp of jayHtml.headlessImports) {
@@ -212,7 +215,7 @@ function findHtmlStringBindings(jayHtml: JayHtmlSourceFile, pageDir?: string): H
         const source: BindingSource = {
             key: imp.key,
             tags: resolveContractLinks(imp.contract, imp.contractPath).tags,
-            suppressedOnImport: imp.suppressedValidations?.includes('HTML-STRING-TRUST') ?? false,
+            suppressedOnImport: imp.suppressedValidations?.includes('HTML-CONTENT-TRUST') ?? false,
         };
         if (imp.key) keyed.set(imp.key, source);
         byContractName.set(imp.contractName, source);
@@ -223,7 +226,7 @@ function findHtmlStringBindings(jayHtml: JayHtmlSourceFile, pageDir?: string): H
         ? [{ source: pageSource(jayHtml.contract, pageContractPath), prefix: '' }]
         : [];
 
-    const bindings: HtmlStringBinding[] = [];
+    const bindings: HtmlContentBinding[] = [];
 
     function resolveScopedPath(
         expression: string,
@@ -273,7 +276,7 @@ function findHtmlStringBindings(jayHtml: JayHtmlSourceFile, pageDir?: string): H
             const resolved = resolveScopedPath(expression, scopes);
             if (!resolved) continue;
             const found = findTag(resolved.source.tags, resolved.prefix);
-            if (!found?.tag.dataType || !isHtmlStringType(found.tag.dataType)) continue;
+            if (!found?.tag.dataType || !isHtmlContentType(found.tag.dataType)) continue;
             const { key, suppressedOnImport } = resolved.source;
             bindings.push({
                 qualifiedPath: key ? `${key}.${found.contractPath}` : found.contractPath,

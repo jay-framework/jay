@@ -1,0 +1,14 @@
+{
+  "title": "Blog",
+  "showIntro": true,
+  "intro": "Latest posts.",
+  "posts": [
+    {
+      "id": "1",
+      "title": "First post",
+      "url": "/posts/1",
+      "tags": [{ "name": "jay" }, { "name": "web" }]
+    },
+    { "id": "2", "title": "Second post", "url": "/posts/2", "tags": [] }
+  ]
+}

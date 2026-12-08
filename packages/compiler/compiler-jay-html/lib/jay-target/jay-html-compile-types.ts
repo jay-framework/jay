@@ -1,4 +1,7 @@
 import {
+    Import,
+    Imports,
+    typeUsesHtmlContent,
     isArrayType,
     isAtomicType,
     isEnumType,
@@ -91,4 +94,9 @@ function renderInterface(aType: JayType): string {
 
 export function generateTypes(types: JayType): string {
     return renderInterface(types);
+}
+
+/** Imports the generated ViewState types need from the runtime (`HtmlContent`, DL#261). */
+export function typeImports(types: JayType): Imports {
+    return typeUsesHtmlContent(types) ? Imports.for(Import.htmlContent) : Imports.none();
 }

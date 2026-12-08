@@ -3,7 +3,7 @@ import { promises as fsp } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { publishSkills, AGENT_SKILLS_SCHEMA } from '../lib/publish';
+import { publishSkills, buildApiCatalog, AGENT_SKILLS_SCHEMA } from '../lib/publish';
 
 // DL#216 — agent-skills publishing: folder/config modes → index.json + digests + api-catalog.
 
@@ -78,6 +78,12 @@ describe('publishSkills (DL#216)', () => {
         expect(apiCatalog).toEqual({
             linkset: [
                 {
+                    anchor: '/.well-known/api-catalog',
+                    item: [
+                        { href: '/.well-known/agent-skills/index.json', type: 'application/json' },
+                    ],
+                },
+                {
                     anchor: '/',
                     'agent-skills': [
                         {
@@ -150,5 +156,54 @@ describe('publishSkills (DL#216)', () => {
     it('rejects a SKILL.md whose frontmatter name is invalid', async () => {
         await writeSkill('Bad_Name', SKILL_JAY.replace('name: jay', 'name: Bad_Name'));
         await expect(publishSkills({ projectRoot: root, publicFolder })).rejects.toThrow(/name/);
+    });
+});
+
+describe('buildApiCatalog (DL#256)', () => {
+    const SKILLS_LINK = { href: '/.well-known/agent-skills/index.json', type: 'application/json' };
+
+    it('uses absolute catalog anchor + item hrefs when baseUrl is set', () => {
+        expect(JSON.parse(buildApiCatalog(null, 'https://example.com/'))).toEqual({
+            linkset: [
+                {
+                    anchor: 'https://example.com/.well-known/api-catalog',
+                    item: [
+                        {
+                            href: 'https://example.com/.well-known/agent-skills/index.json',
+                            type: 'application/json',
+                        },
+                    ],
+                },
+                { anchor: '/', 'agent-skills': [SKILLS_LINK] },
+            ],
+        });
+    });
+
+    it("keeps the author's items and adds the skills index exactly once", () => {
+        const existing = JSON.stringify({
+            linkset: [
+                {
+                    anchor: 'https://example.com/.well-known/api-catalog',
+                    item: [{ href: 'https://example.com/openapi.json' }],
+                },
+            ],
+        });
+        const once = buildApiCatalog(existing, 'https://example.com');
+        const twice = buildApiCatalog(once, 'https://example.com');
+        expect(JSON.parse(twice)).toEqual({
+            linkset: [
+                {
+                    anchor: 'https://example.com/.well-known/api-catalog',
+                    item: [
+                        { href: 'https://example.com/openapi.json' },
+                        {
+                            href: 'https://example.com/.well-known/agent-skills/index.json',
+                            type: 'application/json',
+                        },
+                    ],
+                },
+                { anchor: '/', 'agent-skills': [SKILLS_LINK] },
+            ],
+        });
     });
 });

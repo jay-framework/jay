@@ -3,8 +3,10 @@ import {
     type PreImportedPlugin,
     FilesystemArtifactStore,
     InstanceRenderer,
-    resolveRequest,
+    resolvePageRequest,
     fetchPageRequest,
+    renderErrorPage,
+    detectDiscoveryLinks,
     fetchActionRequest,
     isActionRequest,
     fetchStaticFile,
@@ -62,6 +64,8 @@ export function createJayFetchHandler(
         missTimeoutMs: options.missTimeoutMs,
     });
     const logger = getLogger();
+    // DL#257 — discovery files for the page `Link` header.
+    const discovery = detectDiscoveryLinks(frontendDir);
     let initialized = false;
 
     async function initialize() {
@@ -104,7 +108,13 @@ export function createJayFetchHandler(
         }
 
         const manifest = await artifacts.readManifest();
-        const resolved = await resolveRequest(manifest, url.pathname, artifacts, renderer);
+        const { resolved, pathname, format } = await resolvePageRequest(
+            manifest,
+            url.pathname,
+            request.headers.get('accept'),
+            artifacts,
+            renderer,
+        );
 
         if (resolved.kind === 'redirect') {
             return new Response(null, {
@@ -122,14 +132,21 @@ export function createJayFetchHandler(
             });
         }
         if (resolved.kind === 'notFound') {
-            return new Response('Not Found', { status: 404 });
+            // DL#218/#257 — the 404 error page (markdown when negotiated; plain-text fallback inside).
+            return renderErrorPage(
+                manifest,
+                artifacts,
+                staticBaseUrl,
+                { status: 404, url: url.pathname },
+                { format, discovery },
+            );
         }
 
         const cookies = parseCookies(request.headers.get('cookie'));
         return fetchPageRequest(
             resolved.match,
             manifest,
-            url,
+            pathname === url.pathname ? url : new URL(pathname + url.search, url),
             artifacts,
             staticBaseUrl,
             cookies,
@@ -137,6 +154,8 @@ export function createJayFetchHandler(
             {
                 staleWaitMs: options.staleWaitMs,
                 freshnessHeader: options.freshnessHeader,
+                format,
+                discovery,
             },
         );
     };

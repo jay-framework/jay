@@ -1,6 +1,7 @@
 import { JayRollupConfig } from '@jay-framework/rollup-plugin';
 import type { LogLevel } from '@jay-framework/logger';
 import type { Server } from 'node:http';
+import type { DiscoveryLinks, SiteHeadDefaults } from '@jay-framework/stack-server-runtime';
 
 export interface DevServerOptions {
     publicBaseUrlPath?: string;
@@ -49,4 +50,10 @@ export interface DevServerOptions {
     actionBodyLimitBytes?: number;
     /** Long-request poll budget in ms (DL#239); absent → off */
     actionPollAfterMs?: number;
+    /** `.jay` `site` config for render-time canonical / `og:*` head defaults (DL#260). */
+    site?: SiteHeadDefaults;
+    /** Serve markdown twins of pages (DL#257). Default `true`; `.jay` `site.markdown: false` opts out. */
+    markdown?: boolean;
+    /** Discovery files the dev site serves, for the page `Link` header (DL#257). */
+    markdownDiscovery?: DiscoveryLinks;
 }

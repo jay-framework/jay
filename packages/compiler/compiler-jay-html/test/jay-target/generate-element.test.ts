@@ -36,8 +36,16 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));

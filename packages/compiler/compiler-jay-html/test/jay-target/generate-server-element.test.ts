@@ -17,8 +17,43 @@ describe('generate jay-html server element', () => {
             );
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        /**
+         * Bug: a slow (non-interactive) html-content binding on a page with interactive bindings
+         *   failed to compile for the server target.
+         * Found in: DL#261 implementation (server emit site trace).
+         * Expected: the value is emitted raw through `htmlOf`, with no coordinate.
+         * Actual: "html-content binding {body} must be the sole child…" — the phase-aware coordinate
+         *   logic dropped the text fragment before the html-content check.
+         */
+        it('for a slow html-content binding on a page with interactive bindings', async () => {
+            const folder = 'basics/html-content-slow-binding';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        // DL#261: toClientViewState projects html-content (page, nested forEach, headless instances).
+        it('for html-content projection to the client ViewState', async () => {
+            const folder = 'contracts/page-with-html-content-projection';
             const serverFile = await readFileAndGenerateServerElementFile(folder);
             expect(serverFile.validations).toEqual([]);
             expect(await prettify(serverFile.val)).toEqual(

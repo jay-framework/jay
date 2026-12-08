@@ -1,0 +1,22 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+<div>
+    <nav><a href="/">Home</a></nav>
+    <main><h1>{title}</h1></main>
+    <article><h2>Related article</h2><p>Self-contained.</p></article>
+    <aside jay-markdown="include"><p>About the author.</p></aside>
+    <aside jay-markdown="exclude"><p>Subscribe to our newsletter!</p><article>Promoted article</article></aside>
+    <aside><p>Unmarked aside.</p></aside>
+    <footer>
+        <p>Legal text</p>
+        <address jay-markdown="include">Contact: hello@example.com</address>
+    </footer>
+</div>
+</body>
+</html>

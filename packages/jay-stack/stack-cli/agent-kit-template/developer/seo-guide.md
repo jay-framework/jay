@@ -57,6 +57,24 @@ interface HeadTag {
 { tag: 'script', attrs: { type: 'application/ld+json' }, children: JSON.stringify(structuredData) }
 ```
 
+## Default Canonical and Open Graph Tags
+
+Every rendered page (dev and production) gets these head tags **when the page did not set them** — template `<head>`, component and plugin tags always win:
+
+| Tag                  | Value                                                  | Needs          |
+| -------------------- | ------------------------------------------------------ | -------------- |
+| `link rel=canonical` | `site.baseUrl` + request path (no query)               | `site.baseUrl` |
+| `og:url`             | the canonical href (yours if you set one)              | a canonical    |
+| `og:type`            | `website`                                              | —              |
+| `og:title`           | the page `<title>`                                     | a title        |
+| `og:description`     | the page `meta description`                            | a description  |
+| `og:site_name`       | `site.name`                                            | `site.name`    |
+| `og:image`           | `site.ogImage`, else `site.logo` (resolved to baseUrl) | one of the two |
+
+So don't hand-write canonical/OG tags that equal these defaults. Set them yourself only when they differ: a per-page `og:image` (e.g. a blog post cover), `og:type: article`, or a query-dependent canonical (pagination). Error pages get no defaults.
+
+`jay-stack validate` errors when a relative `site.logo` / `site.ogImage` is missing from `public/`, and warns when `site.baseUrl` is unset (no canonical) or there is no `og:image` source.
+
 ## Structured Data (JSON-LD)
 
 JSON-LD tells search engines and AI agents what a page _is_ (a product, article, recipe…). There are three ways to emit it — pick by where the data lives:
@@ -81,6 +99,12 @@ site:
   sameAs:
     - https://twitter.com/example
     - https://github.com/example
+  contactPoint: # optional → Organization.contactPoint
+    contactType: support
+    url: https://github.com/example/issues
+  product: # optional → SoftwareApplication node with offers
+    applicationCategory: DeveloperApplication
+    offers: { price: '0', priceCurrency: USD }
 ```
 
 Without `site.name`, no site-level JSON-LD is emitted (validation warns). Site-level JSON-LD is a **production** artifact (like `sitemap.xml`) — the dev server does not inject it.
@@ -175,9 +199,10 @@ Agentic Resource Discovery ([ARD v0.91](https://agenticresourcediscovery.org/spe
 
 ```json
 {
+  "specVersion": "1.0",
   "entries": [
     {
-      "identifier": "urn:air:acme:weather:node",
+      "identifier": "urn:air:acme.com:weather:node",
       "displayName": "Weather Data Node",
       "type": "application/mcp-server-card+json",
       "url": "https://api.acme.com/mcp/weather.json",
@@ -189,7 +214,11 @@ Agentic Resource Discovery ([ARD v0.91](https://agenticresourcediscovery.org/spe
 }
 ```
 
-Each entry **requires**: `identifier` (URN `urn:air:<publisher>:<namespace>:<name>`), `displayName`, `type` (an IANA media type), and **exactly one** of `url` or `data`. `representativeQueries` (2–5) is strongly recommended — agents use it to find your resource. `ard.json` is pinned to v0.91 ("Proposal" status — expect the schema to move).
+Each entry **requires**: `identifier` (URN `urn:air:<publisher-domain>:<name>[:<kind>]` — the publisher is your **lowercase domain**, e.g. `urn:air:example.com:docs:index`; `urn:air:acme:docs:index` is rejected by every consumer; at most three components, use `/` or `.` to organize names), `displayName`, `type` (an IANA media type), and **exactly one** of `url` or `data`. `representativeQueries` (2–5) is strongly recommended — agents use it to find your resource. `ard.json` is pinned to v0.91 ("Proposal" status — expect the schema to move). Validation warns when the publisher domain is not your `site.baseUrl` host (or a parent of it).
+
+**`specVersion: "1.0"`** — keep it at the top level. ARD ignores it, but the AI Catalog schema (the `ai-catalog.json` alias) requires it, so it lets the alias stay a byte-copy. It is an error when the alias exists, a warning otherwise.
+
+**`trustManifest`** (optional) — when present it must carry `identity` (a SPIFFE ID, DID, or FQDN URI), and that identity's domain must match the URN publisher domain; validation warns when it does not.
 
 **Predecessor alias:** ARD renamed `ai-catalog.json` → `ard.json`. For older clients, also write a copy at `public/.well-known/ai-catalog.json`. `ard.json` is canonical; validation warns if only the alias exists or the two differ.
 

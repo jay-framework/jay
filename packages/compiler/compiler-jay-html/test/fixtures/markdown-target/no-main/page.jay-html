@@ -1,0 +1,16 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+<div>
+    <header><a href="/">Site</a></header>
+    <h1>{title}</h1>
+    <div jay-markdown="exclude">Ad</div>
+    <footer>Footer</footer>
+</div>
+</body>
+</html>

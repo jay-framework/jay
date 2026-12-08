@@ -7,6 +7,7 @@ import {
     JayErrorType,
     JayPromiseType,
     RenderFragment,
+    typeUsesHtmlContent,
     WithValidations,
 } from '@jay-framework/compiler-shared';
 import { buildStructuralCoercions } from './structural-coercions';
@@ -36,6 +37,10 @@ import {
     isForEach,
 } from './jay-html-helpers';
 import { generateTypes } from './jay-html-compile-types';
+import {
+    generateToClientViewState,
+    type HeadlessInstanceProjection,
+} from './client-view-state-projection';
 import { Indent } from './indent';
 import { assignCoordinates } from './assign-coordinates';
 import {
@@ -56,7 +61,7 @@ import {
     escapeStaticAttrForJs,
     validateAsyncAccessor,
     validateForEachAccessor,
-    findHtmlStringBindings,
+    findHtmlContentBindings,
 } from './jay-html-compiler-shared';
 import {
     buildInteractivePaths,
@@ -82,6 +87,8 @@ interface ServerContext {
     interactivePaths: Set<string>;
     /** Parent has interactive children (conditionals/forEach) — siblings need jay-coordinate for Kindergarten */
     parentHasInteractiveChildren: boolean;
+    /** Headless instances rendered so far, for the generated `toClientViewState` (DL#261). */
+    instanceProjections: HeadlessInstanceProjection[];
 }
 
 /** Helper: create a single-line w() statement as a RenderFragment */
@@ -207,11 +214,25 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
             ? w(itemIndent, `' jay-coordinate="${itemCoord}">'`)
             : w(itemIndent, `'>'`);
 
-        // Render children
+        // Render children. DL#261: an html-content sole child is emitted raw (`htmlOf`), as in
+        // renderServerElementContent — renderServerNode would escape it as text.
         const childNodes = filterContentNodes(element.childNodes);
-        const children = mergeServerFragments(
-            childNodes.map((child) => renderServerNode(child, itemContext)),
-        );
+        const itemHtmlContent = findHtmlContentBindings(childNodes, forEachVariables);
+        const htmlContentChild =
+            itemHtmlContent.length > 0
+                ? soleHtmlContentFragment(childNodes, forEachVariables)
+                : null;
+        if (itemHtmlContent.length > 0 && !htmlContentChild)
+            return new RenderFragment('', Imports.none(), [
+                `html-content binding {${itemHtmlContent[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            ]);
+        const children = htmlContentChild
+            ? w(
+                  itemIndent,
+                  `htmlOf(${htmlContentChild.rendered})`,
+                  Imports.for(Import.htmlOfServer),
+              )
+            : mergeServerFragments(childNodes.map((child) => renderServerNode(child, itemContext)));
         const closeTag = w(itemIndent, `'</${element.rawTagName}>'`);
 
         const itemBody = mergeServerFragments([openTag, coordinateW, children, closeTag]);
@@ -279,6 +300,11 @@ function renderServerHeadlessInstance(
         // Static: use the full instance coordinate as key
         instanceKeyExpr = `'${instanceCoord}'`;
     }
+    context.instanceProjections.push(
+        context.insideForEach
+            ? { keySuffix: coordinateSuffix, rootType: headlessImport.rootType }
+            : { staticKey: instanceCoord, rootType: headlessImport.rootType },
+    );
 
     // Handle `if` condition on the <jay:xxx> tag — uses page ViewState (not instance's)
     const ifCondition = element.attributes.if;
@@ -933,24 +959,29 @@ function renderServerElementContent(
     if (isVoid) return mergeServerFragments(parts);
 
     // Children
-    const htmlStringBindings = findHtmlStringBindings(childNodes, variables);
-    if (htmlStringBindings.length > 0 && !dynamicTextFragment) {
+    const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
+    const htmlContentFragment =
+        htmlContentBindings.length > 0
+            ? (dynamicTextFragment ?? soleHtmlContentFragment(childNodes, variables))
+            : null;
+    if (htmlContentBindings.length > 0 && !htmlContentFragment) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
         ]);
     }
-    if (dynamicTextFragment) {
-        if (htmlStringBindings.length > 0) {
-            parts.push(w(indent, `String(${dynamicTextFragment.rendered})`));
-        } else {
-            parts.push(
-                w(
-                    indent,
-                    `escapeHtml(String(${dynamicTextFragment.rendered}))`,
-                    Imports.for(Import.escapeHtml),
-                ),
-            );
-        }
+    if (htmlContentFragment) {
+        // DL#261: an html-content value is a string or `{ html, markdown? }` — HTML reads its html.
+        parts.push(
+            w(indent, `htmlOf(${htmlContentFragment.rendered})`, Imports.for(Import.htmlOfServer)),
+        );
+    } else if (dynamicTextFragment) {
+        parts.push(
+            w(
+                indent,
+                `escapeHtml(String(${dynamicTextFragment.rendered}))`,
+                Imports.for(Import.escapeHtml),
+            ),
+        );
     } else {
         const childContext: ServerContext = {
             ...context,
@@ -1095,6 +1126,21 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
     return mergeServerFragments(parts);
 }
 
+/**
+ * The accessor of an element's sole `{htmlContent}` text child, whatever its phase (DL#261). The
+ * coordinate logic above drops non-interactive text fragments; html-content is emitted raw either way.
+ */
+function soleHtmlContentFragment(childNodes: Node[], variables: Variables): RenderFragment | null {
+    if (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE) return null;
+    const text = childNodes[0].innerText || '';
+    const [fragment, isDynamic] = parseServerTemplateExpression(
+        escapeForGrammar(text),
+        variables,
+        elementParseForText(text, variables),
+    );
+    return isDynamic ? fragment : null;
+}
+
 /** DL#253: the element target's parse of a text node (shared `parseTextBinding`), for validation parity. */
 function elementParseForText(text: string, variables: Variables): ElementParse {
     return () => parseTextBinding(text, variables).validations;
@@ -1225,6 +1271,7 @@ export function generateServerElementFile(
             jayFile.headlessImports ?? [],
         ),
         parentHasInteractiveChildren: false,
+        instanceProjections: [],
     };
 
     // Render root element — coordinate comes from jay-coordinate-base.
@@ -1270,6 +1317,10 @@ export function generateServerElementFile(
     if (rendered.imports.has(Import.escapeHtml)) importParts.push('escapeHtml');
     if (rendered.imports.has(Import.escapeAttr)) importParts.push('escapeAttr');
     if (rendered.imports.has(Import.classNamesServer)) importParts.push('classNames as cx');
+    const toClient = generateToClientViewState(jayFile.types, context.instanceProjections);
+    if (rendered.imports.has(Import.htmlOfServer) || toClient.usesHtmlOf)
+        importParts.push('htmlOf');
+    if (typeUsesHtmlContent(jayFile.types)) importParts.push('type HtmlContent');
     importParts.push('type ServerRenderContext');
 
     const importStatement = `import {${importParts.join(', ')}} from "@jay-framework/ssr-runtime";`;
@@ -1337,6 +1388,7 @@ export function generateServerElementFile(
     ${ctxDestructure}
 ${rendered.rendered}
 }`,
+        toClient.code,
     ]
         .filter((_) => _ !== null && _ !== '')
         .join('\n\n');

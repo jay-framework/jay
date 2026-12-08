@@ -9,7 +9,7 @@ data:
     </script>
     <script type="application/jay-validations">
 jay-stack:
-  allow-html-string: ["body"]
+  allow-html-content: ["body"]
     </script>
 </head>
 <body>

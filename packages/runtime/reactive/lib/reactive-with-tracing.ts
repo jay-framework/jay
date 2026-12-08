@@ -1,4 +1,5 @@
 import {
+    DroppedBackwardWrite,
     Getter,
     MeasureOfChange,
     Next,
@@ -8,6 +9,7 @@ import {
     Setter,
     ValueOrGetter,
 } from '../lib';
+import { droppedBackwardWriteMessage } from './dropped-backward-write';
 
 export class ReactiveTracer {
     log: string[] = [];
@@ -200,6 +202,17 @@ export class ReactiveWithTracking extends Reactive {
         this.reactiveTracer.flush(this.name);
         super.flush();
         this.reactiveTracer.flushEnd(this.name);
+    }
+
+    protected reportDroppedBackwardWrites(drops: DroppedBackwardWrite[]) {
+        drops.forEach(({ readerIndex, writerIndex }) =>
+            console.warn(
+                droppedBackwardWriteMessage(
+                    `${this.name} - ${formatReactionName(readerIndex)}`,
+                    `${this.name} - ${formatReactionName(writerIndex)}`,
+                ),
+            ),
+        );
     }
 
     toBeClean(): Promise<void> {

@@ -1,0 +1,18 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+<div class="layout">
+    <header><a href="/">Site</a><nav><a href="/docs">Docs</a></nav></header>
+    <main>
+        <h1>{title}</h1>
+        <p>Welcome to the page.</p>
+    </main>
+    <footer>Copyright 2026</footer>
+</div>
+</body>
+</html>

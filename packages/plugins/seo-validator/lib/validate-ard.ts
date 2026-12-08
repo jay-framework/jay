@@ -20,15 +20,72 @@ export interface ArdFinding {
     suggestion?: string;
 }
 
-/** `urn:air:<publisher>:<namespace>:<name>` — the ARD entry identifier pattern. */
-const URN_PATTERN = /^urn:air:[^:\s]+:[^:\s]+:[^:\s]+$/;
+/**
+ * ARD entry identifier (DL#256, ARD Appendix C): `urn:air:<publisher>:<name>[:<kind>]`.
+ * `<publisher>` is a lowercase FQDN (must contain a dot) — stricter than the spec's `[a-zA-Z0-9.-]`
+ * on purpose (DNS is case-insensitive; one spelling per publisher). `<name>`/`<kind>` use the spec's
+ * segment grammar (`/` and `.` may organize names). More than three components is invalid.
+ */
+const SEG = String.raw`(?:[A-Za-z0-9._~!$&'()*+,;=@/-]|%[0-9A-Fa-f]{2})+`;
+const URN_PATTERN = new RegExp(
+    String.raw`^urn:air:([a-z0-9-]+(?:\.[a-z0-9-]+)+):(${SEG})(?::(${SEG}))?$`,
+);
+/** The only AI Catalog `specVersion` (closed enum in `ai-catalog.schema.json`). */
+const AI_CATALOG_SPEC_VERSION = '1.0';
 /** A loose IANA media-type check (e.g. `application/mcp-server-card+json`). */
 const MEDIA_TYPE_PATTERN = /^[a-z]+\/[A-Za-z0-9.+-]+$/;
 
 const ARD_SUGGEST = 'See developer/seo-guide.md (ARD v0.91) for the schema and a worked example.';
 
+export interface ValidateArdOptions {
+    /**
+     * True when `ai-catalog.json` (the AI Catalog alias) is published. Its schema requires
+     * `specVersion: "1.0"`, so a missing/wrong value is an error then, and a warning otherwise.
+     */
+    hasAlias?: boolean;
+    /** `.jay` `site.baseUrl` — when set, URN publishers are checked against its host. */
+    baseUrl?: string;
+}
+
+/** The `<publisher>` domain of a valid ARD identifier, or `undefined`. */
+export function ardPublisher(identifier: string): string | undefined {
+    return URN_PATTERN.exec(identifier)?.[1];
+}
+
+/**
+ * Extract the trust domain from a `trustManifest.identity` (SPIFFE, DID or FQDN URI — ard.cddl).
+ * Returns `undefined` for forms with no domain (e.g. `did:key:…`), which are not alignment-checked.
+ */
+export function trustIdentityDomain(identity: string): string | undefined {
+    const id = identity.trim();
+    const didWeb = /^did:web:([^:/?#]+)/i.exec(id);
+    if (didWeb) return decodeURIComponent(didWeb[1]).split(':')[0].toLowerCase();
+    if (/^did:/i.test(id)) return undefined;
+    const uri = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(id);
+    if (uri)
+        return uri[1]
+            .replace(/^[^@]*@/, '')
+            .replace(/:\d+$/, '')
+            .toLowerCase();
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(id)) return id.toLowerCase();
+    return undefined;
+}
+
+/** True when `a` equals `b` or is a subdomain of it. */
+function isSameOrSubdomain(a: string, b: string): boolean {
+    return a === b || a.endsWith('.' + b);
+}
+
+function hostOf(url: string): string | undefined {
+    try {
+        return new URL(url).hostname.toLowerCase();
+    } catch {
+        return undefined;
+    }
+}
+
 /** Validate a parsed ARD document (`{ entries: ArdEntry[] }`). Returns structural findings. */
-export function validateArdDocument(doc: unknown): ArdFinding[] {
+export function validateArdDocument(doc: unknown, options: ValidateArdOptions = {}): ArdFinding[] {
     const findings: ArdFinding[] = [];
 
     if (!doc || typeof doc !== 'object') {
@@ -52,6 +109,31 @@ export function validateArdDocument(doc: unknown): ArdFinding[] {
         ];
     }
 
+    // DL#256 — the AI Catalog alias has a closed top level that requires `specVersion: "1.0"`.
+    // ARD itself does not require it, so only warn when there is no alias.
+    const specVersion = (doc as any).specVersion;
+    if (specVersion !== AI_CATALOG_SPEC_VERSION) {
+        const problem =
+            specVersion === undefined
+                ? 'is missing `specVersion`'
+                : `has \`specVersion: ${JSON.stringify(specVersion)}\``;
+        findings.push(
+            options.hasAlias
+                ? {
+                      message: `ard.json ${problem} — ai-catalog.json (a copy of ard.json) requires \`"specVersion": "${AI_CATALOG_SPEC_VERSION}"\`.`,
+                      severity: 'error',
+                      suggestion: ARD_SUGGEST,
+                  }
+                : {
+                      message: `ard.json ${problem} — add \`"specVersion": "${AI_CATALOG_SPEC_VERSION}"\` so the same file is also a valid AI Catalog (ai-catalog.json alias).`,
+                      severity: 'warning',
+                      suggestion: ARD_SUGGEST,
+                  },
+        );
+    }
+
+    const siteHost = options.baseUrl ? hostOf(options.baseUrl) : undefined;
+
     entries.forEach((entry: any, i: number) => {
         const at = `ard.json entries[${i}]`;
         if (!entry || typeof entry !== 'object') {
@@ -59,10 +141,18 @@ export function validateArdDocument(doc: unknown): ArdFinding[] {
             return;
         }
 
-        if (typeof entry.identifier !== 'string' || !URN_PATTERN.test(entry.identifier)) {
+        const publisher =
+            typeof entry.identifier === 'string' ? ardPublisher(entry.identifier) : undefined;
+        if (!publisher) {
             findings.push({
-                message: `${at}.identifier must match urn:air:<publisher>:<namespace>:<name>.`,
+                message: `${at}.identifier must be urn:air:<publisher-domain>:<name>[:<kind>] with a lowercase publisher domain (e.g. urn:air:example.com:docs:index).`,
                 severity: 'error',
+                suggestion: ARD_SUGGEST,
+            });
+        } else if (siteHost && !isSameOrSubdomain(siteHost, publisher)) {
+            findings.push({
+                message: `${at}.identifier publisher "${publisher}" is neither the site.baseUrl host "${siteHost}" nor a parent domain of it.`,
+                severity: 'warning',
                 suggestion: ARD_SUGGEST,
             });
         }
@@ -86,6 +176,31 @@ export function validateArdDocument(doc: unknown): ArdFinding[] {
                 message: `${at} must have exactly one of \`url\` or \`data\`.`,
                 severity: 'error',
             });
+        }
+
+        // DL#256 — trustManifest is optional; when present ARD requires `identity`, and its trust
+        // domain MUST align with the URN publisher (§4.5.1).
+        const tm = entry.trustManifest;
+        if (tm !== undefined) {
+            if (!tm || typeof tm !== 'object' || Array.isArray(tm)) {
+                findings.push({
+                    message: `${at}.trustManifest must be an object.`,
+                    severity: 'error',
+                });
+            } else if (typeof tm.identity !== 'string' || tm.identity.trim() === '') {
+                findings.push({
+                    message: `${at}.trustManifest.identity is required (a SPIFFE ID, DID, or FQDN URI).`,
+                    severity: 'error',
+                });
+            } else if (publisher) {
+                const domain = trustIdentityDomain(tm.identity);
+                if (domain && !isSameOrSubdomain(domain, publisher)) {
+                    findings.push({
+                        message: `${at}.trustManifest.identity domain "${domain}" does not align with the identifier publisher "${publisher}" (ARD §4.5.1).`,
+                        severity: 'warning',
+                    });
+                }
+            }
         }
 
         // representativeQueries is a SHOULD (2–5) — agents rely on it for semantic discovery.
@@ -115,12 +230,16 @@ export interface ArdCheckResult {
 
 /**
  * Check a project's `public/.well-known/` for ard.json (canonical) + ai-catalog.json (alias):
+ *  - the alias present → `specVersion: "1.0"` is required (DL#256),
  *  - neither present → `absent: true` (caller emits the presence nudge),
  *  - ard.json present → parse + structurally validate it,
  *  - only ai-catalog.json present → warn to add/rename to ard.json, but still validate it,
  *  - both present but differing → warn (they should be copies).
  */
-export async function checkArdFiles(projectRoot: string): Promise<ArdCheckResult> {
+export async function checkArdFiles(
+    projectRoot: string,
+    options: { baseUrl?: string } = {},
+): Promise<ArdCheckResult> {
     const wellKnown = path.resolve(projectRoot, 'public/.well-known');
     const ardPath = path.join(wellKnown, 'ard.json');
     const aliasPath = path.join(wellKnown, 'ai-catalog.json');
@@ -162,7 +281,9 @@ export async function checkArdFiles(projectRoot: string): Promise<ArdCheckResult
         return { findings, absent: false };
     }
 
-    findings.push(...validateArdDocument(parsed));
+    findings.push(
+        ...validateArdDocument(parsed, { hasAlias: aliasRaw !== null, baseUrl: options.baseUrl }),
+    );
     return { findings, absent: false };
 }
 

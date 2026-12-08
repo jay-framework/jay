@@ -31,6 +31,9 @@ function getPackages() {
 }
 
 async function main() {
+  // DL #258: never publish a package without homepage/repository/bugs/keywords.
+  execSync('node scripts/check-package-metadata.mjs', { stdio: 'inherit', cwd: process.cwd() });
+
   let otp = process.argv[2] || process.env.NPM_OTP;
 
   if (!otp) {

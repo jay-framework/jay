@@ -52,6 +52,12 @@ export interface PluginManifest {
     /** When true, this plugin is loaded on every page regardless of usage in jay-html.
      *  Useful for global tools like WebMCP, analytics, or dev tools. */
     global?: boolean;
+    /** DL#259: when true, the production build wraps every page with `AutomationAPI`
+     *  (`wrapWithAutomation`), sets `window.__jay.automation` and dispatches
+     *  `jay:automation-ready` — as the dev server always does. For plugins built on
+     *  automation (WebMCP, test harnesses). Only plugins that set it pay for
+     *  `runtime-automation` in the bundle. */
+    automation?: boolean;
     /** Page-wide stylesheets (DL#238): design tokens under `:where(:root)`, `@font-face`, font
      *  `@import`. Local plugin: path relative to the plugin folder. NPM plugin: export subpath.
      *  Inlined (once, before page CSS) into every page that imports a component of this plugin. */

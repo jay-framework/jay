@@ -1,0 +1,25 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    async reviews:
+        - id: string
+          text: string
+    async stock: number
+    </script>
+</head>
+<body>
+<main>
+    <h1>{title}</h1>
+    <div when-loading="reviews">Loading reviews…</div>
+    <ul when-resolved="reviews">
+        <li forEach="." trackBy="id">{text}</li>
+    </ul>
+    <p when-rejected="reviews">Could not load reviews: {message}</p>
+    <p when-loading="stock">Checking stock…</p>
+    <p when-resolved="stock">In stock: {.}</p>
+    <p when-rejected="stock">Stock unavailable: {message}</p>
+</main>
+</body>
+</html>

@@ -548,6 +548,36 @@ describe('state management', () => {
                     expect(elem.textContent).toBe('memo1: two'),
                 );
             });
+
+            function LabelComponentReadingOwnMemo({ name }: Props<Name>, refs: TwoLabelRefs) {
+                let label1: (() => string) | undefined;
+                label1 = createMemo(() => (label1 ? label1() + ' > ' : '') + name());
+                return {
+                    render: () => ({ label1: label1!(), label2: '' }),
+                };
+            }
+            const ownMemoReaderComponent = makeJayComponent(
+                renderTwoLabelElement,
+                LabelComponentReadingOwnMemo,
+            );
+
+            // Backs the agent-kit guidance: use createMemo's prev argument, not the memo's own getter.
+            it('should warn of a self-trigger when a memo reads its own getter', () => {
+                const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+                try {
+                    const instance = ownMemoReaderComponent({ name: 'world', age: 12 });
+                    instance.update({ name: 'mars', age: 12 });
+
+                    expect(warnSpy).toHaveBeenCalledTimes(1);
+                    expect(warnSpy).toHaveBeenCalledWith(
+                        expect.stringMatching(
+                            /^\[jay reactive\] reaction (#\d+) was re-triggered by reaction \1 during the same flush/,
+                        ),
+                    );
+                } finally {
+                    warnSpy.mockRestore();
+                }
+            });
         });
 
         describe('with create derived array', () => {

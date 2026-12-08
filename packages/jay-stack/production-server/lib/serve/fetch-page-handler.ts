@@ -4,11 +4,19 @@ import type { ArtifactStore } from './artifact-store';
 import {
     renderFastChangingData,
     mergeHeadTags,
+    fillDefaultHeadTags,
     serializeHeadTags,
     serializeScripts,
     headMetaToHeadTags,
     getClientInitData,
     issueSeed,
+    MARKDOWN_CONTENT_TYPE,
+    frontmatterFromHeadTags,
+    markdownAlternateTag,
+    markdownUrlFor,
+    pageLinkHeader,
+    varyOnAccept,
+    type DiscoveryLinks,
 } from '@jay-framework/stack-server-runtime';
 import type { HeadTag } from '@jay-framework/fullstack-component';
 import { deepMergeViewStates } from '@jay-framework/view-state-merge';
@@ -18,7 +26,8 @@ import { renderErrorPage } from './render-error-page';
 import { getPageParts } from './page-parts';
 import { classify, applyFreshness, FRESHNESS_HEADER, type FreshnessState } from './freshness';
 import type { InstanceRenderer } from './instance-renderer';
-import type { CacheEntry } from '../types';
+import type { CacheEntry, MarkdownElementModule } from '../types';
+import { renderMarkdownToStream } from '@jay-framework/ssr-runtime';
 
 /** Default max time (ms) a request waits for the refresh of an `expired` instance (DL#226). */
 export const DEFAULT_STALE_WAIT_MS = 2000;
@@ -34,6 +43,13 @@ export interface FetchPageOptions {
     staleWaitMs?: number;
     /** Emit the `jay-freshness` header; default `true`. */
     freshnessHeader?: boolean;
+    /**
+     * Which representation to render (DL#257): `markdown` when the request negotiated it
+     * (`Accept: text/markdown` or a `.md` URL) and the route has a markdown element.
+     */
+    format?: 'html' | 'markdown';
+    /** Discovery files the site serves, for the `Link` header (DL#257). */
+    discovery?: DiscoveryLinks;
 }
 
 async function waitFor<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
@@ -86,6 +102,8 @@ export async function fetchPageRequest(
         actionPollAfterMs,
         staleWaitMs = DEFAULT_STALE_WAIT_MS,
         freshnessHeader = true,
+        format = 'html',
+        discovery = {},
     } = serveOptions;
     const t0 = Date.now();
 
@@ -138,14 +156,20 @@ export async function fetchPageRequest(
     if (fastResult.kind === 'ServerError' || fastResult.kind === 'ClientError') {
         // DL#218 — a component/plugin returned an error outcome: render the matching error page
         // (exact → family → plain text). `title`/`code`/`details` flow through to the page.
-        return renderErrorPage(manifest, artifacts, staticBaseUrl, {
-            status: fastResult.status,
-            url: requestUrl.pathname,
-            title: (fastResult as any).title,
-            message: fastResult.message,
-            code: (fastResult as any).code,
-            details: (fastResult as any).details,
-        });
+        return renderErrorPage(
+            manifest,
+            artifacts,
+            staticBaseUrl,
+            {
+                status: fastResult.status,
+                url: requestUrl.pathname,
+                title: (fastResult as any).title,
+                message: fastResult.message,
+                code: (fastResult as any).code,
+                details: (fastResult as any).details,
+            },
+            { format, discovery },
+        );
     }
 
     const fastViewState = fastResult.rendered || {};
@@ -177,10 +201,60 @@ export async function fetchPageRequest(
     if (slowHeadTags) headTagSources.push(...slowHeadTags);
     if (fastResult.headTags) headTagSources.push(fastResult.headTags);
     const templateHeadTags = headMetaToHeadTags(route.headMeta, fullViewState);
-    const headTags =
+    const mergedHeadTags =
         headTagSources.length > 0 || templateHeadTags.length > 0
             ? mergeHeadTags(headTagSources, templateHeadTags)
             : [];
+    // Fill canonical / og:* gaps from the request path and site config (DL#260).
+    const headTags = fillDefaultHeadTags(mergedHeadTags, {
+        path: requestUrl.pathname,
+        site: manifest.siteDefaults,
+    });
+    // DL#257 — the markdown twin: `Vary: Accept` and the discovery `Link` header on both
+    // representations, the `<link rel="alternate">` head tag on the HTML one.
+    const markdownUrl = route.markdownElementPath ? markdownUrlFor(match.pathname) : undefined;
+    const linkHeader = pageLinkHeader(markdownUrl, discovery);
+    const representationHeaders = (headers: Record<string, string>) => {
+        const withVary = markdownUrl ? varyOnAccept(headers) : headers;
+        return linkHeader ? { ...withVary, Link: linkHeader } : withVary;
+    };
+    if (markdownUrl) headTags.push(markdownAlternateTag(markdownUrl));
+
+    if (format === 'markdown' && route.markdownElementPath) {
+        const markdownElement: MarkdownElementModule = await artifacts.loadModule(
+            route.markdownElementPath,
+        );
+        const headers = applyFreshness(
+            fastResult.responseHeaders || {},
+            cached,
+            freshnessState,
+            Date.now(),
+            { freshnessHeader },
+        );
+        // Streamed block by block (DL#257, "Streaming"): a large page is never held whole.
+        const markdownEncoder = new TextEncoder();
+        const body = new ReadableStream({
+            async start(controller) {
+                const write = (s: string) => controller.enqueue(markdownEncoder.encode(s));
+                write(frontmatterFromHeadTags(headTags));
+                const error = await renderMarkdownToStream(
+                    markdownElement.renderMarkdown,
+                    fullViewState,
+                    write,
+                );
+                controller.close();
+                if (error) console.error(`[Markdown] ${match.pathname}:`, error);
+                console.log(`GET ${match.pathname} [markdown] ${Date.now() - t0}ms`);
+            },
+        });
+        return new Response(body, {
+            headers: representationHeaders({
+                'Content-Type': MARKDOWN_CONTENT_TYPE,
+                ...markdownETag(headers),
+            }),
+        });
+    }
+
     const hasCustomTitle = headTags.some((t) => t.tag?.toLowerCase() === 'title');
     const titleTag = hasCustomTitle ? '' : '    <title>Vite + TS</title>\n';
     const preconnectTags = headTags.filter(
@@ -285,9 +359,13 @@ ${headParts}
             if (asyncScripts) write(asyncScripts);
 
             const clientInitData = getClientInitData();
+            // DL#261: the client gets only the HTML of html-content values.
+            const toClient = serverElement.toClientViewState ?? ((vs: object) => vs);
+            const clientSlowVS = toClient(fullSlowViewState);
+            const clientFastVS = toClient(fastViewState);
             const initArgs = route.routeClientBundlePath
-                ? `${JSON.stringify(fullSlowViewState)}, ${JSON.stringify(fastViewState)}, ${JSON.stringify(fastCarryForward)}, ${JSON.stringify(clientInitData)}`
-                : `${JSON.stringify(fastViewState)}, ${JSON.stringify(fastCarryForward)}, ${JSON.stringify(clientInitData)}`;
+                ? `${JSON.stringify(clientSlowVS)}, ${JSON.stringify(clientFastVS)}, ${JSON.stringify(fastCarryForward)}, ${JSON.stringify(clientInitData)}`
+                : `${JSON.stringify(clientFastVS)}, ${JSON.stringify(fastCarryForward)}, ${JSON.stringify(clientInitData)}`;
             const tTotal = Date.now() - t0;
             const tLoadMs = tLoad - tLoadStart;
             const serverTiming = {
@@ -327,6 +405,18 @@ ${headParts}
     });
 
     return new Response(stream, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', ...responseHeaders },
+        headers: representationHeaders({
+            'Content-Type': 'text/html; charset=utf-8',
+            ...responseHeaders,
+        }),
     });
+}
+
+/** The markdown representation gets its own entity tag: same data, different bytes (DL#257). */
+function markdownETag(headers: Record<string, string>): Record<string, string> {
+    const key = Object.keys(headers).find((k) => k.toLowerCase() === 'etag');
+    if (!key) return headers;
+    const etag = headers[key];
+    const md = etag.endsWith('"') ? `${etag.slice(0, -1)}-md"` : `${etag}-md`;
+    return { ...headers, [key]: md };
 }

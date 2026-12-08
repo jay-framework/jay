@@ -32,7 +32,7 @@ tags:
   description: Display name
 ```
 
-Data types: `string` (default), `html-string`, `number`, `boolean`, `date`.
+Data types: `string` (default), `html-content`, `number`, `boolean`, `date`.
 
 ### `variant` — Conditionals (enum or boolean)
 

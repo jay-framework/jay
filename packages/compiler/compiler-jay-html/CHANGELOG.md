@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Breaking (DL#261):** contract `dataType: html-string` is renamed to `html-content`, with no alias. An
+  `html-string` contract or inline-data type fails to parse and the message names the rename. A value is
+  `string | { html, markdown?, text? }`. The element, hydrate, server and slow-render targets render
+  `htmlOf(v)`, and a route with `html-content` exports a generated `toClientViewState`, so the client
+  `init()` payload carries only the HTML.
+- **New (DL#257):** markdown server target `generateMarkdownElementFile(jayFile)`. It emits
+  `renderMarkdown(vs, md)` over the content landmarks (`<main>`, `<article>`, `<aside>`, and
+  `jay-markdown="include"`), with `jay-markdown="exclude"` dropping a subtree. A page without `<main>` is
+  emitted whole. `html-content` emits `markdownOf(v)`. The element, hydrate and server targets strip
+  `jay-markdown`.
+- **Fix:** a slow-phase `html-content` binding on a page with interactive bindings no longer breaks the
+  server target. An `html-content` sole child of a `forEach` item or of an `if` is no longer escaped
+  (server) or rendered as text (hydrate create path).
 - **Fix (DL#253):** the SSR target no longer crashes with a `TypeError` ("doParse is not a function or
   its return value is not iterable") on an invalid binding expression (`data-x="{title ^= 'x'}"`). It now
   returns the same validation message as the element target. **Behaviour change:** an invalid binding in `class`, a

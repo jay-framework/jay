@@ -14,8 +14,16 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
             expect(hydrateFile.validations).toEqual([]);
             expect(await prettify(hydrateFile.val)).toEqual(
