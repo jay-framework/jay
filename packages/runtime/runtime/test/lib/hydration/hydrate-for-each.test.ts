@@ -11,6 +11,7 @@ import {
     ReferencesManager,
 } from '../../../lib';
 import { hydrate } from './hydration-test-utils';
+import { mkMountProbe, MountProbe } from '../probe-element';
 
 interface Item {
     id: string;
@@ -738,5 +739,46 @@ describe('hydrateForEach — coordinate comment of an empty list (DL#243)', () =
 
         jayElement.update({ items: [] });
         expect(inner()).toBe('<h1>Title</h1><!--jc:0/1--><button>Add</button>');
+    });
+});
+
+/**
+ * Bug: an item created by hydrateForEach while the enclosing element is unmounted is mounted
+ *   anyway (shared applyListChanges always calls elem.mount()).
+ * Found in: lib/element.ts applyListChanges, called from lib/hydrate.ts hydrateForEach.
+ * Expected: the new item is mounted only when the enclosing element mounts. See Design Log #264.
+ * Actual: the new item is mounted immediately.
+ */
+describe('hydrateForEach mount propagation (DL#264)', () => {
+    it('should not mount an item added while the hydrated element is unmounted', () => {
+        const probes = new Map<string, MountProbe>();
+        const { jayElement } = hydrate<ViewState>(
+            oneItemHTML,
+            { items: [{ id: 'a', name: 'Alice' }] },
+            () =>
+                adoptDynamicElement<ViewState>('0', {}, [
+                    hydrateForEach<ViewState, Item>(
+                        (vs) => vs.items,
+                        'id',
+                        '0/0',
+                        forEachAdopt,
+                        (item) => {
+                            const probe = mkMountProbe();
+                            probes.set(item.id, probe);
+                            return de<Item>('li', {}, [probe.element()]);
+                        },
+                    ),
+                ]),
+        );
+        jayElement.unmount();
+        jayElement.update({
+            items: [
+                { id: 'a', name: 'Alice' },
+                { id: 'b', name: 'Bob' },
+            ],
+        });
+        expect(probes.get('b')!.mounted).toBe(false);
+        jayElement.mount();
+        expect(probes.get('b')!.mounted).toBe(true);
     });
 });
