@@ -25,6 +25,7 @@ import {
 import { HTMLElement, NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
 import {
+    parentParamList,
     parseCondition,
     parseServerCondition,
     parseTextExpression,
@@ -35,6 +36,7 @@ import { pascalCase } from 'change-case';
 import { Contract } from '../contract';
 import { JayHeadlessImports } from './jay-html-source-file';
 import {
+    AsyncDirectiveTypes,
     checkAsync,
     ensureSingleChildElement,
     getComponentName,
@@ -55,12 +57,13 @@ import {
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    textCoordinate,
     isValidationError,
     mergeContractStubRefs,
     resolveHeadlessImport,
     escapeForGrammar,
     validateForEachAccessor,
-    findHtmlStringBindings,
+    findHtmlContentBindings,
 } from './jay-html-compiler-shared';
 import {
     buildInteractivePaths,
@@ -74,11 +77,13 @@ import {
     type RenderContext,
     processImportedHeadless,
     renderAttributes,
+    regionParentDepthValidations,
     renderChildCompProps,
     renderChildCompRef,
     renderDynamicAttributes,
     renderElementRef,
     renderNode,
+    tryRenderHtmlContentChild,
 } from './jay-html-compiler';
 
 interface HydrateContext {
@@ -99,6 +104,11 @@ interface HydrateContext {
     insideFastForEach: boolean;
     /** Property paths whose phase is 'fast+interactive' — only these need client adoption */
     interactivePaths: Set<string>;
+    /**
+     * DL#243: set only for a non-interactive conditional that is a direct child of an
+     * adoptDynamicElement parent. Its false-at-SSR coordinate comment then needs a STATIC entry.
+     */
+    positionalChild?: boolean;
 }
 
 /**
@@ -214,20 +224,27 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             isInsideGuard: true,
         };
         const createChildNodes = filterContentNodes(element.childNodes);
-        let createChildren =
-            createChildNodes.length === 0
-                ? RenderFragment.empty()
-                : createChildNodes
-                      .map((_) =>
-                          renderNode(_, {
-                              ...createRenderContext,
-                              indent: createRenderContext.indent.child(),
-                          }),
-                      )
-                      .reduce(
-                          (prev, current) => RenderFragment.merge(prev, current, ',\n'),
-                          RenderFragment.empty(),
-                      );
+        // DL#261: an html-content sole child renders through dh(), as in the element target.
+        const createHtmlContentChild = tryRenderHtmlContentChild(
+            createChildNodes,
+            createRenderContext.variables,
+            createRenderContext.indent.child(),
+        );
+        let createChildren = createHtmlContentChild
+            ? createHtmlContentChild
+            : createChildNodes.length === 0
+              ? RenderFragment.empty()
+              : createChildNodes
+                    .map((_) =>
+                        renderNode(_, {
+                            ...createRenderContext,
+                            indent: createRenderContext.indent.child(),
+                        }),
+                    )
+                    .reduce(
+                        (prev, current) => RenderFragment.merge(prev, current, ',\n'),
+                        RenderFragment.empty(),
+                    );
         const createAttributes = renderAttributes(element, createRenderContext);
         // Use de() (dynamicElement) when children include conditionals/forEach,
         // matching the standard element target's e() vs de() decision.
@@ -246,7 +263,7 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         const createBody = `() => ${createElementFunc}('${element.rawTagName}', ${createAttributes.rendered}, [${createChildren.rendered}]${createRefSuffix})`;
 
         return new RenderFragment(
-            `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptBody},\n${context.indent.firstLine}    ${createBody})`,
+            `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptBody},\n${context.indent.firstLine}    ${createBody}, '${coordinate}')`,
             Imports.for(Import.hydrateConditional)
                 .plus(createElementImport)
                 .plus(renderedCondition.imports)
@@ -290,16 +307,23 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         const coordinate = element.getAttribute(COORD_ATTR) || '0';
         const childContent = renderHydrateElementContent(
             element,
-            context,
+            { ...context, positionalChild: false },
             renderContext,
             coordinate,
             true,
         );
         const adoption = childContent.rendered.trim();
         if (adoption) {
+            // DL#243: under adoptDynamicElement the position always has one entry — when false at SSR,
+            // a STATIC that owns the coordinate comment. Elsewhere (adoptElement), no entry.
+            const rendered = context.positionalChild
+                ? `${context.indent.firstLine}${renderedCondition.rendered} ? ${adoption} : STATIC`
+                : `${context.indent.firstLine}...(${renderedCondition.rendered} ? [${adoption}] : [])`;
             return new RenderFragment(
-                `${context.indent.firstLine}...(${renderedCondition.rendered} ? [${adoption}] : [])`,
-                childContent.imports.plus(Import.adoptElement),
+                rendered,
+                childContent.imports
+                    .plus(Import.adoptElement)
+                    .plus(context.positionalChild ? Import.STATIC : Imports.none()),
                 [...renderedCondition.validations, ...childContent.validations],
                 childContent.refs,
             );
@@ -316,11 +340,16 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         if (isValidationError(validated)) return validated;
         const { accessor: forEachAccessor, childVariables: forEachVariables } = validated;
 
-        const paramName = forEachAccessor.rootVar;
+        // DL#241: a `$parent` accessor's rootVar is the ancestor's var; the getter's own param is
+        // this scope's var (the climb is supplied by the trailing `_pN` params).
+        const paramName = variables.currentVar;
         const paramType = variables.currentType.name;
         const forEachFragment = forEachAccessor
             .render()
-            .map((_) => `(${paramName}: ${paramType}) => ${_}`);
+            .map(
+                (_) =>
+                    `(${paramName}: ${paramType}${parentParamList(variables, forEachAccessor.parentLevel)}) => ${_}`,
+            );
 
         // The adopt callback receives the item ViewState so that per-item guards for
         // non-interactive (slow/fast) conditionals evaluate against the item — not the
@@ -378,18 +407,24 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             const childRefs: RefsTree[] = [];
 
             for (const child of itemChildNodes) {
-                if (child.nodeType !== NodeType.ELEMENT_NODE) {
-                    // Text nodes: render normally, include if they produce hydrate code
-                    const frag = renderHydrateNode(child, itemContext);
-                    if (frag.rendered.trim()) {
-                        childParts.push(frag.rendered);
-                        childImports = childImports.plus(frag.imports);
-                        childValidations.push(...frag.validations);
-                        if (frag.refs) childRefs.push(frag.refs);
+                if (child.nodeType === NodeType.TEXT_NODE) {
+                    // DL#242: every text child takes a position (STATIC or positional adoptText).
+                    const frag = renderDynamicElementTextChild(child, itemContext);
+                    childParts.push(frag.rendered);
+                    childImports = childImports.plus(frag.imports);
+                    childValidations.push(...frag.validations);
+                    continue;
+                }
+                if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
+                const htmlChild = child as HTMLElement;
+                const asyncPosition = renderAsyncGroupPosition(htmlChild, itemContext.indent);
+                if (asyncPosition) {
+                    if (asyncPosition.rendered) {
+                        childParts.push(asyncPosition.rendered);
+                        childImports = childImports.plus(asyncPosition.imports);
                     }
                     continue;
                 }
-                const htmlChild = child as HTMLElement;
                 if (
                     (isConditional(htmlChild) &&
                         conditionIsInteractive(
@@ -408,7 +443,12 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
                     }
                 } else {
                     // Static or adopted child: check if it produces hydrate code
-                    const frag = renderHydrateNode(child, itemContext);
+                    const frag = renderHydrateNode(
+                        child,
+                        isConditional(htmlChild)
+                            ? { ...itemContext, positionalChild: true }
+                            : itemContext,
+                    );
                     if (frag.rendered.trim()) {
                         childParts.push(frag.rendered);
                         childImports = childImports.plus(frag.imports);
@@ -436,6 +476,21 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
                 childValidations,
                 mergeRefsTrees(...childRefs),
             );
+        } else if (itemChildNodes.some(isTextWithBinding)) {
+            // The item root holds dynamic text directly (`<span forEach="tags">{label}</span>`, or
+            // text mixed with elements). Text is adopted at element level, not per child node, so
+            // render the item root itself through the regular element path (adoptText /
+            // adoptElement by position) — per-child rendering would emit nothing for the text.
+            const itemRootCoord = element.getAttribute(COORD_ATTR) || '';
+            itemContent = renderHydrateElementContent(
+                element,
+                itemContext,
+                itemRenderCtx,
+                itemRootCoord,
+            );
+            adoptBody = itemContent.rendered.trim()
+                ? `(${adoptItemParam}) => [\n${itemContent.rendered},\n${indent.firstLine}    ]`
+                : `(${adoptItemParam}) => []`;
         } else {
             itemContent = mergeHydrateFragments(
                 itemChildNodes.map((child) => renderHydrateNode(child, itemContext)),
@@ -480,20 +535,27 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             coordinateCounters: new Map(),
         };
         const createChildNodes = filterContentNodes(element.childNodes);
-        let createChildren =
-            createChildNodes.length === 0
-                ? RenderFragment.empty()
-                : createChildNodes
-                      .map((_) =>
-                          renderNode(_, {
-                              ...createRenderContext,
-                              indent: createRenderContext.indent.child(),
-                          }),
-                      )
-                      .reduce(
-                          (prev, current) => RenderFragment.merge(prev, current, ',\n'),
-                          RenderFragment.empty(),
-                      );
+        // DL#261: an html-content sole child renders through dh(), as in the element target.
+        const createHtmlContentChild = tryRenderHtmlContentChild(
+            createChildNodes,
+            createRenderContext.variables,
+            createRenderContext.indent.child(),
+        );
+        let createChildren = createHtmlContentChild
+            ? createHtmlContentChild
+            : createChildNodes.length === 0
+              ? RenderFragment.empty()
+              : createChildNodes
+                    .map((_) =>
+                        renderNode(_, {
+                            ...createRenderContext,
+                            indent: createRenderContext.indent.child(),
+                        }),
+                    )
+                    .reduce(
+                        (prev, current) => RenderFragment.merge(prev, current, ',\n'),
+                        RenderFragment.empty(),
+                    );
         const createAttributes = renderAttributes(element, createRenderContext);
         // Use de() when children include conditionals/forEach, matching standard target
         const forEachNeedsDynamic = createChildNodes.some(
@@ -811,6 +873,8 @@ ${adoptInlineBody.rendered}
     let createComponentSymbol: string | undefined;
     let createRenderFnCode = '';
     let createImports = Imports.none();
+    // DL#241: the create body may climb via `$parent` even where the adopt body has nothing to adopt.
+    let createBodyParentDepth = 0;
     if (needsCreateVersion) {
         const createRenderFnName = `_headless${pascal}${idx}Render`;
         createComponentSymbol = `_Headless${pascal}${idx}Create`;
@@ -840,6 +904,7 @@ ${adoptInlineBody.rendered}
                 RenderFragment.empty(),
             );
 
+        createBodyParentDepth = createRenderedChildren.parentDepth;
         let createInlineBody: RenderFragment;
         if (childNodes.length > 1) {
             createInlineBody = new RenderFragment(
@@ -890,10 +955,13 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
     });
 
     // --- Generate props getter ---
+    // DL#241: a region body that binds `$parent` receives the enclosing scope as `__parentContext`.
+    const bodyParentDepth = Math.max(adoptInlineBody.parentDepth, createBodyParentDepth);
     const propsGetterAndRefs = renderChildCompProps(
         element,
         renderContext,
         headlessImport.contract?.props,
+        bodyParentDepth > 0 ? context.variables.currentVar : undefined,
     );
     const getProps = `(${context.variables.currentVar}: ${context.variables.currentType.name}) => ${propsGetterAndRefs.rendered}`;
 
@@ -960,7 +1028,9 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
         const renderedCondition = parseCondition(ifCondition, context.variables);
         const adoptCall = `() => childCompHydrate(${adoptComponentSymbol}, ${getProps}, ${scopeRootCoord}${renderedRef.rendered}${freeRefManagerArg})`;
         const createCall = `() => childComp(${createComponentSymbol}, ${getProps}${renderedRef.rendered}${freeRefManagerArg})`;
-        const callExpr = `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptCall},\n${context.indent.firstLine}    ${createCall})`;
+        // DL#243: a false-at-SSR instance is marked by a coordinate comment carrying the <jay:x> coordinate.
+        const instanceCoordinate = element.getAttribute(COORD_ATTR);
+        const callExpr = `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptCall},\n${context.indent.firstLine}    ${createCall}, '${instanceCoordinate}')`;
 
         return new RenderFragment(
             callExpr,
@@ -972,6 +1042,7 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
             [
                 ...propsGetterAndRefs.validations,
                 ...adoptInlineBody.validations,
+                ...regionParentDepthValidations(contractName, bodyParentDepth),
                 ...renderedRef.validations,
             ],
             renderedRef.refs,
@@ -987,9 +1058,60 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
         [
             ...propsGetterAndRefs.validations,
             ...adoptInlineBody.validations,
+            ...regionParentDepthValidations(contractName, bodyParentDepth),
             ...renderedRef.validations,
         ],
         renderedRef.refs,
+    );
+}
+
+/**
+ * DL#242: the adoptDynamicElement entry for a significant text child — every DOM child needs an entry
+ * so the runtime walk stays aligned. Dynamic (interactive) text is adopted positionally by
+ * `adoptText(accessor)`; anything else is a `STATIC` placeholder.
+ */
+/**
+ * DL#244 P2: the position of an async `when-*` element among adoptDynamicElement children. The server
+ * renders a group's `when-loading` inline as one `<div jay-async="p:pending">`, which the swap script
+ * later replaces 1:1, so the group is one `STATIC`; `when-resolved` / `when-rejected` have no SSR node.
+ * `null` for a non-async element.
+ */
+function renderAsyncGroupPosition(element: HTMLElement, indent: Indent): RenderFragment | null {
+    const asyncDirective = checkAsync(element);
+    if (!asyncDirective.isAsync) return null;
+    if (asyncDirective !== AsyncDirectiveTypes.loading) return RenderFragment.empty();
+    return new RenderFragment(`${indent.firstLine}STATIC`, Imports.for(Import.STATIC));
+}
+
+function renderDynamicElementTextChild(child: Node, context: HydrateContext): RenderFragment {
+    const text = (child as Node & { innerText?: string }).innerText || '';
+    const interactive =
+        /\{[^}]+\}/.test(text) &&
+        (context.interactivePaths.size === 0 ||
+            textHasInteractiveBindings(text, context.interactivePaths));
+    if (interactive) {
+        const rendered = parseTextExpression(escapeForGrammar(text), context.variables);
+        if (rendered.imports.has(Import.dynamicText)) {
+            const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
+            // DL#243: found by its text coordinate (the server writes `<!--jc:COORD-->` before it).
+            const coordinate = textCoordinate(child, context.interactivePaths);
+            return new RenderFragment(
+                `${context.indent.firstLine}adoptText(${accessor}, '${coordinate}')`,
+                Imports.for(Import.adoptText).plus(rendered.imports.minus(Import.dynamicText)),
+                rendered.validations,
+                undefined,
+                [],
+                rendered.parentDepth,
+            );
+        }
+    }
+    return new RenderFragment(`${context.indent.firstLine}STATIC`, Imports.for(Import.STATIC));
+}
+
+function isTextWithBinding(node: Node): boolean {
+    return (
+        node.nodeType === NodeType.TEXT_NODE &&
+        /\{[^}]+\}/.test((node as Node & { innerText?: string }).innerText || '')
     );
 }
 
@@ -1052,22 +1174,22 @@ function renderHydrateElementContent(
         }
     }
 
-    // Check for html-string binding (sole child is {htmlStringBinding})
-    const htmlStringBindings = findHtmlStringBindings(childNodes, variables);
-    const isHtmlStringChild = htmlStringBindings.length > 0;
+    // Check for html-content binding (sole child is {htmlContentBinding})
+    const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
+    const isHtmlContentChild = htmlContentBindings.length > 0;
     if (
-        isHtmlStringChild &&
+        isHtmlContentChild &&
         (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE)
     ) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
         ]);
     }
-    if (isHtmlStringChild) {
+    if (isHtmlContentChild) {
         const text = (childNodes[0].innerText || '').trim();
-        if (text !== `{${htmlStringBindings[0]}}`) {
+        if (text !== `{${htmlContentBindings[0]}}`) {
             return new RenderFragment('', Imports.none(), [
-                `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
+                `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
             ]);
         }
     }
@@ -1123,10 +1245,10 @@ function renderHydrateElementContent(
     // Build the ref argument if present
     const renderedRef = renderElementRef(element, renderContext);
 
-    // If this element has interactive children (conditionals/forEach), use adoptDynamicElement
-    // which creates a Kindergarten with one group per child position. Static children that
-    // produce no hydrate code are represented by the STATIC sentinel.
-    if (hasInteractiveChildren) {
+    // If this element has interactive children (conditionals/forEach) or dynamic text among element
+    // siblings (mixed content), use adoptDynamicElement: one Kindergarten group per child position,
+    // dynamic text adopted positionally (DL#242), STATIC for children with no hydrate code.
+    if (hasInteractiveChildren || hasMixedContentDynamicText) {
         const childParts: string[] = [];
         let childImports = Imports.none();
         const childValidations: string[] = [];
@@ -1134,8 +1256,24 @@ function renderHydrateElementContent(
         let childParentDepth = 0;
 
         for (const child of childNodes) {
+            if (child.nodeType === NodeType.TEXT_NODE) {
+                const frag = renderDynamicElementTextChild(child, context);
+                childParts.push(frag.rendered);
+                childImports = childImports.plus(frag.imports);
+                childValidations.push(...frag.validations);
+                childParentDepth = Math.max(childParentDepth, frag.parentDepth);
+                continue;
+            }
             if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
             const htmlChild = child as HTMLElement;
+            const asyncPosition = renderAsyncGroupPosition(htmlChild, indent);
+            if (asyncPosition) {
+                if (asyncPosition.rendered) {
+                    childParts.push(asyncPosition.rendered);
+                    childImports = childImports.plus(asyncPosition.imports);
+                }
+                continue;
+            }
             if (
                 (isConditional(htmlChild) &&
                     conditionIsInteractive(
@@ -1178,7 +1316,12 @@ function renderHydrateElementContent(
                           null,
                           true,
                       )
-                    : renderHydrateNode(child, context);
+                    : renderHydrateNode(
+                          child,
+                          isNonInteractiveConditional
+                              ? { ...context, positionalChild: true }
+                              : context,
+                      );
                 if (frag.rendered.trim()) {
                     childParts.push(frag.rendered);
                     childImports = childImports.plus(frag.imports);
@@ -1210,64 +1353,7 @@ function renderHydrateElementContent(
         );
     }
 
-    // Mixed content: adoptText by position (DL#102 — no wrapper span)
-    // Emit adoptElement for elements first, then adoptText — so refs (buttons) are adopted
-    // before adoptText peeks the parent coordinate (avoids any consumption ordering issues).
-    if (hasMixedContentDynamicText && !hasDynamicAttrs) {
-        const childParts: string[] = [];
-        let childImports = Imports.none();
-        const childValidations: string[] = [];
-        const childRefs: RefsTree[] = [];
-        let childParentDepth = 0;
-        // First pass: elements (including refs)
-        childNodes.forEach((child) => {
-            if (child.nodeType === NodeType.ELEMENT_NODE) {
-                const frag = renderHydrateNode(child, context);
-                if (frag.rendered.trim()) {
-                    childParts.push(frag.rendered);
-                    childImports = childImports.plus(frag.imports);
-                    childValidations.push(...frag.validations);
-                    if (frag.refs) childRefs.push(frag.refs);
-                    childParentDepth = Math.max(childParentDepth, frag.parentDepth);
-                }
-            }
-        });
-        // Second pass: text nodes with bindings
-        childNodes.forEach((child, index) => {
-            if (child.nodeType === NodeType.TEXT_NODE) {
-                const text = (child as Node & { innerText?: string }).innerText || '';
-                if (/\{[^}]+\}/.test(text)) {
-                    const rendered = parseTextExpression(escapeForGrammar(text), variables);
-                    if (rendered.imports.has(Import.dynamicText)) {
-                        const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
-                        childParts.push(
-                            `${indent.firstLine}adoptText("${coordinate}", ${accessor}, undefined, ${index})`,
-                        );
-                        childImports = childImports
-                            .plus(Import.adoptText)
-                            .plus(rendered.imports.minus(Import.dynamicText));
-                        childValidations.push(...rendered.validations);
-                        childParentDepth = Math.max(childParentDepth, rendered.parentDepth);
-                    }
-                }
-            }
-        });
-        const refSuffix = renderedRef.rendered ? `, ${renderedRef.rendered}` : '';
-        const childrenArr = childParts.length ? `[${childParts.join(',\n')}]` : '[]';
-        return new RenderFragment(
-            `${indent.firstLine}adoptElement("${coordinate}", ${attributes.rendered}, ${childrenArr}${refSuffix})`,
-            Imports.for(Import.adoptElement)
-                .plus(attributes.imports)
-                .plus(childImports)
-                .plus(renderedRef.imports),
-            [...attributes.validations, ...childValidations, ...renderedRef.validations],
-            mergeRefsTrees(...childRefs, renderedRef.refs),
-            [],
-            childParentDepth,
-        );
-    }
-
-    if (isHtmlStringChild && textFragment && !hasDynamicAttrs) {
+    if (isHtmlContentChild && textFragment && !hasDynamicAttrs) {
         const accessor = textFragment.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
         const refSuffix = renderedRef.rendered ? `, ${renderedRef.rendered}` : '';
         return new RenderFragment(
@@ -1292,7 +1378,7 @@ function renderHydrateElementContent(
             // adopt the element (e.g., <button ref="x">{name}</button>).
             const refSuffix = renderedRef.rendered ? `, ${renderedRef.rendered}` : '';
             return new RenderFragment(
-                `${indent.firstLine}adoptElement("${coordinate}", ${attributes.rendered}, [adoptText("${coordinate}", ${accessor})]${refSuffix})`,
+                `${indent.firstLine}adoptElement("${coordinate}", ${attributes.rendered}, [adoptText(${accessor}, "${coordinate}")]${refSuffix})`,
                 Imports.for(Import.adoptElement)
                     .plus(Import.adoptText)
                     .plus(textFragment.imports.minus(Import.dynamicText))
@@ -1309,9 +1395,9 @@ function renderHydrateElementContent(
                 textFragment.parentDepth,
             );
         }
-        // Simple text adoption: adoptText("coord", accessor)
+        // Simple text adoption: adoptText(accessor, "coord")
         return new RenderFragment(
-            `${indent.firstLine}adoptText("${coordinate}", ${accessor})`,
+            `${indent.firstLine}adoptText(${accessor}, "${coordinate}")`,
             Imports.for(Import.adoptText).plus(textFragment.imports.minus(Import.dynamicText)),
             [...textFragment.validations],
             mkRefsTree([], {}),
@@ -1330,7 +1416,7 @@ function renderHydrateElementContent(
 
         if (textFragment) {
             const accessor = textFragment.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
-            childrenRendered = `[adoptText("${coordinate}", ${accessor})]`;
+            childrenRendered = `[adoptText(${accessor}, "${coordinate}")]`;
             childImports = Imports.for(Import.adoptText).plus(
                 textFragment.imports.minus(Import.dynamicText),
             );

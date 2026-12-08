@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { chromium, type Browser, type Page } from 'playwright';
 import { spawn, type ChildProcess } from 'child_process';
 import path from 'path';
 import * as fs from 'fs';
@@ -293,10 +294,246 @@ async function fetchPage(
     }
 }
 
+// DL#243: SSR writes `<!--jc:COORD-->` comments for hydration; text-level assertions ignore them.
+function withoutCoordinateComments(body: string): string {
+    return body.replace(/<!--jc:[^>]*-->/g, '');
+}
+
 function expectPage(body: string) {
     expect(body).toMatch(/<!doctype html>/i);
     expect(body).not.toMatch(/client error/i);
     expect(body).not.toMatch(/server error/i);
+}
+
+// =========================================================================
+// DL#242 / DL#243 — text adoption, client side (Playwright)
+// SSR is correct for every /text-adoption/ case; the bugs are in hydration, which only a browser sees.
+// The page is stepped through its four ViewStates (Step button) and every case is compared with the
+// text it must show. These tests are the DL#243 success criteria: they fail until it is implemented.
+// =========================================================================
+
+interface TextAdoptionState {
+    L: string; // label
+    E: string; // empty: '' at SSR
+    A: boolean; // flagA: true at SSR
+    B: boolean; // flagB: false at SSR
+    items: { label: string; hot?: boolean }[];
+    noItems: string[];
+}
+
+const TEXT_ADOPTION_STEPS: TextAdoptionState[] = [
+    {
+        L: 'L0',
+        E: '',
+        A: true,
+        B: false,
+        items: [{ label: 'a', hot: true }, { label: 'b' }],
+        noItems: [],
+    },
+    {
+        L: 'L1',
+        E: 'E1',
+        A: false,
+        B: true,
+        items: [{ label: 'b', hot: true }, { label: 'c' }],
+        noItems: ['x'],
+    },
+    { L: 'L2', E: '', A: true, B: true, items: [{ label: 'a' }], noItems: [] },
+    { L: 'L3', E: 'E3', A: false, B: false, items: [], noItems: [] },
+];
+
+// Expected text of every `.c-*` case (whitespace collapsed), mirroring page.jay-html.
+function expectedTextAdoption(
+    { L, E, A, B, items, noItems }: TextAdoptionState,
+    count: number,
+): Record<string, string> {
+    const cases: Record<string, string> = {
+        'c-element': L,
+        'c-element-ref': L,
+        'c-element-empty': E,
+        'c-before-true': `${L}${A ? ' A' : ''}`,
+        'c-before-false': `${L}${B ? ' B' : ''} tail`,
+        'c-static-false': `head${B ? ' B' : ''} tail`,
+        'c-between-static': A ? '1mid2' : 'mid',
+        'c-between-dynamic': `${A ? '1' : ''}mid ${L}${B ? '2' : ''}`,
+        'c-empty-between': A ? `1${E}2` : E,
+        'c-empty-whitespace': `${E}${A ? ' A' : ''}`,
+        'c-slow-and-fast': `Slow title${A ? ' A' : ''} ${L}`,
+        'c-bang': `${!A}${B ? ' B' : ''}`,
+        'c-spaced-dot': `${L.replace('L', 'N')}${B ? ' B' : ''}`,
+        'c-absent-start': `${B ? 'B ' : ''}tail`,
+        'c-absent-end': `head${B ? ' B' : ''}`,
+        'c-absent-two': `a ${B ? '12' : ''} z`,
+        'c-fast-if-static': `head ${L}${B ? ' B' : ''}`,
+        'c-fast-if-shift': `${L}${B ? 'B' : ''}`,
+        'c-fast-if-guarded': `head tail${B ? ' B' : ''}`,
+        'c-slow-if': `head ${L}${B ? ' B' : ''}`,
+        'c-slow-if-true': `head S ${L}${B ? ' B' : ''}`,
+        'c-formatted': `${L}${B ? ' B' : ''} tail`,
+        'c-component': `${L}${B ? ' Button: Go' : ''} tail`,
+        'c-comment-dynamic': `head ${L}${B ? ' B' : ''}`,
+        'c-comment-static': `a b${B ? ' B' : ''} z`,
+        'c-comment-text-only': `${L}${E}`,
+        'c-foreach': `${L}: ${items.map((i) => i.label).join('')} (${count})`,
+        'c-foreach-empty': `${L}: ${noItems.join('')} end`,
+        'c-item-root': items.map((i) => i.label).join(' '),
+        'c-item-mixed': items.map((i) => `${i.label} of ${L}${i.hot ? ' hot' : ''}`).join(' '),
+        'c-mixed': `Count ${count} +1 clicks`,
+        'c-dynamic-attr': `${L} on=${A}`,
+    };
+    return Object.fromEntries(
+        Object.entries(cases).map(([k, v]) => [k, v.replace(/\s+/g, ' ').trim()]),
+    );
+}
+
+function readTextAdoption(page: Page): Promise<Record<string, string>> {
+    return page.evaluate(() => {
+        const t = (s: string | null) => (s ?? '').replace(/\s+/g, ' ').trim();
+        const out: Record<string, string> = {};
+        for (const el of Array.from(document.querySelectorAll('[class^="c-"]'))) {
+            const key = el.className.split(' ')[0];
+            out[key] =
+                el.tagName === 'UL'
+                    ? t(
+                          Array.from(el.children)
+                              .map((li) => t(li.textContent))
+                              .join(' '),
+                      )
+                    : t(el.textContent);
+            if (key === 'c-dynamic-attr') out[key] += ` on=${el.classList.contains('on')}`;
+        }
+        return out;
+    });
+}
+
+function registerTextAdoptionHydrationTests(getServer: () => SmokeTestServer) {
+    describe('/text-adoption — hydration (DL#242 / DL#243)', () => {
+        let browser: Browser;
+        let page: Page;
+        const warnings: string[] = [];
+        const errors: string[] = [];
+        let count = 0;
+
+        const step = async () => {
+            await page.click('button:has-text("Step")');
+            await page.waitForTimeout(50);
+        };
+
+        beforeAll(async () => {
+            browser = await chromium.launch();
+            page = await browser.newPage();
+            page.on('console', (msg) => {
+                if (msg.text().includes('[jay hydration]')) warnings.push(msg.text());
+                else if (msg.type() === 'error') errors.push(msg.text());
+            });
+            page.on('pageerror', (err) => errors.push(err.message));
+            // Network-idle, not `__jay.automation`: production builds do not install the automation API.
+            await page.goto(`${getServer().url}/text-adoption/`, { waitUntil: 'networkidle' });
+        }, 30000);
+
+        afterAll(async () => {
+            await browser?.close();
+        });
+
+        // Sequential: each test advances the page one Step from where the previous one left it.
+        it('step 0 (as hydrated) — every case shows its SSR text', async () => {
+            expect(await readTextAdoption(page)).toEqual(
+                expectedTextAdoption(TEXT_ADOPTION_STEPS[0], count),
+            );
+        });
+
+        for (const [i, label] of [
+            [1, 'step 1 — flags flip, empty fills, lists change'],
+            [2, 'step 2 — both flags on, one item'],
+            [3, 'step 3 — lists emptied on the client'],
+            [0, 'step 0 again — back to the SSR state'],
+            [1, 'step 1 again — re-show after hide'],
+        ] as const) {
+            it(label, async () => {
+                await step();
+                expect(await readTextAdoption(page)).toEqual(
+                    expectedTextAdoption(TEXT_ADOPTION_STEPS[i], count),
+                );
+            });
+        }
+
+        it('mixed-content button still works after stepping', async () => {
+            await page.click('button:has-text("+1")');
+            await page.waitForTimeout(50);
+            count++;
+            expect(await readTextAdoption(page)).toEqual(
+                expectedTextAdoption(TEXT_ADOPTION_STEPS[1], count),
+            );
+        });
+
+        it('no [jay hydration] warnings', () => {
+            expect(warnings).toEqual([]);
+        });
+
+        it('no console errors or page errors', () => {
+            expect(errors).toEqual([]);
+        });
+    });
+}
+
+// DL#244 P2 — an async group among adoptDynamicElement children takes one position (the pending
+// placeholder, swapped 1:1 for the resolved content), so the `if`, the text and the button beside it
+// keep hydrating in place.
+function registerAsyncDataHydrationTests(getServer: () => SmokeTestServer) {
+    describe('/async-data — hydration (DL#244)', () => {
+        let browser: Browser;
+        let page: Page;
+        const warnings: string[] = [];
+        const errors: string[] = [];
+
+        const mixedText = () =>
+            page.evaluate(() =>
+                (document.querySelector('.async-mixed')?.textContent ?? '')
+                    .replace(/\s+/g, ' ')
+                    .trim(),
+            );
+        const bump = async () => {
+            await page.click('.async-mixed button');
+            await page.waitForTimeout(50);
+        };
+
+        beforeAll(async () => {
+            browser = await chromium.launch();
+            page = await browser.newPage();
+            page.on('console', (msg) => {
+                if (msg.text().includes('[jay hydration]')) warnings.push(msg.text());
+                else if (msg.type() === 'error') errors.push(msg.text());
+            });
+            page.on('pageerror', (err) => errors.push(err.message));
+            await page.goto(`${getServer().url}/async-data/`, { waitUntil: 'networkidle' });
+        }, 30000);
+
+        afterAll(async () => {
+            await browser?.close();
+        });
+
+        it('as hydrated — the resolved note sits between the absent if and the text', async () => {
+            expect(await mixedText()).toEqual('note count 0 +1');
+        });
+
+        it('bump — the if appears before the note and the count updates', async () => {
+            await bump();
+            expect(await mixedText()).toEqual('Bnote count 1 +1');
+        });
+
+        it('bump again — the if is removed, the note stays', async () => {
+            await bump();
+            expect(await mixedText()).toEqual('note count 2 +1');
+        });
+
+        it('no [jay hydration] warnings', () => {
+            expect(warnings).toEqual([]);
+        });
+
+        it('no console errors or page errors', () => {
+            expect(errors).toEqual([]);
+        });
+    });
 }
 
 // =========================================================================
@@ -420,6 +657,78 @@ function registerDeferredPollingTests(getServer: () => SmokeTestServer) {
 }
 
 // =========================================================================
+// DL#257 — markdown twins of pages (negotiation, `.md` URLs, discovery headers, markdown 404).
+// Registered in both dev and production-self-hosted modes: both serve the same markdown.
+// =========================================================================
+
+function registerMarkdownTwinTests(getServer: () => SmokeTestServer) {
+    describe('DL#257 — markdown twins', () => {
+        const base = () => getServer().url;
+        const HTML_CONTENT_MD =
+            '# \\<b>This should be escaped\\</b>\n\n**This should be bold** and *italic*\n';
+        // The frontmatter carries the DL#260 default canonical, in dev and prod alike.
+        const frontmatter = (pagePath: string) =>
+            `---\ncanonical: "https://smoke-test.example.com${pagePath}"\n---\n\n`;
+
+        async function get(pagePath: string, accept?: string) {
+            const response = await fetch(`${base()}${pagePath}`, {
+                headers: accept ? { Accept: accept } : {},
+            });
+            return { response, body: await response.text() };
+        }
+
+        it('Accept: text/markdown returns the markdown of the page', async () => {
+            const { response, body } = await get('/html-content/', 'text/markdown');
+            expect(response.status).toBe(200);
+            expect(response.headers.get('content-type')).toEqual('text/markdown; charset=utf-8');
+            expect(response.headers.get('vary')).toMatch(/(^|, )Accept$/);
+            // html-content: the producer's markdown (DL#261); text is escaped.
+            expect(body).toEqual(frontmatter('/html-content/') + HTML_CONTENT_MD);
+        });
+
+        it('/x.md serves the same markdown', async () => {
+            const { response, body } = await get('/html-content.md');
+            expect(response.status).toBe(200);
+            expect(body).toEqual(frontmatter('/html-content') + HTML_CONTENT_MD);
+        });
+
+        it('the HTML page links its markdown twin (Link header + head tag) and varies on Accept', async () => {
+            const { response, body } = await get('/html-content/', 'text/html,*/*');
+            expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+            expect(response.headers.get('vary')).toMatch(/(^|, )Accept$/);
+            expect(response.headers.get('link')).toEqual(
+                '</html-content.md>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"',
+            );
+            expect(body).toMatch(
+                /<link rel="alternate" type="text\/markdown" href="\/html-content\.md" \/>/,
+            );
+        });
+
+        it('/index.md is the home page, with frontmatter from the head tags', async () => {
+            const { body } = await get('/index.md');
+            expect(body).toMatch(
+                /^---\ntitle: "Smoke Test Home"\ndescription: "Home page for the smoke test example"\ncanonical: "\/"\n---\n\n# Smoke Test Home\n/,
+            );
+        });
+
+        it('a markdown-pages page returns its source markdown, not its HTML', async () => {
+            const { response, body } = await get('/markdown/hello.md');
+            expect(response.status).toBe(200);
+            expect(body).toMatch(
+                /# Hello from Markdown\n\nThis is a \*\*test post\*\* rendered from a markdown file\.\n\n```javascript\nconst greeting = 'hello';\n```\n$/,
+            );
+        });
+
+        it('an unknown path with markdown accepted returns the markdown 404 page', async () => {
+            const { response, body } = await get('/does-not-exist', 'text/markdown');
+            expect(response.status).toBe(404);
+            expect(response.headers.get('content-type')).toEqual('text/markdown; charset=utf-8');
+            expect(body).toMatch(/\n# 404 — Page Not Found\n/);
+        });
+    });
+}
+
+// =========================================================================
 // Tests
 // =========================================================================
 
@@ -436,6 +745,9 @@ describe('Smoke Test', () => {
         });
 
         registerDeferredPollingTests(() => server);
+        registerTextAdoptionHydrationTests(() => server);
+        registerAsyncDataHydrationTests(() => server);
+        registerMarkdownTwinTests(() => server);
 
         it('health check responds', async () => {
             const response = await fetch(`${server.url}/_jay/health`);
@@ -645,12 +957,14 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Button: Featured/);
         });
 
-        it('/html-string — string is escaped, html-string is not', async () => {
-            const { status, body } = await fetchPage(server.url, '/html-string/');
+        it('/html-content — string is escaped, html-content is not', async () => {
+            const { status, body } = await fetchPage(server.url, '/html-content/');
             expect(status).toBe(200);
             expectPage(body);
             expect(body).toMatch(/&lt;b&gt;This should be escaped&lt;\/b&gt;/);
             expect(body).toMatch(/<b>This should be bold<\/b> and <em>italic<\/em>/);
+            // DL#261: the client init payload carries only the HTML, never the markdown.
+            expect(body).not.toMatch(/This should be bold\*\*/);
         });
 
         it('/headless-props — keyed headless component with YAML body props', async () => {
@@ -714,6 +1028,72 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Tag One/);
             expect(body).toMatch(/Tag Two/);
             expect(body.match(/>x<\/button>/g)?.length).toBe(2); // one free-ref button per tag row
+        });
+
+        // DL#241: a headless region body binds the enclosing PAGE data via `$parent` — slow
+        // (`$parent.productName`, `forEach="$parent.images"`) and fast (`$parent.stockLabel`).
+        it('/parent-binding-region — region body binds page data via $parent at SSR (DL#241)', async () => {
+            const { status, body: rawBody } = await fetchPage(
+                server.url,
+                '/parent-binding-region/',
+            );
+            const body = withoutCoordinateComments(rawBody);
+            expect(status).toBe(200);
+            expectPage(body);
+            expect(body).toMatch(/Gallery of Parent Binding Shoe/); // region tag + $parent slow tag
+            expect(body).toMatch(/class="stock"[^>]*>In Stock 3</); // page's own fast tag
+            expect(body).toMatch(/class="region-stock"[^>]*>In Stock 3</); // region $parent fast tag
+            expect(body).toMatch(/alt="Shoe Front"/); // forEach over $parent.images
+            expect(body).toMatch(/alt="Shoe Side"/);
+            expect(body).toMatch(/Selected 0/); // region's own fast ViewState
+            // DL#242: dynamic text beside an interactive conditional (page + region via $parent)
+            expect(body).toMatch(/class="note"[^>]*>Stock: In Stock 3 <em[^>]*>low!<\/em> today</);
+            expect(body).toMatch(/class="region-note"[^>]*>In Stock 3 <em[^>]*>low!<\/em></);
+        });
+
+        // DL#242: every hydration text-adoption case, SSR side (step 0). The client side is checked by
+        // stepping the page in a browser (see the page's comment).
+        it('/text-adoption — text cases render at SSR (DL#242)', async () => {
+            const { status, body: rawBody } = await fetchPage(server.url, '/text-adoption/');
+            const body = withoutCoordinateComments(rawBody);
+            expect(status).toBe(200);
+            expectPage(body);
+            expect(body).toMatch(/class="c-element"[^>]*>L0</);
+            expect(body).toMatch(/class="c-element-empty"[^>]*><\/span>/);
+            expect(body).toMatch(/class="c-before-true"[^>]*>L0 <em[^>]*>A<\/em><\/p>/);
+            expect(body).toMatch(/class="c-before-false"[^>]*>L0 {2}tail<\/p>/);
+            // the coordinate comments themselves: the text's, then the absent conditional's
+            expect(rawBody).toMatch(
+                /class="c-before-false"[^>]*><!--jc:S0\/0\/8\/t0-->L0 <!--jc:S0\/0\/8\/0--> tail<\/p>/,
+            );
+            expect(body).toMatch(/class="c-between-dynamic"[^>]*><i[^>]*>1<\/i>mid L0<\/p>/);
+            expect(body).toMatch(
+                /class="c-slow-and-fast"[^>]*>Slow title <em[^>]*>A<\/em> L0<\/p>/,
+            );
+            expect(body).toMatch(
+                /class="c-foreach"[^>]*>L0: <span[^>]*>a<\/span><span[^>]*>b<\/span> \(0\)<\/p>/,
+            );
+            expect(body).toMatch(/class="c-foreach-empty"[^>]*>L0: {2}end<\/p>/);
+            expect(body).toMatch(
+                /<li[^>]*>a of L0 <em[^>]*>hot<\/em><\/li><li[^>]*>b of L0 <\/li>/,
+            );
+            expect(body).toMatch(
+                /class="c-mixed"[^>]*>Count 0 <button[^>]*>\+1<\/button> clicks<\/p>/,
+            );
+            expect(body).toMatch(/class="c-dynamic-attr on"[^>]*><input[^>]*\/> L0<\/label>/);
+            // absent children at the edges / in a row, non-interactive and slow conditionals
+            expect(body).toMatch(/class="c-absent-start"[^>]*> tail<\/p>/);
+            expect(body).toMatch(/class="c-absent-two"[^>]*>a {2}z<\/p>/);
+            expect(body).toMatch(/class="c-fast-if-static"[^>]*>head {2}L0 <\/p>/);
+            expect(body).toMatch(/class="c-fast-if-shift"[^>]*><span[^>]*>L0<\/span><\/p>/);
+            expect(body).toMatch(/class="c-slow-if"[^>]*>head {2}L0 <\/p>/);
+            expect(body).toMatch(/class="c-slow-if-true"[^>]*>head <em[^>]*>S<\/em> L0 <\/p>/);
+            expect(body).toMatch(/class="c-component"[^>]*>L0 {2}tail<\/p>/);
+            // template comments are dropped: the texts around them render as one node
+            // (merged into one template text, whose whitespace runs collapse like any other text)
+            expect(body).toMatch(/class="c-comment-dynamic"[^>]*>head L0 <\/p>/);
+            expect(body).toMatch(/class="c-comment-static"[^>]*>a b {2}z<\/p>/);
+            expect(body).toMatch(/class="c-comment-text-only"[^>]*>L0<\/span>/);
         });
 
         // DL#218 — an unmatched URL renders the branded pages/404 with status 404 and the injected
@@ -780,6 +1160,9 @@ describe('Smoke Test', () => {
         });
 
         registerDeferredPollingTests(() => server);
+        registerTextAdoptionHydrationTests(() => server);
+        registerAsyncDataHydrationTests(() => server);
+        registerMarkdownTwinTests(() => server);
 
         it('/ — static page', async () => {
             const { status, body } = await fetchPage(server.url, '/');
@@ -922,11 +1305,13 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Button: Featured/);
         });
 
-        it('/html-string — string is escaped, html-string is not', async () => {
-            const { status, body } = await fetchPage(server.url, '/html-string/');
+        it('/html-content — string is escaped, html-content is not', async () => {
+            const { status, body } = await fetchPage(server.url, '/html-content/');
             expect(status).toBe(200);
             expect(body).toMatch(/&lt;b&gt;This should be escaped&lt;\/b&gt;/);
             expect(body).toMatch(/<b>This should be bold<\/b> and <em>italic<\/em>/);
+            // DL#261: the client init payload carries only the HTML, never the markdown.
+            expect(body).not.toMatch(/This should be bold\*\*/);
         });
 
         it('/headless-props — keyed headless component with YAML body props', async () => {
@@ -972,6 +1357,37 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Tag One/);
             expect(body).toMatch(/Tag Two/);
             expect(body.match(/>x<\/button>/g)?.length).toBe(2);
+        });
+
+        // DL#241: a headless region body binds the enclosing PAGE data via `$parent` — slow
+        // (`$parent.productName`, `forEach="$parent.images"`) and fast (`$parent.stockLabel`).
+        it('/parent-binding-region — region body binds page data via $parent at SSR (DL#241)', async () => {
+            const { status, body: rawBody } = await fetchPage(
+                server.url,
+                '/parent-binding-region/',
+            );
+            const body = withoutCoordinateComments(rawBody);
+            expect(status).toBe(200);
+            expectPage(body);
+            expect(body).toMatch(/Gallery of Parent Binding Shoe/); // region tag + $parent slow tag
+            expect(body).toMatch(/class="stock"[^>]*>In Stock 3</); // page's own fast tag
+            expect(body).toMatch(/class="region-stock"[^>]*>In Stock 3</); // region $parent fast tag
+            expect(body).toMatch(/alt="Shoe Front"/); // forEach over $parent.images
+            expect(body).toMatch(/alt="Shoe Side"/);
+            expect(body).toMatch(/Selected 0/); // region's own fast ViewState
+            // DL#242: dynamic text beside an interactive conditional (page + region via $parent)
+            expect(body).toMatch(/class="note"[^>]*>Stock: In Stock 3 <em[^>]*>low!<\/em> today</);
+            expect(body).toMatch(/class="region-note"[^>]*>In Stock 3 <em[^>]*>low!<\/em></);
+        });
+
+        it('/text-adoption — text cases render at SSR (DL#242)', async () => {
+            const { status, body: rawBody } = await fetchPage(server.url, '/text-adoption/');
+            const body = withoutCoordinateComments(rawBody);
+            expect(status).toBe(200);
+            expect(body).toMatch(/class="c-before-false"[^>]*>L0 {2}tail<\/p>/);
+            expect(body).toMatch(
+                /class="c-mixed"[^>]*>Count 0 <button[^>]*>\+1<\/button> clicks<\/p>/,
+            );
         });
 
         it('/robots.txt — served in production', async () => {

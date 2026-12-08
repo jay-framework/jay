@@ -77,8 +77,9 @@ function _headlessProductCard0HydrateRender(
                 adoptElement('S0/0/0/0', {}, []),
                 hydrateConditional(
                     (vs) => vs.price,
-                    () => adoptText('S0/0/0/1', (vs) => vs.price),
+                    () => adoptText((vs) => vs.price, 'S0/0/0/1'),
                     () => e('span', { class: 'price' }, [dt((vs) => vs.price)]),
+                    'S0/0/0/1',
                 ),
                 adoptElement('S0/0/0/2', {}, [], refAddToCart()),
             ]),

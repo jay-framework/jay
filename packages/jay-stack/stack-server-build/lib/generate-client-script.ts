@@ -159,7 +159,7 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
 
 /**
  * Dev-only: subscribe to jay:page-reload and reload when route prefix matches.
- * The server sends a base-less `routePrefix`; under a dev base (`window.__jay.base`, DL#251) the
+ * The server sends a base-less `routePrefix`; under a dev base (`window.__jay.base`, DL#263) the
  * base is stripped from the browser pathname before comparing.
  */
 export function buildPageReloadHmrScript(): string {
@@ -321,7 +321,7 @@ function buildFreezeScript(routePattern?: string, sourceFile?: string): string {
         // one-level rendering (open tag with authored attrs, direct children as empty tags, inline
         // text; grandchildren + long text elided) — is the single content field: it carries the tag,
         // attributes (src/href/value), and value, bounded in size. lines come from the source anchor;
-        // for bound/generated content (an html-string value) el has no jay-dev-src of its own, so
+        // for bound/generated content (an html-content value) el has no jay-dev-src of its own, so
         // lines point to the ENCLOSING binding (the editable source) and contentFromBinding flags it.
         const r = el.getBoundingClientRect();
         const node = {

@@ -37,13 +37,25 @@ tags:
 ```yaml
 - tag: productName
   type: data
-  dataType: string # string (default), html-string, number, boolean, date
+  dataType: string # string (default), html-content, number, boolean, date
   required: true # optional, defaults to false
   phase: slow # slow, fast, or fast+interactive
   description: Display name
 ```
 
-> `html-string` is rendered as raw HTML and Jay never sanitizes it. A plugin exposing CMS or user markup as `html-string` must sanitize it in its render function — see [html-safety.md](../developer/html-safety.md).
+> `html-content` is rendered as raw HTML and Jay never sanitizes it. A plugin exposing CMS or user markup as `html-content` must sanitize it in its render function — see [html-safety.md](../developer/html-safety.md).
+
+`html-content` values come in two forms (type `HtmlContent` from `@jay-framework/runtime`):
+
+```ts
+content: '<p>Hello</p>'                                  // a plain string is the HTML
+content: { html: '<h1>Hi</h1>', markdown: '# Hi' }       // the same content in other formats
+```
+
+`html` is required; `markdown` and `text` are optional. HTML pages render `html`; the page's markdown
+twin (`/page.md`, `Accept: text/markdown`) uses `markdown` when given, else the HTML as is. Fill
+`markdown` when the content is authored as markdown (the `markdown` plugin does); a plain string is fine
+otherwise. The browser only ever receives the `html`.
 
 ### `variant` — Enum/boolean for conditionals
 

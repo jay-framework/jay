@@ -33,24 +33,25 @@ describe('Semantic Tools', () => {
         expect(tools.length).toBe(6);
     });
 
-    it('should name button tools with click- prefix', () => {
+    it('should name button tools with click_ prefix', () => {
         const automation = createMockAutomation({
             interactions: [group('addBtn', 'button', 'addBtn')],
         });
 
         const tools = buildSemanticTools(automation);
 
-        expect(tools[0].name).toBe('click-add-btn');
+        expect(tools[0].name).toBe('click_add_btn');
+        expect(tools[0].annotations).toEqual({ untrustedContentHint: true });
     });
 
-    it('should name input tools with fill- prefix', () => {
+    it('should name input tools with fill_ prefix', () => {
         const automation = createMockAutomation({
             interactions: [group('nameInput', 'input', 'nameInput')],
         });
 
         const tools = buildSemanticTools(automation);
 
-        expect(tools[0].name).toBe('fill-name-input');
+        expect(tools[0].name).toBe('fill_name_input');
     });
 
     it('should add coordinate enum for forEach interactions (multiple items)', () => {
@@ -114,7 +115,7 @@ describe('Semantic Tools', () => {
         const tools = buildSemanticTools(automation);
 
         const tool = tools[0];
-        expect(tool.name).toBe('fill-size-select');
+        expect(tool.name).toBe('fill_size_select');
         expect(tool.inputSchema.properties.value.enum).toEqual(['sm', 'md', 'lg']);
         expect(tool.inputSchema.properties.value.description).toBe('Value to select');
     });
@@ -147,7 +148,7 @@ describe('Semantic Tools', () => {
         const tools = buildSemanticTools(automation);
 
         const tool = tools[0];
-        expect(tool.name).toBe('toggle-agree-checkbox');
+        expect(tool.name).toBe('toggle_agree_checkbox');
         expect(tool.description).toContain('Toggle');
         expect(tool.inputSchema.properties.value.enum).toEqual(['true', 'false']);
         expect(tool.inputSchema.properties.value.description).toBe('Checked state');
@@ -167,7 +168,7 @@ describe('Semantic Tools', () => {
 
         const tools = buildSemanticTools(automation);
 
-        expect(tools[0].name).toBe('toggle-option-radio');
+        expect(tools[0].name).toBe('toggle_option_radio');
     });
 
     it('should not add value or coordinate for simple buttons', () => {
@@ -269,7 +270,7 @@ describe('Semantic Tools', () => {
         });
     });
 
-    it('should convert camelCase to kebab-case for tool names', () => {
+    it('should convert camelCase to snake_case for tool names', () => {
         const automation = createMockAutomation({
             interactions: [
                 group('addToCartBtn', 'button', 'addToCartBtn'),
@@ -280,7 +281,7 @@ describe('Semantic Tools', () => {
         const tools = buildSemanticTools(automation);
         const names = tools.map((t) => t.name);
 
-        expect(names).toContain('click-add-to-cart-btn');
-        expect(names).toContain('fill-search-query-input');
+        expect(names).toContain('click_add_to_cart_btn');
+        expect(names).toContain('fill_search_query_input');
     });
 });

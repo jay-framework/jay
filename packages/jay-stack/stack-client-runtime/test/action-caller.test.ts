@@ -312,8 +312,8 @@ describe('Action Caller', () => {
     });
 });
 
-/** DL#251 V4 — default base comes from `window.__jay.base` (set only on dev pages under a base). */
-describe('Action Caller under a dev base (DL#251)', () => {
+/** DL#263 V4 — default base comes from `window.__jay.base` (set only on dev pages under a base). */
+describe('Action Caller under a dev base (DL#263)', () => {
     beforeEach(() => {
         mockFetch.mockReset();
         setActionCallerOptions({ baseUrl: undefined, headers: {}, timeout: 30000 });

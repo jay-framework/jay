@@ -179,6 +179,35 @@ describe('compiler', () => {
             expect(jayFile.validations).toEqual(['invalid type [bla] found at [data.text]']);
         });
 
+        // DL#244 P3 — text beside a single body root is dropped by every target; reject it.
+        it('should reject loose text beside a single body root element', async () => {
+            const parseBody = (body: string) =>
+                parseJayFile(
+                    jayFileWith(
+                        ` data:
+                        |   text: string`,
+                        body,
+                    ),
+                    'Base',
+                    '',
+                    {},
+                    defaultImportResolver,
+                    '',
+                );
+
+            expect(
+                (await parseBody('<body>hello {text}\n <div>{text}</div></body>')).validations,
+            ).toEqual([
+                'Text "hello {text}" is outside the body\'s root element and is not rendered. Move it inside <div>.',
+            ]);
+            expect((await parseBody('<body>\n  <div>{text}</div>\n</body>')).validations).toEqual(
+                [],
+            );
+            expect(
+                (await parseBody('<body>a <div></div><span></span></body>')).validations,
+            ).toEqual([]);
+        });
+
         it('should parse complex types', async () => {
             let jayFile = await parseJayFile(
                 jayFileWith(

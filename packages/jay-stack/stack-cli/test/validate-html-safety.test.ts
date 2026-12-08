@@ -3,7 +3,7 @@ import path from 'path';
 import { promises as fsp } from 'fs';
 import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
 import {
-    checkHtmlStringTrust,
+    checkHtmlContentTrust,
     checkInlineEventHandlers,
     checkJavascriptUrls,
     checkRawHtmlSinks,
@@ -32,18 +32,18 @@ async function parsePage(fileName: string) {
 
 function trustWarning(tagPath: string, element: string): string {
     return (
-        `HTML-STRING-TRUST: {${tagPath}} on <${element}> is html-string and is rendered as raw HTML. ` +
-        `Jay does not sanitize html-string anywhere (server, slow phase, client). ` +
+        `HTML-CONTENT-TRUST: {${tagPath}} on <${element}> is html-content and is rendered as raw HTML. ` +
+        `Jay does not sanitize html-content anywhere (server, slow phase, client). ` +
         `Bind only trusted markup, or sanitize it at the source on the server, then add it to ` +
-        `jay-stack: { allow-html-string: ["${tagPath}"] } in this page's application/jay-validations script, ` +
-        `or add jay-validations="HTML-STRING-TRUST" on the headless import. ${GUIDE}`
+        `jay-stack: { allow-html-content: ["${tagPath}"] } in this page's application/jay-validations script, ` +
+        `or add jay-validations="HTML-CONTENT-TRUST" on the headless import. ${GUIDE}`
     );
 }
 
 function sinkWarning(sink: string, line: number): string {
     return (
         `RAW-HTML-SINK: Raw HTML sink "${sink}" at page.ts:${line}. ` +
-        `Use a text binding, or an html-string tag with data sanitized at the source. ` +
+        `Use a text binding, or an html-content tag with data sanitized at the source. ` +
         `Suppress with // jay-validations: RAW-HTML-SINK <reason> on the same or preceding line. ${GUIDE}`
     );
 }
@@ -66,59 +66,59 @@ function javascriptUrlError(element: string, attr: string, scheme: string, value
     );
 }
 
-describe('HTML-STRING-TRUST', () => {
-    it('warns HTML-STRING-TRUST at the jay-html element binding an html-string tag', async () => {
+describe('HTML-CONTENT-TRUST', () => {
+    it('warns HTML-CONTENT-TRUST at the jay-html element binding an html-content tag', async () => {
         const jayHtml = await parsePage('trust-warn.jay-html');
-        expect(checkHtmlStringTrust(jayHtml)).toEqual([
+        expect(checkHtmlContentTrust(jayHtml)).toEqual([
             trustWarning('article.body', 'div'),
             trustWarning('article.sections.body', 'div'),
             trustWarning('article.author.bio', 'aside'),
         ]);
     });
 
-    it('suppresses HTML-STRING-TRUST via allow-html-string in the page script', async () => {
+    it('suppresses HTML-CONTENT-TRUST via allow-html-content in the page script', async () => {
         const jayHtml = await parsePage('trust-allow-all.jay-html');
-        expect(checkHtmlStringTrust(jayHtml)).toEqual([]);
+        expect(checkHtmlContentTrust(jayHtml)).toEqual([]);
     });
 
-    it('suppresses HTML-STRING-TRUST via a bare tag path ["body"]', async () => {
+    it('suppresses HTML-CONTENT-TRUST via a bare tag path ["body"]', async () => {
         const jayHtml = await parsePage('trust-allow-bare.jay-html');
-        expect(checkHtmlStringTrust(jayHtml)).toEqual([
+        expect(checkHtmlContentTrust(jayHtml)).toEqual([
             trustWarning('article.sections.body', 'div'),
             trustWarning('article.author.bio', 'aside'),
         ]);
     });
 
-    it('suppresses HTML-STRING-TRUST for a nested tag via allow-html-string ["article.sections.body"]', async () => {
+    it('suppresses HTML-CONTENT-TRUST for a nested tag via allow-html-content ["article.sections.body"]', async () => {
         const jayHtml = await parsePage('trust-allow-all.jay-html');
-        expect(checkHtmlStringTrust(jayHtml)).not.toEqual(
+        expect(checkHtmlContentTrust(jayHtml)).not.toEqual(
             expect.arrayContaining([trustWarning('article.sections.body', 'div')]),
         );
     });
 
-    it('suppresses HTML-STRING-TRUST for a linked sub-contract tag via ["article.author.bio"]', async () => {
+    it('suppresses HTML-CONTENT-TRUST for a linked sub-contract tag via ["article.author.bio"]', async () => {
         const jayHtml = await parsePage('trust-allow-all.jay-html');
-        expect(checkHtmlStringTrust(jayHtml)).not.toEqual(
+        expect(checkHtmlContentTrust(jayHtml)).not.toEqual(
             expect.arrayContaining([trustWarning('article.author.bio', 'aside')]),
         );
     });
 
-    it('suppresses HTML-STRING-TRUST via jay-validations on the headless import', async () => {
+    it('suppresses HTML-CONTENT-TRUST via jay-validations on the headless import', async () => {
         const jayHtml = await parsePage('trust-import-suppressed.jay-html');
-        expect(checkHtmlStringTrust(jayHtml)).toEqual([]);
+        expect(checkHtmlContentTrust(jayHtml)).toEqual([]);
     });
 });
 
 /**
  * Round-6 review: the rule must cover the page's own contract tags (no key prefix), and kebab-case
  * contract tags bound in camelCase (`rich-text` → `{richText}`).
- * Expected: a warning per page-own html-string binding, reported in the contract's spelling; an allow-list
+ * Expected: a warning per page-own html-content binding, reported in the contract's spelling; an allow-list
  * entry matches in either spelling.
  */
-describe('HTML-STRING-TRUST — page contract and tag spelling', () => {
-    it('warns for page-own contract html-string tags, including a kebab-case tag bound in camelCase', async () => {
+describe('HTML-CONTENT-TRUST — page contract and tag spelling', () => {
+    it('warns for page-own contract html-content tags, including a kebab-case tag bound in camelCase', async () => {
         const jayHtml = await parsePage('trust-page-contract.jay-html');
-        expect(checkHtmlStringTrust(jayHtml, fixturesDir)).toEqual([
+        expect(checkHtmlContentTrust(jayHtml, fixturesDir)).toEqual([
             trustWarning('bio', 'div'),
             trustWarning('rich-text', 'section'),
         ]);
@@ -126,12 +126,12 @@ describe('HTML-STRING-TRUST — page contract and tag spelling', () => {
 
     it('suppresses a kebab-case tag listed in camelCase spelling ["richText"]', async () => {
         const jayHtml = await parsePage('trust-page-allow-camel.jay-html');
-        expect(checkHtmlStringTrust(jayHtml, fixturesDir)).toEqual([trustWarning('bio', 'div')]);
+        expect(checkHtmlContentTrust(jayHtml, fixturesDir)).toEqual([trustWarning('bio', 'div')]);
     });
 
     it('suppresses a kebab-case tag listed in contract spelling ["rich-text"]', async () => {
         const jayHtml = await parsePage('trust-page-allow-kebab.jay-html');
-        expect(checkHtmlStringTrust(jayHtml, fixturesDir)).toEqual([trustWarning('bio', 'div')]);
+        expect(checkHtmlContentTrust(jayHtml, fixturesDir)).toEqual([trustWarning('bio', 'div')]);
     });
 });
 
@@ -204,13 +204,13 @@ describe('JAVASCRIPT-URL', () => {
 });
 
 describe('validateJayFiles wires the html-safety rules', () => {
-    it('reports HTML-STRING-TRUST and RAW-HTML-SINK as warnings and the other rules as errors', async () => {
+    it('reports HTML-CONTENT-TRUST and RAW-HTML-SINK as warnings and the other rules as errors', async () => {
         const result = await validateJayFiles({ path: fixturesDir, projectRoot: fixturesDir });
         const ruleOf = (message: string) => message.split(':')[0];
         const warningRules = new Set(result.warnings.map((w) => ruleOf(w.message)));
         const errorRules = new Set(result.errors.map((e) => ruleOf(e.message)));
         expect([...errorRules].sort()).toEqual(['INLINE-EVENT-HANDLER', 'JAVASCRIPT-URL']);
-        expect(warningRules.has('HTML-STRING-TRUST')).toBe(true);
+        expect(warningRules.has('HTML-CONTENT-TRUST')).toBe(true);
         expect(warningRules.has('RAW-HTML-SINK')).toBe(true);
     });
 });

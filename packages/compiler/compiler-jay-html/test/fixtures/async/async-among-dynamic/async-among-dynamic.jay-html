@@ -1,0 +1,21 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+   s1: string
+   flag: boolean
+   async p1: string
+     </script>
+</head>
+<body>
+<div>
+    <div>
+        <b if="flag">F</b>
+        <span when-loading="p1">Loading</span>
+        <span when-resolved="p1">{.}</span>
+        <span when-rejected="p1">err {message}</span>
+        tail {s1}
+    </div>
+</div>
+</body>
+</html>

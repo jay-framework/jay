@@ -1,6 +1,6 @@
 import express, { Express } from 'express';
 import http from 'node:http';
-import { mkDevServer } from '@jay-framework/dev-server';
+import { mkDevServer, markdownTwinRewrite } from '@jay-framework/dev-server';
 import getPort from 'get-port';
 import path from 'path';
 import fs from 'fs';
@@ -14,10 +14,15 @@ import { generatePageDefinitionFiles } from './generate-page-definition-files';
 import { generateContractDefinitionFiles } from './generate-contract-definition-files';
 import { getLogger, type LogLevel } from '@jay-framework/logger';
 
+/** RFC 9727 media type for `/.well-known/api-catalog` (DL#256). */
+const API_CATALOG_CONTENT_TYPE =
+    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
+
 /**
  * `express.static` `setHeaders` callback that mirrors production for agent-readiness resources
  * (DL#217): everything under `/.well-known/` is served CORS-open, with `SKILL.md` as
- * `text/markdown` and skill archives (`.gz`) as `application/gzip`. Exported so the dev-serving
+ * `text/markdown`, skill archives (`.gz`) as `application/gzip`, and `api-catalog` as the RFC 9727
+ * linkset type (DL#256 — it has no extension, so express would guess). Exported so the dev-serving
  * test guards the real behavior rather than a copy.
  */
 export function setWellKnownHeaders(
@@ -28,6 +33,8 @@ export function setWellKnownHeaders(
         res.setHeader('Access-Control-Allow-Origin', '*');
         if (filePath.endsWith('.md')) res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
         if (filePath.endsWith('.gz')) res.setHeader('Content-Type', 'application/gzip');
+        if (filePath.endsWith(`${path.sep}.well-known${path.sep}api-catalog`))
+            res.setHeader('Content-Type', API_CATALOG_CONTENT_TYPE);
     }
 }
 
@@ -38,7 +45,7 @@ export interface StartDevServerOptions {
     logLevel?: LogLevel;
 }
 
-/** A running dev server (DL#251: returned so tests can address and stop it). */
+/** A running dev server (DL#263: returned so tests can address and stop it). */
 export interface RunningDevServer {
     port: number;
     /** The dev base the server answers under, e.g. `/` or `/x/`. */
@@ -72,6 +79,10 @@ export async function startDevServer(
 
     const base = resolvedConfig.devServer.base ?? '/';
     const baseWithSlash = base.endsWith('/') ? base : `${base}/`;
+    // DL#257 — markdown twins (on unless `site.markdown: false`); dev serves a sitemap placeholder
+    // when public/ has none, and llms.txt only when the author ships one.
+    const markdown = config.site?.markdown !== false;
+    const publicPath = path.resolve(resolvedConfig.devServer.publicFolder);
 
     const { server, viteServer, routes, service, errorPageHandler } = await mkDevServer({
         pagesRootFolder: path.resolve(resolvedConfig.devServer.pagesBase),
@@ -84,12 +95,17 @@ export async function startDevServer(
         sourceEditing: resolvedConfig.devServer.sourceEditing,
         actionBodyLimitBytes: resolveActionBodyLimitBytes(config),
         actionPollAfterMs: resolveActionPollAfterMs(config),
+        site: resolvedConfig.site,
+        markdown,
+        markdownDiscovery: {
+            sitemap: true,
+            llms: fs.existsSync(path.join(publicPath, 'llms.txt')),
+        },
     });
 
     app.use(server);
 
     // Dev sitemap placeholder — only if no static sitemap.xml exists in public/
-    const publicPath = path.resolve(resolvedConfig.devServer.publicFolder);
     if (!fs.existsSync(path.join(publicPath, 'sitemap.xml'))) {
         app.get('/sitemap.xml', (_req, res) => {
             res.type('application/xml').send(
@@ -123,6 +139,8 @@ export async function startDevServer(
             pageRouter.get(route.path, route.handler);
         });
     });
+    // `/x.md` → the markdown of `/x` (DL#257); public files were served above.
+    app.use(markdownTwinRewrite(() => routes, markdown));
     app.use(pageRouter);
 
     void (async () => {
@@ -139,7 +157,7 @@ export async function startDevServer(
 
     const listening = new Promise<void>((resolve) => httpServer.listen(devServerPort, resolve));
     void listening.then(() => {
-        // Every jay URL is served under the dev base (DL#251).
+        // Every jay URL is served under the dev base (DL#263).
         const origin = `http://localhost:${devServerPort}${baseWithSlash}`;
         log.important(`🚀 Jay Stack dev server started successfully!`);
         log.important(`📱 Dev Server: ${origin}`);

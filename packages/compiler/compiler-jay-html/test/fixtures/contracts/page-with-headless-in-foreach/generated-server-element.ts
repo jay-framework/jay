@@ -50,5 +50,8 @@ export function renderToStream(
         }
         w('</div>');
     }
+    if (vs.products.length === 0) {
+        w('<!--jc:S0/0/1-->');
+    }
     w('</div>');
 }

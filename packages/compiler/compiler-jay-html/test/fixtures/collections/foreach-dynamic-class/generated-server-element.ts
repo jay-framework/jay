@@ -29,5 +29,8 @@ export function renderToStream(vs: ForeachDynamicClassViewState, ctx: ServerRend
         w('</span>');
         w('</div>');
     }
+    if (vs.items.length === 0) {
+        w('<!--jc:S0/0/0-->');
+    }
     w('</div>');
 }

@@ -12,7 +12,7 @@ params:
 tags:
   - { tag: _id, type: data, dataType: string }
   - { tag: productName, type: data, dataType: string, required: true }
-  - { tag: description, type: data, dataType: html-string }
+  - { tag: description, type: data, dataType: html-content }
   - { tag: brand, type: data, dataType: string }
   - { tag: ribbon, type: data, dataType: string }
   - { tag: productType, type: variant, dataType: 'enum (PHYSICAL | DIGITAL)' }
@@ -87,7 +87,7 @@ tags:
     tags:
       - { tag: _id, type: data, dataType: string }
       - { tag: title, type: data, dataType: string }
-      - { tag: plainDescription, type: data, dataType: html-string }
+      - { tag: plainDescription, type: data, dataType: html-content }
 ```
 
 ## Why these choices
@@ -95,7 +95,7 @@ tags:
 - **`params`** — this is a page contract with dynamic route segments (`/products/[slug]`).
 - **`link: ./media-gallery`** — the gallery is complex enough to warrant its own file and is reusable.
 - **Options are inline** — despite being complex, they're specific to the product page and not reused elsewhere.
-- **`html-string` for description** — the product description contains HTML formatting from the CMS.
+- **`html-content` for description** — the product description contains HTML formatting from the CMS.
 - **`[data, interactive]` for quantity** — the input both displays the current value and accepts user input.
 - **No phase on product name** — available at all phases (SSG, SSR, and client).
 - **`fast+interactive` on pricing** — prices change when a variant is selected on the client.

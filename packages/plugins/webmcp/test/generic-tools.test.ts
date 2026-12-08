@@ -11,7 +11,24 @@ import type { Interaction } from '@jay-framework/runtime-automation';
 const MOCK_AGENT = { requestUserInteraction: vi.fn() };
 
 describe('Generic Tools', () => {
-    describe('get-page-state', () => {
+    it('should annotate read-only and untrusted-content tools (DL#259)', () => {
+        const automation = createMockAutomation();
+        const annotations = [
+            makeGetPageStateTool(automation),
+            makeListInteractionsTool(automation),
+            makeTriggerInteractionTool(automation),
+            makeFillInputTool(automation),
+        ].map((t) => [t.name, t.annotations]);
+
+        expect(annotations).toEqual([
+            ['get_page_state', { readOnlyHint: true, untrustedContentHint: true }],
+            ['list_interactions', { readOnlyHint: true, untrustedContentHint: true }],
+            ['trigger_interaction', { untrustedContentHint: true }],
+            ['fill_input', { untrustedContentHint: true }],
+        ]);
+    });
+
+    describe('get_page_state', () => {
         it('should return current viewState', async () => {
             const automation = createMockAutomation({
                 viewState: { items: [{ id: 'item-1' }], total: 29.99 },
@@ -28,7 +45,7 @@ describe('Generic Tools', () => {
             const automation = createMockAutomation();
             const tool = makeGetPageStateTool(automation);
 
-            expect(tool.name).toBe('get-page-state');
+            expect(tool.name).toBe('get_page_state');
             expect(tool.description).toContain('page state');
         });
 
@@ -41,7 +58,7 @@ describe('Generic Tools', () => {
         });
     });
 
-    describe('list-interactions', () => {
+    describe('list_interactions', () => {
         it('should return grouped interactions with string coordinates and elementType', async () => {
             const interactions = cartInteractions();
             const automation = createMockAutomation({ interactions });
@@ -125,7 +142,7 @@ describe('Generic Tools', () => {
         });
     });
 
-    describe('trigger-interaction', () => {
+    describe('trigger_interaction', () => {
         it('should trigger click on a simple coordinate', async () => {
             const automation = createMockAutomation({
                 viewState: { count: 1 },
@@ -173,7 +190,7 @@ describe('Generic Tools', () => {
         });
     });
 
-    describe('fill-input', () => {
+    describe('fill_input', () => {
         it('should set value and trigger both input and change events when both registered', async () => {
             const mockElement = document.createElement('input');
             const interactions: Interaction[] = [

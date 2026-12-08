@@ -16,6 +16,10 @@ export {
     type ServerElementOptions,
 } from './jay-target/jay-html-compiler-server';
 export {
+    generateMarkdownElementFile,
+    JAY_MARKDOWN_ATTR,
+} from './jay-target/jay-html-compiler-markdown';
+export {
     assignCoordinates,
     assignCoordinatesToJayHtml,
     type AssignCoordinatesOptions,

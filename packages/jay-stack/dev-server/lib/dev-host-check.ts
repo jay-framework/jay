@@ -1,5 +1,5 @@
 /**
- * A copy of Vite's dev host rule (DL#251). Vite's `isHostAllowed` is internal (vite 6.4.4,
+ * A copy of Vite's dev host rule (DL#263). Vite's `isHostAllowed` is internal (vite 6.4.4,
  * `isHostAllowedWithoutCache`), but jay's dev extensions run ahead of Vite's own host check, so they
  * apply the same rule first — no extension sees a request Vite would refuse (DNS rebinding).
  * Guarded by `dev-extensions.test.ts`, which compares every answer with a bare Vite server;

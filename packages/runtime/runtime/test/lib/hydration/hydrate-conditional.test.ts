@@ -26,7 +26,9 @@ describe('hydrateConditional (if=true at SSR)', () => {
             adoptDynamicElement<ViewState>('container', {}, [
                 hydrateConditional(
                     (vs) => vs.show,
-                    () => adoptText<ViewState>('container/0', (vs) => vs.text),
+                    () => adoptText<ViewState>((vs) => vs.text, 'container/0'),
+                    undefined,
+                    'container/0',
                 ),
             ]),
         );
@@ -95,7 +97,9 @@ describe('hydrateConditional (if=true at SSR)', () => {
                     STATIC,
                     hydrateConditional(
                         (vs) => vs.show,
-                        () => adoptText<ViewState>('container/0', (vs) => vs.text),
+                        () => adoptText<ViewState>((vs) => vs.text, 'container/0'),
+                        undefined,
+                        'container/0',
                     ),
                     STATIC,
                 ]),
@@ -147,8 +151,9 @@ describe('hydrateConditional with createFallback (if=false at SSR)', () => {
         text: string;
     }
 
-    // SSR rendered WITHOUT the conditional element (condition was false)
-    const emptyContainerHTML = '<div jay-coordinate="container"></div>';
+    // SSR rendered WITHOUT the conditional element (condition was false): its coordinate comment
+    // marks the position (DL#243).
+    const emptyContainerHTML = '<div jay-coordinate="container"><!--jc:container/0--></div>';
 
     function hydrateWithFallback(show: boolean, text: string) {
         return hydrate<ViewState>(emptyContainerHTML, { show, text }, () =>
@@ -156,9 +161,10 @@ describe('hydrateConditional with createFallback (if=false at SSR)', () => {
                 hydrateConditional(
                     (vs) => vs.show,
                     // Adopt callback — only called when condition is true
-                    () => adoptText<ViewState>('container/0', (vs) => vs.text),
+                    () => adoptText<ViewState>((vs) => vs.text, 'container/0'),
                     // Create callback — used when condition is false at SSR
                     () => e('span', {}, [dt((vs: ViewState) => vs.text)]),
+                    'container/0',
                 ),
             ]),
         );
@@ -252,11 +258,12 @@ describe('hydrateConditional ordering — opposite toggles (exact 3a pattern)', 
         showB: boolean;
     }
 
-    // SSR: header, A visible (0/1), B absent, button (0/3)
+    // SSR: header, A visible (0/1), B absent (coordinate comment), button (0/3)
     const html =
         '<div jay-coordinate="container">' +
         '<p>Header</p>' +
         '<span jay-coordinate="container/1">A</span>' +
+        '<!--jc:container/2-->' +
         '<button jay-coordinate="container/3">Toggle</button>' +
         '</div>';
 
@@ -268,11 +275,13 @@ describe('hydrateConditional ordering — opposite toggles (exact 3a pattern)', 
                     (vs) => vs.showA,
                     () => adoptElement<ViewState>('container/1', {}),
                     () => e('span', {}, ['A']),
+                    'container/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.showB,
                     () => adoptElement<ViewState>('container/2', {}),
                     () => e('span', {}, ['B']),
+                    'container/2',
                 ),
                 adoptElement<ViewState>('container/3', {}),
             ]),
@@ -306,7 +315,9 @@ describe('hydrateConditional ordering — opposite toggles (exact 3a pattern)', 
 
 describe('hydrateConditional ordering — 3 conditionals, shared condition (exact 3a)', () => {
     // Exact reproduction of test 3a:
-    // - 4 STATICs (last one phantom — element absent from DOM)
+    // - 3 STATICs + an absent fast-phase conditional. Since DL#144 the compiler emits that one as a
+    //   guarded spread; since DL#243 an absent one leaves a coordinate comment that the spread's
+    //   STATIC fallback (`...(vs.fastHidden ? [adoptElement(...)] : [STATIC])`) owns.
     // - conditional A (interactiveVisible=true) at 0/4
     // - conditional B (interactiveHidden=false) at 0/5
     // - conditional C (interactiveVisible=true, same condition as A) at 0/6
@@ -322,7 +333,9 @@ describe('hydrateConditional ordering — 3 conditionals, shared condition (exac
         '<p>S1</p>' +
         '<p>S2</p>' +
         '<p>S3</p>' +
+        '<!--jc:c/3-->' +
         '<span jay-coordinate="c/4">A</span>' +
+        '<!--jc:c/5-->' +
         '<span jay-coordinate="c/6">C</span>' +
         '<button jay-coordinate="c/7">Toggle</button>' +
         '</div>';
@@ -333,21 +346,24 @@ describe('hydrateConditional ordering — 3 conditionals, shared condition (exac
                 STATIC,
                 STATIC,
                 STATIC,
-                STATIC, // phantom — no DOM element
+                STATIC, // absent fast-phase conditional: guarded spread's STATIC owns its comment
                 hydrateConditional(
                     (vs) => vs.showAC,
                     () => adoptElement<ViewState>('c/4', {}),
                     () => e('span', {}, ['A']),
+                    'c/4',
                 ),
                 hydrateConditional(
                     (vs) => vs.showB,
                     () => adoptElement<ViewState>('c/5', {}),
                     () => e('span', {}, ['B']),
+                    'c/5',
                 ),
                 hydrateConditional(
                     (vs) => vs.showAC,
                     () => adoptElement<ViewState>('c/6', {}),
                     () => e('span', {}, ['C']),
+                    'c/6',
                 ),
                 adoptElement<ViewState>('c/7', {}),
             ]),
@@ -373,19 +389,19 @@ describe('hydrateConditional ordering — 3 conditionals, shared condition (exac
 
 describe('hydrateConditional ordering — STATIC for missing element (3a pattern)', () => {
     // Reproduces test 3a: a STATIC slot corresponds to a fast-phase conditional
-    // that was false at SSR — the element is NOT in the DOM, but the hydrate
-    // script has a STATIC for it. This phantom STATIC may misalign the
-    // Kindergarten's child indexing.
+    // that was false at SSR — the element is NOT in the DOM; its coordinate comment
+    // (DL#243) is, and the STATIC owns it, keeping Kindergarten indexing aligned.
     interface ViewState {
         show: boolean;
     }
 
-    // SSR: h1, visible-span(0/1), button(0/3). Missing: hidden-span(0/2) is absent.
+    // SSR: h1, visible-span(0/1), button(0/3). Missing: hidden-span(0/2) is absent (comment).
     // The hydrate script has STATIC, conditional(true), STATIC-for-missing, button.
     const html =
         '<div jay-coordinate="container">' +
         '<p>Header</p>' +
         '<span jay-coordinate="container/1">Visible</span>' +
+        '<!--jc:container/2-->' +
         '<button jay-coordinate="container/3">Toggle</button>' +
         '</div>';
 
@@ -397,8 +413,9 @@ describe('hydrateConditional ordering — STATIC for missing element (3a pattern
                     (vs) => vs.show,
                     () => adoptElement<ViewState>('container/1', {}),
                     () => e('span', {}, ['Visible']),
+                    'container/1',
                 ),
-                STATIC, // phantom: fast-phase element absent from DOM
+                STATIC, // fast-phase element absent from DOM: owns its coordinate comment
                 adoptElement<ViewState>('container/3', {}),
             ]),
         );
@@ -427,11 +444,12 @@ describe('hydrateConditional ordering — multiple conditionals with static sibl
         showB: boolean;
     }
 
-    // SSR rendered: showA=true (0/1 present), showB=false (0/2 absent), button at 0/3
+    // SSR rendered: showA=true (0/1 present), showB=false (0/2 absent: comment), button at 0/3
     const html =
         '<div jay-coordinate="container">' +
         '<p>Header</p>' +
         '<span jay-coordinate="container/1">A</span>' +
+        '<!--jc:container/2-->' +
         '<button jay-coordinate="container/3">Toggle</button>' +
         '</div>';
 
@@ -443,11 +461,13 @@ describe('hydrateConditional ordering — multiple conditionals with static sibl
                     (vs) => vs.showA,
                     () => adoptElement<ViewState>('container/1', {}),
                     () => e('span', {}, ['A']),
+                    'container/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.showB,
                     () => adoptElement<ViewState>('container/2', {}),
                     () => e('span', {}, ['B']),
+                    'container/2',
                 ),
                 adoptElement<ViewState>('container/3', {}),
             ]),
@@ -529,12 +549,13 @@ describe('hydrateConditional ordering — static wrapper with nested dynamic con
         return hydrate<ViewState>(html, { show, count: 42 }, () =>
             adoptDynamicElement<ViewState>('container', {}, [
                 // Header is a static wrapper, but contains a dynamic descendant (count text)
-                adoptText<ViewState>('container/0/0', (vs) => String(vs.count)),
+                adoptText<ViewState>((vs) => String(vs.count), 'container/0/0'),
                 STATIC, // section
                 hydrateConditional(
                     (vs) => vs.show,
                     () => adoptElement<ViewState>('container/2', {}),
                     () => e('div', {}, ['Conditional']),
+                    'container/2',
                 ),
             ]),
         );
@@ -570,6 +591,7 @@ describe('hydrateConditional ordering — static wrapper with nested dynamic con
             '<span jay-coordinate="container/0/0">42</span>' +
             '</header>' +
             '<section>Static Content</section>' +
+            '<!--jc:container/2-->' +
             '</div>';
 
         const { jayElement, root } = hydrate<ViewState>(
@@ -577,12 +599,13 @@ describe('hydrateConditional ordering — static wrapper with nested dynamic con
             { show: false, count: 42 },
             () =>
                 adoptDynamicElement<ViewState>('container', {}, [
-                    adoptText<ViewState>('container/0/0', (vs) => String(vs.count)),
+                    adoptText<ViewState>((vs) => String(vs.count), 'container/0/0'),
                     STATIC,
                     hydrateConditional(
                         (vs) => vs.show,
                         () => adoptElement<ViewState>('container/2', {}),
                         () => e('div', {}, ['Conditional']),
+                        'container/2',
                     ),
                 ]),
         );
@@ -592,5 +615,147 @@ describe('hydrateConditional ordering — static wrapper with nested dynamic con
 
         jayElement.update({ show: true, count: 42 });
         expect(getOrder(container)).toEqual(['header', 'section', 'div']);
+    });
+});
+
+// DL#242 — adoptDynamicElement pairs STATIC / adopted / text children with the DOM, skipping nodes
+// owned by an `if` / `forEach` that rendered at SSR; dynamic text beside them is adopted positionally.
+describe('adoptDynamicElement child alignment (DL#242)', () => {
+    interface VS {
+        a: boolean;
+        b: boolean;
+        label: string;
+    }
+    const container = (root: Element) => root.querySelector('[jay-coordinate="c"]')!;
+
+    function twoConditionals(html: string, vs: VS) {
+        return hydrate<VS>(html, vs, () =>
+            adoptDynamicElement<VS>('c', {}, [
+                hydrateConditional(
+                    (vs) => vs.a,
+                    () => adoptElement<VS>('c/0', {}),
+                    () => e('i', {}, ['1']),
+                    'c/0',
+                ),
+                adoptText<VS>((vs) => vs.label, 'c/t0'),
+                hydrateConditional(
+                    (vs) => vs.b,
+                    () => adoptElement<VS>('c/2', {}),
+                    () => e('b', {}, ['2']),
+                    'c/2',
+                ),
+            ]),
+        );
+    }
+
+    it('re-shows a conditional after the text it followed at SSR', () => {
+        const html =
+            '<div jay-coordinate="c"><i jay-coordinate="c/0">1</i><!--jc:c/t0-->mid<b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: true, b: true, label: 'mid' });
+        jayElement.update({ a: true, b: false, label: 'mid' });
+        jayElement.update({ a: true, b: true, label: 'mid' });
+        expect(container(root).innerHTML).toBe(
+            '<i jay-coordinate="c/0">1</i><!--jc:c/t0-->mid<b jay-coordinate="c/2">2</b>',
+        );
+    });
+
+    it('adopts dynamic text beside conditionals and updates it in place', () => {
+        const html =
+            '<div jay-coordinate="c"><i jay-coordinate="c/0">1</i><!--jc:c/t0-->mid<b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: true, b: true, label: 'mid' });
+        const textNode = container(root).childNodes[2];
+        jayElement.update({ a: false, b: true, label: 'changed' });
+        expect(container(root).innerHTML).toBe(
+            '<!--jc:c/t0-->changed<b jay-coordinate="c/2">2</b>',
+        );
+        expect(container(root).childNodes[1]).toBe(textNode);
+    });
+
+    it('adopts the text when the conditional before it was false at SSR', () => {
+        const html =
+            '<div jay-coordinate="c"><!--jc:c/0--><!--jc:c/t0-->mid<b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: false, b: true, label: 'mid' });
+        jayElement.update({ a: true, b: true, label: 'next' });
+        expect(container(root).innerHTML).toBe(
+            '<i>1</i><!--jc:c/0--><!--jc:c/t0-->next<b jay-coordinate="c/2">2</b>',
+        );
+    });
+
+    it('creates the text node when SSR rendered an empty string', () => {
+        const html =
+            '<div jay-coordinate="c"><i jay-coordinate="c/0">1</i><!--jc:c/t0--><b jay-coordinate="c/2">2</b></div>';
+        const { jayElement, root } = twoConditionals(html, { a: true, b: true, label: '' });
+        jayElement.update({ a: true, b: true, label: 'filled' });
+        expect(container(root).innerHTML).toBe(
+            '<i jay-coordinate="c/0">1</i><!--jc:c/t0-->filled<b jay-coordinate="c/2">2</b>',
+        );
+        jayElement.update({ a: true, b: false, label: 'filled' });
+        jayElement.update({ a: true, b: true, label: 'filled' });
+        expect(container(root).innerHTML).toBe(
+            '<i jay-coordinate="c/0">1</i><!--jc:c/t0-->filled<b jay-coordinate="c/2">2</b>',
+        );
+    });
+});
+
+// DL#243 — a false-at-SSR conditional is found by its coordinate comment, which separates the texts
+// around it (no merged text node) and anchors the element when it is shown.
+describe('hydrateConditional — coordinate comment (DL#243)', () => {
+    interface VS {
+        show: boolean;
+        label: string;
+    }
+    const container = (root: Element) => root.querySelector('[jay-coordinate="c"]')!;
+
+    function setup(html: string, vs: VS) {
+        return hydrate<VS>(html, vs, () =>
+            adoptDynamicElement<VS>('c', {}, [
+                adoptText<VS>((vs) => `${vs.label} `, 'c/t0'),
+                hydrateConditional(
+                    (vs) => vs.show,
+                    () => adoptElement<VS>('c/0', {}),
+                    () => e('em', {}, ['B']),
+                    'c/0',
+                ),
+                STATIC,
+            ]),
+        );
+    }
+
+    it('keeps the text after the comment when the text before it updates', () => {
+        const { jayElement, root } = setup(
+            '<p jay-coordinate="c"><!--jc:c/t0-->L0 <!--jc:c/0--> tail</p>',
+            {
+                show: false,
+                label: 'L0',
+            },
+        );
+        jayElement.update({ show: false, label: 'L1' });
+        expect(container(root).innerHTML).toBe('<!--jc:c/t0-->L1 <!--jc:c/0--> tail');
+    });
+
+    it('inserts the element before its comment, between the texts', () => {
+        const { jayElement, root } = setup(
+            '<p jay-coordinate="c"><!--jc:c/t0-->L0 <!--jc:c/0--> tail</p>',
+            {
+                show: false,
+                label: 'L0',
+            },
+        );
+        jayElement.update({ show: true, label: 'L0' });
+        expect(container(root).innerHTML).toBe('<!--jc:c/t0-->L0 <em>B</em><!--jc:c/0--> tail');
+        jayElement.update({ show: false, label: 'L0' });
+        expect(container(root).innerHTML).toBe('<!--jc:c/t0-->L0 <!--jc:c/0--> tail');
+    });
+
+    it('warns when the coordinate comment is missing', () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        setup('<p jay-coordinate="c"><!--jc:c/t0-->L0  tail</p>', { show: false, label: 'L0' });
+        // Without it the texts merged: the text claims the merged node, and the STATIC has no node.
+        expect(warnSpy.mock.calls.map((call) => call[0])).toEqual([
+            '[jay hydration] adoptText: DOM text "L0  tail" is not "L0 " at "c/t0"',
+            '[jay hydration] coordinate comment "c/0" not found in DOM',
+            '[jay hydration] adoptDynamicElement "c": 0 unclaimed DOM nodes for 1 STATIC entries',
+        ]);
+        warnSpy.mockRestore();
     });
 });

@@ -26,7 +26,7 @@
         <li><a href="/foreach/">ForEach</a> — forEach and slowForEach</li>
         <li><a href="/nested/">Nested</a> — nested headfull components</li>
         <li><a href="/nested-composition/">Nested Composition</a> — 4 levels nested headfull components</li>
-        <li><a href="/html-string/">HTML String</a> — html-string dataType escaping</li>
+        <li><a href="/html-content/">HTML Content</a> — html-content dataType escaping</li>
         <li><a href="/headless-props/">Headless Props</a> — keyed headless component with YAML body props</li>
         <li><a href="/markdown/hello/">Markdown</a> — markdown-pages component rendering .md files</li>
         <li><a href="/markdown/second-page/">Markdown</a> — markdown-pages, second page with mermaid diagram</li>
@@ -34,6 +34,8 @@
         <li><a href="/free-ref/">Free Ref</a> — DL#198 D-1: free ref on a single region</li>
         <li><a href="/free-ref-collection/">Free Ref Collection</a> — DL#198 Case 1: free ref on a collection of regions</li>
         <li><a href="/free-ref-in-foreach/">Free Ref In ForEach</a> — DL#198 Case 2: free ref inside a region-internal forEach</li>
+        <li><a href="/parent-binding-region/">Parent Binding Region</a> — <code>$parent</code> binding from a headless region body (gallery) to the enclosing page data (product images)</li>
+        <li><a href="/text-adoption/">Text Adoption</a> — DL#242/243: hydration text-adoption cases (element-only, beside absent or rendered <code>if</code>/<code>forEach</code>, fast/slow/component conditionals, empty at SSR, in items, mixed content); press Step</li>
         <li><a href="/throw-error/">Throw Error</a> — DL#218: fast phase fails with <code>?status=</code> (default 500); <a href="/throw-error/?status=504">504 exact</a> vs <a href="/throw-error/?status=503">503 → 5xx family</a></li>
       </ul>
     </nav>

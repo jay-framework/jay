@@ -74,7 +74,7 @@ export class DevServerService {
     }
 
     /**
-     * Dev-only (DL#251): add a middleware that runs before every Vite middleware and the dev base
+     * Dev-only (DL#263): add a middleware that runs before every Vite middleware and the dev base
      * guard, after Vite's request checks (`#` → 400, disallowed Host → 403). It sees the raw
      * `req.url` (base included) and must end the response or call `next()`. Returns unregister.
      */
@@ -83,7 +83,7 @@ export class DevServerService {
     }
 
     /**
-     * Dev-only (DL#251): handle WebSocket/HTTP upgrades whose pathname starts with `pathPrefix`
+     * Dev-only (DL#263): handle WebSocket/HTTP upgrades whose pathname starts with `pathPrefix`
      * (must start and end with `/`; longest prefix wins; must not cover the HMR socket at the
      * base). The Host is checked first; `Origin` policy is the handler's. Returns unregister.
      * Throws when the dev server was created without `options.httpServer`.

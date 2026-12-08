@@ -3,8 +3,12 @@ dist-secure
 build
 /packages/compiler/compiler/lib/expressions/expression-parser.cjs
 /packages/compiler/compiler/test/fixtures/**/*.html
+# Exact SSR output: whitespace next to <!--jc:…--> comments is significant (DL#243)
+/packages/jay-stack/dev-server/test/**/expected-ssr.html
 /packages/runtime/secure/test/**/*.html.d.ts
 /packages/runtime/secure/test/**/*.html.ts
 .vscode
 .yarn
 /packages/compiler/compiler-jay-html/test/fixtures/plugin-styles/**/*.css
+# Exact markdown-target output (DL#257): prettier rewrites `*em*` → `_em_` and pads tables
+/packages/compiler/compiler-jay-html/test/fixtures/markdown-target/**/*.md

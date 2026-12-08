@@ -54,6 +54,8 @@ export interface PublishSkillsOptions {
     folder?: string;
     /** Config-mode file (JSON/YAML with a `skills[]` list). Takes precedence over folder mode. */
     config?: string;
+    /** `.jay` `site.baseUrl` — makes the api-catalog anchor and `item` hrefs absolute (DL#256). */
+    baseUrl?: string;
     log?: (msg: string) => void;
 }
 
@@ -216,10 +218,19 @@ export async function resolveSkillsFromConfig(configPath: string): Promise<Resol
     return skills;
 }
 
-/** Build the `/.well-known/api-catalog` linkset advertising the agent-skills index (RFC 9727 / 9264). */
-function buildApiCatalog(existing: string | null): string {
-    const indexHref = '/' + path.posix.join(AGENT_SKILLS_DIR, 'index.json');
-    const link = { href: indexHref, type: 'application/json' };
+export const API_CATALOG_PATH = '/.well-known/api-catalog';
+
+/**
+ * Build the `/.well-known/api-catalog` linkset (RFC 9727 / 9264). Two contexts:
+ *  - the catalog itself (`anchor: <baseUrl>/.well-known/api-catalog`) with `item` links — RFC 9727
+ *    requires them (DL#256). The skills index is added once; author `item`s are kept;
+ *  - the site root (`anchor: "/"`) with the `agent-skills` relation (DL#216).
+ */
+export function buildApiCatalog(existing: string | null, baseUrl?: string): string {
+    const origin = baseUrl ? baseUrl.replace(/\/+$/, '') : '';
+    const indexPath = '/' + path.posix.join(AGENT_SKILLS_DIR, 'index.json');
+    const indexHref = origin + indexPath;
+    const link = { href: indexPath, type: 'application/json' };
 
     let doc: any = { linkset: [] };
     if (existing) {
@@ -230,6 +241,22 @@ function buildApiCatalog(existing: string | null): string {
             // malformed existing catalog — replace it
         }
     }
+
+    const catalogAnchor = origin + API_CATALOG_PATH;
+    const isCatalogAnchor = (anchor: unknown) =>
+        anchor === catalogAnchor || anchor === API_CATALOG_PATH;
+    let catalog = doc.linkset.find((c: any) => c && isCatalogAnchor(c.anchor));
+    if (!catalog) {
+        catalog = { anchor: catalogAnchor };
+        doc.linkset.unshift(catalog);
+    }
+    catalog.anchor = catalogAnchor;
+    const items: any[] = Array.isArray(catalog.item) ? catalog.item : [];
+    const isIndex = (href: unknown) => href === indexHref || href === indexPath;
+    if (!items.some((i) => i && isIndex(i.href))) {
+        items.push({ href: indexHref, type: 'application/json' });
+    }
+    catalog.item = items;
 
     let context = doc.linkset.find((c: any) => c && c.anchor === '/');
     if (!context) {
@@ -305,7 +332,7 @@ export async function publishSkills(options: PublishSkillsOptions): Promise<Publ
     } catch {
         // none yet
     }
-    await fsp.writeFile(apiCatalogPath, buildApiCatalog(existing));
+    await fsp.writeFile(apiCatalogPath, buildApiCatalog(existing, options.baseUrl));
 
     log(`Published ${entries.length} skill(s) to ${AGENT_SKILLS_DIR}/index.json`);
     return { skills: entries, indexPath, apiCatalogPath };

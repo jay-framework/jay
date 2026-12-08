@@ -2,13 +2,26 @@
 
 ## Unreleased
 
-- **Dev server under a path prefix behind a reverse proxy (DL#251).** With `JAY_DEV_SERVER_BASE=/x/`
+- **Dev server under a path prefix behind a reverse proxy (DL#263).** With `JAY_DEV_SERVER_BASE=/x/`
   (`devServer.base`) the dev server serves every jay URL — pages, public files, sitemap, actions,
   polled action results, freeze, health, Vite client and HMR — only under `/x/`; outside it answers
   `404` and `GET /x` redirects to `/x/`. Dev pages get `window.__jay.base`, which the action caller,
   result polls, freeze shortcut and page-reload HMR honour. Printed URLs include the base. New
   dev-only `DEV_SERVER_SERVICE` hooks `addMiddleware` / `addUpgradeHandler` run ahead of Vite after
   Vite's own `#` / host checks. Production serving is unchanged.
+- **Breaking (DL#261):** `HTML-STRING-TRUST` → `HTML-CONTENT-TRUST`, and `allow-html-string` →
+  `allow-html-content`.
+- **New (DL#257):** pages are served as markdown too: `Accept: text/markdown`, or `/x.md` and `/index.md`.
+  Every page response carries `Vary: Accept`, a `Link` header and a `<link rel="alternate"
+type="text/markdown">` tag. An unknown path asked for as markdown gets the 404 page as markdown, or a
+  `# Not found` fallback. This works in `jay-stack dev`, `jay-stack serve` and `createJayFetchHandler`.
+  Turn it off with `.jay` `site.markdown: false`. `jay-stack validate` also compiles the markdown target.
+  New designer guide: `agent-kit/designer/markdown.md`.
+- **Behaviour change:** `createJayFetchHandler` now renders the 404 error page for unmatched paths, as
+  `jay-stack serve` does, instead of plain `Not Found`.
+- **Agent-kit: reduced motion (DL#252).** `component-refs.md` gates `behavior: 'smooth'` on
+  `prefers-reduced-motion` (reduced motion uses `'instant'`); `validation-guide.md` lists the new
+  `design-system:` reduced-motion suppression keys.
 - **Touch listener validate warning (DL#248).** `jay-stack validate` warns `swipe-touch-listener` on
   `addEventListener('touchstart'|…)`, `ontouch*` ref handlers and `.ontouch* =` assignments in a component `.ts`; build swipes with
   CSS scroll-snap or pointer events. Comments and strings are ignored. Suppress one line with `// jay-gesture: allow`.

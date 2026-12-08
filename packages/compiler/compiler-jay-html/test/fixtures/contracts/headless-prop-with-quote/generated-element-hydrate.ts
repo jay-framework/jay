@@ -73,7 +73,7 @@ function _headlessCard0HydrateRender(
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
-                adoptText('S1/0/0/0', (vs) => vs.heading),
+                adoptText((vs) => vs.heading, 'S1/0/0/0'),
                 adoptElement('S1/0/0/1', {}, [], refCardAction()),
             ]),
         ) as _HeadlessCard0Element;
@@ -99,7 +99,7 @@ export function hydrate(
     const render = (viewState: HeadlessPropWithQuoteViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.pageTitle),
+                adoptText((vs) => vs.pageTitle, 'S0/0/0'),
                 childCompHydrate(
                     _HeadlessCard0,
                     (vs: HeadlessPropWithQuoteViewState) => ({ heading: "the product's \\ path" }),

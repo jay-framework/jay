@@ -116,6 +116,12 @@ function autoAddExtension(filename: string) {
     else throw new Error(`File not found. Tried ${filename}, ${filename}.ts and ${filename}.d.ts`);
 }
 
+const RESOLVABLE_SUFFIXES = ['', '.ts', '.tsx', '.d.ts'];
+
+function anyFormExists(filename: string): boolean {
+    return RESOLVABLE_SUFFIXES.some((suffix) => fs.existsSync(filename + suffix));
+}
+
 function isOrSubclassOf(type: ts.Type, ofClass: string): boolean {
     if (type.symbol?.name === ofClass) return true;
 
@@ -419,7 +425,9 @@ export function createTypeAnalyzer(): TypeAnalyzer {
             return result;
         },
         noteFileChanged(filename: string): void {
-            const f = autoAddExtension(filename);
+            // A removed file (watcher `unlink`, DL#263) cannot be resolved; key it by its own path so
+            // the LanguageService re-reads it — getScriptSnapshot then reports it missing.
+            const f = anyFormExists(filename) ? autoAddExtension(filename) : filename;
             generation++;
             for (const svc of services.values()) {
                 svc.versions.set(f, (svc.versions.get(f) ?? 0) + 1);

@@ -12,6 +12,12 @@ function makeCtx(overrides: Partial<PluginSetupContext> = {}): PluginSetupContex
         configDir: '/project/config',
         services: new Map(),
         force: false,
+        interactive: false,
+        prompt: {
+            input: vi.fn(),
+            confirm: vi.fn(),
+            select: vi.fn(),
+        },
         ...overrides,
     };
 }

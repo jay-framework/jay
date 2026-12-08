@@ -19,7 +19,7 @@ describe('coordinate resolution', () => {
             '<div jay-coordinate="content">Text</div>',
             { text: 'Text' },
             () => {
-                const el = adoptText('content', (vs: { text: string }) => vs.text);
+                const el = adoptText((vs: { text: string }) => vs.text, 'content');
                 adoptedDom = el.dom;
                 return el;
             },
@@ -31,7 +31,7 @@ describe('coordinate resolution', () => {
     it('finds element by auto-index coordinate', () => {
         let adoptedDom: Element | undefined;
         const { root } = hydrate('<h1 jay-coordinate="0">Title</h1>', { title: 'Title' }, () => {
-            const el = adoptText('0', (vs: { title: string }) => vs.title);
+            const el = adoptText((vs: { title: string }) => vs.title, '0');
             adoptedDom = el.dom;
             return el;
         });
@@ -52,7 +52,7 @@ describe('coordinate resolution', () => {
                     .forScope(itemDom)
                     .forItem({ id: 'item-1', name: 'Widget' }, 'item-1');
                 return withContext(CONSTRUCTION_CONTEXT_MARKER, scopedCtx, () => {
-                    const el = adoptText('S1/0', (vs: { name: string }) => vs.name);
+                    const el = adoptText((vs: { name: string }) => vs.name, 'S1/0');
                     adoptedDom = el.dom;
                     return el;
                 });
@@ -67,7 +67,7 @@ describe('coordinate resolution', () => {
         const { root } = hydrate('<div jay-coordinate="S2/0">Nested</div>', {}, () => {
             const ctx = currentConstructionContext();
             // With scoped coordinates, the key is fully qualified — no prefix needed
-            const el = adoptText('S2/0', (vs: any) => 'Nested');
+            const el = adoptText((vs: any) => 'Nested', 'S2/0');
             adoptedDom = el.dom;
             return el;
         });
@@ -80,7 +80,7 @@ describe('coordinate resolution', () => {
 
         hydrate('<h1 jay-coordinate="0">Title</h1>', { text: 'hello' }, () => {
             // Try to adopt a coordinate that doesn't exist
-            const el = adoptText('nonexistent', (vs: any) => vs.text);
+            const el = adoptText((vs: any) => vs.text, 'nonexistent');
             // Should not throw, returns a noop element
             expect(el.dom).toBeUndefined();
             return el;

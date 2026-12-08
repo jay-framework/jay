@@ -22,6 +22,9 @@ export interface RouteHydrationEntryOptions {
     outputPath: string;
     keyedParts?: KeyedPartInfo[];
     clientInits?: ClientInitInfo[];
+    /** DL#259: wrap the page with AutomationAPI (an installed plugin declares `automation: true`).
+     *  Mirrors the dev wrap/register/dispatch sequence, without the dev-only freeze script. */
+    enableAutomation?: boolean;
 }
 
 /**
@@ -40,6 +43,7 @@ export async function generateRouteHydrationEntry(
         outputPath,
         keyedParts = [],
         clientInits = [],
+        enableAutomation = false,
     } = options;
 
     const partImports = keyedParts
@@ -73,9 +77,27 @@ export async function generateRouteHydrationEntry(
         )
         .join('\n');
 
+    const automationImports = enableAutomation
+        ? `import { wrapWithAutomation, AUTOMATION_CONTEXT } from '@jay-framework/runtime-automation';
+import { registerGlobalContext } from '@jay-framework/runtime';
+`
+        : '';
+
+    // Client inits run before this point, so a plugin's 'jay:automation-ready' listener is
+    // already registered when the event is dispatched (DL#259).
+    const returnInstance = enableAutomation
+        ? `    const instance = pageComp({});
+    const wrapped = wrapWithAutomation(instance, { initialViewState: viewState, trackByMap });
+    registerGlobalContext(AUTOMATION_CONTEXT, wrapped.automation);
+    window.__jay = window.__jay || {};
+    window.__jay.automation = wrapped.automation;
+    window.dispatchEvent(new Event('jay:automation-ready'));
+    return wrapped;`
+        : `    return pageComp({});`;
+
     const code = `import { hydrateCompositeJayComponent } from '@jay-framework/stack-client-runtime';
 import { deepMergeViewStates } from '@jay-framework/view-state-merge';
-import { hydrate } from '${hydrateImport}';
+${automationImports}import { hydrate } from '${hydrateImport}';
 ${pageImport}
 ${partImports}
 ${initImports}
@@ -94,7 +116,7 @@ ${initCalls}
         hydrate, viewState, fastCarryForward,
         parts, trackByMap, rootElement
     );
-    return pageComp({});
+${returnInstance}
 }
 `;
 

@@ -20,6 +20,10 @@ export { validateUndefinedVars } from './validators/design-undefined-vars.js';
 export { validateViewportHeight } from './validators/design-viewport-height.js';
 export { validatePluginThemeUsage } from './validators/design-plugin-theme-usage.js';
 export { validatePluginThemes } from './validators/design-plugin-themes.js';
+export { validateReducedMotion } from './validators/design-reduced-motion.js';
+
+// Project validators (DL#232)
+export { validateReducedMotionJs } from './validators/reduced-motion-js.js';
 
 // Agent-kit generator
 export { generateDesignSystemAgentKit, ADD_MENU_GENERATED_REL } from './generate-add-menu.js';

@@ -5,4 +5,4 @@ tags:
     dataType: string
   - tag: bio
     type: data
-    dataType: html-string
+    dataType: html-content

@@ -34,15 +34,10 @@ import Node from 'node-html-parser/dist/nodes/node';
 import {
     Accessor,
     parseAccessor,
-    parseAttributeExpression,
-    parseBooleanAttributeExpression,
-    parseBooleanPropertyExpression,
-    parseClassExpression,
     parseComponentPropExpression,
     parseCondition,
-    parsePropertyExpression,
+    parentParamList,
     parseStyleDeclarations,
-    parseTextExpression,
     Variables,
 } from '../expressions/expression-compiler';
 import { camelCase } from '../case-utils';
@@ -66,7 +61,7 @@ import {
     isWithData,
     getComponentName,
 } from './jay-html-helpers';
-import { generateTypes } from './jay-html-compile-types';
+import { generateTypes, typeImports } from './jay-html-compile-types';
 import { Indent } from './indent';
 import {
     elementNameToJayType,
@@ -85,16 +80,18 @@ import {
     buildContractRefMap,
     expandContractType,
     filterContentNodes,
+    isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
     mergeContractStubRefs,
+    parseAttributeBinding,
+    parseTextBinding,
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
     escapeForGrammar,
     escapeForJsString,
-    decodeHtmlEntities,
-    findHtmlStringBindings,
+    findHtmlContentBindings,
     validateAsyncAccessor,
     validateForEachAccessor,
 } from './jay-html-compiler-shared';
@@ -151,33 +148,31 @@ function renderFunctionDeclaration(preRenderType: string): string {
 }
 
 function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-    return parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables).map(
-        (_) => indent.firstLine + _,
-    );
+    return parseTextBinding(text, variables).map((_) => indent.firstLine + _);
 }
 
-function tryRenderHtmlStringChild(
+export function tryRenderHtmlContentChild(
     childNodes: Node[],
     variables: Variables,
     indent: Indent,
 ): RenderFragment | null {
-    const htmlStringBindings = findHtmlStringBindings(childNodes, variables);
-    if (htmlStringBindings.length === 0) return null;
+    const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
+    if (htmlContentBindings.length === 0) return null;
 
     if (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
         ]);
     }
 
     const text = (childNodes[0].innerText || '').trim();
-    if (text !== `{${htmlStringBindings[0]}}`) {
+    if (text !== `{${htmlContentBindings[0]}}`) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
         ]);
     }
 
-    const accessor = parseAccessor(htmlStringBindings[0], variables);
+    const accessor = parseAccessor(htmlContentBindings[0], variables);
     const accessorCode = accessor.render();
     return new RenderFragment(
         `${indent.firstLine}dh(${variables.currentVar} => ${accessorCode.rendered})`,
@@ -227,33 +222,18 @@ export function renderAttributes(
         if (attrCanonical === 'style') {
             renderedAttributes.push(renderStyleAttribute(attributes[attrName], variables));
         } else if (attrCanonical === 'class') {
-            let classExpression = parseClassExpression(attributes[attrName], variables);
-            renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            let attributeExpression = parsePropertyExpression(
-                escapeForGrammar(attributes[attrName]),
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
-            renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_ATTRIBUTE) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
+            renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
+        } else if (isBooleanMapping(attrCanonical) && attributes[attrName] === '') {
+            renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
         } else {
-            let attributeExpression = parseAttributeExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
@@ -293,13 +273,18 @@ export function renderDynamicAttributes(
                 renderedAttributes.push(styleFragment);
             }
         } else if (attrCanonical === 'class') {
-            const classExpression = parseClassExpression(attributes[attrName], variables);
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
+                variables,
+            );
             if (classExpression.imports.has(Import.dynamicAttribute)) {
                 renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const attributeExpression = parsePropertyExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicProperty)) {
@@ -308,7 +293,11 @@ export function renderDynamicAttributes(
         } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
             const attrValue = attributes[attrName];
             if (attrValue !== '') {
-                const attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.dynamicProperty)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
@@ -318,14 +307,19 @@ export function renderDynamicAttributes(
             if (attrValue === '') {
                 // Static boolean attribute — skip for hydration
             } else {
-                const attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.booleanAttribute)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
             }
         } else {
-            const attributeExpression = parseAttributeExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicAttribute)) {
@@ -439,10 +433,29 @@ function coerceStaticComponentProp(value: string, expectedType?: JayType): strin
     return undefined;
 }
 
+/**
+ * DL#241: reserved prop carrying the enclosing scope's ViewState into a headless region whose
+ * body binds `$parent`. Mirrors `PARENT_CONTEXT_PROP` in `@jay-framework/component`.
+ */
+export const PARENT_CONTEXT_PROP = '__parentContext';
+
+/**
+ * DL#241: a region body may climb one scope (`$parent.x` → the scope enclosing the `<jay:X>` tag).
+ * Climbing past it is not supported — the synthetic parent the runtime builds has no chain.
+ */
+export function regionParentDepthValidations(contractName: string, parentDepth: number): string[] {
+    return parentDepth > 1
+        ? [
+              `<jay:${contractName}> body uses $parent ${parentDepth} levels up; a region body can only reach the scope enclosing the <jay:${contractName}> tag ($parent.x)`,
+          ]
+        : [];
+}
+
 export function renderChildCompProps(
     element: HTMLElement,
     { variables }: RenderContext,
     contractProps?: ContractProp[],
+    parentContextVar?: string,
 ): RenderFragment {
     let attributes = element.attributes;
     let props = [];
@@ -501,6 +514,12 @@ export function renderChildCompProps(
             props.push(prop.map((_) => `${outputKey}: ${_}`));
         }
     });
+
+    // DL#241: hand the enclosing scope to a region whose body binds `$parent`.
+    if (parentContextVar)
+        props.push(
+            new RenderFragment(`${PARENT_CONTEXT_PROP}: ${parentContextVar}`, Imports.none()),
+        );
 
     if (isPropsDirectAssignment) {
         let prop = parseComponentPropExpression(escapeForGrammar(attributes.props), variables);
@@ -691,18 +710,18 @@ export function renderNode(node: Node, context: RenderContext): RenderFragment {
 
         let childNodes = filterContentNodes(node.childNodes, true);
 
-        const htmlStringChild = tryRenderHtmlStringChild(
+        const htmlContentChild = tryRenderHtmlContentChild(
             childNodes,
             contextForChildren.variables,
             contextForChildren.indent.child().noFirstLineBreak(),
         );
-        if (htmlStringChild) {
+        if (htmlContentChild) {
             let attributes = renderAttributes(htmlElement, contextForChildren);
             let renderedRef = renderElementRef(htmlElement, contextForChildren);
             return e(
                 htmlElement.rawTagName,
                 attributes,
-                htmlStringChild,
+                htmlContentChild,
                 renderedRef,
                 newContext.indent,
             );
@@ -1101,12 +1120,13 @@ ${componentDefCode}`;
         });
 
         // Generate props getter (from parent ViewState to component props)
+        const outerVar = newContext.variables.currentVar;
         let propsGetterAndRefs = renderChildCompProps(
             htmlElement,
             newContext,
             headlessImport.contract?.props,
+            inlineBody.parentDepth > 0 ? outerVar : undefined,
         );
-        const outerVar = newContext.variables.currentVar;
         let getProps = `(${outerVar}: ${newContext.variables.currentType.name}) => ${propsGetterAndRefs.rendered}`;
 
         // Generate ref for the headless instance using contract types directly.
@@ -1186,6 +1206,7 @@ ${componentDefCode}`;
             [
                 ...propsGetterAndRefs.validations,
                 ...inlineBody.validations,
+                ...regionParentDepthValidations(contractName, inlineBody.parentDepth),
                 ...renderedRef.validations,
             ],
             renderedRef.refs,
@@ -1345,11 +1366,16 @@ ${componentDefCode}`;
                 const { accessor: forEachAccessor, childVariables: forEachVariables } = validated;
                 const forEachAccessPath = forEachAccessor.terms;
 
-                const paramName = forEachAccessor.rootVar;
+                // DL#241: a `$parent` accessor's rootVar is the ancestor's var; the getter's own param is
+                // this scope's var (the climb is supplied by the trailing `_pN` params).
+                const paramName = variables.currentVar;
                 const paramType = variables.currentType.name;
                 const forEachFragment = forEachAccessor
                     .render()
-                    .map((_) => `(${paramName}: ${paramType}) => ${_}`);
+                    .map(
+                        (_) =>
+                            `(${paramName}: ${paramType}${parentParamList(variables, forEachAccessor.parentLevel)}) => ${_}`,
+                    );
 
                 // Track the forEach iteration type as a used component import
                 context.usedComponentImports.add(forEachVariables.currentType.name);
@@ -1753,7 +1779,9 @@ export function generateElementDefinitionFile(
 
         return [
             renderImports(
-                renderedImplementation.imports.plus(Import.jayElement),
+                renderedImplementation.imports
+                    .plus(Import.jayElement)
+                    .plus(typeImports(jayFile.types)),
                 ImportsFor.definition,
                 jayFile.imports,
                 RuntimeMode.MainTrusted,
@@ -1845,7 +1873,10 @@ export function generateElementFile(
 
     const renderedFile = [
         renderImports(
-            renderedImplementation.imports.plus(Import.element).plus(Import.jayElement),
+            renderedImplementation.imports
+                .plus(Import.element)
+                .plus(Import.jayElement)
+                .plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             filteredImports,
             importerMode,
@@ -1902,7 +1933,8 @@ export function generateElementBridgeFile(jayFile: JayHtmlSourceFile): string {
             renderedImplementation.imports
                 .plus(Import.element)
                 .plus(Import.jayElement)
-                .plus(renderedBridge.imports),
+                .plus(renderedBridge.imports)
+                .plus(typeImports(jayFile.types)),
             ImportsFor.elementSandbox,
             jayFile.imports,
             RuntimeMode.WorkerSandbox,
@@ -2012,7 +2044,7 @@ export function generateElementHydrateFile(
 
     const renderedFile = [
         renderImports(
-            hydrateImports,
+            hydrateImports.plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             filteredHydrateImports,
             importerMode,
@@ -2025,7 +2057,9 @@ export function generateElementHydrateFile(
     ]
         .filter((_) => _ !== null && _ !== '')
         .join('\n\n');
-    return new WithValidations(renderedFile, renderedHydrate.validations);
+    // A forEach/conditional region compiles both an adopt (hydrate) and a create (element) body;
+    // a body diagnostic would otherwise be reported once per path (DL#241).
+    return new WithValidations(renderedFile, [...new Set(renderedHydrate.validations)]);
 }
 
 const CALL_INITIALIZE_WORKER = `setWorkerPort(new JayPort(new HandshakeMessageJayChannel(self)));
@@ -2046,7 +2080,9 @@ export function generateSandboxRootFile(jayFile: JayHtmlSourceFile): string {
             Import.handshakeMessageJayChannel,
             Import.jayPort,
             Import.setWorkerPort,
-        ).plus(renderedSandboxRoot.imports),
+        )
+            .plus(renderedSandboxRoot.imports)
+            .plus(typeImports(jayFile.types)),
         ImportsFor.elementSandbox,
         jayFile.imports,
         RuntimeMode.WorkerSandbox,

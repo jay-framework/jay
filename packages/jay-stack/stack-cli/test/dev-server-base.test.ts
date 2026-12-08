@@ -1,5 +1,5 @@
 /**
- * DL#251 V1 — `jay-stack dev` with `JAY_DEV_SERVER_BASE=/x/` serves every jay URL under the base,
+ * DL#263 V1 — `jay-stack dev` with `JAY_DEV_SERVER_BASE=/x/` serves every jay URL under the base,
  * rejects the rest, and points error pages' scripts at the base.
  */
 
@@ -28,7 +28,7 @@ function pageUrlText(html: string): string | undefined {
     return parse(html).querySelector('#page-url')?.text;
 }
 
-describe('dev server under JAY_DEV_SERVER_BASE=/x/ (DL#251)', () => {
+describe('dev server under JAY_DEV_SERVER_BASE=/x/ (DL#263)', () => {
     const originalCwd = process.cwd();
     let projectDir: string;
     let server: RunningDevServer;

@@ -1,8 +1,19 @@
 {
   "name": "@jay-framework/runtime",
-  "version": "0.26.7",
+  "version": "0.26.8",
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/runtime/runtime"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "files": [
     "dist",

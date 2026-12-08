@@ -1,5 +1,10 @@
-import type { JayHtmlHeadMeta, JayHtmlScript } from '@jay-framework/stack-server-runtime';
+import type {
+    JayHtmlHeadMeta,
+    JayHtmlScript,
+    SiteHeadDefaults,
+} from '@jay-framework/stack-server-runtime';
 import type { HeadTag } from '@jay-framework/fullstack-component';
+import type { SiteJsonLdConfig } from './builder/generate-site-json-ld';
 
 export interface RouteManifest {
     version: string;
@@ -14,6 +19,11 @@ export interface RouteManifest {
      * when `site.name` is not configured.
      */
     siteHeadTags?: HeadTag[];
+    /**
+     * Site config for the render-time head defaults (canonical, `og:*`), copied from `.jay` `site`
+     * at build (DL#260). Values are computed per request by `fillDefaultHeadTags`.
+     */
+    siteDefaults?: SiteHeadDefaults;
     /**
      * Compiled error pages keyed by status token (`"404"`, `"502"`, `"5xx"`, …) (DL#218).
      * Resolved by status (exact → family), never by URL — kept out of `routes[]` so they are
@@ -31,6 +41,8 @@ export interface ErrorPageEntry {
     token: string;
     /** Per-page server element path (relative to backend dir). */
     serverElementPath: string;
+    /** Per-page markdown element path (DL#257) — the markdown 404/5xx body. */
+    markdownElementPath?: string;
     /** Per-page CSS file path (relative to frontend dir). */
     routeCssPath?: string;
     /** Per-page hydrate script path (relative to frontend dir). */
@@ -69,6 +81,8 @@ export interface RouteEntry {
     componentExport?: string;
     /** Per-route server element path (DL#144). Shared across all instances. */
     serverElementPath?: string;
+    /** Per-route markdown element path (DL#257). Absent when `site.markdown: false`. */
+    markdownElementPath?: string;
     /** Per-route CSS file path (DL#144). Extracted from route-level server element compilation. */
     routeCssPath?: string;
     /** Per-route hydrate script path (DL#144). Shared across all instances. */
@@ -155,14 +169,8 @@ export interface BuildOptions {
     minify?: boolean;
     /** Site base URL for sitemap generation (e.g. "https://example.com"). */
     siteBaseUrl?: string;
-    /** Site identity for Organization + WebSite JSON-LD generation (DL#213). */
-    site?: {
-        name?: string;
-        baseUrl?: string;
-        logo?: string;
-        description?: string;
-        sameAs?: string[];
-    };
+    /** Site identity for site JSON-LD (DL#213) and render-time head defaults (DL#260). */
+    site?: SiteJsonLdConfig;
 }
 
 export interface ServerElementModule {
@@ -170,6 +178,16 @@ export interface ServerElementModule {
         vs: object,
         ctx: import('@jay-framework/ssr-runtime').ServerRenderContext,
     ) => void;
+    /**
+     * Projects `html-content` values to their HTML for the client `init()` payload (DL#261).
+     * Absent when the route has no `html-content` — the ViewState is sent as is.
+     */
+    toClientViewState?: (vs: object) => object;
+}
+
+/** A compiled markdown element (DL#257): the markdown twin of {@link ServerElementModule}. */
+export interface MarkdownElementModule {
+    renderMarkdown: import('@jay-framework/ssr-runtime').RenderMarkdown;
 }
 
 export interface PageModule {

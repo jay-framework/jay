@@ -144,6 +144,22 @@ describe('Slow Render Transform', () => {
         it('should resolve slow bindings on boolean attributes to presence/absence (DL#235)', async () => {
             await runSlowRenderTest('boolean-attribute-slow-bindings');
         });
+
+        /**
+         * Bug: an element with a valueless attribute crashed the transform when another attribute was resolved.
+         * Expected: `<input multiple disabled="value">` keeps `multiple` bare.
+         * Actual: "Cannot read properties of null (reading 'replace')" — node-html-parser stores a valueless
+         *   attribute as `null` in `rawAttributes`, and `serializeRawAttributes` called `.replace` on it.
+         */
+        it('should keep valueless attributes when re-serializing resolved attributes', () => {
+            const inputTag = (body: string) => renderSlow(body, 'x').match(/<input[^>]*>/)![0];
+            expect(inputTag('<input multiple disabled="value">')).toEqual(
+                '<input multiple disabled>',
+            );
+            expect(inputTag('<input multiple title="{value}">')).toEqual(
+                '<input multiple title="x">',
+            );
+        });
     });
 
     describe('Style Binding Resolution', () => {
@@ -195,8 +211,8 @@ describe('Slow Render Transform', () => {
      * `string` slow value containing markup became live HTML, and a literal `&amp;` in an attribute
      * with a slow binding was decoded to a bare `&`.
      * Found in: design-log/242 - html-string xss sanitization.md (Problem rows 6, 6b, 6d)
-     * Expected: non-html-string slow text is escaped; slow attribute values escape `&` and `"` once;
-     *   html-string slow text stays raw (trusted markup).
+     * Expected: non-html-content slow text is escaped; slow attribute values escape `&` and `"` once;
+     *   html-content slow text stays raw (trusted markup).
      * Actual: `<img src=x onerror=alert(1)>` was emitted as an element; `A &amp; {name}` became `A & x<y`.
      */
     describe('Slow value escaping (DL#242)', () => {
@@ -258,8 +274,13 @@ describe('Slow Render Transform', () => {
             await runSlowRenderTest('slow-attribute-backslash');
         });
 
-        it('keeps html-string slow value raw', async () => {
-            await runSlowRenderTest('slow-html-string-raw');
+        it('keeps html-content slow value raw', async () => {
+            await runSlowRenderTest('slow-html-content-raw');
+        });
+
+        // DL#261: an object html-content value inlines its `html` (not `[object Object]`).
+        it('inlines the html of an object html-content slow value', async () => {
+            await runSlowRenderTest('slow-html-content-object');
         });
 
         it('compiles escaped slow text without double-escape or re-decode', async () => {

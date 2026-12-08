@@ -17,6 +17,7 @@ import {
     generateElementFileReactTarget,
     generateElementHydrateFile,
     generateServerElementFile,
+    generateMarkdownElementFile,
 } from '../../lib';
 import { generateElementFile } from '../../lib';
 import path from 'path';
@@ -88,6 +89,27 @@ export async function readFileAndGenerateServerElementFile(
         ),
     );
     return generateServerElementFile(parsedFile);
+}
+
+/** DL#257: compile a fixture page with the markdown target (file name `page.jay-html` by default). */
+export async function readFileAndGenerateMarkdownElementFile(
+    folder: string,
+    givenFile: string = 'page',
+    resolver?: JayImportResolver,
+) {
+    const dirname = fixtureDir(folder);
+    const jayFile = await readFixtureSourceJayFile(folder, givenFile);
+    const parsedFile = checkValidationErrors(
+        await parseJayFile(
+            jayFile,
+            `${givenFile}.jay-html`,
+            dirname,
+            {},
+            resolver || TEST_IMPORT_RESOLVER,
+            fixturesRoot(),
+        ),
+    );
+    return generateMarkdownElementFile(parsedFile);
 }
 
 export async function readFixtureReactFile(folder, file) {

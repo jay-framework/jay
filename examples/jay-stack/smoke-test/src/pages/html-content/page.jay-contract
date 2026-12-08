@@ -1,0 +1,13 @@
+name: Page
+tags:
+  - tag: title
+    type: data
+    dataType: string
+    phase: fast
+    description: Plain text title (should be escaped)
+
+  - tag: richContent
+    type: data
+    dataType: html-content
+    phase: fast
+    description: HTML content (should NOT be escaped); object form with markdown (DL#261)

@@ -1,9 +1,21 @@
 {
   "name": "@jay-framework/editing-policy",
-  "version": "0.26.7",
+  "version": "0.26.8",
   "type": "module",
   "description": "Editing-policy plugin for Jay Framework (DL#231) — policy file format, policy-file validation, and baseline-vs-candidate change comparison",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/editing-policy"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack",
+    "cli"
+  ],
   "main": "dist/index.js",
   "bin": "dist/compare.js",
   "files": [

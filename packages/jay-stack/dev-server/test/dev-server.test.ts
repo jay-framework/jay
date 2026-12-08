@@ -65,6 +65,9 @@ describe('dev server', () => {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Simple Page</title>
+    <link rel="alternate" type="text/markdown" href="/index.md" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Simple Page" />
   </head>
   <body>
     <div id="target"><div jay-coordinate="S0/0"><h1>Hello World</h1><p>This is a simple page without any code file</p></div></div>
@@ -574,10 +577,10 @@ async function makeRequest(
 }
 
 /**
- * DL#251 V2 (characterization — Vite's transformIndexHtml is already base-aware; guards against
+ * DL#263 V2 (characterization — Vite's transformIndexHtml is already base-aware; guards against
  * regressions): under base `/x/`, a page references only base-prefixed Vite URLs, and they load.
  */
-describe('dev server page under a dev base (DL#251)', () => {
+describe('dev server page under a dev base (DL#263)', () => {
     function scriptSources(html: string): string[] {
         return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/g)].map((match) => match[1]);
     }

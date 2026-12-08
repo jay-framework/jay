@@ -35,11 +35,20 @@ import {
     buildErrorViewState,
     resolveErrorPageToken,
     type ErrorInfo,
+    prefersMarkdown,
+    stripMarkdownSuffix,
+    markdownUrlFor,
+    pageLinkHeader,
+    varyOnAccept,
+    markdownAlternateTag,
+    fallbackNotFoundMarkdown,
+    MARKDOWN_CONTENT_TYPE,
 } from '@jay-framework/stack-server-runtime';
 import { loadPageParts } from '@jay-framework/stack-server-build';
 import {
     generateClientScript,
     generateSSRPageHtml,
+    generateSSRPageMarkdown,
     generateFrozenPageHtml,
     clearServerElementCache,
 } from '@jay-framework/stack-server-build';
@@ -300,7 +309,7 @@ function resolvePluginExport(pluginPath: string, exportSubpath: string): string 
 function resolvePluginModule(
     plugin: {
         pluginPath: string;
-        manifest: { module?: string };
+        manifest: { module?: string; [key: string]: unknown };
     },
     // DL#180: dev-only route components may use the compiler, so they live behind the plugin's
     // `./tools` entry rather than the compiler-free serve entry (`.`).
@@ -378,7 +387,80 @@ function defaults(options: DevServerOptions): DevServerOptions {
         sourceEditing: options.sourceEditing,
         actionBodyLimitBytes: options.actionBodyLimitBytes,
         actionPollAfterMs: options.actionPollAfterMs,
+        site: options.site,
+        markdown: options.markdown,
+        markdownDiscovery: options.markdownDiscovery,
     };
+}
+
+// ============================================================================
+// Markdown twins (DL#257)
+// ============================================================================
+
+/** `res.locals` flag stack-cli sets when it re-dispatched a `.md` URL to its page (DL#257). */
+export const JAY_MARKDOWN_LOCAL = 'jayMarkdown';
+
+/** Did the request negotiate markdown: a `.md` URL, or `Accept: text/markdown` over HTML? */
+function wantsMarkdown(res: Response, options: DevServerOptions): boolean {
+    if (options.markdown === false) return false;
+    return res.locals?.[JAY_MARKDOWN_LOCAL] === true || prefersMarkdown(res.req?.headers.accept);
+}
+
+/**
+ * Middleware for `.md` twin URLs (DL#257). Mount it right before the page router: `/x.md`
+ * (`/index.md` → `/`) is rewritten to `/x` with markdown negotiated. Public files were served
+ * before it; a static route whose path is the `.md` path itself is left alone. A dynamic route is
+ * not asked — `/blog/[slug]` would otherwise take `hello.md` as a slug (prod falls through the same
+ * way, as such an instance does not exist).
+ */
+export function markdownTwinRewrite(
+    routes: () => DevServerRoute[],
+    enabled: boolean = true,
+): RequestHandler {
+    const normalize = (p: string) => p.replace(/\/+$/, '') || '/';
+    return (req, res, next) => {
+        if (!enabled || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+        const q = req.url.indexOf('?');
+        const pathname = q < 0 ? req.url : req.url.slice(0, q);
+        const pagePath = stripMarkdownSuffix(pathname);
+        if (pagePath === undefined) return next();
+        const isStaticRoute = (r: DevServerRoute) => !/[:*(]/.test(r.path);
+        if (routes().some((r) => isStaticRoute(r) && normalize(r.path) === normalize(pathname)))
+            return next();
+        const search = q < 0 ? '' : req.url.slice(q);
+
+        const oq = req.originalUrl.indexOf('?');
+        const originalPath = oq < 0 ? req.originalUrl : req.originalUrl.slice(0, oq);
+        if (originalPath.endsWith(pathname)) {
+            const prefix = originalPath.slice(0, originalPath.length - pathname.length);
+            req.originalUrl = prefix.replace(/\/$/, '') + pagePath + search;
+        }
+        req.url = pagePath + search;
+        res.locals[JAY_MARKDOWN_LOCAL] = true;
+        next();
+    };
+}
+
+/** The `.md` twin URL of a dev page URL (`url` has the base path removed, maybe its leading `/`). */
+function devMarkdownUrl(url: string, options: DevServerOptions): string {
+    const pagePath = '/' + (url.split('?')[0] || '').replace(/^\/+/, '');
+    return markdownUrlFor(pagePath, options.publicBaseUrlPath);
+}
+
+/**
+ * `Vary: Accept` on both representations of a page; the `Link` header too, unless it is an error
+ * page (`markdownUrl` absent) — an error has no markdown twin to link to.
+ */
+function setMarkdownTwinHeaders(
+    res: Response,
+    markdownUrl: string | undefined,
+    options: DevServerOptions,
+) {
+    const vary = res.getHeader('Vary');
+    res.setHeader('Vary', varyOnAccept(vary ? { Vary: String(vary) } : {}).Vary);
+    if (!markdownUrl) return;
+    const link = pageLinkHeader(markdownUrl, options.markdownDiscovery, options.publicBaseUrlPath);
+    if (link) res.setHeader('Link', link);
 }
 
 export interface DevServerRoute {
@@ -418,6 +500,27 @@ let _renderDevErrorPage: (res: Response, info: ErrorInfo) => Promise<void> = asy
             .send(info.message || info.title || 'Error');
 };
 
+/** The built-in error response: plain text, or a markdown fallback when markdown was negotiated. */
+function sendFallbackError(res: Response, info: ErrorInfo, options: DevServerOptions): void {
+    if (res.headersSent) return;
+    if (wantsMarkdown(res, options)) {
+        res.status(info.status)
+            .set({ 'Content-Type': MARKDOWN_CONTENT_TYPE, Vary: 'Accept' })
+            .send(
+                fallbackNotFoundMarkdown(
+                    info.status,
+                    info.title,
+                    options.markdownDiscovery,
+                    options.publicBaseUrlPath,
+                ),
+            );
+        return;
+    }
+    res.status(info.status)
+        .type('text/plain')
+        .send(info.message || info.title || 'Error');
+}
+
 /**
  * Dev error renderer: resolve the error page by status (exact → family), compile it on the fly
  * through the normal dev render pipeline, and inject the `error` ViewState (no author phases run —
@@ -434,12 +537,7 @@ async function renderDevErrorPage(
     res: Response,
     info: ErrorInfo,
 ): Promise<void> {
-    const plainText = () => {
-        if (!res.headersSent)
-            res.status(info.status)
-                .type('text/plain')
-                .send(info.message || info.title || 'Error');
-    };
+    const plainText = () => sendFallbackError(res, info, options);
 
     try {
         const token = resolveErrorPageToken(errorRoutes.keys(), info.status);
@@ -1196,6 +1294,38 @@ async function sendResponse(
     // the matched `lines` live in (the agent edits this file).
     const sourceFile = path.relative(options.projectRootFolder!, sourceJayHtmlPath);
 
+    // DL#257 — the markdown twin: same ViewState and head tags, the markdown element instead.
+    if (options.markdown !== false) {
+        const markdownUrl = statusCode < 400 ? devMarkdownUrl(url, options) : undefined;
+        setMarkdownTwinHeaders(res, markdownUrl, options);
+        if (wantsMarkdown(res, options)) {
+            try {
+                const markdown = await generateSSRPageMarkdown(
+                    vite,
+                    preLoadedContent ?? (await fs.readFile(jayHtmlPath, 'utf-8')),
+                    path.basename(jayHtmlPath),
+                    path.dirname(jayHtmlPath),
+                    viewState,
+                    options.buildFolder!,
+                    options.projectRootFolder!,
+                    routeDir,
+                    options.jayRollupConfig?.tsConfigFilePath,
+                    undefined,
+                    headTags,
+                    statusCode === 200 ? { path: url, site: options.site } : undefined,
+                );
+                res.status(statusCode)
+                    .set({ 'Content-Type': MARKDOWN_CONTENT_TYPE })
+                    .send(markdown);
+                timing?.end();
+                return;
+            } catch (err) {
+                getLogger().warn(`[Markdown] Failed, serving HTML instead: ${err.message}`);
+            }
+        }
+        if (markdownUrl) headTags = [...(headTags ?? []), markdownAlternateTag(markdownUrl)];
+    }
+
     try {
         // SSR: compile from original jay-html with merged ViewState (DL#144)
         const jayHtmlDir = path.dirname(jayHtmlPath);
@@ -1232,6 +1362,8 @@ async function sendResponse(
             undefined,
             headTags,
             scripts,
+            // DL#260: canonical / og:* defaults for successful pages only (never error responses).
+            statusCode === 200 ? { path: url, site: options.site } : undefined,
         );
     } catch (err) {
         // Fall back to client-only rendering
@@ -1561,7 +1693,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     // Set up graceful shutdown handlers
     setupGracefulShutdown(lifecycleManager);
 
-    // Dev extension hooks (DL#251): the upgrade dispatcher is prepended before Vite attaches HMR.
+    // Dev extension hooks (DL#263): the upgrade dispatcher is prepended before Vite attaches HMR.
     const devExtensions = new DevExtensions(publicBaseUrlPath!, options.httpServer);
 
     const vite = await createViteServer({
@@ -1798,7 +1930,7 @@ function injectActionSeedScript(html: string): string {
 }
 
 /**
- * Injects the dev base into a page's <head> as `window.__jay.base` (DL#251), without the trailing
+ * Injects the dev base into a page's <head> as `window.__jay.base` (DL#263), without the trailing
  * slash (`/x/` → `"/x"`), so client code prefixes `/_jay/*` requests. No-op for base `/`.
  */
 function injectDevBaseScript(html: string, base: string | undefined): string {
@@ -1809,7 +1941,7 @@ function injectDevBaseScript(html: string, base: string | undefined): string {
 }
 
 /**
- * The browser URL of an error page with the dev base removed (DL#251), matching the base-less
+ * The browser URL of an error page with the dev base removed (DL#263), matching the base-less
  * URLs page renders pass to `transformIndexHtml` — otherwise html-proxy URLs double the base.
  */
 function withoutDevBase(url: string, base: string | undefined): string {
@@ -1850,7 +1982,7 @@ function setupActionRouter(
 function setupFreezeEndpoint(vite: ViteDevServer, freezeStore: FreezeStore): void {
     vite.middlewares.use((req: any, res: any, next: any) => {
         if (
-            // `req.url` is base-stripped by Vite (DL#251); the unprefixed path never gets here under a base.
+            // `req.url` is base-stripped by Vite (DL#263); the unprefixed path never gets here under a base.
             req.method === 'POST' &&
             req.url === '/_jay/freeze'
         ) {
@@ -1963,7 +2095,31 @@ function setupSlowRenderCacheInvalidation(
         }
     };
 
-    vite.watcher.on('change', (changedPath) => {
+    // A file replaced by delete + recreate arrives as `unlink` + `add`, not `change` — always on
+    // macOS (fsevents), and elsewhere when the gap exceeds chokidar's atomic window (DL#251).
+    vite.watcher.on('change', invalidateForWatchedFile);
+    vite.watcher.on('add', invalidateForWatchedFile);
+    vite.watcher.on('unlink', (removedPath) => {
+        keepLinkedFileWatched(removedPath);
+        invalidateForWatchedFile(removedPath);
+    });
+
+    return watchLinkedFiles;
+
+    /**
+     * The node-fs watcher (Linux/Windows) closes a single-file watch when the file is removed;
+     * re-adding watches its parent folder for the name, so a recreated linked file reports `add`.
+     */
+    function keepLinkedFileWatched(removedPath: string) {
+        if (watchedFiles.has(removedPath)) vite.watcher.add(removedPath);
+    }
+
+    function logInvalidationFailure(error: unknown) {
+        getLogger().error(`[SlowRender] Cache invalidation failed: ${error}`);
+    }
+
+    /** Invalidates caches and reloads affected pages when a source file is changed, added or removed. */
+    function invalidateForWatchedFile(changedPath: string) {
         // Perf (DL#224): a change to a .ts / .d.ts / .jay-contract can alter a component's analyzed
         // exported types — directly, or transitively via an imported type. The analyzeExportedTypes
         // cache keys on the analyzed file's own mtime, which catches a direct edit but not a transitive
@@ -1972,7 +2128,13 @@ function setupSlowRenderCacheInvalidation(
         if (/\.(ts|tsx|jay-contract)$/.test(changedPath)) {
             // Incremental (DL#225): bump just this file's version so the LanguageService re-reads it and
             // re-checks dependents, keeping the rest of the program warm.
-            noteExportedTypesFileChanged(changedPath);
+            // Guarded: this runs inside the chokidar listener, where a throw would skip the cache
+            // invalidation below and escape the watcher.
+            try {
+                noteExportedTypesFileChanged(changedPath);
+            } catch (error) {
+                logInvalidationFailure(error);
+            }
         }
 
         // CSS or component files linked from jay-html.
@@ -1980,34 +2142,42 @@ function setupSlowRenderCacheInvalidation(
         // are injected into pages. Both require cache invalidation on change.
         if (watchedFiles.has(changedPath)) {
             clearServerElementCache();
-            cache.clear().then(() => {
-                getLogger().info(
-                    `[SlowRender] Cache cleared (linked file changed: ${changedPath})`,
-                );
-                // Send targeted reload for routes that use this file
-                const routes = fileToRoutes.get(changedPath);
-                if (routes && routes.size > 0) {
-                    for (const routePrefix of routes) {
-                        vite.ws.send({
-                            type: 'custom',
-                            event: 'jay:page-reload',
-                            data: { routePrefix },
-                        });
+            cache
+                .clear()
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache cleared (linked file changed: ${changedPath})`,
+                    );
+                    // Send targeted reload for routes that use this file
+                    const routes = fileToRoutes.get(changedPath);
+                    if (routes && routes.size > 0) {
+                        for (const routePrefix of routes) {
+                            vite.ws.send({
+                                type: 'custom',
+                                event: 'jay:page-reload',
+                                data: { routePrefix },
+                            });
+                        }
+                    } else {
+                        vite.ws.send({ type: 'full-reload' });
                     }
-                } else {
-                    vite.ws.send({ type: 'full-reload' });
-                }
-            });
+                })
+                .catch(logInvalidationFailure);
             return;
         }
 
         // Page jay-html files inside the pages folder
         if (changedPath.endsWith('.jay-html') && changedPath.startsWith(pagesRootFolder)) {
             clearServerElementCache();
-            cache.clear().then(() => {
-                getLogger().info(`[SlowRender] Cache cleared (jay-html changed: ${changedPath})`);
-                sendPageReload(vite, changedPath, pagesRootFolder);
-            });
+            cache
+                .clear()
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
+                    );
+                    sendPageReload(vite, changedPath, pagesRootFolder);
+                })
+                .catch(logInvalidationFailure);
             return;
         }
 
@@ -2022,12 +2192,15 @@ function setupSlowRenderCacheInvalidation(
             const dir = path.dirname(changedPath);
             const jayHtmlPath = path.join(dir, 'page.jay-html');
             clearServerElementCache();
-            cache.invalidate(jayHtmlPath).then(() => {
-                getLogger().info(
-                    `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
-                );
-                sendPageReload(vite, jayHtmlPath, pagesRootFolder);
-            });
+            cache
+                .invalidate(jayHtmlPath)
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
+                    );
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                })
+                .catch(logInvalidationFailure);
             return;
         }
 
@@ -2036,15 +2209,16 @@ function setupSlowRenderCacheInvalidation(
             // The jay-html has the same name as the contract
             const jayHtmlPath = changedPath.replace('.jay-contract', '.jay-html');
             clearServerElementCache();
-            cache.invalidate(jayHtmlPath).then(() => {
-                getLogger().info(
-                    `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
-                );
-                sendPageReload(vite, jayHtmlPath, pagesRootFolder);
-            });
+            cache
+                .invalidate(jayHtmlPath)
+                .then(() => {
+                    getLogger().info(
+                        `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
+                    );
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                })
+                .catch(logInvalidationFailure);
             return;
         }
-    });
-
-    return watchLinkedFiles;
+    }
 }

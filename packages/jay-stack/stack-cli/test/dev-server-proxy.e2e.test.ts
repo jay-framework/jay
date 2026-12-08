@@ -1,5 +1,5 @@
 /**
- * DL#251 V7 — a dev server reverse-proxies `/x/*` (HTTP via `addMiddleware`, WebSocket upgrades via
+ * DL#263 V7 — a dev server reverse-proxies `/x/*` (HTTP via `addMiddleware`, WebSocket upgrades via
  * `addUpgradeHandler`) to a second `jay-stack dev` started with `JAY_DEV_SERVER_BASE=/x/`. A browser
  * loads the page through the first server; editing the second project's `.jay-html` reloads it over
  * the proxied HMR socket.
@@ -88,7 +88,7 @@ function proxyUpgradeTo(backendPort: number) {
     };
 }
 
-describe('dev server behind a reverse proxy (DL#251 V7)', () => {
+describe('dev server behind a reverse proxy (DL#263 V7)', () => {
     let backendDir: string;
     let frontDir: string;
     let backend: BackendServer;

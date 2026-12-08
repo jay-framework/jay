@@ -1,4 +1,7 @@
-import { analyzeExportedTypes } from '../lib';
+import { analyzeExportedTypes, createTypeAnalyzer } from '../lib';
+import path from 'path';
+import os from 'os';
+import fs from 'fs';
 
 import {
     JayArrayType,
@@ -213,5 +216,50 @@ describe('typescript-compiler', () => {
                 expect.arrayContaining([new JayComponentType('TreeNode', []), nodeType]),
             );
         });
+    });
+});
+
+/**
+ * Bug: noteFileChanged throws for a file that was just deleted (DL#263).
+ * Found in: the dev-server watcher calls it on `unlink` of a page.ts; `autoAddExtension` throws
+ *   "File not found", surfacing as an unhandled rejection in the dev server.
+ * Expected: noting a removed file is accepted (the LanguageService re-reads it as missing).
+ * Actual: throws `File not found`.
+ */
+describe('TypeAnalyzer.noteFileChanged', () => {
+    const RECREATED = path.resolve('./test/fixtures/recreated');
+
+    function copyToTempFile(fixture: string): string {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jay-recreated-'));
+        const file = path.join(dir, 'item.ts');
+        fs.copyFileSync(path.join(RECREATED, fixture), file);
+        return file;
+    }
+
+    it('should accept a file that no longer exists', () => {
+        const analyzer = createTypeAnalyzer();
+        const removedFile = path.join(os.tmpdir(), 'jay-removed-component-does-not-exist.ts');
+        expect(() => analyzer.noteFileChanged(removedFile)).not.toThrow();
+    });
+
+    it('should analyze the new content after delete + recreate', () => {
+        const analyzer = createTypeAnalyzer();
+        const file = copyToTempFile('before.ts');
+        try {
+            expect(analyzer.analyze(file)).toEqual([
+                new JayObjectType('Item', { name: JayString }),
+            ]);
+
+            fs.rmSync(file);
+            analyzer.noteFileChanged(file);
+            fs.copyFileSync(path.join(RECREATED, 'after.ts'), file);
+            analyzer.noteFileChanged(file);
+
+            expect(analyzer.analyze(file)).toEqual([
+                new JayObjectType('Item', { count: JayNumber }),
+            ]);
+        } finally {
+            fs.rmSync(path.dirname(file), { recursive: true, force: true });
+        }
     });
 });

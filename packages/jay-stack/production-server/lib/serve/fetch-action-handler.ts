@@ -254,7 +254,7 @@ function deliverSettled(
     perUserHeaders: Record<string, string>,
     polled: boolean,
 ): Response {
-    if (!settled.ok) {
+    if (settled.ok === false) {
         logActionFailure(actionName, 'polled handler rejected', settled.error);
         return jsonResponse(
             500,
@@ -288,7 +288,7 @@ function deliverResult(
     perUserHeaders: Record<string, string>,
     polled: boolean,
 ): Response {
-    if (result.success) {
+    if (result.success === true) {
         const headers = new Headers(polled ? NO_STORE : perUserHeaders);
         if (!polled && requestMethod === 'GET') {
             const cacheHeaders = registry.getCacheHeaders(actionName);

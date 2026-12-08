@@ -153,10 +153,10 @@ describe('deferred stream caller (DL#239)', () => {
 });
 
 /**
- * DL#251 V4 — under a dev path prefix the page carries `window.__jay.base`; the default action
+ * DL#263 V4 — under a dev path prefix the page carries `window.__jay.base`; the default action
  * caller prefixes both the action POST and the deferred-result poll with it.
  */
-describe('action caller under a dev base (DL#251)', () => {
+describe('action caller under a dev base (DL#263)', () => {
     beforeEach(() => {
         mockFetch.mockReset();
         setActionCallerOptions({ baseUrl: undefined, headers: {}, timeout: 30000 });

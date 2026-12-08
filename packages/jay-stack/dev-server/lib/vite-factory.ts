@@ -33,7 +33,7 @@ export interface CreateViteServerOptions {
      * `undefined` → Vite's localhost-only default.
      */
     allowedHosts?: string[] | true;
-    /** Dev extension hooks + base guard installed ahead of Vite's middlewares (DL#251). */
+    /** Dev extension hooks + base guard installed ahead of Vite's middlewares (DL#263). */
     devExtensions?: DevExtensions;
 }
 
@@ -71,7 +71,7 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         },
         // Use Jay Stack compiler for .jay-html and other custom transforms
         plugins: [
-            // First, so its configureServer pre-hook installs ahead of every Vite middleware (DL#251).
+            // First, so its configureServer pre-hook installs ahead of every Vite middleware (DL#263).
             ...(devExtensions ? [devExtensions.vitePlugin()] : []),
             ...jayStackCompiler(jayRollupConfig),
             {

@@ -1,0 +1,17 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    tags:
+    -  label: string
+       color: string
+</script>
+</head>
+<body>
+<div>
+    <span forEach="tags" trackBy="label">{label}</span>
+    <b forEach="tags" trackBy="label" class="{color}">{label}</b>
+    <p forEach="tags" trackBy="label">{label} is <i>{color}</i></p>
+</div>
+</body>
+</html>

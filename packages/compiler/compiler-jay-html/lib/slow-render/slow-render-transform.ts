@@ -11,7 +11,7 @@ import {
 } from '../contract';
 import {
     isEnumType,
-    isHtmlStringType,
+    isHtmlContentType,
     JayType,
     WithValidations,
 } from '@jay-framework/compiler-shared';
@@ -26,7 +26,7 @@ import {
     propertyMapping,
 } from '../jay-target/jay-html-compiler-shared';
 import { JayImportResolver } from '../jay-target/jay-import-resolver';
-import { Coordinate } from '@jay-framework/runtime';
+import { Coordinate, htmlOf, type HtmlContent } from '@jay-framework/runtime';
 
 /**
  * Headless contract with its key (used for property path prefix)
@@ -87,7 +87,7 @@ interface PhaseInfo {
     trackBy?: string;
     /** For enum-typed properties, the list of enum value names (e.g., ["PHYSICAL", "DIGITAL"]) */
     enumValues?: string[];
-    /** The contract dataType — html-string values are inlined raw, everything else is escaped (DL#242). */
+    /** The contract dataType — html-content values are inlined raw, everything else is escaped (DL#242). */
     dataType?: JayType;
 }
 
@@ -216,26 +216,6 @@ function getValueByPath(obj: Record<string, unknown>, path: string): unknown {
 }
 
 /**
- * Parse a binding expression like {productName} or {product.name}
- * Returns the property path or null if not a simple binding
- */
-function parseBinding(text: string): string | null {
-    const trimmed = text.trim();
-    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
-        return null;
-    }
-
-    const inner = trimmed.slice(1, -1).trim();
-
-    // Check if it's a simple property path (no operators, function calls, etc.)
-    if (/^[a-zA-Z_][a-zA-Z0-9_.]*$/.test(inner)) {
-        return inner;
-    }
-
-    return null;
-}
-
-/**
  * Check if text contains any bindings
  */
 function hasBindings(text: string): boolean {
@@ -244,8 +224,8 @@ function hasBindings(text: string): boolean {
 
 /**
  * DL#242 — how resolved slow values are written back into the pre-rendered jay-html.
- * - `text`: the input is raw text (entities still encoded), so each resolved non-html-string value is
- *   HTML-escaped; html-string values and the literal text are left as-is.
+ * - `text`: the input is raw text (entities still encoded), so each resolved non-html-content value is
+ *   HTML-escaped; html-content values and the literal text are left as-is.
  * - `attribute`: the input is the decoded attribute value, so values are returned unescaped and the
  *   caller escapes the whole string once with {@link escapeAttributeValue}.
  */
@@ -265,8 +245,12 @@ function formatSlowValue(
     info: PhaseInfo | undefined,
     mode: SlowValueEscapeMode,
 ): string {
+    if (info?.dataType && isHtmlContentType(info.dataType)) {
+        // DL#261: an html-content value is a string or `{ html, markdown? }`; HTML inlines its html.
+        return htmlOf(value as HtmlContent);
+    }
     const text = String(value);
-    if (mode === 'attribute' || (info?.dataType && isHtmlStringType(info.dataType))) return text;
+    if (mode === 'attribute') return text;
     return escapeTextValue(text);
 }
 
@@ -416,9 +400,10 @@ function transformElement(
  * attribute string from the stored raw values instead; they are already escaped (`&` and `"`) or as authored.
  */
 function serializeRawAttributes(element: HTMLElement): void {
+    // A valueless attribute (`<input multiple>`) is stored as `null`, despite the `string` typing.
     element.rawAttrs = Object.entries(element.rawAttributes)
-        .map(([name, value]) =>
-            value === '' ? name : `${name}="${value.replace(/"/g, '&quot;')}"`,
+        .map(([name, value]: [string, string | null]) =>
+            !value ? name : `${name}="${value.replace(/"/g, '&quot;')}"`,
         )
         .join(' ');
 }

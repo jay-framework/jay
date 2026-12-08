@@ -1,0 +1,12 @@
+.reveal {
+  animation: fade-in linear both;
+  animation-timeline: view();
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

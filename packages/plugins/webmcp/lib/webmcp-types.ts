@@ -1,5 +1,6 @@
 /**
- * Type declarations for the WebMCP API (navigator.modelContext)
+ * Type declarations for the WebMCP API (document.modelContext; navigator.modelContext is
+ * the deprecated fallback, DL#259)
  *
  * Based on Chrome Canary's actual ModelContext API:
  *   - clearContext
@@ -32,10 +33,19 @@ export interface Agent {
     requestUserInteraction: <T>(callback: () => T | Promise<T>) => Promise<T>;
 }
 
+/** WebMCP tool annotations (hints for the agent; not enforced). */
+export interface ToolAnnotations {
+    /** The tool does not change page state */
+    readOnlyHint?: boolean;
+    /** The result can contain user-authored (untrusted) text */
+    untrustedContentHint?: boolean;
+}
+
 export interface ToolDescriptor {
     name: string;
     description: string;
     inputSchema: ToolInputSchema;
+    annotations?: ToolAnnotations;
     execute: (params: Record<string, unknown>, agent: Agent) => ToolResult | Promise<ToolResult>;
 }
 
@@ -53,7 +63,11 @@ export interface ModelContextContainer {
 }
 
 declare global {
+    interface Document {
+        modelContext?: ModelContextContainer;
+    }
     interface Navigator {
+        /** @deprecated use document.modelContext */
         modelContext?: ModelContextContainer;
     }
 }

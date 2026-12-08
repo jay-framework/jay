@@ -24,6 +24,7 @@ import {
     parentDataChain,
 } from './context';
 import { PrivateRef } from './node-reference';
+import { htmlOf, type HtmlContent } from './html-content';
 
 const STYLE = 'style';
 
@@ -186,7 +187,7 @@ function setAttribute<ViewState, S>(
 }
 
 export function conditional<ViewState>(
-    condition: (newData: ViewState) => boolean,
+    condition: (newData: ViewState, ...parents: any[]) => boolean,
     elem: () => BaseJayElement<ViewState> | TextElement<ViewState> | string,
 ): Conditional<ViewState> {
     return {
@@ -199,7 +200,7 @@ export function conditional<ViewState>(
 }
 
 export interface Conditional<ViewState> {
-    condition: (newData: ViewState) => boolean;
+    condition: (newData: ViewState, ...parents: any[]) => boolean;
     elem: () => BaseJayElement<ViewState> | TextElement<ViewState>;
 }
 
@@ -402,7 +403,7 @@ function mkWhenPendingCondition<ViewState>(
 }
 
 export function forEach<T, Item>(
-    getItems: (T) => Array<Item>,
+    getItems: (T, ...parents: any[]) => Array<Item>,
     elemCreator: (Item) => BaseJayElement<Item>,
     matchBy: string,
     dependsOnParent: boolean = false,
@@ -411,7 +412,7 @@ export function forEach<T, Item>(
 }
 
 export interface ForEach<ViewState, Item> {
-    getItems: (T) => Array<Item>;
+    getItems: (T, ...parents: any[]) => Array<Item>;
     elemCreator: (Item, String) => BaseJayElement<Item>;
     trackBy: string;
     /**
@@ -423,14 +424,14 @@ export interface ForEach<ViewState, Item> {
 }
 
 export function withData<ParentViewState, ChildViewState>(
-    accessor: (data: ParentViewState) => ChildViewState | null | undefined,
+    accessor: (data: ParentViewState, ...parents: any[]) => ChildViewState | null | undefined,
     elem: () => BaseJayElement<ChildViewState>,
 ): WithData<ParentViewState, ChildViewState> {
     return { accessor, elem };
 }
 
 export interface WithData<ParentViewState, ChildViewState> {
-    accessor: (data: ParentViewState) => ChildViewState | null | undefined;
+    accessor: (data: ParentViewState, ...parents: any[]) => ChildViewState | null | undefined;
     elem: () => BaseJayElement<ChildViewState>;
 }
 
@@ -468,7 +469,8 @@ export function mkUpdateCollection<ViewState, Item>(
     const update = (newData: ViewState) => {
         // Make the captured parent context live *before* any item update reads it.
         parentContext.update(newData);
-        const items = child.getItems(newData) || [];
+        // DL#241: a `forEach="$parent.x"` getter runs in the enclosing scope and climbs from it.
+        const items = child.getItems(newData, ...parentDataChain(parentContext)) || [];
         let isModified = items !== lastItems;
         lastItems = items;
         if (isModified) {
@@ -518,9 +520,11 @@ function mkUpdateCondition<ViewState>(
         unmount = noopMount;
     let lastResult = false;
     let childElement: BaseJayElement<ViewState> | TextElement<ViewState> = undefined;
+    const context = currentConstructionContext();
     const savedContext = saveContext();
     const update = (newData: ViewState) => {
-        const result = child.condition(newData);
+        // DL#241: an `if="$parent.x"` condition reads the live parent chain like any leaf binding.
+        const result = child.condition(newData, ...parentDataChain(context));
         if (!childElement && result) {
             restoreContext(savedContext, () => {
                 childElement = child.elem();
@@ -559,7 +563,7 @@ function mkUpdateWithData<ParentViewState, ChildViewState>(
         // DL#193: keep the captured parent context live so a `$parent` binding inside
         // this scope reads fresh enclosing-scope data.
         parentContext.update(newData);
-        const childData = child.accessor(newData);
+        const childData = child.accessor(newData, ...parentDataChain(parentContext));
         const result = childData != null;
 
         // Construct the child element when first needed
@@ -626,23 +630,29 @@ export function dynamicText<ViewState>(
     };
 }
 
-export interface HtmlContent<ViewState> {
+/** A `dh()` child: an element's sole child bound to an `html-content` value (DL#261). */
+export interface HtmlChild<ViewState> {
     __htmlContent: true;
-    htmlAccessor: (vs: ViewState, ...parents: any[]) => string;
+    htmlAccessor: (vs: ViewState, ...parents: any[]) => HtmlContent;
 }
 
 export function dynamicHtml<ViewState>(
-    htmlContent: (vs: ViewState, ...parents: any[]) => string,
-): HtmlContent<ViewState> {
+    htmlContent: (vs: ViewState, ...parents: any[]) => HtmlContent,
+): HtmlChild<ViewState> {
     return { __htmlContent: true, htmlAccessor: htmlContent };
 }
 
-export function isHtmlContent(child: any): child is HtmlContent<any> {
+export function isHtmlChild(child: any): child is HtmlChild<any> {
     return child && child.__htmlContent;
 }
 
+/**
+ * Render an `html-content` child as `innerHTML`. Compares the HTML strings (`htmlOf`), not the
+ * values: a producer that rebuilds the `{ html, markdown }` object on each update must not reset
+ * `innerHTML` when the HTML is unchanged (DL#261).
+ */
 export function applyHtmlContent<ViewState>(
-    child: HtmlContent<ViewState>,
+    child: HtmlChild<ViewState>,
     parentElement: Element,
     updates: updateFunc<ViewState>[],
     skipInitial: boolean = false,
@@ -650,12 +660,12 @@ export function applyHtmlContent<ViewState>(
     const accessor = child.htmlAccessor;
     const context = currentConstructionContext();
     const sanitize = context.sanitizeHtml;
-    let content = accessor(context.currData, ...parentDataChain(context));
+    let content = htmlOf(accessor(context.currData, ...parentDataChain(context)));
     if (!skipInitial) {
         parentElement.innerHTML = sanitize ? sanitize(content) : content;
     }
     updates.push((newData: ViewState) => {
-        const newContent = accessor(newData, ...parentDataChain(context));
+        const newContent = htmlOf(accessor(newData, ...parentDataChain(context)));
         if (newContent !== content) {
             parentElement.innerHTML = sanitize ? sanitize(newContent) : newContent;
             content = newContent;
@@ -664,7 +674,7 @@ export function applyHtmlContent<ViewState>(
 }
 
 type ElementChildren<ViewState> = Array<
-    BaseJayElement<ViewState> | TextElement<ViewState> | HtmlContent<ViewState> | string
+    BaseJayElement<ViewState> | TextElement<ViewState> | HtmlChild<ViewState> | string
 >;
 const elementNS =
     (ns: string) =>
@@ -677,7 +687,7 @@ const elementNS =
         let { e, updates, mounts, unmounts } = createBaseElement(ns, tagName, attributes, ref);
 
         children.forEach((child) => {
-            if (isHtmlContent(child)) {
+            if (isHtmlChild(child)) {
                 applyHtmlContent(child, e, updates);
                 return;
             }
@@ -710,7 +720,7 @@ type DynamicElementChildren<ViewState> = Array<
     | WithData<ViewState, any>
     | TextElement<ViewState>
     | BaseJayElement<ViewState>
-    | HtmlContent<ViewState>
+    | HtmlChild<ViewState>
     | When<ViewState, any>
     | string
 >;
@@ -727,7 +737,7 @@ export const dynamicElementNS =
 
         let kindergarten = new Kindergarten(e);
         children.forEach((child) => {
-            if (isHtmlContent(child)) {
+            if (isHtmlChild(child)) {
                 applyHtmlContent(child, e, updates);
                 return;
             }

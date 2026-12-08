@@ -24,6 +24,13 @@ const MIME_TYPES: Record<string, string> = {
     '.tar': 'application/x-tar',
 };
 
+/**
+ * RFC 9727 media type for `/.well-known/api-catalog` (DL#256). The file has no extension, so the
+ * extension lookup would fall back to `application/octet-stream`.
+ */
+export const API_CATALOG_CONTENT_TYPE =
+    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
+
 export async function fetchStaticFile(
     pathname: string,
     frontendDir: string,
@@ -37,7 +44,10 @@ export async function fetchStaticFile(
         try {
             const content = await fs.readFile(candidate);
             const ext = path.extname(candidate);
-            const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+            const contentType =
+                pathname === '/.well-known/api-catalog'
+                    ? API_CATALOG_CONTENT_TYPE
+                    : MIME_TYPES[ext] || 'application/octet-stream';
 
             const isHashed = /[-][a-zA-Z0-9_-]{6,}\./.test(path.basename(candidate));
             const cacheControl = isHashed

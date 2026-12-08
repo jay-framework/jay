@@ -78,7 +78,7 @@ function getActionSeed(): string | undefined {
 }
 
 /**
- * The dev server's path prefix injected into dev pages as `window.__jay.base` (DL#251), e.g. `/x`.
+ * The dev server's path prefix injected into dev pages as `window.__jay.base` (DL#263), e.g. `/x`.
  * Absent in production and when the dev server runs at `/` — then action URLs stay root-relative.
  */
 function getPageBase(): string | undefined {

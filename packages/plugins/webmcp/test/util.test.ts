@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    toKebab,
+    toSnake,
     toHumanReadable,
     parseCoordinate,
     jsonResult,
@@ -13,12 +13,14 @@ import {
 } from '../lib/util';
 
 describe('util', () => {
-    describe('toKebab', () => {
-        it('should convert camelCase to kebab-case', () => {
-            expect(toKebab('removeBtn')).toBe('remove-btn');
-            expect(toKebab('addToCartBtn')).toBe('add-to-cart-btn');
-            expect(toKebab('nameInput')).toBe('name-input');
-            expect(toKebab('btn')).toBe('btn');
+    describe('toSnake', () => {
+        it('should convert camelCase to snake_case', () => {
+            expect(toSnake('removeBtn')).toBe('remove_btn');
+            expect(toSnake('addToCartBtn')).toBe('add_to_cart_btn');
+            expect(toSnake('nameInput')).toBe('name_input');
+            expect(toSnake('btn')).toBe('btn');
+            expect(toSnake('step2Btn')).toBe('step2_btn');
+            expect(toSnake('my-ref')).toBe('my_ref');
         });
     });
 

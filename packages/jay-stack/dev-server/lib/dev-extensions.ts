@@ -1,5 +1,5 @@
 /**
- * Dev extension hooks and the dev base guard (DL#251).
+ * Dev extension hooks and the dev base guard (DL#263).
  *
  * - Extension middlewares run before every Vite middleware (installed from a `configureServer`
  *   pre-hook), so they see the raw `req.url` including the dev base.

@@ -53,7 +53,7 @@ export function hydrate(
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
                 adoptElement('S0/0/0', {}, [], refSubtracter()),
-                adoptText('S0/0/1', (vs) => vs.count),
+                adoptText((vs) => vs.count, 'S0/0/1'),
                 adoptElement('S0/0/2', {}, [], refAdderButton()),
             ]),
         ) as CounterElement;

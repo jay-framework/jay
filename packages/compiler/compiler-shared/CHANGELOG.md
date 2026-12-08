@@ -1,0 +1,11 @@
+# Changelog
+
+## Unreleased
+
+- **Breaking (DL#261):** `JayHtmlString` / `isHtmlStringType` → `JayHtmlContent` (TS `HtmlContent`) /
+  `isHtmlContentType`, plus `typeUsesHtmlContent`. New imports: `Import.htmlContent`, `htmlOfServer` and
+  `markdownOfServer`.
+- New export `maskSource(source)` (DL#252): returns the source with comments, strings, template
+  literals and regex literals blanked out, same length and line breaks, so text checks can match code
+  only. Moved from `@jay-framework/stack-cli` (INP check, DL#249) so plugins can use it; stack-cli
+  behaviour is unchanged.
