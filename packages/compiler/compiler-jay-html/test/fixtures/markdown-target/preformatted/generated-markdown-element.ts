@@ -1,0 +1,43 @@
+import { type MarkdownBuilder } from '@jay-framework/ssr-runtime';
+
+export async function renderMarkdown(vs: any, md: MarkdownBuilder): Promise<void> {
+    md.open('main');
+    md.open('pre');
+    md.open('code', { class: 'language-ts' });
+    md.text('export interface Item {\n    name: string;\n\n    count: number;\n}');
+    md.close();
+    md.close();
+    md.open('pre');
+    md.text('first line\n    indented');
+    md.close();
+    md.open('pre', { class: 'language-yaml' });
+    md.text(vs.sample);
+    md.close();
+    md.open('pre');
+    md.text(`name: ${vs.name}\n \x20\x20\x20count: \x20${vs.count}`);
+    md.close();
+    md.open('pre');
+    md.open('span');
+    md.text('a');
+    md.close();
+    md.text(' ');
+    md.open('span');
+    md.text('b');
+    md.close();
+    md.text('\n');
+    md.open('b');
+    md.text(vs.name);
+    md.close();
+    md.close();
+    md.open('p');
+    md.text('a { b } c, use ');
+    md.open('code');
+    md.text('{title}');
+    md.close();
+    md.text(' to bind');
+    md.close();
+    md.open('p');
+    md.text(`\u007Bx\u007D & ${vs.name}`);
+    md.close();
+    md.close();
+}

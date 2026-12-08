@@ -57,6 +57,8 @@ import {
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    isPreformatted,
+    parseTextBinding,
     textCoordinate,
     isValidationError,
     mergeContractStubRefs,
@@ -1090,7 +1092,11 @@ function renderDynamicElementTextChild(child: Node, context: HydrateContext): Re
         (context.interactivePaths.size === 0 ||
             textHasInteractiveBindings(text, context.interactivePaths));
     if (interactive) {
-        const rendered = parseTextExpression(escapeForGrammar(text), context.variables);
+        // DL#262: the element target's parse (entities decoded, `&#123;` a literal brace), so the
+        // accessor's updates write the text the server rendered.
+        const rendered = parseTextBinding(text, context.variables, {
+            preserveWhitespace: isPreformatted(child),
+        });
         if (rendered.imports.has(Import.dynamicText)) {
             const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
             // DL#243: found by its text coordinate (the server writes `<!--jc:COORD-->` before it).
@@ -1160,7 +1166,9 @@ function renderHydrateElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const rendered = parseTextExpression(escapeForGrammar(text), variables);
+        const rendered = parseTextBinding(text, variables, {
+            preserveWhitespace: isPreformatted(childNodes[0]),
+        });
         if (rendered.imports.has(Import.dynamicText)) {
             textFragment = rendered;
         }

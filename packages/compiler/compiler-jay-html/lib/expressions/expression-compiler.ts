@@ -359,7 +359,8 @@ function getExpressionHelp(startRule: string): string {
   Examples:
     ✓ {title}
     ✓ Hello, {user.name}!
-    ✓ Count: {items.length}`;
+    ✓ Count: {items.length}
+  For a literal brace (code samples), write &#123; and &#125;.`;
 
         case 'accessor':
             return `

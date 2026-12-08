@@ -232,7 +232,14 @@ function hasBindings(text: string): boolean {
 type SlowValueEscapeMode = 'text' | 'attribute';
 
 function escapeTextValue(value: string): string {
-    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // DL#262: braces are encoded too — the pre-rendered jay-html is compiled again, and a raw
+    // `{` in a slow value would read as a binding there.
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\{/g, '&#123;')
+        .replace(/\}/g, '&#125;');
 }
 
 /** node-html-parser stores `setAttribute` values as raw text, so `&` and `"` must be escaped first. */

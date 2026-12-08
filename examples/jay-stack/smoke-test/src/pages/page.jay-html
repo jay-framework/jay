@@ -27,6 +27,7 @@
         <li><a href="/nested/">Nested</a> — nested headfull components</li>
         <li><a href="/nested-composition/">Nested Composition</a> — 4 levels nested headfull components</li>
         <li><a href="/html-content/">HTML Content</a> — html-content dataType escaping</li>
+        <li><a href="/preformatted/">Preformatted</a> — &lt;pre&gt; formatting support</li>
         <li><a href="/headless-props/">Headless Props</a> — keyed headless component with YAML body props</li>
         <li><a href="/markdown/hello/">Markdown</a> — markdown-pages component rendering .md files</li>
         <li><a href="/markdown/second-page/">Markdown</a> — markdown-pages, second page with mermaid diagram</li>

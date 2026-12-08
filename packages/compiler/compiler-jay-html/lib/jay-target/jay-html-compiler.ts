@@ -80,6 +80,7 @@ import {
     buildContractRefMap,
     expandContractType,
     filterContentNodes,
+    isPreformatted,
     isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
@@ -147,8 +148,10 @@ function renderFunctionDeclaration(preRenderType: string): string {
     return `export declare function render(options?: RenderElementOptions): ${preRenderType}`;
 }
 
-function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-    return parseTextBinding(text, variables).map((_) => indent.firstLine + _);
+function renderTextNode(variables: Variables, node: Node, indent: Indent): RenderFragment {
+    return parseTextBinding(node.innerText, variables, {
+        preserveWhitespace: isPreformatted(node),
+    }).map((_) => indent.firstLine + _);
 }
 
 export function tryRenderHtmlContentChild(
@@ -1223,8 +1226,7 @@ ${componentDefCode}`;
 
     switch (node.nodeType) {
         case NodeType.TEXT_NODE:
-            let text = node.innerText;
-            return renderTextNode(variables, text, indent); //.map(_ => ident + _);
+            return renderTextNode(variables, node, indent);
         case NodeType.ELEMENT_NODE:
             let htmlElement = node as HTMLElement;
             // if (isForEach(htmlElement)) dynamicRef = true;
