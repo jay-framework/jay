@@ -15,6 +15,9 @@
 - **Fix:** a slow-phase `html-content` binding on a page with interactive bindings no longer breaks the
   server target. An `html-content` sole child of a `forEach` item or of an `if` is no longer escaped
   (server) or rendered as text (hydrate create path).
+
+## 0.26.8 (2026-12-06)
+
 - **Fix (DL#253):** the SSR target no longer crashes with a `TypeError` ("doParse is not a function or
   its return value is not iterable") on an invalid binding expression (`data-x="{title ^= 'x'}"`). It now
   returns the same validation message as the element target. **Behaviour change:** an invalid binding in `class`, a
