@@ -156,9 +156,12 @@ export class Reactive {
         try {
             return func();
         } finally {
-            this.flush();
-            this.inBatchReactions = false;
-            this.dirtyResolve();
+            try {
+                this.flush();
+            } finally {
+                this.inBatchReactions = false;
+                this.dirtyResolve();
+            }
         }
     }
 
@@ -199,22 +202,28 @@ export class Reactive {
                     this.flushCursor = index;
                     this.runReaction(index, this.batchedReactionsToRun[index]);
                 }
-            if (this.isAutoBatchScheduled) {
-                this.isAutoBatchScheduled = false;
-                if (this.timeout) clearTimeout(this.timeout);
-                this.timeout = undefined;
-            }
             this.batchedReactionsToRun = [];
-            this.dirtyResolve && this.dirtyResolve();
             this.reportNewBackwardWrites();
         } finally {
             this.flushCursor = -1;
             this.backwardMarks.length = 0; // after a throw the marks stay pending, nothing was dropped
+            // Runs even when a reaction throws, so the instance can schedule and resolve again.
+            // Must precede the paired-reactive flushes below, which may throw too.
             this.inFlush = false;
+            this.clearAutoBatchSchedule();
+            this.dirtyResolve && this.dirtyResolve();
             this.reactivesToFlush.forEach((reactive) => {
                 if (!reactive.inBatchReactions) reactive.flush();
             });
             this.reactivesToFlush.clear();
+        }
+    }
+
+    private clearAutoBatchSchedule() {
+        if (this.isAutoBatchScheduled) {
+            this.isAutoBatchScheduled = false;
+            if (this.timeout) clearTimeout(this.timeout);
+            this.timeout = undefined;
         }
     }
 
