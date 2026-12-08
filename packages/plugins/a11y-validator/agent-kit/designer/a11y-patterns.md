@@ -48,6 +48,18 @@ Same rules apply:
 <label for="size-s">Small</label>
 ```
 
+A radio or checkbox that drives CSS (tabs, toggles, show-more) must stay focusable. Hide it visually with a `.visually-hidden` class (absolute, 1px, `clip-path: inset(50%)`), never with the `hidden` attribute or `display: none`: those take it off the keyboard, and the control works only with a mouse.
+
+```html
+<!-- Invalid: keyboard users cannot reach the tab -->
+<input type="radio" name="tab" id="tab-details" hidden />
+
+<!-- Valid: focusable, invisible -->
+<label><input type="radio" name="tab" class="visually-hidden" /> Details</label>
+```
+
+Show focus on the visible part (`label:has(input:focus-visible)`), since the input itself is invisible.
+
 ### ARIA Labeling
 
 `aria-label` must not be empty. `aria-labelledby` must reference existing `id` values:

@@ -33,7 +33,13 @@ import {
     parseTextExpression,
     Variables,
 } from '../expressions/expression-compiler';
-import { escapeForGrammar } from './string-literal-escaping';
+import {
+    escapeForGrammar,
+    GrammarEscapeOptions,
+    protectBraceEntities,
+    restoreBraceSentinelsInCode,
+    restoreBraceSentinelsInText,
+} from './string-literal-escaping';
 import { decode as decodeEntities } from 'he';
 import { SCOPE_ATTR } from './assign-coordinates';
 import { textHasInteractiveBindings } from './jay-html-compiler-phase';
@@ -54,9 +60,26 @@ export {
  */
 export function filterContentNodes(childNodes: Node[], onlyIfMultiple: boolean = false): Node[] {
     if (onlyIfMultiple && childNodes.length <= 1) return childNodes;
-    return childNodes.filter(
-        (_) => _.nodeType !== NodeType.TEXT_NODE || (_.innerText || '').trim() !== '',
+    return childNodes.filter((_) => !isIgnorableWhitespace(_));
+}
+
+/**
+ * A whitespace-only text node that adds nothing to the output. Inside `<pre>` whitespace is
+ * content (DL#262), so there it is kept.
+ */
+export function isIgnorableWhitespace(node: Node): boolean {
+    return (
+        node.nodeType === NodeType.TEXT_NODE &&
+        (node.innerText || '').trim() === '' &&
+        !isPreformatted(node)
     );
+}
+
+/** DL#262: is the node inside a `<pre>`, where whitespace is content? */
+export function isPreformatted(node: Node): boolean {
+    for (let n: Node | null = node.parentNode; n; n = n.parentNode)
+        if ((n as HTMLElement).tagName === 'PRE') return true;
+    return false;
 }
 
 // ============================================================================
@@ -124,8 +147,30 @@ export const propertyMapping: Record<string, { type: number }> = {
  * DL#253 — the one parse of a text node's bindings. The element target renders from it and the
  * server target takes its validations from it, so both report the same error for the same text.
  */
-export function parseTextBinding(text: string, variables: Variables): RenderFragment {
-    return parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables);
+export function parseTextBinding(
+    text: string,
+    variables: Variables,
+    options: GrammarEscapeOptions = {},
+): RenderFragment {
+    return restoreBraceSentinels(
+        parseTextExpression(decodedGrammarInput(text, options), variables),
+    );
+}
+
+/**
+ * Text as plain text for the grammar (DL#262): entities decoded, except that `&#123;` / `&#125;`
+ * become sentinels first — they are literal braces, and the grammar must not see them as a binding.
+ * The caller restores the sentinels with {@link restoreBraceSentinels}.
+ */
+export function decodedGrammarInput(text: string, options: GrammarEscapeOptions = {}): string {
+    return escapeForGrammar(decodeHtmlEntities(protectBraceEntities(text)), options);
+}
+
+/** DL#262: put the protected braces back, as `{` / `}` in code and `{` / `}` in messages. */
+export function restoreBraceSentinels(fragment: RenderFragment): RenderFragment {
+    const restored = fragment.map(restoreBraceSentinelsInCode);
+    restored.validations = fragment.validations.map(restoreBraceSentinelsInText);
+    return restored;
 }
 
 /**

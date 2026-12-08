@@ -54,6 +54,8 @@ describe('generate jay-html markdown element (DL#257)', () => {
         'semantic-elements',
         'control-flow',
         'html-content',
+        // DL#262 — `<pre>` keeps its whitespace and elements; `&#123;` is a literal brace
+        'preformatted',
     ])('%s', (name) => {
         const folder = `markdown-target/${name}`;
         it('emits the generated module', async () => {

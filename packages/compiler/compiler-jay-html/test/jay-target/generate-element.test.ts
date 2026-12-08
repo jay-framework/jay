@@ -720,6 +720,22 @@ describe('generate jay-html element', () => {
             expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        // DL#262 — `<pre>` children are elements, and whitespace inside `<pre>` is content.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#262 — `&#123;` / `&#125;` are literal braces, not a binding.
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
         it('for loose text in a headless instance body (DL#244)', async () => {
             const folder = 'contracts/headless-instance-loose-text';

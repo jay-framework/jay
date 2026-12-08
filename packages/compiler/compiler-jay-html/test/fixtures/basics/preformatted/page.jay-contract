@@ -1,0 +1,14 @@
+name: Preformatted
+tags:
+  - tag: sample
+    type: data
+    dataType: string
+    phase: fast
+  - tag: name
+    type: data
+    dataType: string
+    phase: fast+interactive
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive

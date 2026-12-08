@@ -125,6 +125,21 @@ describe('generate jay-html element hydrate', () => {
             expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
         });
 
+        // DL#262 — whitespace text inside `<pre>` is kept by the server, so it takes a STATIC position.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
         // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
         it('for async groups among dynamic children (DL#244)', async () => {
             const folder = 'async/async-among-dynamic';
