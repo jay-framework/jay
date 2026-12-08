@@ -1450,4 +1450,82 @@ describe('reactive', () => {
             );
         });
     });
+    describe('tracing stays balanced after a reaction throws (DL #262)', () => {
+        /**
+         * Bug: ReactiveWithTracking.flush has no try/finally, so a reaction throwing inside
+         * flush skips reactiveTracer.flushEnd and leaves the tracer indentation two spaces deep
+         * for every later trace line.
+         * Found in: design-log/262 - reactive tracing flush end after a reaction throws.md
+         * Expected: 'A - flush end' is logged at the throw, later lines are unindented.
+         * Actual: no 'flush end'; later lines are prefixed with '  '.
+         */
+        it('should log flush end and keep later trace lines unindented when a reaction throws in flush', () => {
+            const tracer = new ReactiveTracer();
+            const A = new ReactiveWithTracking('A', tracer);
+            const [a1, setA1] = A.createSignal(1);
+            let shouldThrow = false;
+            A.createReaction(() => {
+                a1();
+                if (shouldThrow) throw new Error('reaction failed');
+            });
+            shouldThrow = true;
+            expect(() => A.batchReactions(() => setA1(2))).toThrow('reaction failed');
+            shouldThrow = false;
+            A.batchReactions(() => setA1(3));
+
+            expect(tracer.log).toEqual([
+                'A - createSignal A1',
+                'A - I: (A1) -> () --> ()',
+                'A - batch: -> (A1) --> (A - I)',
+                'A - flush!!!',
+                '  A - I: (A1) -> () --> ()',
+                'A - flush end',
+                'A - batch: -> (A1) --> (A - I)',
+                'A - flush!!!',
+                '  A - I: (A1) -> () --> ()',
+                'A - flush end',
+            ]);
+        });
+
+        /**
+         * Bug: same missing try/finally, through pairing. A paired reaction throwing during the
+         * source's paired flush skips both the paired and the source flushEnd, leaking four spaces.
+         * Found in: design-log/262 - reactive tracing flush end after a reaction throws.md
+         * Expected: '  A - flush end' then 'B - flush end' at the throw; later lines unindented.
+         * Actual: neither 'flush end' is logged; later lines are prefixed with '    '.
+         */
+        it('should log both flush ends and keep later trace lines unindented when a paired reaction throws', () => {
+            const runOrder = new ReactiveTracer();
+            const B = new ReactiveWithTracking('B', runOrder);
+            const [b1, setB1] = B.createSignal(1);
+            const A = new ReactiveWithTracking('A', runOrder);
+            A.enablePairing(B);
+            let shouldThrow = false;
+            A.createReaction(() => {
+                b1();
+                if (shouldThrow) throw new Error('paired reaction failed');
+            });
+            shouldThrow = true;
+            expect(() => B.batchReactions(() => setB1(2))).toThrow('paired reaction failed');
+            shouldThrow = false;
+            B.batchReactions(() => setB1(3));
+
+            expect(runOrder.log).toEqual([
+                'B - createSignal B1',
+                'A - I: (B1) -> () --> ()',
+                'B - batch: -> (B1) --> (A - I)',
+                'B - flush!!!',
+                '  A - flush!!!',
+                '    A - I: (B1) -> () --> ()',
+                '  A - flush end',
+                'B - flush end',
+                'B - batch: -> (B1) --> (A - I)',
+                'B - flush!!!',
+                '  A - flush!!!',
+                '    A - I: (B1) -> () --> ()',
+                '  A - flush end',
+                'B - flush end',
+            ]);
+        });
+    });
 });
