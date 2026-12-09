@@ -35,6 +35,10 @@ import {
     resolveErrorPageToken,
     type ErrorInfo,
     prefersMarkdown,
+    prefersJson,
+    describeErrorCause,
+    errorJsonBody,
+    JSON_CONTENT_TYPE,
     stripMarkdownSuffix,
     markdownUrlFor,
     pageLinkHeader,
@@ -493,15 +497,30 @@ export interface DevServer {
  * the same pattern as `_watchLinkedFiles`.
  */
 let _renderDevErrorPage: (res: Response, info: ErrorInfo) => Promise<void> = async (res, info) => {
-    if (!res.headersSent)
-        res.status(info.status)
-            .type('text/plain')
-            .send(info.message || info.title || 'Error');
+    if (res.headersSent || sendJsonError(res, info)) return;
+    res.status(info.status)
+        .type('text/plain')
+        .send(info.message || info.title || 'Error');
 };
 
-/** The built-in error response: plain text, or a markdown fallback when markdown was negotiated. */
+/**
+ * The JSON error body when `Accept` prefers JSON (DL#265) — sent before markdown and the designed
+ * error page. Returns whether it responded.
+ */
+function sendJsonError(res: Response, info: ErrorInfo): boolean {
+    if (!prefersJson(res.req?.headers.accept)) return false;
+    res.status(info.status)
+        .set({ 'Content-Type': JSON_CONTENT_TYPE, Vary: 'Accept' })
+        .send(JSON.stringify(errorJsonBody(info)));
+    return true;
+}
+
+/**
+ * The built-in error response: JSON when negotiated, a markdown fallback when markdown was
+ * negotiated, else plain text.
+ */
 function sendFallbackError(res: Response, info: ErrorInfo, options: DevServerOptions): void {
-    if (res.headersSent) return;
+    if (res.headersSent || sendJsonError(res, info)) return;
     if (wantsMarkdown(res, options)) {
         res.status(info.status)
             .set({ 'Content-Type': MARKDOWN_CONTENT_TYPE, Vary: 'Accept' })
@@ -516,6 +535,7 @@ function sendFallbackError(res: Response, info: ErrorInfo, options: DevServerOpt
         return;
     }
     res.status(info.status)
+        .set('Vary', 'Accept')
         .type('text/plain')
         .send(info.message || info.title || 'Error');
 }
@@ -537,6 +557,7 @@ async function renderDevErrorPage(
     info: ErrorInfo,
 ): Promise<void> {
     const plainText = () => sendFallbackError(res, info, options);
+    if (!res.headersSent && sendJsonError(res, info)) return;
 
     try {
         const token = resolveErrorPageToken(errorRoutes.keys(), info.status);
@@ -610,6 +631,11 @@ async function handleOtherResponseCodes(
     }
     // DL#218 — a component/plugin returned an error outcome: render the matching error page
     // (exact → family → plain text). `title`/`code`/`details` flow through to the page.
+    // DL#265 — an unhandled exception is logged, never sent to the client.
+    if (renderedResult.kind === 'ServerError' && renderedResult.cause !== undefined)
+        getLogger().error(
+            `[DevServer] Unhandled error rendering ${url}: ${describeErrorCause(renderedResult.cause)}`,
+        );
     await _renderDevErrorPage(res, {
         status: renderedResult.status,
         url,
@@ -794,11 +820,8 @@ function mkRoute(
             getLogger().error(e.stack);
             // DL#218 — uncaught exception: render the 5xx error page (stack stays in the dev log).
             const errUrl = (req.originalUrl || req.url || '/').split('?')[0];
-            await _renderDevErrorPage(res, {
-                status: 500,
-                url: errUrl,
-                message: e.message,
-            });
+            // DL#265 — the exception is logged above, never sent to the client.
+            await _renderDevErrorPage(res, { status: 500, url: errUrl });
             timing?.end();
         }
     };
@@ -1287,6 +1310,10 @@ async function sendResponse(
     // DL#219: project-relative path of the page's jay-html, so the inspector can report which file
     // the matched `lines` live in (the agent edits this file).
     const sourceFile = path.relative(options.projectRootFolder!, sourceJayHtmlPath);
+
+    // DL#265 — every error response varies on Accept (JSON clients get a JSON body); with markdown
+    // on, setMarkdownTwinHeaders below sets it.
+    if (statusCode >= 400 && options.markdown === false) res.setHeader('Vary', 'Accept');
 
     // DL#257 — the markdown twin: same ViewState and head tags, the markdown element instead.
     if (options.markdown !== false) {

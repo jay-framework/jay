@@ -2,6 +2,7 @@ import type { RouteManifest } from '../types';
 import type { MatchResult } from './route-matcher';
 import type { ArtifactStore } from './artifact-store';
 import {
+    describeErrorCause,
     renderFastChangingData,
     mergeHeadTags,
     fillDefaultHeadTags,
@@ -22,8 +23,9 @@ import type { HeadTag } from '@jay-framework/fullstack-component';
 import { deepMergeViewStates } from '@jay-framework/view-state-merge';
 import { asyncSwapScript } from '@jay-framework/ssr-runtime';
 import { buildImportMap } from './import-map';
-import { renderErrorPage } from './render-error-page';
+import { renderErrorPage, type ErrorFormat } from './render-error-page';
 import { getPageParts } from './page-parts';
+import { getLogger } from '@jay-framework/logger';
 import { classify, applyFreshness, FRESHNESS_HEADER, type FreshnessState } from './freshness';
 import type { InstanceRenderer } from './instance-renderer';
 import type { CacheEntry, MarkdownElementModule } from '../types';
@@ -48,6 +50,8 @@ export interface FetchPageOptions {
      * (`Accept: text/markdown` or a `.md` URL) and the route has a markdown element.
      */
     format?: 'html' | 'markdown';
+    /** The representation of an error outcome (DL#265); defaults to `format`. */
+    errorFormat?: ErrorFormat;
     /** Discovery files the site serves, for the `Link` header (DL#257). */
     discovery?: DiscoveryLinks;
 }
@@ -103,6 +107,7 @@ export async function fetchPageRequest(
         staleWaitMs = DEFAULT_STALE_WAIT_MS,
         freshnessHeader = true,
         format = 'html',
+        errorFormat = format,
         discovery = {},
     } = serveOptions;
     const t0 = Date.now();
@@ -156,6 +161,11 @@ export async function fetchPageRequest(
     if (fastResult.kind === 'ServerError' || fastResult.kind === 'ClientError') {
         // DL#218 — a component/plugin returned an error outcome: render the matching error page
         // (exact → family → plain text). `title`/`code`/`details` flow through to the page.
+        // DL#265 — an unhandled exception is logged, never sent to the client.
+        if (fastResult.kind === 'ServerError' && fastResult.cause !== undefined)
+            getLogger().error(
+                `[Server] Unhandled error rendering ${requestUrl.pathname}: ${describeErrorCause(fastResult.cause)}`,
+            );
         return renderErrorPage(
             manifest,
             artifacts,
@@ -168,7 +178,7 @@ export async function fetchPageRequest(
                 code: (fastResult as any).code,
                 details: (fastResult as any).details,
             },
-            { format, discovery },
+            { format: errorFormat, discovery },
         );
     }
 

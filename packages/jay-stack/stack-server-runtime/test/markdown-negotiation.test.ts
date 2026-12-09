@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     prefersMarkdown,
+    prefersJson,
     stripMarkdownSuffix,
     markdownUrlFor,
     pageLinkHeader,
@@ -28,6 +29,27 @@ describe('prefersMarkdown', () => {
         [undefined, false],
     ])('%s → %s', (accept, expected) => {
         expect(prefersMarkdown(accept)).toEqual(expected);
+    });
+});
+
+// DL#265 — JSON error responses use the same negotiation rule.
+describe('prefersJson', () => {
+    it.each([
+        ['application/json', true],
+        ['application/json, text/html;q=0.9', true],
+        ['text/html, application/json;q=0.5', false],
+        ['text/html;q=0.5, application/json;q=0.8', true],
+        ['application/json, text/html', true],
+        ['application/json;q=0', false],
+        ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', false],
+        ['*/*', false],
+        ['application/*', false],
+        ['text/markdown', false],
+        ['Application/JSON', true],
+        ['', false],
+        [undefined, false],
+    ])('%s → %s', (accept, expected) => {
+        expect(prefersJson(accept)).toEqual(expected);
     });
 });
 

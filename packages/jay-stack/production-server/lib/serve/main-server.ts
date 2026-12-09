@@ -8,6 +8,7 @@ import { detectDiscoveryLinks } from './markdown';
 import { InstanceRenderer } from './instance-renderer';
 import { fetchPageRequest } from './fetch-page-handler';
 import { renderErrorPage } from './render-error-page';
+import { serviceUnavailableResponse } from './service-unavailable';
 import {
     isActionRequest,
     isActionResultRequest,
@@ -17,7 +18,7 @@ import {
 } from './fetch-action-handler';
 import { fetchStaticFile } from './fetch-static-handler';
 import { initializeServices } from '../shared/init-services';
-import { parseCookies } from '@jay-framework/stack-server-runtime';
+import { parseCookies, prefersJson } from '@jay-framework/stack-server-runtime';
 
 export interface MainServerOptions {
     buildRoot: string;
@@ -162,7 +163,7 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
             }
 
             const currentManifest = await artifacts.readManifest();
-            const { resolved, pathname, format } = await resolvePageRequest(
+            const { resolved, pathname, format, errorFormat } = await resolvePageRequest(
                 currentManifest,
                 url.pathname,
                 req.headers.accept,
@@ -178,12 +179,12 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
 
             if (resolved.kind === 'unavailable') {
                 // DL#227 — unknown item could not be rendered now: retryable, never cached.
-                res.writeHead(503, {
-                    'Content-Type': 'text/plain; charset=utf-8',
-                    'Retry-After': String(resolved.retryAfterSeconds),
-                    'Cache-Control': 'no-store',
-                });
-                res.end('Service Unavailable');
+                const response = serviceUnavailableResponse(
+                    url.pathname,
+                    resolved.retryAfterSeconds,
+                    errorFormat,
+                );
+                await pipeFetchResponse(response, res);
                 return;
             }
 
@@ -194,7 +195,7 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                     artifacts,
                     staticBaseUrl,
                     { status: 404, url: url.pathname },
-                    { format, discovery },
+                    { format: errorFormat, discovery },
                 );
                 await pipeFetchResponse(response, res);
                 return;
@@ -215,6 +216,7 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                     staleWaitMs: options.staleWaitMs,
                     freshnessHeader: options.freshnessHeader,
                     format,
+                    errorFormat,
                     discovery,
                 },
             );
@@ -230,7 +232,9 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                         currentManifest,
                         artifacts,
                         staticBaseUrl,
-                        { status: 500, url: url.pathname, message: err?.message },
+                        // DL#265 — the exception is logged above, never sent to the client.
+                        { status: 500, url: url.pathname },
+                        { format: prefersJson(req.headers.accept) ? 'json' : 'html' },
                     );
                     await pipeFetchResponse(response, res);
                 } catch {
