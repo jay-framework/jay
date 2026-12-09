@@ -420,11 +420,8 @@ export class RenderPipeline<
                 if (typeof caught === 'object' && caught !== null && '__pipelineError' in caught) {
                     actualError = (caught as { __pipelineError: boolean; error: unknown }).error;
                 }
-                const message =
-                    actualError instanceof Error
-                        ? (actualError as Error).message
-                        : String(actualError);
-                return serverError5xx(500, message);
+                // DL#265 — the exception is logged by the server, never shown to the client.
+                return { ...serverError5xx(500), cause: actualError };
             }
         } else {
             resolvedValue = this._value;
@@ -437,8 +434,7 @@ export class RenderPipeline<
             '__caughtError' in (resolvedValue as object)
         ) {
             const caught = (resolvedValue as unknown as { __caughtError: unknown }).__caughtError;
-            const message = caught instanceof Error ? (caught as Error).message : String(caught);
-            return serverError5xx(500, message);
+            return { ...serverError5xx(500), cause: caught };
         }
 
         // If resolved to a RenderPipeline, recurse

@@ -35,7 +35,12 @@ export {
     toInstanceRef,
 } from './shared/instance-key';
 export { fetchPageRequest } from './serve/fetch-page-handler';
-export { renderErrorPage, type ErrorPageOptions } from './serve/render-error-page';
+export {
+    renderErrorPage,
+    type ErrorPageOptions,
+    type ErrorFormat,
+} from './serve/render-error-page';
+export { serviceUnavailableResponse } from './serve/service-unavailable';
 export {
     fetchActionRequest,
     fetchActionResultRequest,
