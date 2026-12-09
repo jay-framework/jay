@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { promises as fsp } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fetchStaticFile } from '../lib/serve/fetch-static-handler';
+import { fetchStaticFile, staticContentType } from '../lib/serve/fetch-static-handler';
 
 // DL#217 — static response headers: CORS + content-type for /.well-known/* agent-readiness files.
 
@@ -69,5 +69,27 @@ describe('fetchStaticFile headers (DL#217)', () => {
 
         expect(res!.headers.get('Content-Type')).toBe('text/html');
         expect(res!.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    });
+});
+
+describe('staticContentType', () => {
+    it('maps by extension', () => {
+        expect(staticContentType('/assets/main-abc123.js')).toBe('application/javascript');
+        expect(staticContentType('/styles/site.css')).toBe('text/css');
+        expect(staticContentType('/.well-known/agent-skills/jay/jay.tar.gz')).toBe(
+            'application/gzip',
+        );
+        expect(staticContentType('/SKILL.md')).toBe('text/markdown');
+    });
+
+    it('serves the extensionless api-catalog as an RFC 9727 linkset (DL#256)', () => {
+        expect(staticContentType('/.well-known/api-catalog')).toBe(
+            'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+        );
+    });
+
+    it('falls back to application/octet-stream for unknown or missing extensions', () => {
+        expect(staticContentType('/file.unknownext')).toBe('application/octet-stream');
+        expect(staticContentType('/no-extension')).toBe('application/octet-stream');
     });
 });
