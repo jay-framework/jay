@@ -44,7 +44,11 @@ export {
     registerActionsFromManifest,
     registerActionsFromModules,
 } from './serve/fetch-action-handler';
-export { fetchStaticFile } from './serve/fetch-static-handler';
+export {
+    fetchStaticFile,
+    staticContentType,
+    API_CATALOG_CONTENT_TYPE,
+} from './serve/fetch-static-handler';
 export {
     initializeServices,
     initializeServicesFromModules,
