@@ -1,8 +1,19 @@
 {
   "name": "@jay-framework/webmcp-plugin",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/webmcp"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "description": "WebMCP plugin for jay-stack — automatically exposes page interactions as WebMCP tools, resources, and prompts",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

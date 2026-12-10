@@ -211,8 +211,8 @@ describe('Slow Render Transform', () => {
      * `string` slow value containing markup became live HTML, and a literal `&amp;` in an attribute
      * with a slow binding was decoded to a bare `&`.
      * Found in: design-log/242 - html-string xss sanitization.md (Problem rows 6, 6b, 6d)
-     * Expected: non-html-string slow text is escaped; slow attribute values escape `&` and `"` once;
-     *   html-string slow text stays raw (trusted markup).
+     * Expected: non-html-content slow text is escaped; slow attribute values escape `&` and `"` once;
+     *   html-content slow text stays raw (trusted markup).
      * Actual: `<img src=x onerror=alert(1)>` was emitted as an element; `A &amp; {name}` became `A & x<y`.
      */
     describe('Slow value escaping (DL#242)', () => {
@@ -237,12 +237,14 @@ describe('Slow Render Transform', () => {
 
         /**
          * Round-6 review: which characters each mode escapes, one test per character.
-         * Text mode escapes `&`, `<`, `>` only; attribute mode escapes `&` and `"` only.
+         * Text mode escapes `&`, `<`, `>` and the braces (DL#262); attribute mode escapes `&` and `"` only.
          */
         const textCases: Array<[string, string]> = [
             ['&', '&amp;'],
             ['<', '&lt;'],
             ['>', '&gt;'],
+            ['{', '&#123;'],
+            ['}', '&#125;'],
             ['"', '"'],
             ["'", "'"],
             ['\\', '\\'],
@@ -274,8 +276,29 @@ describe('Slow Render Transform', () => {
             await runSlowRenderTest('slow-attribute-backslash');
         });
 
-        it('keeps html-string slow value raw', async () => {
-            await runSlowRenderTest('slow-html-string-raw');
+        it('keeps html-content slow value raw', async () => {
+            await runSlowRenderTest('slow-html-content-raw');
+        });
+
+        // DL#261: an object html-content value inlines its `html` (not `[object Object]`).
+        it('inlines the html of an object html-content slow value', async () => {
+            await runSlowRenderTest('slow-html-content-object');
+        });
+
+        /**
+         * Bug: a slow value was written into the pre-rendered jay-html with its braces raw, so the
+         * compile that follows read `{ … }` in the value as a binding.
+         * Found in: design-log/262 - preformatted text and literal braces.md (decision 8)
+         */
+        it('compiles a slow code sample in a <pre> as literal text, whitespace and braces kept', async () => {
+            const preRendered = renderSlow('<pre>{value}</pre>', 'interface X {\n  a: string;\n}');
+            const { elementCode, serverCode } = await compileBothTargets(preRendered);
+            expect(
+                [...elementCode.matchAll(/e\('pre', \{\}, \[\s*'([^']*)'\]\)/g)].map((m) => m[1]),
+            ).toEqual(['interface X \\u007B\\n \\x20a: string;\\n\\u007D']);
+            expect([...serverCode.matchAll(/w\('(interface[^']*)'\)/g)].map((m) => m[1])).toEqual([
+                'interface X &#123;\\n \\x20a: string;\\n&#125;',
+            ]);
         });
 
         it('compiles escaped slow text without double-escape or re-decode', async () => {

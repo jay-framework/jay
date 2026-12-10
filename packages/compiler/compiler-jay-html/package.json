@@ -1,8 +1,19 @@
 {
   "name": "@jay-framework/compiler-jay-html",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "description": "",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/compiler/compiler-jay-html"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "directories": {
@@ -54,6 +65,7 @@
     "@caiogondim/strip-margin": "^1.0.0",
     "@jay-framework/4-react": "workspace:^",
     "@jay-framework/dev-environment": "workspace:^",
+    "@jay-framework/ssr-runtime": "workspace:^",
     "@testing-library/jest-dom": "^6.2.0",
     "@types/js-beautify": "^1",
     "@types/node": "^20.11.5",

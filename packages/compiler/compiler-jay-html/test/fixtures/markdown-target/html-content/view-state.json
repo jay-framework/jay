@@ -1,0 +1,8 @@
+{
+  "title": "Docs",
+  "doc": {
+    "html": "<h2>Intro</h2><svg></svg>",
+    "markdown": "## Intro\n\n```mermaid\nflowchart LR\n  A --> B\n```"
+  },
+  "cms": "<p>Rich <b>CMS</b> text</p>"
+}

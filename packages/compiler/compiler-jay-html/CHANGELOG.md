@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **Breaking (DL#261):** contract `dataType: html-string` is renamed to `html-content`, with no alias. An
+  `html-string` contract or inline-data type fails to parse and the message names the rename. A value is
+  `string | { html, markdown?, text? }`. The element, hydrate, server and slow-render targets render
+  `htmlOf(v)`, and a route with `html-content` exports a generated `toClientViewState`, so the client
+  `init()` payload carries only the HTML.
+- **New (DL#257):** markdown server target `generateMarkdownElementFile(jayFile)`. It emits
+  `renderMarkdown(vs, md)` over the content landmarks (`<main>`, `<article>`, `<aside>`, and
+  `jay-markdown="include"`), with `jay-markdown="exclude"` dropping a subtree. A page without `<main>` is
+  emitted whole. `html-content` emits `markdownOf(v)`. The element, hydrate and server targets strip
+  `jay-markdown`.
+- **Fix:** a slow-phase `html-content` binding on a page with interactive bindings no longer breaks the
+  server target. An `html-content` sole child of a `forEach` item or of an `if` is no longer escaped
+  (server) or rendered as text (hydrate create path).
+
+## 0.26.8 (2026-12-06)
+
+- **Fix (DL#253):** the SSR target no longer crashes with a `TypeError` ("doParse is not a function or
+  its return value is not iterable") on an invalid binding expression (`data-x="{title ^= 'x'}"`). It now
+  returns the same validation message as the element target. **Behaviour change:** an invalid binding in `class`, a
+  boolean attribute/property (`disabled`, `checked`) or an `if` condition, which SSR used to render silently
+  with the binding dropped, now fails the SSR compile of that file (empty output plus a validation). Only the
+  first invalid binding per file is reported on the server. `$parent` in a `class` binding now fails at compile
+  time instead of emitting a broken variable.
 - Page CSS now marks where each part came from (DL#245): head `<style>` text starts with
   `/* jay:head-style */`, and an inlined `@import` is wrapped in `/* jay:@import <path> */` …
   `/* jay:end-@import <path> */` (was a single `/* @import <path> */`). Comments only; no style change.

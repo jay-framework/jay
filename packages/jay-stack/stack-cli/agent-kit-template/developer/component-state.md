@@ -89,6 +89,25 @@ createEffect(() => {
 });
 ```
 
+### Don't set signals from effects — derive them
+
+- `createMemo` / `createEffect` run once per update, in creation order. Those **declared in the constructor** run in declaration order; the render is created after the constructor returns, so it runs after all of them. An effect that sets a signal read by a memo or effect declared **earlier** in the constructor (or by itself) is not seen by that reader in that update; the console shows `[jay reactive] reaction #i was re-triggered by reaction #j …`.
+- A self-write such as `createEffect(() => setN(n() + 1))` warns too: the effect is both reader and writer, and it does not re-run for its own write.
+- Create memos and effects in the constructor. A reaction created later — `createEffect`/`createMemo` inside an event handler or async callback, or `createSignal(() => …)` after construction — gets a higher index than the render, so when it writes a signal read by the render or by an earlier reaction, that write is dropped for the update and warned.
+- Prefer `createMemo` (or `createSignal(() => …)`) for any value computed from other signals. Use effects for side effects outside the reactive graph (DOM, timers, subscriptions); an effect that sets a signal from an external event callback (as in the resize example above) is fine, because the set happens outside the flush.
+
+```typescript
+// ❌ the memo is declared first and reads total; the effect below sets it — the memo stays stale
+const label = createMemo(() => `Total: ${total()}`);
+createEffect(() => setTotal(price() * qty()));
+
+// ✅ derive
+const total = createMemo(() => price() * qty());
+const label = createMemo(() => `Total: ${total()}`);
+```
+
+Inside `createMemo`, use the `prev` argument, not the memo's own getter (reading it self-triggers and warns).
+
 ## createDerivedArray
 
 Efficiently maps an array with smart caching. Only remaps items that actually changed:

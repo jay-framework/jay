@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Breaking (DL#261):** `HTML-STRING-TRUST` → `HTML-CONTENT-TRUST`, and `allow-html-string` →
+  `allow-html-content`.
+- **New (DL#257):** pages are served as markdown too: `Accept: text/markdown`, or `/x.md` and `/index.md`.
+  Every page response carries `Vary: Accept`, a `Link` header and a `<link rel="alternate"
+type="text/markdown">` tag. An unknown path asked for as markdown gets the 404 page as markdown, or a
+  `# Not found` fallback. This works in `jay-stack dev`, `jay-stack serve` and `createJayFetchHandler`.
+  Turn it off with `.jay` `site.markdown: false`. `jay-stack validate` also compiles the markdown target.
+  New designer guide: `agent-kit/designer/markdown.md`.
+- **Behaviour change:** `createJayFetchHandler` now renders the 404 error page for unmatched paths, as
+  `jay-stack serve` does, instead of plain `Not Found`.
+
+## 0.26.8 (2026-12-06)
+
+- **Agent-kit: reduced motion (DL#252).** `component-refs.md` gates `behavior: 'smooth'` on
+  `prefers-reduced-motion` (reduced motion uses `'instant'`); `validation-guide.md` lists the new
+  `design-system:` reduced-motion suppression keys.
 - **Touch listener validate warning (DL#248).** `jay-stack validate` warns `swipe-touch-listener` on
   `addEventListener('touchstart'|…)`, `ontouch*` ref handlers and `.ontouch* =` assignments in a component `.ts`; build swipes with
   CSS scroll-snap or pointer events. Comments and strings are ignored. Suppress one line with `// jay-gesture: allow`.

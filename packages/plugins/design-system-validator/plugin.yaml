@@ -60,7 +60,19 @@ validators:
     handler: validatePluginThemeUsage
     description: 'DL#238: hand-linked plugin stylesheets, theme-vs-page @keyframes/@font-face clashes, plugin theme used only inside a headfull child (DS-THEME-HAND-LINKED / NAME-CLASH / VIA-CHILD)'
 
+  - name: design-reduced-motion
+    handler: validateReducedMotion
+    description: Flags page motion that ignores prefers-reduced-motion (ungated transforms, smooth scroll, scroll-driven animations, view transitions) and the blanket "*" reset (DL#252)
+
+  - name: color-scheme
+    handler: validateColorScheme
+    description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#246)
+
 projectValidators:
   - name: plugin-themes
     handler: validatePluginThemes
     description: "DL#238: local plugins' styles — DS-THEME-MISSING, DS-THEME-FILE-MISSING, DS-THEME-ROOT-SPECIFICITY, DS-TOKEN-NO-FALLBACK"
+
+  - name: reduced-motion-js
+    handler: validateReducedMotionJs
+    description: "Flags src files that call scroll*({ behavior: 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#252)"

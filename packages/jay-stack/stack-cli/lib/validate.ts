@@ -28,6 +28,7 @@ import {
     JAY_IMPORT_RESOLVER,
     generateElementFile,
     generateServerElementFile,
+    generateMarkdownElementFile,
     parseContract,
     htmlElementTagNameMap,
     loadLinkedContract,
@@ -2322,10 +2323,19 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                         stage: 'generate',
                     });
                 }
+                const markdownElementFile = generateMarkdownElementFile(parsedFile.val!);
+                for (const validation of markdownElementFile.validations) {
+                    errors.push({
+                        file: relativePath,
+                        message: `[Markdown] ${validation}`,
+                        stage: 'generate',
+                    });
+                }
                 if (options.verbose) {
                     const failed =
                         generatedFile.validations.length > 0 ||
-                        serverElementFile.validations.length > 0;
+                        serverElementFile.validations.length > 0 ||
+                        markdownElementFile.validations.length > 0;
                     getLogger().info(
                         failed ? chalk.red(`❌ ${relativePath}`) : chalk.green(`✓ ${relativePath}`),
                     );
@@ -2628,6 +2638,16 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                         stage: 'generate',
                     });
                 }
+            }
+
+            // And the markdown twin target (DL#257) — same template, different emitter.
+            const markdownElementFile = generateMarkdownElementFile(parsedFile.val!);
+            for (const validation of markdownElementFile.validations) {
+                errors.push({
+                    file: relativePath,
+                    message: `[Markdown] ${validation}`,
+                    stage: 'generate',
+                });
             }
         } catch (error: any) {
             errors.push({

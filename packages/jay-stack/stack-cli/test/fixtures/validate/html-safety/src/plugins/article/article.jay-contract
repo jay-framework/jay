@@ -5,7 +5,7 @@ tags:
     dataType: string
   - tag: body
     type: data
-    dataType: html-string
+    dataType: html-content
   - tag: sections
     type: sub-contract
     repeated: true
@@ -16,7 +16,7 @@ tags:
         dataType: string
       - tag: body
         type: data
-        dataType: html-string
+        dataType: html-content
   - tag: author
     type: sub-contract
     link: ./author

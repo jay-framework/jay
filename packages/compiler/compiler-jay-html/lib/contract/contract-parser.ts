@@ -172,6 +172,12 @@ function parseTag(tag: ParsedYamlTag): WithValidations<ContractTag> {
     }
 
     // Validate variant type tags
+    if (dataType === 'html-string') {
+        validations.push(
+            `Tag [${tag.tag}] dataType [html-string] was renamed to [html-content] (DL#261)`,
+        );
+    }
+
     if (types.val.includes(ContractTagType.variant) && !tag.dataType) {
         validations.push(`Tag [${tag.tag}] of type [variant] must have a dataType`);
     }

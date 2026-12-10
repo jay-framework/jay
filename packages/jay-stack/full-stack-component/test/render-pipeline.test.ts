@@ -292,6 +292,47 @@ describe('RenderPipeline', () => {
         });
     });
 
+    // DL#265 — an unhandled exception becomes a 500 whose message is not the exception's text;
+    // the exception rides along as `cause` for the server to log.
+    describe('unhandled exceptions', () => {
+        const toOutput = (value: number) => ({
+            viewState: { name: 'n', value },
+            carryForward: { id: 'x' },
+        });
+
+        it('keeps a sync throw out of the message', async () => {
+            const Pipeline = RenderPipeline.for<TestViewState, TestCarryForward>();
+            const boom = new Error('db password=secret');
+            const result = await Pipeline.try((): number => {
+                throw boom;
+            }).toPhaseOutput(toOutput);
+
+            expect(result).toEqual({
+                kind: 'ServerError',
+                status: 500,
+                message: undefined,
+                cause: boom,
+            });
+        });
+
+        it('keeps an async throw out of the message', async () => {
+            const Pipeline = RenderPipeline.for<TestViewState, TestCarryForward>();
+            const boom = new Error('connect ECONNREFUSED 10.0.0.5:5432');
+            const result = await Pipeline.ok(1)
+                .map(async (): Promise<number> => {
+                    throw boom;
+                })
+                .toPhaseOutput(toOutput);
+
+            expect(result).toEqual({
+                kind: 'ServerError',
+                status: 500,
+                message: undefined,
+                cause: boom,
+            });
+        });
+    });
+
     describe('Complex scenarios', () => {
         it('should handle product page scenario', async () => {
             interface Product {

@@ -7,18 +7,23 @@ import {
     JayErrorType,
     JayPromiseType,
     RenderFragment,
+    typeUsesHtmlContent,
     WithValidations,
 } from '@jay-framework/compiler-shared';
 import { buildStructuralCoercions } from './structural-coercions';
 import { HTMLElement, NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
 import {
-    parseClassExpression,
-    parseServerCondition,
-    toBooleanCondition,
+    ElementParse,
+    parseCondition,
+    parseServerClassExpression,
+    parseServerTargetCondition,
     parseServerTemplateExpression,
-    UnsupportedServerParentBindingError,
-    UNSUPPORTED_TARGET_PARENT_MESSAGE,
+    parseStyleDeclarations,
+    parseTextExpression,
+    ServerTargetValidationError,
+    toBooleanCondition,
+    validationsOf,
     Variables,
 } from '../expressions/expression-compiler';
 import { camelCase } from '../case-utils';
@@ -32,17 +37,26 @@ import {
     isForEach,
 } from './jay-html-helpers';
 import { generateTypes } from './jay-html-compile-types';
+import {
+    generateToClientViewState,
+    type HeadlessInstanceProjection,
+} from './client-view-state-projection';
 import { Indent } from './indent';
 import { assignCoordinates } from './assign-coordinates';
 import {
-    BOOLEAN_ATTRIBUTE,
-    BOOLEAN_PROPERTY,
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    decodedGrammarInput,
+    isIgnorableWhitespace,
+    isPreformatted,
+    restoreBraceSentinels,
     textCoordinate,
+    isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
+    parseAttributeBinding,
+    parseTextBinding,
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
@@ -51,7 +65,7 @@ import {
     escapeStaticAttrForJs,
     validateAsyncAccessor,
     validateForEachAccessor,
-    findHtmlStringBindings,
+    findHtmlContentBindings,
 } from './jay-html-compiler-shared';
 import {
     buildInteractivePaths,
@@ -77,6 +91,8 @@ interface ServerContext {
     interactivePaths: Set<string>;
     /** Parent has interactive children (conditionals/forEach) — siblings need jay-coordinate for Kindergarten */
     parentHasInteractiveChildren: boolean;
+    /** Headless instances rendered so far, for the generated `toClientViewState` (DL#261). */
+    instanceProjections: HeadlessInstanceProjection[];
 }
 
 /** Helper: create a single-line w() statement as a RenderFragment */
@@ -98,13 +114,9 @@ function renderServerNode(node: Node, context: ServerContext): RenderFragment {
         return w(context.indent, `'<style>${css}</style>'`);
     }
     if (node.nodeType === NodeType.TEXT_NODE) {
-        const text = node.innerText;
-        if (text.trim() === '') return RenderFragment.empty();
+        if (isIgnorableWhitespace(node)) return RenderFragment.empty();
         // Use template PEG rule to get raw accessor (no dt() wrapping)
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            context.variables,
-        );
+        const [fragment, isDynamic] = parseServerText(node, context.variables);
         if (isDynamic) {
             const text = w(
                 context.indent,
@@ -151,7 +163,11 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
     if (isConditional(element)) {
         const condition = element.getAttribute('if');
         // Use condition PEG rule (raw expression, no arrow function wrapping)
-        const renderedCondition = parseServerCondition(condition, variables);
+        const renderedCondition = parseServerTargetCondition(
+            condition,
+            variables,
+            () => parseCondition(condition, variables).validations,
+        );
         // Force coordinate assignment on conditional elements to keep the coordinate
         // counter aligned with the hydrate target (which always assigns coordinates
         // to conditionals). Without this, coordinates diverge after the first
@@ -193,15 +209,30 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
         const openTag = renderServerOpenTag(element, itemContext, null);
         // Static coordinate from jay-coordinate-base (same for every iteration)
         const itemCoord = element.getAttribute(COORD_ATTR);
+        const itemTagEnd = openTagEnd(element, false);
         const coordinateW = itemCoord
-            ? w(itemIndent, `' jay-coordinate="${itemCoord}">'`)
-            : w(itemIndent, `'>'`);
+            ? w(itemIndent, `' jay-coordinate="${itemCoord}"${itemTagEnd}'`)
+            : w(itemIndent, `'${itemTagEnd}'`);
 
-        // Render children
+        // Render children. DL#261: an html-content sole child is emitted raw (`htmlOf`), as in
+        // renderServerElementContent — renderServerNode would escape it as text.
         const childNodes = filterContentNodes(element.childNodes);
-        const children = mergeServerFragments(
-            childNodes.map((child) => renderServerNode(child, itemContext)),
-        );
+        const itemHtmlContent = findHtmlContentBindings(childNodes, forEachVariables);
+        const htmlContentChild =
+            itemHtmlContent.length > 0
+                ? soleHtmlContentFragment(childNodes, forEachVariables)
+                : null;
+        if (itemHtmlContent.length > 0 && !htmlContentChild)
+            return new RenderFragment('', Imports.none(), [
+                `html-content binding {${itemHtmlContent[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            ]);
+        const children = htmlContentChild
+            ? w(
+                  itemIndent,
+                  `htmlOf(${htmlContentChild.rendered})`,
+                  Imports.for(Import.htmlOfServer),
+              )
+            : mergeServerFragments(childNodes.map((child) => renderServerNode(child, itemContext)));
         const closeTag = w(itemIndent, `'</${element.rawTagName}>'`);
 
         const itemBody = mergeServerFragments([openTag, coordinateW, children, closeTag]);
@@ -269,6 +300,11 @@ function renderServerHeadlessInstance(
         // Static: use the full instance coordinate as key
         instanceKeyExpr = `'${instanceCoord}'`;
     }
+    context.instanceProjections.push(
+        context.insideForEach
+            ? { keySuffix: coordinateSuffix, rootType: headlessImport.rootType }
+            : { staticKey: instanceCoord, rootType: headlessImport.rootType },
+    );
 
     // Handle `if` condition on the <jay:xxx> tag — uses page ViewState (not instance's)
     const ifCondition = element.attributes.if;
@@ -362,7 +398,11 @@ function renderServerHeadlessInstance(
     let result: string;
     let conditionValidations: string[] = [];
     if (ifCondition) {
-        const renderedCondition = parseServerCondition(ifCondition, context.variables);
+        const renderedCondition = parseServerTargetCondition(
+            ifCondition,
+            context.variables,
+            () => parseCondition(ifCondition, context.variables).validations,
+        );
         conditionValidations = renderedCondition.validations;
         result = [
             `${indent.firstLine}if (${renderedCondition.rendered}) {`,
@@ -430,7 +470,11 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
             if (attrValue === '') {
                 parts.push(w(indent, `' ${attrName}'`));
             } else {
-                const condExpr = parseServerCondition(toBooleanCondition(attrValue), variables);
+                const condExpr = parseServerTargetCondition(
+                    toBooleanCondition(attrValue),
+                    variables,
+                    elementParseForAttribute(attrCanonical, attrValue, variables),
+                );
                 parts.push(
                     new RenderFragment(
                         `${indent.firstLine}if (${condExpr.rendered}) { w(' ${attrName}'); }`,
@@ -441,6 +485,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
             const [fragment, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) {
                 parts.push(
@@ -455,7 +500,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                 parts.push(w(indent, `' ${attrName}="${escaped}"'`));
             }
         } else if (attrCanonical === 'class') {
-            const classExpr = parseClassExpression(attrValue, variables);
+            const classExpr = parseServerClassExpression(attrValue, variables);
             if (classExpr.imports.has(Import.dynamicAttribute)) {
                 const rawExpr = classExpr.rendered.replace(/^da\(\w+ => /, '').replace(/\)$/, '');
                 const classImports = classExpr.imports.has(Import.classNames)
@@ -472,6 +517,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
             const [fragment, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) {
                 parts.push(
@@ -489,6 +535,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
             const [fragment, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) {
                 parts.push(
@@ -532,12 +579,8 @@ const voidElements = new Set([
  */
 function renderServerNodeAsString(node: Node, context: ServerContext): RenderFragment {
     if (node.nodeType === NodeType.TEXT_NODE) {
-        const text = node.innerText;
-        if (text.trim() === '') return RenderFragment.empty();
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            context.variables,
-        );
+        if (isIgnorableWhitespace(node)) return RenderFragment.empty();
+        const [fragment, isDynamic] = parseServerText(node, context.variables);
         if (isDynamic) {
             return new RenderFragment(
                 `escapeHtml(String(${fragment.rendered}))`,
@@ -603,11 +646,7 @@ function renderServerElementAsString(
     // Determine coordinate
     let dynamicTextFragment: RenderFragment | null = null;
     if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
-        const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            variables,
-        );
+        const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -626,7 +665,7 @@ function renderServerElementAsString(
     const coordinate = coordTemplate || (needsCoordinate ? overrideCoordinate || null : null);
 
     const isVoid = voidElements.has(element.rawTagName.toLowerCase());
-    const closeTag = isVoid ? ' />' : '>';
+    const closeTag = openTagEnd(element, isVoid);
     const stringParts: RenderFragment[] = [];
 
     // Opening tag
@@ -705,6 +744,7 @@ function renderServerAttributesAsString(
             const [fragment, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) {
                 parts.push(
@@ -718,7 +758,7 @@ function renderServerAttributesAsString(
                 parts.push(new RenderFragment(`' ${attrName}="${escaped}"'`));
             }
         } else if (attrCanonical === 'class') {
-            const classExpr = parseClassExpression(attrValue, variables);
+            const classExpr = parseServerClassExpression(attrValue, variables);
             if (classExpr.imports.has(Import.dynamicAttribute)) {
                 const rawExpr = classExpr.rendered.replace(/^da\(\w+ => /, '').replace(/\)$/, '');
                 const classImports = classExpr.imports.has(Import.classNames)
@@ -738,6 +778,7 @@ function renderServerAttributesAsString(
             const [fragment, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) {
                 parts.push(
@@ -754,6 +795,7 @@ function renderServerAttributesAsString(
             const [fragment, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) {
                 parts.push(
@@ -832,6 +874,9 @@ function renderServerElementContent(
         const [fragment, isDynamic] = parseServerTemplateExpression(
             escapeForGrammar(dataJayDynamic),
             variables,
+            // Mirrors the hydrate target's data-jay-dynamic parse, which does not decode entities
+            // (unlike parseServerText for text nodes) — keep the two in sync.
+            () => parseTextExpression(escapeForGrammar(dataJayDynamic), variables).validations,
         );
         if (isDynamic) {
             dynamicTextFragment = fragment;
@@ -846,10 +891,7 @@ function renderServerElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            variables,
-        );
+        const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -885,7 +927,7 @@ function renderServerElementContent(
     const coordTemplate = needsCoordinate ? element.getAttribute(COORD_ATTR) : null;
 
     const isVoid = voidElements.has(element.rawTagName.toLowerCase());
-    const closeTag = isVoid ? ' />' : '>';
+    const closeTag = openTagEnd(element, isVoid);
     const parts: RenderFragment[] = [];
 
     // Opening tag
@@ -903,24 +945,29 @@ function renderServerElementContent(
     if (isVoid) return mergeServerFragments(parts);
 
     // Children
-    const htmlStringBindings = findHtmlStringBindings(childNodes, variables);
-    if (htmlStringBindings.length > 0 && !dynamicTextFragment) {
+    const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
+    const htmlContentFragment =
+        htmlContentBindings.length > 0
+            ? (dynamicTextFragment ?? soleHtmlContentFragment(childNodes, variables))
+            : null;
+    if (htmlContentBindings.length > 0 && !htmlContentFragment) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
         ]);
     }
-    if (dynamicTextFragment) {
-        if (htmlStringBindings.length > 0) {
-            parts.push(w(indent, `String(${dynamicTextFragment.rendered})`));
-        } else {
-            parts.push(
-                w(
-                    indent,
-                    `escapeHtml(String(${dynamicTextFragment.rendered}))`,
-                    Imports.for(Import.escapeHtml),
-                ),
-            );
-        }
+    if (htmlContentFragment) {
+        // DL#261: an html-content value is a string or `{ html, markdown? }` — HTML reads its html.
+        parts.push(
+            w(indent, `htmlOf(${htmlContentFragment.rendered})`, Imports.for(Import.htmlOfServer)),
+        );
+    } else if (dynamicTextFragment) {
+        parts.push(
+            w(
+                indent,
+                `escapeHtml(String(${dynamicTextFragment.rendered}))`,
+                Imports.for(Import.escapeHtml),
+            ),
+        );
     } else {
         const childContext: ServerContext = {
             ...context,
@@ -1065,10 +1112,62 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
     return mergeServerFragments(parts);
 }
 
-/** DL#235 — boolean attributes and boolean properties (`checked`) both SSR as present/absent. */
-function isBooleanMapping(attrCanonical: string): boolean {
-    const type = propertyMapping[attrCanonical]?.type;
-    return type === BOOLEAN_ATTRIBUTE || type === BOOLEAN_PROPERTY;
+/**
+ * The accessor of an element's sole `{htmlContent}` text child, whatever its phase (DL#261). The
+ * coordinate logic above drops non-interactive text fragments; html-content is emitted raw either way.
+ */
+function soleHtmlContentFragment(childNodes: Node[], variables: Variables): RenderFragment | null {
+    if (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE) return null;
+    const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
+    return isDynamic ? fragment : null;
+}
+
+/**
+ * The end of an open tag, as JS literal text. DL#262: the browser drops one newline right after
+ * `<pre>`, so one is always written there; content that starts with a newline then keeps it.
+ */
+function openTagEnd(element: HTMLElement, isVoid: boolean): string {
+    if (isVoid) return ' />';
+    return element.tagName === 'PRE' ? '>\\n' : '>';
+}
+
+/**
+ * A text node's server render through the `template` rule, with the element target's parse for
+ * validation parity (DL#253). Inside `<pre>`, whitespace is kept (DL#262).
+ * - Static text is written as HTML, so it keeps its entities.
+ * - Dynamic text is written through `escapeHtml`, so its static parts are decoded first (DL#262),
+ *   or `a &amp; {x}` would be encoded twice.
+ */
+function parseServerText(node: Node, variables: Variables): [RenderFragment, boolean] {
+    const text = node.innerText || '';
+    const options = { preserveWhitespace: isPreformatted(node) };
+    const elementParse = () => parseTextBinding(text, variables, options).validations;
+    const html = parseServerTemplateExpression(
+        escapeForGrammar(text, options),
+        variables,
+        elementParse,
+    );
+    if (!html[1]) return html;
+    const [fragment] = parseServerTemplateExpression(
+        decodedGrammarInput(text, options),
+        variables,
+        elementParse,
+    );
+    return [restoreBraceSentinels(fragment), true];
+}
+
+/**
+ * DL#253: the element target's parse of an attribute value, for validation parity — the same
+ * `parseStyleDeclarations` / `parseAttributeBinding` calls the element target renders from.
+ */
+function elementParseForAttribute(
+    attrCanonical: string,
+    attrValue: string,
+    variables: Variables,
+): ElementParse {
+    if (attrCanonical === 'style')
+        return () => validationsOf(parseStyleDeclarations(attrValue, variables));
+    return () => parseAttributeBinding(attrCanonical, attrValue, variables).validations;
 }
 
 export function hasDynamicAttributeBindings(element: HTMLElement, variables: Variables): boolean {
@@ -1083,15 +1182,17 @@ export function hasDynamicAttributeBindings(element: HTMLElement, variables: Var
             const [, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) return true;
         } else if (attrCanonical === 'class') {
-            const classExpr = parseClassExpression(attrValue, variables);
+            const classExpr = parseServerClassExpression(attrValue, variables);
             if (classExpr.imports.has(Import.dynamicAttribute)) return true;
         } else {
             const [, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
+                elementParseForAttribute(attrCanonical, attrValue, variables),
             );
             if (isDynamic) return true;
         }
@@ -1180,6 +1281,7 @@ export function generateServerElementFile(
             jayFile.headlessImports ?? [],
         ),
         parentHasInteractiveChildren: false,
+        instanceProjections: [],
     };
 
     // Render root element — coordinate comes from jay-coordinate-base.
@@ -1206,10 +1308,11 @@ export function generateServerElementFile(
                       isRoot: true,
                   });
     } catch (e) {
-        // DL#193: `$parent` bindings are not yet supported in the server target (Phase 4).
-        // The guard throws from the parse choke points to cover all render sites uniformly.
-        if (e instanceof UnsupportedServerParentBindingError) {
-            return new WithValidations('', [UNSUPPORTED_TARGET_PARENT_MESSAGE]);
+        // DL#193 / DL#253: server-unsupported bindings and invalid expressions throw a
+        // `ServerTargetValidationError` from the parse choke points, which covers all render
+        // sites uniformly.
+        if (e instanceof ServerTargetValidationError) {
+            return new WithValidations('', e.validations);
         }
         throw e;
     }
@@ -1224,6 +1327,10 @@ export function generateServerElementFile(
     if (rendered.imports.has(Import.escapeHtml)) importParts.push('escapeHtml');
     if (rendered.imports.has(Import.escapeAttr)) importParts.push('escapeAttr');
     if (rendered.imports.has(Import.classNamesServer)) importParts.push('classNames as cx');
+    const toClient = generateToClientViewState(jayFile.types, context.instanceProjections);
+    if (rendered.imports.has(Import.htmlOfServer) || toClient.usesHtmlOf)
+        importParts.push('htmlOf');
+    if (typeUsesHtmlContent(jayFile.types)) importParts.push('type HtmlContent');
     importParts.push('type ServerRenderContext');
 
     const importStatement = `import {${importParts.join(', ')}} from "@jay-framework/ssr-runtime";`;
@@ -1291,6 +1398,7 @@ export function generateServerElementFile(
     ${ctxDestructure}
 ${rendered.rendered}
 }`,
+        toClient.code,
     ]
         .filter((_) => _ !== null && _ !== '')
         .join('\n\n');

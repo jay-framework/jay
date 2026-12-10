@@ -1,7 +1,7 @@
 import type { AutomationAPI, Interaction } from '@jay-framework/runtime-automation';
 import type { ToolDescriptor } from './webmcp-types';
 import {
-    toKebab,
+    toSnake,
     toHumanReadable,
     jsonResult,
     errorResult,
@@ -48,7 +48,7 @@ function makeSemanticTool(group: Interaction, automation: AutomationAPI): ToolDe
     const isForEach = group.items.length > 1 || sample.coordinate.length > 1;
 
     const prefix = checkable ? 'toggle' : isFillable ? 'fill' : 'click';
-    const toolName = `${prefix}-${toKebab(group.refName)}`;
+    const toolName = `${prefix}_${toSnake(group.refName)}`;
 
     const description =
         group.description ||
@@ -89,6 +89,8 @@ function makeSemanticTool(group: Interaction, automation: AutomationAPI): ToolDe
         name: toolName,
         description,
         inputSchema: { type: 'object', properties, required },
+        // Returns the ViewState, which can hold user-authored text
+        annotations: { untrustedContentHint: true },
         execute: (params) => {
             const coord = isForEach ? (params.coordinate as string).split('/') : [group.refName];
 

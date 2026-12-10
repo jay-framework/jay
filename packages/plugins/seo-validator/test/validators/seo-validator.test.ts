@@ -281,6 +281,67 @@ describe('seo-validator', () => {
         });
     });
 
+    describe('markdown twin landmarks (DL#257)', () => {
+        const page = (html: string) => makeContext(html, { wrapInMain: false });
+        const elements = (findings: Awaited<ReturnType<typeof validate>>) =>
+            findings.map((f) => `${f.severity} ${f.element} ${f.attribute ?? ''}`.trim());
+
+        it('says the markdown twin repeats the chrome when there is no <main>', async () => {
+            const findings = await validate(page('<div><h1>Title</h1></div>'));
+            expect(findings.map((f) => f.message)).toEqual([
+                "Page has no <main> landmark — helps search engines identify primary content, and without it the page's markdown twin holds the whole page, menu and footer included",
+            ]);
+        });
+
+        it('warns on more than one <main>', async () => {
+            const findings = await validate(
+                page('<div><main><h1>A</h1></main><main>B</main></div>'),
+            );
+            expect(findings.map((f) => f.message)).toEqual([
+                'Page has 2 <main> elements — HTML allows one visible <main>',
+            ]);
+        });
+
+        it('warns on <main> under if or forEach', async () => {
+            const findings = await validate(
+                page('<div><div if="ready"><main><h1>A</h1></main></div></div>'),
+            );
+            expect(elements(findings)).toEqual(['warning <main>']);
+            expect(findings[0].message).toEqual(
+                '<main> is inside an if/forEach — when it is not rendered, the page markdown twin is empty',
+            );
+        });
+
+        it('warns on unmarked <aside> outside <main>, once per page', async () => {
+            const findings = await validate(
+                page(
+                    '<div><main><h1>A</h1><aside>toc</aside></main><aside>x</aside><aside>y</aside></div>',
+                ),
+            );
+            expect(elements(findings)).toEqual(['warning <aside> jay-markdown']);
+            expect(findings[0].message).toEqual(
+                '2 <aside> elements outside <main> have no jay-markdown mark — included in the page markdown twin by default',
+            );
+        });
+
+        it('accepts marked <aside> elements', async () => {
+            const findings = await validate(
+                page(
+                    '<div><main><h1>A</h1></main><aside jay-markdown="include">bio</aside><aside jay-markdown="exclude">ad</aside></div>',
+                ),
+            );
+            expect(findings).toEqual([]);
+        });
+
+        it('errors on an invalid jay-markdown value', async () => {
+            const findings = await validate(
+                makeContext('<h1>A</h1><div jay-markdown="hide">x</div>'),
+            );
+            expect(elements(findings)).toEqual(['error <div> jay-markdown']);
+            expect(findings[0].message).toEqual('Invalid jay-markdown="hide" on <div>');
+        });
+    });
+
     describe('head metadata', () => {
         it('flags missing title', async () => {
             const ctx = makeContext('<div><h1>Title</h1></div>', {

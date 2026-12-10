@@ -2,15 +2,15 @@
 
 Jay escapes every plain binding. The XSS risks are the places where you opt out of escaping.
 
-## `html-string` is trusted markup only
+## `html-content` is trusted markup only
 
-A contract tag with `dataType: html-string` is rendered as **raw HTML**: SSR writes it unescaped, the slow
-phase inlines it unescaped, and the client sets `innerHTML`. **Jay does not sanitize html-string anywhere:
+A contract tag with `dataType: html-content` is rendered as **raw HTML**: SSR writes it unescaped, the slow
+phase inlines it unescaped, and the client sets `innerHTML`. **Jay does not sanitize html-content anywhere:
 not on the server, not in the slow phase, not on the client.**
 
 - Use `string` for anything a user, a CMS editor or a third-party API wrote. Formatting showing up as text is
   the safe failure; markup running in the page is not.
-- Use `html-string` only for markup you control, or markup you **sanitize at the source, on the server**, in
+- Use `html-content` only for markup you control, or markup you **sanitize at the source, on the server**, in
   the slow or fast render function, before it enters ViewState. That one place covers SSR, the slow
   pre-render and client updates. A client-only sanitizer is useless: the server already sent the markup.
 - `RenderElementOptions.sanitizeHtml` exists in the runtime but **is not wired**: no Jay code path passes it.
@@ -26,13 +26,25 @@ not on the server, not in the slow phase, not on the client.**
 })
 ```
 
-`jay-stack validate` warns `HTML-STRING-TRUST` on each jay-html element that binds an html-string tag. Once
+`html-content` values come in two forms (type `HtmlContent` from `@jay-framework/runtime`):
+
+```ts
+content: '<p>Hello</p>'                                  // a plain string is the HTML
+content: { html: '<h1>Hi</h1>', markdown: '# Hi' }       // the same content in other formats
+```
+
+`html` is required; `markdown` and `text` are optional. HTML pages render `html`; the page's markdown
+twin (`/page.md`, `Accept: text/markdown`) uses `markdown` when given, else the HTML as is. Fill
+`markdown` when the content is authored as markdown (the `markdown` plugin does); a plain string is fine
+otherwise. The browser only ever receives the `html`.
+
+`jay-stack validate` warns `HTML-CONTENT-TRUST` on each jay-html element that binds an html-content tag. Once
 you have checked the source is trusted or sanitized, acknowledge it in the page:
 
 ```html
 <script type="application/jay-validations">
   jay-stack:
-    allow-html-string:
+    allow-html-content:
       - article.body # sanitized by the article service (sanitize-html allowlist)
 </script>
 ```
@@ -40,22 +52,22 @@ you have checked the source is trusted or sanitized, acknowledge it in the page:
 Entries are dotted contract tag paths: `<key>.<tag path>` (e.g. `article.sections.body`, one entry covers
 every repeated item; linked sub-contracts go through the linking tag, e.g. `article.author.bio`), or the bare
 tag path without the key (`body`). Write each segment in the contract's spelling (`rich-text`) or the binding's camelCase (`richText`); both match, and the warning prints the contract spelling. Page-own contract tags have no key. To acknowledge every tag of one
-headless import, add `jay-validations="HTML-STRING-TRUST"` on its `application/jay-headless` script.
+headless import, add `jay-validations="HTML-CONTENT-TRUST"` on its `application/jay-headless` script.
 
-`jay-stack run data-files/generate-schema` infers `html-string` for any value starting with `<` and prints a
+`jay-stack run data-files/generate-schema` infers `html-content` for any value starting with `<` and prints a
 warning naming the field. Change it to `string` if it is text.
 
 ### What Jay escapes
 
-Plain (non-html-string) values are escaped in every phase. In the slow phase, a text value has `&`, `<` and
+Plain (non-html-content) values are escaped in every phase. In the slow phase, a text value has `&`, `<` and
 `>` escaped (quotes and backslashes are left as-is); an attribute value has `&` and `"` escaped (`<`, `>`, `'`
-and backslashes are left as-is, which is safe inside a double-quoted attribute). html-string text is never
+and backslashes are left as-is, which is safe inside a double-quoted attribute). html-content text is never
 escaped.
 
 ## No raw HTML sinks in component code
 
 Do not write `el.innerHTML = …`, `el.outerHTML = …`, `insertAdjacentHTML(…)` or `document.write(…)` in
-`page.ts` or component `.ts` files. Render through the jay-html: a text binding for text, an html-string tag
+`page.ts` or component `.ts` files. Render through the jay-html: a text binding for text, an html-content tag
 (sanitized at the source) for markup. `validate` warns `RAW-HTML-SINK`. For a real exception (constant
 markup, already-sanitized output), suppress the one line with a reason:
 
@@ -91,12 +103,12 @@ const safeUrl = (url: string) => (/^(https?:|mailto:|\/|#)/i.test(url.trim()) ? 
 
 ## Suppression keys
 
-| Rule                   | Severity | Suppress                                                                   |
-| ---------------------- | -------- | -------------------------------------------------------------------------- |
-| `HTML-STRING-TRUST`    | warning  | `jay-stack: allow-html-string: [path]`, or `jay-validations` on the import |
-| `RAW-HTML-SINK`        | warning  | `// jay-validations: RAW-HTML-SINK <reason>` (same or preceding line)      |
-| `INLINE-EVENT-HANDLER` | error    | `jay-stack: allow-inline-handler: ["<element>@<attr>"]`                    |
-| `JAVASCRIPT-URL`       | error    | `jay-stack: allow-javascript-url: ["<exact value>"]`                       |
+| Rule                   | Severity | Suppress                                                                    |
+| ---------------------- | -------- | --------------------------------------------------------------------------- |
+| `HTML-CONTENT-TRUST`   | warning  | `jay-stack: allow-html-content: [path]`, or `jay-validations` on the import |
+| `RAW-HTML-SINK`        | warning  | `// jay-validations: RAW-HTML-SINK <reason>` (same or preceding line)       |
+| `INLINE-EVENT-HANDLER` | error    | `jay-stack: allow-inline-handler: ["<element>@<attr>"]`                     |
+| `JAVASCRIPT-URL`       | error    | `jay-stack: allow-javascript-url: ["<exact value>"]`                        |
 
 The page-script keys follow the `jay-stack: { allow-… }` naming used by the other core suppressions (see
 `designer/validation-guide.md`). Multi-line YAML in the `application/jay-validations` script, including `#`

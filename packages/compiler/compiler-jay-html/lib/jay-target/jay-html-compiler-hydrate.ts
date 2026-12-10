@@ -57,13 +57,15 @@ import {
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    isPreformatted,
+    parseTextBinding,
     textCoordinate,
     isValidationError,
     mergeContractStubRefs,
     resolveHeadlessImport,
     escapeForGrammar,
     validateForEachAccessor,
-    findHtmlStringBindings,
+    findHtmlContentBindings,
 } from './jay-html-compiler-shared';
 import {
     buildInteractivePaths,
@@ -83,6 +85,7 @@ import {
     renderDynamicAttributes,
     renderElementRef,
     renderNode,
+    tryRenderHtmlContentChild,
 } from './jay-html-compiler';
 
 interface HydrateContext {
@@ -223,20 +226,27 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             isInsideGuard: true,
         };
         const createChildNodes = filterContentNodes(element.childNodes);
-        let createChildren =
-            createChildNodes.length === 0
-                ? RenderFragment.empty()
-                : createChildNodes
-                      .map((_) =>
-                          renderNode(_, {
-                              ...createRenderContext,
-                              indent: createRenderContext.indent.child(),
-                          }),
-                      )
-                      .reduce(
-                          (prev, current) => RenderFragment.merge(prev, current, ',\n'),
-                          RenderFragment.empty(),
-                      );
+        // DL#261: an html-content sole child renders through dh(), as in the element target.
+        const createHtmlContentChild = tryRenderHtmlContentChild(
+            createChildNodes,
+            createRenderContext.variables,
+            createRenderContext.indent.child(),
+        );
+        let createChildren = createHtmlContentChild
+            ? createHtmlContentChild
+            : createChildNodes.length === 0
+              ? RenderFragment.empty()
+              : createChildNodes
+                    .map((_) =>
+                        renderNode(_, {
+                            ...createRenderContext,
+                            indent: createRenderContext.indent.child(),
+                        }),
+                    )
+                    .reduce(
+                        (prev, current) => RenderFragment.merge(prev, current, ',\n'),
+                        RenderFragment.empty(),
+                    );
         const createAttributes = renderAttributes(element, createRenderContext);
         // Use de() (dynamicElement) when children include conditionals/forEach,
         // matching the standard element target's e() vs de() decision.
@@ -527,20 +537,27 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             coordinateCounters: new Map(),
         };
         const createChildNodes = filterContentNodes(element.childNodes);
-        let createChildren =
-            createChildNodes.length === 0
-                ? RenderFragment.empty()
-                : createChildNodes
-                      .map((_) =>
-                          renderNode(_, {
-                              ...createRenderContext,
-                              indent: createRenderContext.indent.child(),
-                          }),
-                      )
-                      .reduce(
-                          (prev, current) => RenderFragment.merge(prev, current, ',\n'),
-                          RenderFragment.empty(),
-                      );
+        // DL#261: an html-content sole child renders through dh(), as in the element target.
+        const createHtmlContentChild = tryRenderHtmlContentChild(
+            createChildNodes,
+            createRenderContext.variables,
+            createRenderContext.indent.child(),
+        );
+        let createChildren = createHtmlContentChild
+            ? createHtmlContentChild
+            : createChildNodes.length === 0
+              ? RenderFragment.empty()
+              : createChildNodes
+                    .map((_) =>
+                        renderNode(_, {
+                            ...createRenderContext,
+                            indent: createRenderContext.indent.child(),
+                        }),
+                    )
+                    .reduce(
+                        (prev, current) => RenderFragment.merge(prev, current, ',\n'),
+                        RenderFragment.empty(),
+                    );
         const createAttributes = renderAttributes(element, createRenderContext);
         // Use de() when children include conditionals/forEach, matching standard target
         const forEachNeedsDynamic = createChildNodes.some(
@@ -1075,7 +1092,11 @@ function renderDynamicElementTextChild(child: Node, context: HydrateContext): Re
         (context.interactivePaths.size === 0 ||
             textHasInteractiveBindings(text, context.interactivePaths));
     if (interactive) {
-        const rendered = parseTextExpression(escapeForGrammar(text), context.variables);
+        // DL#262: the element target's parse (entities decoded, `&#123;` a literal brace), so the
+        // accessor's updates write the text the server rendered.
+        const rendered = parseTextBinding(text, context.variables, {
+            preserveWhitespace: isPreformatted(child),
+        });
         if (rendered.imports.has(Import.dynamicText)) {
             const accessor = rendered.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
             // DL#243: found by its text coordinate (the server writes `<!--jc:COORD-->` before it).
@@ -1145,7 +1166,9 @@ function renderHydrateElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const rendered = parseTextExpression(escapeForGrammar(text), variables);
+        const rendered = parseTextBinding(text, variables, {
+            preserveWhitespace: isPreformatted(childNodes[0]),
+        });
         if (rendered.imports.has(Import.dynamicText)) {
             textFragment = rendered;
         }
@@ -1159,22 +1182,22 @@ function renderHydrateElementContent(
         }
     }
 
-    // Check for html-string binding (sole child is {htmlStringBinding})
-    const htmlStringBindings = findHtmlStringBindings(childNodes, variables);
-    const isHtmlStringChild = htmlStringBindings.length > 0;
+    // Check for html-content binding (sole child is {htmlContentBinding})
+    const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
+    const isHtmlContentChild = htmlContentBindings.length > 0;
     if (
-        isHtmlStringChild &&
+        isHtmlContentChild &&
         (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE)
     ) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
         ]);
     }
-    if (isHtmlStringChild) {
+    if (isHtmlContentChild) {
         const text = (childNodes[0].innerText || '').trim();
-        if (text !== `{${htmlStringBindings[0]}}`) {
+        if (text !== `{${htmlContentBindings[0]}}`) {
             return new RenderFragment('', Imports.none(), [
-                `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
+                `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
             ]);
         }
     }
@@ -1338,7 +1361,7 @@ function renderHydrateElementContent(
         );
     }
 
-    if (isHtmlStringChild && textFragment && !hasDynamicAttrs) {
+    if (isHtmlContentChild && textFragment && !hasDynamicAttrs) {
         const accessor = textFragment.rendered.replace(/^dt\(/, '').replace(/\)$/, '');
         const refSuffix = renderedRef.rendered ? `, ${renderedRef.rendered}` : '';
         return new RenderFragment(

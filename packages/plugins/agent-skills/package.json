@@ -1,9 +1,20 @@
 {
   "name": "@jay-framework/agent-skills",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "type": "module",
   "description": "Publishes agent skills at /.well-known/agent-skills/ (agent-skills-discovery v0.2.0) for Jay Framework — creation CLI + freshness validator",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/agent-skills"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "files": [
     "dist",

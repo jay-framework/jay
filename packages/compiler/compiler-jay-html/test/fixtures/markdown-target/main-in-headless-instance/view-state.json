@@ -1,0 +1,9 @@
+{
+  "siteName": "Jay",
+  "__headlessInstances": {
+    "S0/0/rich-card:AR0": {
+      "title": "Card title",
+      "body": { "html": "<p>Card <b>body</b></p>", "markdown": "Card **body**" }
+    }
+  }
+}

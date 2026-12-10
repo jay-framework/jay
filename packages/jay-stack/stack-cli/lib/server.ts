@@ -1,6 +1,6 @@
 import express, { Express } from 'express';
 import http from 'node:http';
-import { mkDevServer } from '@jay-framework/dev-server';
+import { mkDevServer, markdownTwinRewrite } from '@jay-framework/dev-server';
 import getPort from 'get-port';
 import path from 'path';
 import fs from 'fs';
@@ -14,10 +14,15 @@ import { generatePageDefinitionFiles } from './generate-page-definition-files';
 import { generateContractDefinitionFiles } from './generate-contract-definition-files';
 import { getLogger, type LogLevel } from '@jay-framework/logger';
 
+/** RFC 9727 media type for `/.well-known/api-catalog` (DL#256). */
+const API_CATALOG_CONTENT_TYPE =
+    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
+
 /**
  * `express.static` `setHeaders` callback that mirrors production for agent-readiness resources
  * (DL#217): everything under `/.well-known/` is served CORS-open, with `SKILL.md` as
- * `text/markdown` and skill archives (`.gz`) as `application/gzip`. Exported so the dev-serving
+ * `text/markdown`, skill archives (`.gz`) as `application/gzip`, and `api-catalog` as the RFC 9727
+ * linkset type (DL#256 — it has no extension, so express would guess). Exported so the dev-serving
  * test guards the real behavior rather than a copy.
  */
 export function setWellKnownHeaders(
@@ -28,6 +33,8 @@ export function setWellKnownHeaders(
         res.setHeader('Access-Control-Allow-Origin', '*');
         if (filePath.endsWith('.md')) res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
         if (filePath.endsWith('.gz')) res.setHeader('Content-Type', 'application/gzip');
+        if (filePath.endsWith(`${path.sep}.well-known${path.sep}api-catalog`))
+            res.setHeader('Content-Type', API_CATALOG_CONTENT_TYPE);
     }
 }
 
@@ -59,6 +66,11 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
 
     const log = getLogger();
 
+    // DL#257 — markdown twins (on unless `site.markdown: false`); dev serves a sitemap placeholder
+    // when public/ has none, and llms.txt only when the author ships one.
+    const markdown = config.site?.markdown !== false;
+    const publicPath = path.resolve(resolvedConfig.devServer.publicFolder);
+
     const { server, viteServer, routes, service, errorPageHandler } = await mkDevServer({
         pagesRootFolder: path.resolve(resolvedConfig.devServer.pagesBase),
         projectRootFolder: process.cwd(),
@@ -70,12 +82,17 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
         sourceEditing: resolvedConfig.devServer.sourceEditing,
         actionBodyLimitBytes: resolveActionBodyLimitBytes(config),
         actionPollAfterMs: resolveActionPollAfterMs(config),
+        site: resolvedConfig.site,
+        markdown,
+        markdownDiscovery: {
+            sitemap: true,
+            llms: fs.existsSync(path.join(publicPath, 'llms.txt')),
+        },
     });
 
     app.use(server);
 
     // Dev sitemap placeholder — only if no static sitemap.xml exists in public/
-    const publicPath = path.resolve(resolvedConfig.devServer.publicFolder);
     if (!fs.existsSync(path.join(publicPath, 'sitemap.xml'))) {
         app.get('/sitemap.xml', (_req, res) => {
             res.type('application/xml').send(
@@ -109,6 +126,8 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
             pageRouter.get(route.path, route.handler);
         });
     });
+    // `/x.md` → the markdown of `/x` (DL#257); public files were served above.
+    app.use(markdownTwinRewrite(() => routes, markdown));
     app.use(pageRouter);
 
     void (async () => {

@@ -318,6 +318,11 @@ function resolveType(
             } else {
                 types[prop] = checkAsync(new JayArrayType(new JayRecursiveType(referencePath)));
             }
+        } else if (data[propKey] === 'html-string') {
+            let [, ...pathTail] = path;
+            validations.push(
+                `type [html-string] found at [${['data', ...pathTail, prop].join('.')}] was renamed to [html-content] (DL#261)`,
+            );
         } else {
             let [, ...pathTail] = path;
             validations.push(
@@ -1324,6 +1329,23 @@ export function mergeAdjacentTextNodes(node: Node): void {
         if (child.nodeType === NodeType.ELEMENT_NODE) mergeAdjacentTextNodes(child);
 }
 
+/**
+ * DL#262: the HTML parser drops one newline right after `<pre>`. Drop it here too, so every target
+ * compiles the text the browser will have (the element target builds the DOM without a parser).
+ */
+export function dropPreLeadingNewline(node: Node): void {
+    for (const child of node.childNodes) {
+        if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
+        const first = child.childNodes[0];
+        if ((child as HTMLElement).tagName === 'PRE' && first?.nodeType === NodeType.TEXT_NODE) {
+            const text = (first as TextNode).rawText.replace(/^\r?\n/, '');
+            if (text === '') (child as HTMLElement).removeChild(first);
+            else (first as TextNode).rawText = text;
+        }
+        dropPreLeadingNewline(child);
+    }
+}
+
 export async function parseJayFile(
     html: string,
     filename: string,
@@ -1340,8 +1362,11 @@ export async function parseJayFile(
 ): Promise<WithValidations<JayHtmlSourceFile>> {
     const normalizedFileName = normalizeFilename(filename);
     const baseElementName = capitalCase(normalizedFileName, { delimiter: '' });
-    const root = parse(html);
+    // DL#262: `pre` is parsed as HTML (node-html-parser's default treats it as raw text), as the
+    // coordinate, slow-render and dev-marker passes already parse it.
+    const root = parse(html, { blockTextElements: { script: true, noscript: true, style: true } });
     mergeAdjacentTextNodes(root);
+    dropPreLeadingNewline(root);
 
     const namespaces = parseNamespaces(root);
     const { val: jayYaml, validations } = parseYaml(root);

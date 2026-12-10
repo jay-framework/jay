@@ -5,7 +5,7 @@ tags:
     dataType: string
   - tag: bio
     type: data
-    dataType: html-string
+    dataType: html-content
   - tag: rich-text
     type: data
-    dataType: html-string
+    dataType: html-content

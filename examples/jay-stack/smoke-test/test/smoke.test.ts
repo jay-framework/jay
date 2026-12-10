@@ -476,6 +476,194 @@ function registerTextAdoptionHydrationTests(getServer: () => SmokeTestServer) {
     });
 }
 
+// =========================================================================
+// DL#262 — preformatted text and literal braces (Playwright)
+// Whitespace is the point, so every case compares the exact textContent: as the server rendered it
+// (JavaScript off), as hydrated, and after each Step (text written on the client, a conditional
+// <pre> and forEach items created on the client).
+// =========================================================================
+
+interface PreformattedState {
+    label: string;
+    count: number;
+    shown: boolean;
+    items: string[];
+}
+
+const PREFORMATTED_STEPS: PreformattedState[] = [
+    { label: 'L0', count: 0, shown: false, items: ['A'] },
+    { label: 'L1', count: 1, shown: true, items: ['B', 'A'] },
+    { label: 'L2', count: 22, shown: false, items: [] },
+];
+
+function expectedPreformatted({
+    label,
+    count,
+    shown,
+    items,
+}: PreformattedState): Record<string, string | null> {
+    return {
+        'p-static': 'export interface Item {\n    name: string;\n\n    count: number;\n}',
+        'p-leading-newline': 'first line\n    indented',
+        'p-slow': 'function f(x) {\n    return { x };\n}',
+        'p-fast': 'tags:\n  - tag: text\n    type: data',
+        'p-mixed': `label: ${label}\n    count:  ${count}`,
+        'p-elements': `a b\n${label}`,
+        'p-conditional': shown ? `shown {\n    ${label}\n}` : null,
+        'p-items': items.map((name) => `item { ${name} }\n  of ${label}`).join('|'),
+        'p-braces': 'a { b } c, use {title} to bind',
+        'p-braces-dynamic': `{x} & ${label}`,
+    };
+}
+
+function readPreformatted(page: Page): Promise<Record<string, string | null>> {
+    return page.evaluate(() => {
+        const text = (selector: string) => document.querySelector(selector)?.textContent ?? null;
+        const items = Array.from(document.querySelectorAll('.p-items > pre'));
+        return {
+            'p-static': text('.p-static'),
+            'p-leading-newline': text('.p-leading-newline'),
+            'p-slow': text('.p-slow'),
+            'p-fast': text('.p-fast'),
+            'p-mixed': text('.p-mixed'),
+            'p-elements': text('.p-elements'),
+            'p-conditional': text('.p-conditional'),
+            'p-items': items.map((pre) => pre.textContent).join('|'),
+            'p-braces': text('.p-braces'),
+            'p-braces-dynamic': text('.p-braces-dynamic'),
+        };
+    });
+}
+
+const PREFORMATTED_MD = `# Preformatted
+
+## Static code
+
+\`\`\`ts
+export interface Item {
+    name: string;
+
+    count: number;
+}
+\`\`\`
+
+## Leading newline (dropped, as by the browser)
+
+\`\`\`
+first line
+    indented
+\`\`\`
+
+## Bound code samples
+
+\`\`\`ts
+function f(x) {
+    return { x };
+}
+\`\`\`
+
+\`\`\`yaml
+tags:
+  - tag: text
+    type: data
+\`\`\`
+
+## Static text and interactive bindings
+
+\`\`\`
+label: L0
+    count:  0
+\`\`\`
+
+\`\`\`
+a b
+L0
+\`\`\`
+
+## Created on the client
+
+\`\`\`
+item { A }
+  of L0
+\`\`\`
+
+## Literal braces outside pre
+
+a { b } c, use \`{title}\` to bind
+
+{x} & L0
+`;
+
+function registerPreformattedTests(getServer: () => SmokeTestServer) {
+    describe('/preformatted — whitespace and literal braces (DL#262)', () => {
+        let browser: Browser;
+        let page: Page;
+        const warnings: string[] = [];
+        const errors: string[] = [];
+
+        beforeAll(async () => {
+            browser = await chromium.launch();
+            page = await browser.newPage();
+            page.on('console', (msg) => {
+                if (msg.text().includes('[jay hydration]')) warnings.push(msg.text());
+                else if (msg.type() === 'error') errors.push(msg.text());
+            });
+            page.on('pageerror', (err) => errors.push(err.message));
+            await page.goto(`${getServer().url}/preformatted/`, { waitUntil: 'networkidle' });
+        }, 30000);
+
+        afterAll(async () => {
+            await browser?.close();
+        });
+
+        it('the server-rendered DOM (JavaScript off) shows every case exactly', async () => {
+            const context = await browser.newContext({ javaScriptEnabled: false });
+            const ssrPage = await context.newPage();
+            await ssrPage.goto(`${getServer().url}/preformatted/`);
+            expect(await readPreformatted(ssrPage)).toEqual(
+                expectedPreformatted(PREFORMATTED_STEPS[0]),
+            );
+            await context.close();
+        });
+
+        it('step 0 (as hydrated) — every case shows its SSR text', async () => {
+            expect(await readPreformatted(page)).toEqual(
+                expectedPreformatted(PREFORMATTED_STEPS[0]),
+            );
+        });
+
+        // Sequential: each test advances the page one Step from where the previous one left it.
+        for (const [i, label] of [
+            [1, 'step 1 — client-written text, conditional shown, an item created'],
+            [2, 'step 2 — conditional removed, list emptied'],
+            [0, 'step 0 again — back to the SSR state'],
+        ] as const) {
+            it(label, async () => {
+                await page.click('button:has-text("Step")');
+                await page.waitForTimeout(50);
+                expect(await readPreformatted(page)).toEqual(
+                    expectedPreformatted(PREFORMATTED_STEPS[i]),
+                );
+            });
+        }
+
+        it('no [jay hydration] warnings', () => {
+            expect(warnings).toEqual([]);
+        });
+
+        it('no console errors or page errors', () => {
+            expect(errors).toEqual([]);
+        });
+
+        it('the markdown twin has fenced code blocks with whitespace and braces', async () => {
+            const response = await fetch(`${getServer().url}/preformatted.md`);
+            expect(response.status).toBe(200);
+            const body = await response.text();
+            expect(body.replace(/^---\n[\s\S]*?\n---\n\n/, '')).toEqual(PREFORMATTED_MD);
+        });
+    });
+}
+
 // DL#244 P2 — an async group among adoptDynamicElement children takes one position (the pending
 // placeholder, swapped 1:1 for the resolved content), so the `if`, the text and the button beside it
 // keep hydrating in place.
@@ -657,6 +845,78 @@ function registerDeferredPollingTests(getServer: () => SmokeTestServer) {
 }
 
 // =========================================================================
+// DL#257 — markdown twins of pages (negotiation, `.md` URLs, discovery headers, markdown 404).
+// Registered in both dev and production-self-hosted modes: both serve the same markdown.
+// =========================================================================
+
+function registerMarkdownTwinTests(getServer: () => SmokeTestServer) {
+    describe('DL#257 — markdown twins', () => {
+        const base = () => getServer().url;
+        const HTML_CONTENT_MD =
+            '# \\<b>This should be escaped\\</b>\n\n**This should be bold** and *italic*\n';
+        // The frontmatter carries the DL#260 default canonical, in dev and prod alike.
+        const frontmatter = (pagePath: string) =>
+            `---\ncanonical: "https://smoke-test.example.com${pagePath}"\n---\n\n`;
+
+        async function get(pagePath: string, accept?: string) {
+            const response = await fetch(`${base()}${pagePath}`, {
+                headers: accept ? { Accept: accept } : {},
+            });
+            return { response, body: await response.text() };
+        }
+
+        it('Accept: text/markdown returns the markdown of the page', async () => {
+            const { response, body } = await get('/html-content/', 'text/markdown');
+            expect(response.status).toBe(200);
+            expect(response.headers.get('content-type')).toEqual('text/markdown; charset=utf-8');
+            expect(response.headers.get('vary')).toMatch(/(^|, )Accept$/);
+            // html-content: the producer's markdown (DL#261); text is escaped.
+            expect(body).toEqual(frontmatter('/html-content/') + HTML_CONTENT_MD);
+        });
+
+        it('/x.md serves the same markdown', async () => {
+            const { response, body } = await get('/html-content.md');
+            expect(response.status).toBe(200);
+            expect(body).toEqual(frontmatter('/html-content') + HTML_CONTENT_MD);
+        });
+
+        it('the HTML page links its markdown twin (Link header + head tag) and varies on Accept', async () => {
+            const { response, body } = await get('/html-content/', 'text/html,*/*');
+            expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+            expect(response.headers.get('vary')).toMatch(/(^|, )Accept$/);
+            expect(response.headers.get('link')).toEqual(
+                '</html-content.md>; rel="alternate"; type="text/markdown", </sitemap.xml>; rel="sitemap"',
+            );
+            expect(body).toMatch(
+                /<link rel="alternate" type="text\/markdown" href="\/html-content\.md" \/>/,
+            );
+        });
+
+        it('/index.md is the home page, with frontmatter from the head tags', async () => {
+            const { body } = await get('/index.md');
+            expect(body).toMatch(
+                /^---\ntitle: "Smoke Test Home"\ndescription: "Home page for the smoke test example"\ncanonical: "\/"\n---\n\n# Smoke Test Home\n/,
+            );
+        });
+
+        it('a markdown-pages page returns its source markdown, not its HTML', async () => {
+            const { response, body } = await get('/markdown/hello.md');
+            expect(response.status).toBe(200);
+            expect(body).toMatch(
+                /# Hello from Markdown\n\nThis is a \*\*test post\*\* rendered from a markdown file\.\n\n```javascript\nconst greeting = 'hello';\n```\n$/,
+            );
+        });
+
+        it('an unknown path with markdown accepted returns the markdown 404 page', async () => {
+            const { response, body } = await get('/does-not-exist', 'text/markdown');
+            expect(response.status).toBe(404);
+            expect(response.headers.get('content-type')).toEqual('text/markdown; charset=utf-8');
+            expect(body).toMatch(/\n# 404 — Page Not Found\n/);
+        });
+    });
+}
+
+// =========================================================================
 // Tests
 // =========================================================================
 
@@ -675,6 +935,8 @@ describe('Smoke Test', () => {
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
+        registerMarkdownTwinTests(() => server);
+        registerPreformattedTests(() => server);
 
         it('health check responds', async () => {
             const response = await fetch(`${server.url}/_jay/health`);
@@ -884,12 +1146,14 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Button: Featured/);
         });
 
-        it('/html-string — string is escaped, html-string is not', async () => {
-            const { status, body } = await fetchPage(server.url, '/html-string/');
+        it('/html-content — string is escaped, html-content is not', async () => {
+            const { status, body } = await fetchPage(server.url, '/html-content/');
             expect(status).toBe(200);
             expectPage(body);
             expect(body).toMatch(/&lt;b&gt;This should be escaped&lt;\/b&gt;/);
             expect(body).toMatch(/<b>This should be bold<\/b> and <em>italic<\/em>/);
+            // DL#261: the client init payload carries only the HTML, never the markdown.
+            expect(body).not.toMatch(/This should be bold\*\*/);
         });
 
         it('/headless-props — keyed headless component with YAML body props', async () => {
@@ -1087,6 +1351,8 @@ describe('Smoke Test', () => {
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
+        registerMarkdownTwinTests(() => server);
+        registerPreformattedTests(() => server);
 
         it('/ — static page', async () => {
             const { status, body } = await fetchPage(server.url, '/');
@@ -1229,11 +1495,13 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Button: Featured/);
         });
 
-        it('/html-string — string is escaped, html-string is not', async () => {
-            const { status, body } = await fetchPage(server.url, '/html-string/');
+        it('/html-content — string is escaped, html-content is not', async () => {
+            const { status, body } = await fetchPage(server.url, '/html-content/');
             expect(status).toBe(200);
             expect(body).toMatch(/&lt;b&gt;This should be escaped&lt;\/b&gt;/);
             expect(body).toMatch(/<b>This should be bold<\/b> and <em>italic<\/em>/);
+            // DL#261: the client init payload carries only the HTML, never the markdown.
+            expect(body).not.toMatch(/This should be bold\*\*/);
         });
 
         it('/headless-props — keyed headless component with YAML body props', async () => {

@@ -13,7 +13,12 @@ export {
     parseCacheEntry,
 } from './serve/artifact-store';
 export { matchRoutes, type MatchResult, type RouteMatch } from './serve/route-matcher';
-export { resolveRequest, type ResolveResult } from './serve/resolve-request';
+export {
+    resolveRequest,
+    resolvePageRequest,
+    type ResolveResult,
+    type PageRequest,
+} from './serve/resolve-request';
 export {
     InstanceRenderer,
     type InstanceRendererOptions,
@@ -31,6 +36,12 @@ export {
 } from './shared/instance-key';
 export { fetchPageRequest } from './serve/fetch-page-handler';
 export {
+    renderErrorPage,
+    type ErrorPageOptions,
+    type ErrorFormat,
+} from './serve/render-error-page';
+export { serviceUnavailableResponse } from './serve/service-unavailable';
+export {
     fetchActionRequest,
     fetchActionResultRequest,
     isActionRequest,
@@ -38,7 +49,11 @@ export {
     registerActionsFromManifest,
     registerActionsFromModules,
 } from './serve/fetch-action-handler';
-export { fetchStaticFile } from './serve/fetch-static-handler';
+export {
+    fetchStaticFile,
+    staticContentType,
+    API_CATALOG_CONTENT_TYPE,
+} from './serve/fetch-static-handler';
 export {
     initializeServices,
     initializeServicesFromModules,

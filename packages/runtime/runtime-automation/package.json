@@ -1,8 +1,19 @@
 {
   "name": "@jay-framework/runtime-automation",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/runtime/runtime-automation"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "description": "Automation API for Jay components - enables programmatic state inspection and interaction triggering",
   "main": "./dist/index.js",
   "files": [

@@ -3,6 +3,7 @@ import {
     readFileAndGenerateServerElementFile,
     readFixtureServerElementFile,
     readFileAndGenerateElementHydrateFile,
+    readFileAndGenerateElementFile,
 } from '../test-utils/file-utils';
 
 describe('generate jay-html server element', () => {
@@ -16,10 +17,139 @@ describe('generate jay-html server element', () => {
             );
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
             const serverFile = await readFileAndGenerateServerElementFile(folder);
             expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        /**
+         * Bug: a slow (non-interactive) html-content binding on a page with interactive bindings
+         *   failed to compile for the server target.
+         * Found in: DL#261 implementation (server emit site trace).
+         * Expected: the value is emitted raw through `htmlOf`, with no coordinate.
+         * Actual: "html-content binding {body} must be the sole child…" — the phase-aware coordinate
+         *   logic dropped the text fragment before the html-content check.
+         */
+        it('for a slow html-content binding on a page with interactive bindings', async () => {
+            const folder = 'basics/html-content-slow-binding';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        // DL#261: toClientViewState projects html-content (page, nested forEach, headless instances).
+        it('for html-content projection to the client ViewState', async () => {
+            const folder = 'contracts/page-with-html-content-projection';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.validations).toEqual([]);
+            expect(await prettify(serverFile.val)).toEqual(
+                await readFixtureServerElementFile(folder),
+            );
+        });
+
+        /**
+         * Bug: an invalid binding expression in an attribute crashes the SSR compile.
+         * Found in: review of the string-escaping fix, Design Log #250 (pre-existing on main).
+         * Expected: the server target reports the parse failure as a validation, the same message
+         *   the element target reports for the same binding.
+         * Actual: `TypeError: doParse(...) is not a function or its return value is not iterable` —
+         *   the `template` parse fallback is a bare RenderFragment, not the `[fragment, isDynamic]` tuple.
+         */
+        it('reports an invalid attribute binding as a validation instead of throwing', async () => {
+            const folder = 'basics/invalid-attribute-binding';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(elementFile.validations).toHaveLength(1);
+            expect(elementFile.validations[0]).toMatch(
+                /^Failed to parse expression \[\{title \^= \\'x\\'\}\]/,
+            );
+            expect(serverFile.validations).toEqual(elementFile.validations);
+        });
+
+        /**
+         * Bug: an invalid binding in any server render site either crashes the SSR compile
+         *   (template sites) or is silently dropped (`class`, boolean attributes, `if`).
+         * Found in: Design Log #253.
+         * Expected: the server target returns no output and the element target's validation.
+         * Actual: a TypeError, or rendered output with no validation.
+         */
+        describe.each([
+            'invalid-text-binding',
+            'invalid-text-binding-with-entity',
+            'invalid-class-binding',
+            'invalid-property-binding',
+            'invalid-boolean-attribute-binding',
+            'invalid-boolean-property-binding',
+            'invalid-if-condition',
+        ])('reports the element validation for %s', (fixture) => {
+            const folder = `basics/${fixture}`;
+
+            it('with the same message as the element target and no output', async () => {
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(elementFile.validations).toHaveLength(1);
+                expect(elementFile.validations[0]).toMatch(/^Failed to parse expression \[/);
+                expect(serverFile.validations).toEqual(elementFile.validations);
+                expect(serverFile.val).toEqual('');
+            });
+        });
+
+        it('reports an invalid style binding as a validation with no output', async () => {
+            const serverFile = await readFileAndGenerateServerElementFile(
+                'basics/invalid-style-binding',
+            );
+            expect(serverFile.validations).toHaveLength(1);
+            expect(serverFile.validations[0]).toMatch(
+                /^Failed to parse expression \[color: \{title \^= 'x'\}\]/,
+            );
+            expect(serverFile.val).toEqual('');
+        });
+
+        /**
+         * Bug: the element target drops the parse failure of an invalid style binding.
+         * Found in: Design Log #253 implementation (pre-existing, element target).
+         * Expected: one `Failed to parse expression` validation, equal to the server's.
+         * Actual: none — `renderStyleAttribute` destructures `{ declarations, hasDynamic }` from the
+         *   `styleDeclarations` fallback RenderFragment, takes the static `cssText` branch and
+         *   discards the fallback's validations.
+         * Marked `it.fails` until the element target is fixed (out of scope for Design Log #253).
+         */
+        it.fails(
+            'reports the same invalid style binding validation in the element target',
+            async () => {
+                const folder = 'basics/invalid-style-binding';
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(elementFile.validations).toHaveLength(1);
+                expect(serverFile.validations).toEqual(elementFile.validations);
+            },
+        );
+
+        /**
+         * Out of scope for Design Log #253: the server target still drops non-parse validations
+         * (unknown fields). This guards that such files keep rendering. The server's
+         * `validations` are deliberately not asserted: `toEqual([])` would pin the known drop.
+         * TODO: when the server surfaces non-parse validations, assert them here (equal to the
+         * element target's unknown-field validation).
+         */
+        it('keeps rendering a file with an unknown-field binding', async () => {
+            const folder = 'basics/server-unknown-field-binding';
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(serverFile.val).not.toEqual('');
             expect(await prettify(serverFile.val)).toEqual(
                 await readFixtureServerElementFile(folder),
             );
@@ -91,6 +221,21 @@ describe('generate jay-html server element', () => {
         // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
         it('for text binding forms (DL#244)', async () => {
             const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
+        // DL#262 — whitespace inside `<pre>` is written as is, after a newline the browser drops.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
             const file = await readFileAndGenerateServerElementFile(folder);
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
@@ -429,6 +574,8 @@ describe('generate jay-html server element', () => {
             'basics/phase-aware-conditionals',
             'collections/conditional-in-foreach',
             'basics/text-binding-forms',
+            'basics/preformatted',
+            'basics/literal-braces',
             'async/async-among-dynamic',
             'contracts/headless-instance-loose-text',
         ]) {

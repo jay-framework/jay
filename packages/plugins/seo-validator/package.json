@@ -1,9 +1,20 @@
 {
   "name": "@jay-framework/seo-validator",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "type": "module",
   "description": "SEO validation plugin for Jay Framework — checks jay-html templates for SEO best practices",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/seo-validator"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "files": [
     "dist",

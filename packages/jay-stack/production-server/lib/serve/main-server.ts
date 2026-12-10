@@ -3,10 +3,12 @@ import { Readable } from 'node:stream';
 import path from 'node:path';
 import { getLogger } from '@jay-framework/logger';
 import { FilesystemArtifactStore } from './artifact-store';
-import { resolveRequest } from './resolve-request';
+import { resolvePageRequest } from './resolve-request';
+import { detectDiscoveryLinks } from './markdown';
 import { InstanceRenderer } from './instance-renderer';
 import { fetchPageRequest } from './fetch-page-handler';
 import { renderErrorPage } from './render-error-page';
+import { serviceUnavailableResponse } from './service-unavailable';
 import {
     isActionRequest,
     isActionResultRequest,
@@ -16,7 +18,7 @@ import {
 } from './fetch-action-handler';
 import { fetchStaticFile } from './fetch-static-handler';
 import { initializeServices } from '../shared/init-services';
-import { parseCookies } from '@jay-framework/stack-server-runtime';
+import { parseCookies, prefersJson } from '@jay-framework/stack-server-runtime';
 
 export interface MainServerOptions {
     buildRoot: string;
@@ -104,6 +106,8 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
     }
 
     const staticBaseUrl = options.publicBasePath ?? '/';
+    // DL#257 — discovery files for the page `Link` header (generated at build, fixed per version).
+    const discovery = detectDiscoveryLinks(options.serveStatic !== false ? frontendDir : undefined);
     const startTime = Date.now();
 
     const server = http.createServer(async (req, res) => {
@@ -159,9 +163,10 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
             }
 
             const currentManifest = await artifacts.readManifest();
-            const resolved = await resolveRequest(
+            const { resolved, pathname, format, errorFormat } = await resolvePageRequest(
                 currentManifest,
                 url.pathname,
+                req.headers.accept,
                 artifacts,
                 renderer,
             );
@@ -174,30 +179,34 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
 
             if (resolved.kind === 'unavailable') {
                 // DL#227 — unknown item could not be rendered now: retryable, never cached.
-                res.writeHead(503, {
-                    'Content-Type': 'text/plain; charset=utf-8',
-                    'Retry-After': String(resolved.retryAfterSeconds),
-                    'Cache-Control': 'no-store',
-                });
-                res.end('Service Unavailable');
+                const response = serviceUnavailableResponse(
+                    url.pathname,
+                    resolved.retryAfterSeconds,
+                    errorFormat,
+                );
+                await pipeFetchResponse(response, res);
                 return;
             }
 
             if (resolved.kind === 'notFound') {
                 // DL#218 — no route matched: render the 404 error page (plain-text fallback inside).
-                const response = await renderErrorPage(currentManifest, artifacts, staticBaseUrl, {
-                    status: 404,
-                    url: url.pathname,
-                });
+                const response = await renderErrorPage(
+                    currentManifest,
+                    artifacts,
+                    staticBaseUrl,
+                    { status: 404, url: url.pathname },
+                    { format: errorFormat, discovery },
+                );
                 await pipeFetchResponse(response, res);
                 return;
             }
 
             const cookies = parseCookies(req.headers.cookie);
+            const pageUrl = pathname === url.pathname ? url : new URL(pathname + url.search, url);
             const response = await fetchPageRequest(
                 resolved.match,
                 currentManifest,
-                url,
+                pageUrl,
                 artifacts,
                 staticBaseUrl,
                 cookies,
@@ -206,6 +215,9 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                     actionPollAfterMs: options.actionPollAfterMs,
                     staleWaitMs: options.staleWaitMs,
                     freshnessHeader: options.freshnessHeader,
+                    format,
+                    errorFormat,
+                    discovery,
                 },
             );
             await pipeFetchResponse(response, res);
@@ -220,7 +232,9 @@ export async function startMainServer(options: MainServerOptions): Promise<void>
                         currentManifest,
                         artifacts,
                         staticBaseUrl,
-                        { status: 500, url: url.pathname, message: err?.message },
+                        // DL#265 — the exception is logged above, never sent to the client.
+                        { status: 500, url: url.pathname },
+                        { format: prefersJson(req.headers.accept) ? 'json' : 'html' },
                     );
                     await pipeFetchResponse(response, res);
                 } catch {

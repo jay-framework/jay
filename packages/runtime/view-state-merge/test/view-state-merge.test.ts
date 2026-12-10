@@ -361,6 +361,27 @@ describe('deepMergeViewStates', () => {
         });
     });
 
+    // DL#261: an html-content value may be `{ html, markdown? }` — a leaf produced by one phase.
+    describe('html-content object values', () => {
+        it('keeps a slow html-content object when fast does not set it', () => {
+            const slow = { title: 'T', content: { html: '<h1>Hi</h1>', markdown: '# Hi' } };
+            const fast = { count: 1 };
+            expect(deepMergeViewStates(slow, fast, {})).toEqual({
+                title: 'T',
+                content: { html: '<h1>Hi</h1>', markdown: '# Hi' },
+                count: 1,
+            });
+        });
+
+        it('keeps html-content objects inside trackBy array items', () => {
+            const slow = { posts: [{ id: '1', body: { html: '<p>a</p>', markdown: 'a' } }] };
+            const fast = { posts: [{ id: '1', likes: 3 }] };
+            expect(deepMergeViewStates(slow, fast, { posts: 'id' })).toEqual({
+                posts: [{ id: '1', body: { html: '<p>a</p>', markdown: 'a' }, likes: 3 }],
+            });
+        });
+    });
+
     describe('edge cases', () => {
         it('should handle empty base object', () => {
             const base = {};

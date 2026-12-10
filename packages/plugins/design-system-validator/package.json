@@ -1,9 +1,20 @@
 {
   "name": "@jay-framework/design-system-validator",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "type": "module",
   "description": "Design system validation plugin for Jay Framework — validates jay-html CSS against DESIGN.md tokens",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/design-system-validator"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "files": [
     "dist",
@@ -51,7 +62,9 @@
     "@jay-framework/stack-server-runtime": "workspace:^",
     "js-yaml": "^4.1.0",
     "postcss": "^8.5.6",
-    "postcss-selector-parser": "^7.1.0"
+    "postcss-nested": "^6.2.0",
+    "postcss-selector-parser": "^7.1.0",
+    "postcss-value-parser": "^4.2.0"
   },
   "peerDependencies": {
     "@jay-framework/compiler-jay-html": "workspace:^",

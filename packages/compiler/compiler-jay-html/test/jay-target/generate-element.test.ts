@@ -36,8 +36,16 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
@@ -707,6 +715,22 @@ describe('generate jay-html element', () => {
         // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
         it('for text binding forms (DL#244)', async () => {
             const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#262 — `<pre>` children are elements, and whitespace inside `<pre>` is content.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#262 — `&#123;` / `&#125;` are literal braces, not a binding.
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
             const file = await readFileAndGenerateElementFile(folder);
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));

@@ -34,11 +34,24 @@ import {
     buildErrorViewState,
     resolveErrorPageToken,
     type ErrorInfo,
+    prefersMarkdown,
+    prefersJson,
+    describeErrorCause,
+    errorJsonBody,
+    JSON_CONTENT_TYPE,
+    stripMarkdownSuffix,
+    markdownUrlFor,
+    pageLinkHeader,
+    varyOnAccept,
+    markdownAlternateTag,
+    fallbackNotFoundMarkdown,
+    MARKDOWN_CONTENT_TYPE,
 } from '@jay-framework/stack-server-runtime';
 import { loadPageParts } from '@jay-framework/stack-server-build';
 import {
     generateClientScript,
     generateSSRPageHtml,
+    generateSSRPageMarkdown,
     generateFrozenPageHtml,
     clearServerElementCache,
 } from '@jay-framework/stack-server-build';
@@ -377,7 +390,80 @@ function defaults(options: DevServerOptions): DevServerOptions {
         sourceEditing: options.sourceEditing,
         actionBodyLimitBytes: options.actionBodyLimitBytes,
         actionPollAfterMs: options.actionPollAfterMs,
+        site: options.site,
+        markdown: options.markdown,
+        markdownDiscovery: options.markdownDiscovery,
     };
+}
+
+// ============================================================================
+// Markdown twins (DL#257)
+// ============================================================================
+
+/** `res.locals` flag stack-cli sets when it re-dispatched a `.md` URL to its page (DL#257). */
+export const JAY_MARKDOWN_LOCAL = 'jayMarkdown';
+
+/** Did the request negotiate markdown: a `.md` URL, or `Accept: text/markdown` over HTML? */
+function wantsMarkdown(res: Response, options: DevServerOptions): boolean {
+    if (options.markdown === false) return false;
+    return res.locals?.[JAY_MARKDOWN_LOCAL] === true || prefersMarkdown(res.req?.headers.accept);
+}
+
+/**
+ * Middleware for `.md` twin URLs (DL#257). Mount it right before the page router: `/x.md`
+ * (`/index.md` → `/`) is rewritten to `/x` with markdown negotiated. Public files were served
+ * before it; a static route whose path is the `.md` path itself is left alone. A dynamic route is
+ * not asked — `/blog/[slug]` would otherwise take `hello.md` as a slug (prod falls through the same
+ * way, as such an instance does not exist).
+ */
+export function markdownTwinRewrite(
+    routes: () => DevServerRoute[],
+    enabled: boolean = true,
+): RequestHandler {
+    const normalize = (p: string) => p.replace(/\/+$/, '') || '/';
+    return (req, res, next) => {
+        if (!enabled || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+        const q = req.url.indexOf('?');
+        const pathname = q < 0 ? req.url : req.url.slice(0, q);
+        const pagePath = stripMarkdownSuffix(pathname);
+        if (pagePath === undefined) return next();
+        const isStaticRoute = (r: DevServerRoute) => !/[:*(]/.test(r.path);
+        if (routes().some((r) => isStaticRoute(r) && normalize(r.path) === normalize(pathname)))
+            return next();
+        const search = q < 0 ? '' : req.url.slice(q);
+
+        const oq = req.originalUrl.indexOf('?');
+        const originalPath = oq < 0 ? req.originalUrl : req.originalUrl.slice(0, oq);
+        if (originalPath.endsWith(pathname)) {
+            const prefix = originalPath.slice(0, originalPath.length - pathname.length);
+            req.originalUrl = prefix.replace(/\/$/, '') + pagePath + search;
+        }
+        req.url = pagePath + search;
+        res.locals[JAY_MARKDOWN_LOCAL] = true;
+        next();
+    };
+}
+
+/** The `.md` twin URL of a dev page URL (`url` has the base path removed, maybe its leading `/`). */
+function devMarkdownUrl(url: string, options: DevServerOptions): string {
+    const pagePath = '/' + (url.split('?')[0] || '').replace(/^\/+/, '');
+    return markdownUrlFor(pagePath, options.publicBaseUrlPath);
+}
+
+/**
+ * `Vary: Accept` on both representations of a page; the `Link` header too, unless it is an error
+ * page (`markdownUrl` absent) — an error has no markdown twin to link to.
+ */
+function setMarkdownTwinHeaders(
+    res: Response,
+    markdownUrl: string | undefined,
+    options: DevServerOptions,
+) {
+    const vary = res.getHeader('Vary');
+    res.setHeader('Vary', varyOnAccept(vary ? { Vary: String(vary) } : {}).Vary);
+    if (!markdownUrl) return;
+    const link = pageLinkHeader(markdownUrl, options.markdownDiscovery, options.publicBaseUrlPath);
+    if (link) res.setHeader('Link', link);
 }
 
 export interface DevServerRoute {
@@ -411,11 +497,48 @@ export interface DevServer {
  * the same pattern as `_watchLinkedFiles`.
  */
 let _renderDevErrorPage: (res: Response, info: ErrorInfo) => Promise<void> = async (res, info) => {
-    if (!res.headersSent)
-        res.status(info.status)
-            .type('text/plain')
-            .send(info.message || info.title || 'Error');
+    if (res.headersSent || sendJsonError(res, info)) return;
+    res.status(info.status)
+        .type('text/plain')
+        .send(info.message || info.title || 'Error');
 };
+
+/**
+ * The JSON error body when `Accept` prefers JSON (DL#265) — sent before markdown and the designed
+ * error page. Returns whether it responded.
+ */
+function sendJsonError(res: Response, info: ErrorInfo): boolean {
+    if (!prefersJson(res.req?.headers.accept)) return false;
+    res.status(info.status)
+        .set({ 'Content-Type': JSON_CONTENT_TYPE, Vary: 'Accept' })
+        .send(JSON.stringify(errorJsonBody(info)));
+    return true;
+}
+
+/**
+ * The built-in error response: JSON when negotiated, a markdown fallback when markdown was
+ * negotiated, else plain text.
+ */
+function sendFallbackError(res: Response, info: ErrorInfo, options: DevServerOptions): void {
+    if (res.headersSent || sendJsonError(res, info)) return;
+    if (wantsMarkdown(res, options)) {
+        res.status(info.status)
+            .set({ 'Content-Type': MARKDOWN_CONTENT_TYPE, Vary: 'Accept' })
+            .send(
+                fallbackNotFoundMarkdown(
+                    info.status,
+                    info.title,
+                    options.markdownDiscovery,
+                    options.publicBaseUrlPath,
+                ),
+            );
+        return;
+    }
+    res.status(info.status)
+        .set('Vary', 'Accept')
+        .type('text/plain')
+        .send(info.message || info.title || 'Error');
+}
 
 /**
  * Dev error renderer: resolve the error page by status (exact → family), compile it on the fly
@@ -433,12 +556,8 @@ async function renderDevErrorPage(
     res: Response,
     info: ErrorInfo,
 ): Promise<void> {
-    const plainText = () => {
-        if (!res.headersSent)
-            res.status(info.status)
-                .type('text/plain')
-                .send(info.message || info.title || 'Error');
-    };
+    const plainText = () => sendFallbackError(res, info, options);
+    if (!res.headersSent && sendJsonError(res, info)) return;
 
     try {
         const token = resolveErrorPageToken(errorRoutes.keys(), info.status);
@@ -512,6 +631,11 @@ async function handleOtherResponseCodes(
     }
     // DL#218 — a component/plugin returned an error outcome: render the matching error page
     // (exact → family → plain text). `title`/`code`/`details` flow through to the page.
+    // DL#265 — an unhandled exception is logged, never sent to the client.
+    if (renderedResult.kind === 'ServerError' && renderedResult.cause !== undefined)
+        getLogger().error(
+            `[DevServer] Unhandled error rendering ${url}: ${describeErrorCause(renderedResult.cause)}`,
+        );
     await _renderDevErrorPage(res, {
         status: renderedResult.status,
         url,
@@ -696,11 +820,8 @@ function mkRoute(
             getLogger().error(e.stack);
             // DL#218 — uncaught exception: render the 5xx error page (stack stays in the dev log).
             const errUrl = (req.originalUrl || req.url || '/').split('?')[0];
-            await _renderDevErrorPage(res, {
-                status: 500,
-                url: errUrl,
-                message: e.message,
-            });
+            // DL#265 — the exception is logged above, never sent to the client.
+            await _renderDevErrorPage(res, { status: 500, url: errUrl });
             timing?.end();
         }
     };
@@ -1190,6 +1311,42 @@ async function sendResponse(
     // the matched `lines` live in (the agent edits this file).
     const sourceFile = path.relative(options.projectRootFolder!, sourceJayHtmlPath);
 
+    // DL#265 — every error response varies on Accept (JSON clients get a JSON body); with markdown
+    // on, setMarkdownTwinHeaders below sets it.
+    if (statusCode >= 400 && options.markdown === false) res.setHeader('Vary', 'Accept');
+
+    // DL#257 — the markdown twin: same ViewState and head tags, the markdown element instead.
+    if (options.markdown !== false) {
+        const markdownUrl = statusCode < 400 ? devMarkdownUrl(url, options) : undefined;
+        setMarkdownTwinHeaders(res, markdownUrl, options);
+        if (wantsMarkdown(res, options)) {
+            try {
+                const markdown = await generateSSRPageMarkdown(
+                    vite,
+                    preLoadedContent ?? (await fs.readFile(jayHtmlPath, 'utf-8')),
+                    path.basename(jayHtmlPath),
+                    path.dirname(jayHtmlPath),
+                    viewState,
+                    options.buildFolder!,
+                    options.projectRootFolder!,
+                    routeDir,
+                    options.jayRollupConfig?.tsConfigFilePath,
+                    undefined,
+                    headTags,
+                    statusCode === 200 ? { path: url, site: options.site } : undefined,
+                );
+                res.status(statusCode)
+                    .set({ 'Content-Type': MARKDOWN_CONTENT_TYPE })
+                    .send(markdown);
+                timing?.end();
+                return;
+            } catch (err) {
+                getLogger().warn(`[Markdown] Failed, serving HTML instead: ${err.message}`);
+            }
+        }
+        if (markdownUrl) headTags = [...(headTags ?? []), markdownAlternateTag(markdownUrl)];
+    }
+
     try {
         // SSR: compile from original jay-html with merged ViewState (DL#144)
         const jayHtmlDir = path.dirname(jayHtmlPath);
@@ -1226,6 +1383,8 @@ async function sendResponse(
             undefined,
             headTags,
             scripts,
+            // DL#260: canonical / og:* defaults for successful pages only (never error responses).
+            statusCode === 200 ? { path: url, site: options.site } : undefined,
         );
     } catch (err) {
         // Fall back to client-only rendering

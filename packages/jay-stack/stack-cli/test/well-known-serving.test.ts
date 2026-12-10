@@ -46,6 +46,7 @@ describe('.well-known static serving (DL#214)', () => {
             path.join(dir, '.well-known', 'agent-skills', 'jay', 'SKILL.md'),
             '# skill',
         );
+        await fsp.writeFile(path.join(dir, '.well-known', 'api-catalog'), '{"linkset":[]}');
         await fsp.writeFile(path.join(dir, 'index.html'), '<!doctype html>');
     });
     afterEach(async () => {
@@ -86,6 +87,23 @@ describe('.well-known static serving (DL#214)', () => {
             expect(res.status).toBe(200);
             expect(res.headers.get('access-control-allow-origin')).toBe('*');
             expect(res.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+        } finally {
+            await close();
+        }
+    });
+
+    it('serves /.well-known/api-catalog as an RFC 9727 linkset (DL#256)', async () => {
+        const { port, close } = await serve(dir, {
+            dotfiles: 'allow',
+            setHeaders: setWellKnownHeaders,
+        });
+        try {
+            const res = await fetch(`http://127.0.0.1:${port}/.well-known/api-catalog`);
+            expect(res.status).toBe(200);
+            expect(res.headers.get('content-type')).toBe(
+                'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+            );
+            expect(await res.json()).toEqual({ linkset: [] });
         } finally {
             await close();
         }

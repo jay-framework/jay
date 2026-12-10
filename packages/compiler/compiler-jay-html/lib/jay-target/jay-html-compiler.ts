@@ -34,16 +34,10 @@ import Node from 'node-html-parser/dist/nodes/node';
 import {
     Accessor,
     parseAccessor,
-    parseAttributeExpression,
-    parseBooleanAttributeExpression,
-    parseBooleanPropertyExpression,
-    parseClassExpression,
     parseComponentPropExpression,
     parseCondition,
     parentParamList,
-    parsePropertyExpression,
     parseStyleDeclarations,
-    parseTextExpression,
     Variables,
 } from '../expressions/expression-compiler';
 import { camelCase } from '../case-utils';
@@ -67,7 +61,7 @@ import {
     isWithData,
     getComponentName,
 } from './jay-html-helpers';
-import { generateTypes } from './jay-html-compile-types';
+import { generateTypes, typeImports } from './jay-html-compile-types';
 import { Indent } from './indent';
 import {
     elementNameToJayType,
@@ -86,16 +80,19 @@ import {
     buildContractRefMap,
     expandContractType,
     filterContentNodes,
+    isPreformatted,
+    isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
     mergeContractStubRefs,
+    parseAttributeBinding,
+    parseTextBinding,
     PROPERTY,
     propertyMapping,
     resolveHeadlessImport,
     escapeForGrammar,
     escapeForJsString,
-    decodeHtmlEntities,
-    findHtmlStringBindings,
+    findHtmlContentBindings,
     validateAsyncAccessor,
     validateForEachAccessor,
 } from './jay-html-compiler-shared';
@@ -151,34 +148,34 @@ function renderFunctionDeclaration(preRenderType: string): string {
     return `export declare function render(options?: RenderElementOptions): ${preRenderType}`;
 }
 
-function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-    return parseTextExpression(escapeForGrammar(decodeHtmlEntities(text)), variables).map(
-        (_) => indent.firstLine + _,
-    );
+function renderTextNode(variables: Variables, node: Node, indent: Indent): RenderFragment {
+    return parseTextBinding(node.innerText, variables, {
+        preserveWhitespace: isPreformatted(node),
+    }).map((_) => indent.firstLine + _);
 }
 
-function tryRenderHtmlStringChild(
+export function tryRenderHtmlContentChild(
     childNodes: Node[],
     variables: Variables,
     indent: Indent,
 ): RenderFragment | null {
-    const htmlStringBindings = findHtmlStringBindings(childNodes, variables);
-    if (htmlStringBindings.length === 0) return null;
+    const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
+    if (htmlContentBindings.length === 0) return null;
 
     if (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with sibling elements`,
         ]);
     }
 
     const text = (childNodes[0].innerText || '').trim();
-    if (text !== `{${htmlStringBindings[0]}}`) {
+    if (text !== `{${htmlContentBindings[0]}}`) {
         return new RenderFragment('', Imports.none(), [
-            `html-string binding {${htmlStringBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
+            `html-content binding {${htmlContentBindings[0]}} must be the sole child of its parent element, not mixed with other content`,
         ]);
     }
 
-    const accessor = parseAccessor(htmlStringBindings[0], variables);
+    const accessor = parseAccessor(htmlContentBindings[0], variables);
     const accessorCode = accessor.render();
     return new RenderFragment(
         `${indent.firstLine}dh(${variables.currentVar} => ${accessorCode.rendered})`,
@@ -228,33 +225,18 @@ export function renderAttributes(
         if (attrCanonical === 'style') {
             renderedAttributes.push(renderStyleAttribute(attributes[attrName], variables));
         } else if (attrCanonical === 'class') {
-            let classExpression = parseClassExpression(attributes[attrName], variables);
-            renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            let attributeExpression = parsePropertyExpression(
-                escapeForGrammar(attributes[attrName]),
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
-            renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
-        } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_ATTRIBUTE) {
-            const attrValue = attributes[attrName];
-            if (attrValue === '') {
-                renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
-            } else {
-                let attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
-                renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
-            }
+            renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
+        } else if (isBooleanMapping(attrCanonical) && attributes[attrName] === '') {
+            renderedAttributes.push(new RenderFragment(`${attrKey}: ''`, Imports.none()));
         } else {
-            let attributeExpression = parseAttributeExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
@@ -294,13 +276,18 @@ export function renderDynamicAttributes(
                 renderedAttributes.push(styleFragment);
             }
         } else if (attrCanonical === 'class') {
-            const classExpression = parseClassExpression(attributes[attrName], variables);
+            const classExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
+                variables,
+            );
             if (classExpression.imports.has(Import.dynamicAttribute)) {
                 renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const attributeExpression = parsePropertyExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicProperty)) {
@@ -309,7 +296,11 @@ export function renderDynamicAttributes(
         } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
             const attrValue = attributes[attrName];
             if (attrValue !== '') {
-                const attributeExpression = parseBooleanPropertyExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.dynamicProperty)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
@@ -319,14 +310,19 @@ export function renderDynamicAttributes(
             if (attrValue === '') {
                 // Static boolean attribute — skip for hydration
             } else {
-                const attributeExpression = parseBooleanAttributeExpression(attrValue, variables);
+                const attributeExpression = parseAttributeBinding(
+                    attrCanonical,
+                    attrValue,
+                    variables,
+                );
                 if (attributeExpression.imports.has(Import.booleanAttribute)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
             }
         } else {
-            const attributeExpression = parseAttributeExpression(
-                escapeForGrammar(attributes[attrName]),
+            const attributeExpression = parseAttributeBinding(
+                attrCanonical,
+                attributes[attrName],
                 variables,
             );
             if (attributeExpression.imports.has(Import.dynamicAttribute)) {
@@ -717,18 +713,18 @@ export function renderNode(node: Node, context: RenderContext): RenderFragment {
 
         let childNodes = filterContentNodes(node.childNodes, true);
 
-        const htmlStringChild = tryRenderHtmlStringChild(
+        const htmlContentChild = tryRenderHtmlContentChild(
             childNodes,
             contextForChildren.variables,
             contextForChildren.indent.child().noFirstLineBreak(),
         );
-        if (htmlStringChild) {
+        if (htmlContentChild) {
             let attributes = renderAttributes(htmlElement, contextForChildren);
             let renderedRef = renderElementRef(htmlElement, contextForChildren);
             return e(
                 htmlElement.rawTagName,
                 attributes,
-                htmlStringChild,
+                htmlContentChild,
                 renderedRef,
                 newContext.indent,
             );
@@ -1230,8 +1226,7 @@ ${componentDefCode}`;
 
     switch (node.nodeType) {
         case NodeType.TEXT_NODE:
-            let text = node.innerText;
-            return renderTextNode(variables, text, indent); //.map(_ => ident + _);
+            return renderTextNode(variables, node, indent);
         case NodeType.ELEMENT_NODE:
             let htmlElement = node as HTMLElement;
             // if (isForEach(htmlElement)) dynamicRef = true;
@@ -1786,7 +1781,9 @@ export function generateElementDefinitionFile(
 
         return [
             renderImports(
-                renderedImplementation.imports.plus(Import.jayElement),
+                renderedImplementation.imports
+                    .plus(Import.jayElement)
+                    .plus(typeImports(jayFile.types)),
                 ImportsFor.definition,
                 jayFile.imports,
                 RuntimeMode.MainTrusted,
@@ -1878,7 +1875,10 @@ export function generateElementFile(
 
     const renderedFile = [
         renderImports(
-            renderedImplementation.imports.plus(Import.element).plus(Import.jayElement),
+            renderedImplementation.imports
+                .plus(Import.element)
+                .plus(Import.jayElement)
+                .plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             filteredImports,
             importerMode,
@@ -1935,7 +1935,8 @@ export function generateElementBridgeFile(jayFile: JayHtmlSourceFile): string {
             renderedImplementation.imports
                 .plus(Import.element)
                 .plus(Import.jayElement)
-                .plus(renderedBridge.imports),
+                .plus(renderedBridge.imports)
+                .plus(typeImports(jayFile.types)),
             ImportsFor.elementSandbox,
             jayFile.imports,
             RuntimeMode.WorkerSandbox,
@@ -2045,7 +2046,7 @@ export function generateElementHydrateFile(
 
     const renderedFile = [
         renderImports(
-            hydrateImports,
+            hydrateImports.plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             filteredHydrateImports,
             importerMode,
@@ -2081,7 +2082,9 @@ export function generateSandboxRootFile(jayFile: JayHtmlSourceFile): string {
             Import.handshakeMessageJayChannel,
             Import.jayPort,
             Import.setWorkerPort,
-        ).plus(renderedSandboxRoot.imports),
+        )
+            .plus(renderedSandboxRoot.imports)
+            .plus(typeImports(jayFile.types)),
         ImportsFor.elementSandbox,
         jayFile.imports,
         RuntimeMode.WorkerSandbox,

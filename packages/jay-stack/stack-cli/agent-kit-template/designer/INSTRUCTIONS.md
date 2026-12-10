@@ -53,6 +53,7 @@ There is no standalone "interactive" phase. Any tag with `type: interactive` (re
 | [script-tags.md](script-tags.md)                           | Script tag policy: use page.ts for behavior, jay-script="allow" for third-party scripts                                                                        |
 | [cli-commands.md](cli-commands.md)                         | CLI commands: setup, validate, sync, params, action, dev server                                                                                                |
 | [validation-guide.md](validation-guide.md)                 | Understanding validation output: static analysis, component warnings, how to act on findings                                                                   |
+| [markdown.md](markdown.md)                                 | Markdown twins of pages: `.md` URLs, which landmarks (`<main>`, `<article>`, `<aside>`) go in, `jay-markdown="include"\|"exclude"`                             |
 | `../references/<plugin>/`                                  | Pre-generated discovery data: product catalogs, collection schemas (from `jay-stack agent-kit`)                                                                |
 
 ## When to Use Shared Full-Stack Components

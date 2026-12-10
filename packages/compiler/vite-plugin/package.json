@@ -1,14 +1,22 @@
 {
   "name": "@jay-framework/vite-plugin",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "license": "Apache-2.0",
-  "main": "dist/index.js",
-  "type": "module",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/compiler/vite-plugin"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
   "keywords": [
     "jay",
     "secure",
-    "vite-plugin"
+    "vite-plugin",
+    "jay-stack"
   ],
+  "main": "dist/index.js",
+  "type": "module",
   "files": [
     "dist",
     "readme.md"

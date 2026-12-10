@@ -174,13 +174,13 @@ describe('resolveReferences', () => {
     });
 });
 
-// DL#242 — inferring html-string (raw HTML) from a value starting with `<` is announced, not silent.
-describe('generateSchema html-string inference warning', () => {
+// DL#242 — inferring html-content (raw HTML) from a value starting with `<` is announced, not silent.
+describe('generateSchema html-content inference warning', () => {
     const inferredWarning = (field: string) =>
-        `data.yaml: field ${field} was inferred as html-string (raw HTML) because its value starts with <. ` +
+        `data.yaml: field ${field} was inferred as html-content (raw HTML) because its value starts with <. ` +
         `Declare it string if it is text. See agent-kit/developer/html-safety.md.`;
 
-    it('generate-schema warns with file and field when it infers html-string', async () => {
+    it('generate-schema warns with file and field when it infers html-content', async () => {
         const { warnings } = await generateSchemaWithWarnings(
             path.join(fixturesDir, 'html-inferred'),
         );

@@ -1,0 +1,10 @@
+name: HtmlContentSlowBinding
+tags:
+  - tag: body
+    type: data
+    dataType: html-content
+    phase: slow
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive

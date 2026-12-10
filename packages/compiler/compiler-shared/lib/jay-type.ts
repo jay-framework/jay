@@ -26,7 +26,11 @@ export class JayAtomicType implements JayType {
 }
 
 export const JayString = new JayAtomicType('string');
-export const JayHtmlString = new JayAtomicType('string');
+/**
+ * `html-content` (DL#261): trusted markup, optionally with other formats. Prints as the runtime's
+ * `HtmlContent` type (`string | { html; markdown?; text? }`).
+ */
+export const JayHtmlContent = new JayAtomicType('HtmlContent');
 export const JayNumber = new JayAtomicType('number');
 export const JayBoolean = new JayAtomicType('boolean');
 export const JayDate = new JayAtomicType('Date');
@@ -35,7 +39,7 @@ export const JayUnknown = new JayAtomicType('Unknown');
 
 const typesMap = {
     string: JayString,
-    'html-string': JayHtmlString,
+    'html-content': JayHtmlContent,
     number: JayNumber,
     boolean: JayBoolean,
     date: JayDate,
@@ -227,8 +231,21 @@ export function isRecursiveType(aType: JayType): aType is JayRecursiveType {
     return aType.kind === JayTypeKind.recursive;
 }
 
-export function isHtmlStringType(aType: JayType): boolean {
-    return aType === JayHtmlString;
+export function isHtmlContentType(aType: JayType): boolean {
+    return aType === JayHtmlContent;
+}
+
+/** Does the type tree contain an `html-content` leaf (generated files then import `HtmlContent`)? */
+export function typeUsesHtmlContent(aType: JayType, seen: Set<JayType> = new Set()): boolean {
+    if (!aType || seen.has(aType)) return false;
+    seen.add(aType);
+    if (isHtmlContentType(aType)) return true;
+    if (isObjectType(aType))
+        return Object.values(aType.props).some((p) => typeUsesHtmlContent(p, seen));
+    if (isArrayType(aType) || isPromiseType(aType))
+        return typeUsesHtmlContent(aType.itemType, seen);
+    if (isOptionalType(aType)) return typeUsesHtmlContent(aType.innerType, seen);
+    return false;
 }
 
 export function isCurrencyType(aType: JayType): aType is JayAtomicType {

@@ -35,7 +35,11 @@ function computeSpecificity(selector: string): [number, number, number] {
     return result;
 }
 
-function hasAllowComment(decl: Declaration): boolean {
+/** Set by `parseFlatCss` before unwrapping nesting, which can move the allow comment away. */
+export const ALLOW_MARK = 'designSystemAllow';
+
+export function hasAllowComment(decl: Declaration): boolean {
+    if ((decl.raws as Record<string, unknown>)[ALLOW_MARK] === true) return true;
     const next = decl.next();
     if (next?.type === 'comment' && (next as Comment).text.trim() === ALLOW_COMMENT) {
         return true;

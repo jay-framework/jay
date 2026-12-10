@@ -14,8 +14,16 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
             expect(hydrateFile.validations).toEqual([]);
             expect(await prettify(hydrateFile.val)).toEqual(
@@ -95,9 +103,38 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        /**
+         * Regression guard (Design Log #253): the hydrate target keeps the non-throwing
+         * `parseServerCondition` for non-interactive conditions, so an invalid one is a
+         * validation, not an uncaught exception.
+         */
+        it('reports an invalid non-interactive if condition as a validation without throwing', async () => {
+            const folder = 'basics/hydrate-invalid-non-interactive-condition';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toHaveLength(1);
+            expect(hydrateFile.validations[0]).toMatch(
+                /^Failed to parse expression \[slowFlag ==\]/,
+            );
+        });
+
         // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
         it('for text binding forms (DL#244)', async () => {
             const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        // DL#262 — whitespace text inside `<pre>` is kept by the server, so it takes a STATIC position.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
             const file = await readFileAndGenerateElementHydrateFile(folder);
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));

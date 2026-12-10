@@ -1,9 +1,20 @@
 {
   "name": "@jay-framework/share",
-  "version": "0.26.7",
+  "version": "0.26.10",
   "type": "module",
   "description": "Share Jay local plugins through a dedicated git repo — link, pull, push, publish, restore (DL#237)",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/share"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "files": [
     "dist",
