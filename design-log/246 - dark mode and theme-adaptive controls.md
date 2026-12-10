@@ -518,4 +518,6 @@ Main now holds the reduced-motion work as **DL#252** (it was #243 when this log 
 | N1  | `@media not (prefers-color-scheme: dark)` counts as a dark signal                                                 | Kept: it can only add a warning on a page that has dark-related CSS; rare                                                  |
 | N2  | Overrides re-queried per base declaration                                                                         | Kept: page-sized inputs; no measurable cost                                                                                |
 
-Tests: design-system-validator 272/272, tsc clean.
+| R4 | (post-fix review) Unwrapping nesting moved a trailing `/* design-system: allow */` out of its rule when a nested rule followed, losing the suppression | `parseFlatCss` marks allowed declarations before unwrapping; `hasAllowComment` honours the mark; red-first test |
+
+Tests: design-system-validator 273/273, tsc clean. Post-fix review verdict: merge after R4 (fixed).

@@ -318,6 +318,16 @@ describe('validateColorScheme — nested and broken CSS', () => {
     });
 
     /**
+     * Bug: unwrapping nesting moved a trailing design-system allow comment out of its rule when a
+     * nested rule followed it, so the line suppression was lost. Found in: 06 post-fix review.
+     * Expected: no finding. Actual: fixed-control-colors for `input`.
+     */
+    it('should keep a line allow comment that is followed by a nested rule', async () => {
+        const css = `:root { color-scheme: light dark } ${DARK_MEDIA} { :root { --a: 2 } } input { background: #fff; /* design-system: allow */ &:focus { outline: 0 } }`;
+        expect(await inline(css)).toEqual([]);
+    });
+
+    /**
      * Bug: a nested `.dark &` toggle override was not seen as a toggle.
      * Found in: 06 pre-PR review. Expected: no finding. Actual: fixed-control-colors for `input`.
      */
