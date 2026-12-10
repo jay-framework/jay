@@ -35,6 +35,18 @@ describe('dev server', () => {
         return match?.[1] || '/@id/__x00__/index.html?html-proxy&index=0.js';
     }
 
+    it('sends a Location header when the fast phase redirects', async () => {
+        const httpServer = http.createServer();
+        const devServer = await mkDevServer(optionsForDir('./redirect-page', httpServer));
+        try {
+            const [, headers, status] = await makeRequest(devServer.routes[0].handler, '/');
+            expect(status).toBe(302);
+            expect(headers['Location']).toBe('/target?from=redirect-page');
+        } finally {
+            await devServer.viteServer.close();
+        }
+    });
+
     it('should handle a simple jay-html file without code', async () => {
         const httpServer = http.createServer();
         const devServer = await mkDevServer(optionsForDir('./simple-page', httpServer));
@@ -53,6 +65,9 @@ describe('dev server', () => {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Simple Page</title>
+    <link rel="alternate" type="text/markdown" href="/index.md" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Simple Page" />
   </head>
   <body>
     <div id="target"><div jay-coordinate="S0/0"><h1>Hello World</h1><p>This is a simple page without any code file</p></div></div>
@@ -484,7 +499,10 @@ function clearScriptForTest(script: string) {
     );
 }
 
-async function makeRequest(handler: any, path: string): Promise<[string, Record<string, string>]> {
+async function makeRequest(
+    handler: any,
+    path: string,
+): Promise<[string, Record<string, string>, number]> {
     return new Promise((resolve, reject) => {
         const req = {
             method: 'GET',
@@ -518,11 +536,11 @@ async function makeRequest(handler: any, path: string): Promise<[string, Record<
             },
             set: (headers: any) => res,
             send: (data: string) => {
-                resolve([data, resHeaders]);
+                resolve([data, resHeaders, statusCode]);
                 return res;
             },
             end: (data?: string) => {
-                resolve([data || '', resHeaders]);
+                resolve([data || '', resHeaders, statusCode]);
                 return res;
             },
             writeHead: (code: number, headers?: any) => {
@@ -547,7 +565,7 @@ async function makeRequest(handler: any, path: string): Promise<[string, Record<
             emit: () => true,
             writable: true,
             write: (data: string) => {
-                resolve([data, resHeaders]);
+                resolve([data, resHeaders, statusCode]);
                 return true;
             },
             cork: () => {},

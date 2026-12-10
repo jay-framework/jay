@@ -1,0 +1,23 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    showTags: boolean
+    tags:
+    -  label: string
+    items:
+    -  name: string
+       id: string
+    </script>
+</head>
+<body>
+<ul>
+    <li forEach="items" trackBy="id">
+        <span class="name">{name}</span>
+        <div if="$parent.showTags">
+            <span forEach="$parent.tags" trackBy="label"><i>{label} of {$parent.name}</i></span>
+        </div>
+    </li>
+</ul>
+</body>
+</html>

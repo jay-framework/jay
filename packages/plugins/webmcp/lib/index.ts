@@ -9,5 +9,6 @@ export type {
     ToolDescriptor,
     ToolResult,
     ToolInputSchema,
+    ToolAnnotations,
     ModelContextContainer,
 } from './webmcp-types';

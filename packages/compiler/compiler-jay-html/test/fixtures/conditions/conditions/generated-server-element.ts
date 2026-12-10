@@ -16,6 +16,8 @@ export function renderToStream(vs: ConditionsViewState, ctx: ServerRenderContext
         w(' jay-coordinate="S0/0/0">');
         w(escapeHtml(String(vs.text1)));
         w('</div>');
+    } else {
+        w('<!--jc:S0/0/0-->');
     }
     if (!vs.cond) {
         w('<div');
@@ -23,6 +25,8 @@ export function renderToStream(vs: ConditionsViewState, ctx: ServerRenderContext
         w(' jay-coordinate="S0/0/1">');
         w(escapeHtml(String(vs.text2)));
         w('</div>');
+    } else {
+        w('<!--jc:S0/0/1-->');
     }
     w('</div>');
 }

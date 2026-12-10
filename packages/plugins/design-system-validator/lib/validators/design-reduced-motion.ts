@@ -5,10 +5,15 @@ import postcss, {
     type Node,
     type Rule,
 } from 'postcss';
-import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framework/compiler-shared';
+import type {
+    JayHtmlValidationContext,
+    JayHtmlValidatorFn,
+    JayHtmlValidationFinding,
+} from '@jay-framework/compiler-shared';
+import { parseFlatCss } from './flat-css.js';
 
 /**
- * DL#243 — reduced-motion checks on page CSS.
+ * DL#252 — reduced-motion checks on page CSS.
  *
  * Only **movement** counts (transform, scroll, scroll-driven and view transitions). Opacity/colour fades
  * never trigger a rule. Each declaration is reported by at most one rule; findings come in rule-table
@@ -32,13 +37,14 @@ const MOVEMENT_PROPERTIES = new Set(['transform', 'translate', 'scale', 'rotate'
 const STATE_PSEUDO_SUFFIX = /(:(hover|focus|focus-visible|active))+$/;
 
 export const validateReducedMotion: JayHtmlValidatorFn = (ctx) => {
-    if (!ctx.css) return [];
     if (!ctx.filePath.includes('/pages/') && !ctx.filePath.startsWith('src/pages/')) return [];
+    const css = pageCss(ctx);
+    if (!css.trim()) return [];
 
     const overrides = ctx.validationOverrides?.['design-system'];
     const enabled = (rule: RuleKey) => overrides?.[SUPPRESS_KEYS[rule]] !== true;
 
-    const sheet = analyzeStylesheet(postcss.parse(ctx.css));
+    const sheet = analyzeStylesheet(parseFlatCss(css));
     const findings: JayHtmlValidationFinding[] = [];
     if (enabled('missing')) findings.push(...checkMissing(sheet));
     if (enabled('blanketReset')) findings.push(...checkBlanketReset(sheet));
@@ -48,6 +54,14 @@ export const validateReducedMotion: JayHtmlValidatorFn = (ctx) => {
     if (enabled('transformKept')) findings.push(...checkTransformKept(sheet));
     return findings;
 };
+
+/** `ctx.css` (linked + head CSS) followed by every body `<style>`, which `ctx.css` does not include. */
+function pageCss(ctx: JayHtmlValidationContext): string {
+    const bodyStyles: string[] = (ctx.body?.querySelectorAll?.('style') ?? []).map(
+        (style: { text: string }) => style.text,
+    );
+    return [ctx.css ?? '', ...bodyStyles].join('\n');
+}
 
 // ── Stylesheet model ─────────────────────────────────────────────────────────────────────────────
 
@@ -103,26 +117,45 @@ function atRuleAncestors(node: Node, name: RegExp = /^media$/i): AtRule[] {
     return found;
 }
 
-/** `(prefers-reduced-motion: reduce)` or the bare `(prefers-reduced-motion)`, never `not (...: reduce)`. */
-function isReduceMedia(params: string): boolean {
-    if (/\bnot\s*\(\s*prefers-reduced-motion/i.test(params)) return false;
-    return /\(\s*prefers-reduced-motion\s*(:\s*reduce\s*)?\)/i.test(params);
+/** One query of a media query list, e.g. `not all and (prefers-reduced-motion: reduce)`. */
+function mediaQueries(params: string): string[] {
+    return params.split(',').map((query) => query.trim());
 }
 
-/** `(prefers-reduced-motion: no-preference)` or `not (prefers-reduced-motion: reduce)`. */
-function isNoPreferenceMedia(params: string): boolean {
-    return (
-        /prefers-reduced-motion\s*:\s*no-preference/i.test(params) ||
-        /\bnot\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(params)
-    );
+/** `not all and (...)` negates the whole query; `not (...)` negates the feature. */
+function isNegated(query: string): boolean {
+    return /^not\b/i.test(query) || /\bnot\s*\(\s*prefers-reduced-motion/i.test(query);
+}
+
+type MotionPreference = 'reduce' | 'no-preference';
+
+const REDUCED_MOTION_FEATURE =
+    /\(\s*prefers-reduced-motion\s*(?::\s*(reduce|no-preference)\s*)?\)/i;
+
+/**
+ * The preference one media query selects, with negation applied in this one place:
+ * `not all and (…: no-preference)` is reduce, `not all and (…: reduce)` is no-preference.
+ * A bare `(prefers-reduced-motion)` is reduce.
+ */
+function motionPreference(query: string): MotionPreference | undefined {
+    const feature = REDUCED_MOTION_FEATURE.exec(query);
+    if (!feature) return undefined;
+    const stated: MotionPreference =
+        feature[1]?.toLowerCase() === 'no-preference' ? 'no-preference' : 'reduce';
+    if (!isNegated(query)) return stated;
+    return stated === 'reduce' ? 'no-preference' : 'reduce';
+}
+
+function selectsPreference(params: string, preference: MotionPreference): boolean {
+    return mediaQueries(params).some((query) => motionPreference(query) === preference);
 }
 
 function isInReduce(node: Node): boolean {
-    return atRuleAncestors(node).some((media) => isReduceMedia(media.params));
+    return atRuleAncestors(node).some((media) => selectsPreference(media.params, 'reduce'));
 }
 
 function isInNoPreference(node: Node): boolean {
-    return atRuleAncestors(node).some((media) => isNoPreferenceMedia(media.params));
+    return atRuleAncestors(node).some((media) => selectsPreference(media.params, 'no-preference'));
 }
 
 function normalizeSelector(selector: string): string {
@@ -133,6 +166,18 @@ function selectorsOf(rule: Rule): string[] {
     return rule.selectors.map(normalizeSelector);
 }
 
+/**
+ * Selector used to compare rules: `html` and `:root` match the same element. No other
+ * equivalence (e.g. `.a:hover` vs `.a:is(:hover)`) — a documented limit.
+ */
+function selectorKey(selector: string): string {
+    return selector.replace(/^html(?![\w-])/i, ':root');
+}
+
+function selectorKeysOf(rule: Rule): string[] {
+    return selectorsOf(rule).map(selectorKey);
+}
+
 function declsOf(rule: Rule): Declaration[] {
     return (rule.nodes ?? []).filter((node): node is Declaration => node.type === 'decl');
 }
@@ -141,17 +186,21 @@ function ruleOf(decl: Declaration): Rule | undefined {
     return decl.parent?.type === 'rule' ? (decl.parent as Rule) : undefined;
 }
 
-/** Every selector of `rule` has a reduce rule with the same selector whose `prop` matches `isOff`. */
+/**
+ * Every selector of `rule` has a later reduce rule with the same selector whose `prop` matches
+ * `isOff`. An override before `rule` loses the cascade, so it does not count.
+ */
 function overriddenInReduce(
     sheet: Stylesheet,
     rule: Rule,
     props: string[],
     isOff: (value: string) => boolean,
 ): boolean {
-    return selectorsOf(rule).every((selector) =>
+    return selectorKeysOf(rule).every((selector) =>
         sheet.reduceRules.some(
             (reduceRule) =>
-                selectorsOf(reduceRule).includes(selector) &&
+                sourceIndex(sheet, reduceRule) > sourceIndex(sheet, rule) &&
+                selectorKeysOf(reduceRule).includes(selector) &&
                 declsOf(reduceRule).some(
                     (decl) => props.includes(decl.prop.toLowerCase()) && isOff(decl.value),
                 ),
@@ -174,11 +223,18 @@ function listItems(value: string): string[][] {
         .map((item) => item.trim().split(/\s+/).filter(Boolean));
 }
 
+/** Properties a transition list animates; an item whose duration is zero animates nothing. */
 function transitionedProperties(value: string): string[] {
     if (value.trim().toLowerCase() === 'none') return [];
-    return listItems(value).map(
-        (tokens) => tokens.find((token) => !TIME.test(token) && !EASING.test(token)) ?? 'all',
-    );
+    return listItems(value)
+        .filter((tokens) => !hasZeroDuration(tokens))
+        .map((tokens) => tokens.find((token) => !TIME.test(token) && !EASING.test(token)) ?? 'all');
+}
+
+/** The first time in a transition item is its duration. */
+function hasZeroDuration(tokens: string[]): boolean {
+    const duration = tokens.find((token) => TIME.test(token));
+    return duration !== undefined && isZeroDuration(duration);
 }
 
 function animationNames(decl: Declaration): string[] {
@@ -205,7 +261,7 @@ function isZeroDuration(value: string): boolean {
     return value.split(',').every((part) => /^\s*0(\.0+)?m?s?\s*$/i.test(part));
 }
 
-/** A transition/animation declaration that moves (DL#243 movement table). */
+/** A transition/animation declaration that moves (DL#252 movement table). */
 function isMovement(decl: Declaration, sheet: Stylesheet): boolean {
     if (isInReduce(decl)) return false;
     const rule = ruleOf(decl);
@@ -272,49 +328,93 @@ function checkBlanketReset(sheet: Stylesheet): JayHtmlValidationFinding[] {
     );
 }
 
-/** Ungated declarations of `prop` outside reduce, deduped by the rule's selector. */
+/**
+ * Declarations matching `matches` that reach reduce users: ungated ones, and ones written inside a
+ * reduce block (`inReduce`). Deduped by the rule's selector.
+ */
 function ungatedRules(
     sheet: Stylesheet,
     matches: (decl: Declaration) => boolean,
     overrideProps: string[],
     isOff: (value: string) => boolean,
-): Array<{ selector: string; decl: Declaration }> {
+): Array<{ selector: string; decl: Declaration; inReduce: boolean }> {
     const found = new Map<string, Declaration>();
     sheet.root.walkDecls((decl) => {
         const rule = ruleOf(decl);
-        if (!rule || !matches(decl) || isInReduce(decl) || isInNoPreference(decl)) return;
+        if (!rule || !matches(decl) || isInNoPreference(decl)) return;
         if (overriddenInReduce(sheet, rule, overrideProps, isOff)) return;
+        if (turnedOffLaterInSameRule(rule, decl, overrideProps, isOff)) return;
         const selector = selectorsOf(rule).join(', ');
         if (!found.has(selector)) found.set(selector, decl);
     });
-    return [...found].map(([selector, decl]) => ({ selector, decl }));
+    return [...found].map(([selector, decl]) => ({ selector, decl, inReduce: isInReduce(decl) }));
+}
+
+/** A later declaration in the same rule switches the motion off (e.g. `animation-timeline: scroll(); animation: none`). */
+function turnedOffLaterInSameRule(
+    rule: Rule,
+    decl: Declaration,
+    props: string[],
+    isOff: (value: string) => boolean,
+): boolean {
+    const decls = declsOf(rule);
+    return decls
+        .slice(decls.indexOf(decl) + 1)
+        .some((later) => props.includes(later.prop.toLowerCase()) && isOff(later.value));
 }
 
 function checkSmoothScroll(sheet: Stylesheet): JayHtmlValidationFinding[] {
     const isSmooth = (d: Declaration) =>
         d.prop.toLowerCase() === 'scroll-behavior' && d.value.trim().toLowerCase() === 'smooth';
     const isAuto = (value: string) => value.trim().toLowerCase() === 'auto';
-    return ungatedRules(sheet, isSmooth, ['scroll-behavior'], isAuto).map(({ selector }) =>
-        finding(
-            'smoothScroll',
-            `[reduced-motion/smooth-scroll] "${selector}" sets scroll-behavior: smooth for every user`,
-            `Wrap it: @media (prefers-reduced-motion: no-preference) { ${selector} { scroll-behavior: smooth; } }.`,
-        ),
+    return ungatedRules(sheet, isSmooth, ['scroll-behavior'], isAuto).map(
+        ({ selector, inReduce }) =>
+            inReduce
+                ? finding(
+                      'smoothScroll',
+                      `[reduced-motion/smooth-scroll] "${selector}" sets scroll-behavior: smooth inside @media (prefers-reduced-motion: reduce)`,
+                      `Use scroll-behavior: auto for "${selector}" inside @media (prefers-reduced-motion: reduce).`,
+                  )
+                : finding(
+                      'smoothScroll',
+                      `[reduced-motion/smooth-scroll] "${selector}" sets scroll-behavior: smooth for every user`,
+                      `Wrap it: @media (prefers-reduced-motion: no-preference) { ${selector} { scroll-behavior: smooth; } }.`,
+                  ),
     );
 }
 
 function checkScrollTimeline(sheet: Stylesheet): JayHtmlValidationFinding[] {
     const isScrollTimeline = (d: Declaration) =>
-        d.prop.toLowerCase() === 'animation-timeline' && !/^(auto|none)$/i.test(d.value.trim());
+        d.prop.toLowerCase() === 'animation-timeline' &&
+        !/^(auto|none)$/i.test(d.value.trim()) &&
+        animatesMovement(ruleOf(d), sheet);
     const isNone = (value: string) => value.trim().toLowerCase() === 'none';
     return ungatedRules(sheet, isScrollTimeline, ['animation', 'animation-name'], isNone).map(
-        ({ selector, decl }) =>
-            finding(
-                'scrollTimeline',
-                `[reduced-motion/scroll-timeline] "${selector}" runs a scroll-driven animation (animation-timeline: ${decl.value.trim()}) for every user`,
-                `Move the animation-timeline rule inside @media (prefers-reduced-motion: no-preference), or set animation: none for "${selector}" inside @media (prefers-reduced-motion: reduce).`,
-            ),
+        ({ selector, decl, inReduce }) =>
+            inReduce
+                ? finding(
+                      'scrollTimeline',
+                      `[reduced-motion/scroll-timeline] "${selector}" runs a scroll-driven animation (animation-timeline: ${decl.value.trim()}) inside @media (prefers-reduced-motion: reduce)`,
+                      `Remove animation-timeline for "${selector}" from @media (prefers-reduced-motion: reduce) and set animation: none there instead.`,
+                  )
+                : finding(
+                      'scrollTimeline',
+                      `[reduced-motion/scroll-timeline] "${selector}" runs a scroll-driven animation (animation-timeline: ${decl.value.trim()}) for every user`,
+                      `Move the animation-timeline rule inside @media (prefers-reduced-motion: no-preference), or set animation: none for "${selector}" inside @media (prefers-reduced-motion: reduce).`,
+                  ),
     );
+}
+
+/**
+ * The rule's animations move, or are unknown: only a rule whose every named animation has page
+ * keyframes that do not move (a fade) is exempt. No animation name in the rule counts as moving.
+ */
+function animatesMovement(rule: Rule | undefined, sheet: Stylesheet): boolean {
+    if (!rule) return true;
+    const names = declsOf(rule)
+        .filter((d) => /^animation(-name)?$/i.test(d.prop))
+        .flatMap(animationNames);
+    return names.length === 0 || names.some((name) => sheet.movingKeyframes.get(name) !== false);
 }
 
 function checkViewTransition(sheet: Stylesheet): JayHtmlValidationFinding[] {
@@ -360,7 +460,7 @@ function sourceIndex(sheet: Stylesheet, rule: Rule): number {
 }
 
 function checkTransformKept(sheet: Stylesheet): JayHtmlValidationFinding[] {
-    const resetSelectors = sheet.reduceRules.filter(turnsTransitionOff).flatMap(selectorsOf);
+    const resetSelectors = sheet.reduceRules.filter(turnsTransitionOff).flatMap(selectorKeysOf);
     const findings = new Map<string, JayHtmlValidationFinding>();
 
     for (const rule of sheet.rules) {
@@ -370,11 +470,14 @@ function checkTransformKept(sheet: Stylesheet): JayHtmlValidationFinding[] {
         for (const transformSelector of selectorsOf(rule)) {
             if (!STATE_PSEUDO_SUFFIX.test(transformSelector)) continue;
             const resetSelector = transformSelector.replace(STATE_PSEUDO_SUFFIX, '');
-            if (!resetSelectors.includes(resetSelector) || findings.has(transformSelector))
+            if (
+                !resetSelectors.includes(selectorKey(resetSelector)) ||
+                findings.has(transformSelector)
+            )
                 continue;
             const fixedLater = sheet.reduceRules.some(
                 (reduceRule) =>
-                    selectorsOf(reduceRule).includes(transformSelector) &&
+                    selectorKeysOf(reduceRule).includes(selectorKey(transformSelector)) &&
                     setsTransform(reduceRule, (v) => v.toLowerCase() === 'none') &&
                     sourceIndex(sheet, reduceRule) > sourceIndex(sheet, rule),
             );
@@ -389,5 +492,44 @@ function checkTransformKept(sheet: Stylesheet): JayHtmlValidationFinding[] {
             );
         }
     }
-    return [...findings.values()];
+    return [...findings.values(), ...movingTransitionsUnderReduce(sheet)];
+}
+
+/** Durations up to 1ms are a reset (`0.01ms`, `0.001s`), not motion (DL#252 movement table). */
+const RESET_DURATION_MS = 1;
+
+function durationInMs(token: string): number {
+    const amount = parseFloat(token);
+    return /ms$/i.test(token) ? amount : amount * 1000;
+}
+
+/** A `transition` item inside reduce that moves for longer than a reset. */
+function isMovingTransitionItem(tokens: string[]): boolean {
+    const property = tokens.find((t) => !TIME.test(t) && !EASING.test(t)) ?? 'all';
+    const duration = tokens.find((t) => TIME.test(t));
+    return (
+        MOVEMENT_PROPERTIES.has(property.toLowerCase()) &&
+        duration !== undefined &&
+        durationInMs(duration) > RESET_DURATION_MS
+    );
+}
+
+function movingTransitionsUnderReduce(sheet: Stylesheet): JayHtmlValidationFinding[] {
+    const selectors = new Set<string>();
+    for (const rule of sheet.reduceRules) {
+        const moves = declsOf(rule).some(
+            (decl) =>
+                decl.prop.toLowerCase() === 'transition' &&
+                decl.value.trim().toLowerCase() !== 'none' &&
+                listItems(decl.value).some(isMovingTransitionItem),
+        );
+        if (moves) selectors.add(selectorsOf(rule).join(', '));
+    }
+    return [...selectors].map((selector) =>
+        finding(
+            'transformKept',
+            `[reduced-motion/transform-kept] "${selector}" adds a moving transition inside @media (prefers-reduced-motion: reduce)`,
+            `Inside @media (prefers-reduced-motion: reduce), use transition: none for "${selector}" or transition only opacity/color.`,
+        ),
+    );
 }

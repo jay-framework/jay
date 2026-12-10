@@ -1,5 +1,6 @@
 import {
     conditional,
+    forEach,
     dynamicElement as de,
     element as e,
     dynamicText as dt,
@@ -7,6 +8,7 @@ import {
 import { JSDOM } from 'jsdom';
 import { JayElement, HTMLElementProxy, ReferencesManager } from '../../lib';
 import { ConstructContext } from '../../lib';
+import { mkMountProbe, mkSelfMountingProbe, MountProbe } from './probe-element';
 
 const SOME_VALUE = 'some text in the element';
 const ANOTHER_VALUE = 'another text value';
@@ -366,5 +368,104 @@ describe('conditional-element', () => {
             expect(focusCount).toBe(1);
             expect(blurCount).toBe(1);
         });
+    });
+});
+
+/**
+ * Bug: a conditional never forwards mount/unmount to its child, and mounts a child shown while
+ *   the enclosing element is unmounted.
+ * Found in: lib/element.ts mkUpdateCondition returns `mount`/`unmount` while still noopMount
+ *   (reassigned later in update); dynamicElementNS drops noopMount children; show always mounts.
+ * Expected: the child follows the enclosing element's mount state. See Design Log #264.
+ * Actual: the child stays mounted on unmount, and is mounted when shown while unmounted.
+ */
+describe('conditional mount propagation (DL#264)', () => {
+    interface ShowViewState {
+        show: boolean;
+    }
+
+    function makeShow(data: ShowViewState, probe: MountProbe) {
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        return ConstructContext.withRootContext(data, refManager, () =>
+            de('div', {}, [conditional((vs: ShowViewState) => vs.show, probe.element)]),
+        );
+    }
+
+    it('should unmount and re-mount a visible child with the enclosing element', () => {
+        const probe = mkMountProbe();
+        const jayElement = makeShow({ show: true }, probe);
+        jayElement.unmount();
+        expect(probe.mounted).toBe(false);
+        jayElement.mount();
+        expect(probe.mounted).toBe(true);
+    });
+
+    /**
+     * Bug guard (DL#264 review B1): gating unmount on hide while unmounted would leave a
+     * self-mounted childComp running while hidden.
+     * Expected: a child shown and then hidden while the enclosing element is unmounted ends unmounted.
+     */
+    it('should unmount a self-mounting child shown and hidden while the enclosing element is unmounted', () => {
+        const probe = mkSelfMountingProbe();
+        const jayElement = makeShow({ show: false }, probe);
+        jayElement.unmount();
+        jayElement.update({ show: true });
+        expect(probe.mounted).toBe(true);
+        jayElement.update({ show: false });
+        expect(probe.mounted).toBe(false);
+    });
+
+    it('should not mount a child shown while the enclosing element is unmounted', () => {
+        const probe = mkMountProbe();
+        const jayElement = makeShow({ show: false }, probe);
+        jayElement.unmount();
+        jayElement.update({ show: true });
+        expect(probe.mounted).toBe(false);
+        jayElement.mount();
+        expect(probe.mounted).toBe(true);
+    });
+
+    /**
+     * Bug: a subtree built while an ancestor is unmounted mounts its own nested descendants.
+     * Found in: lib/element.ts a forEach inside a conditional branch first shown while the root is
+     *   unmounted mounts its items at construction. See Design Log #264 (TL;DR 4, Q4).
+     * Expected: the nested item is not mounted until the root mounts, then mounted exactly once.
+     * Actual: the nested item is mounted when the branch is shown.
+     * Also discriminates the Design's `isMounted` start value: it is red if it starts `true`.
+     */
+    it('should not mount a nested forEach item of a child shown while the enclosing element is unmounted', () => {
+        interface NestedViewState {
+            show: boolean;
+            rows: { id: string }[];
+        }
+        const probes = new Map<string, MountProbe>();
+        let [refManager, []] = ReferencesManager.for({}, [], [], [], []);
+        const jayElement = ConstructContext.withRootContext(
+            { show: false, rows: [{ id: 'a' }] } as NestedViewState,
+            refManager,
+            () =>
+                de('div', {}, [
+                    conditional(
+                        (vs: NestedViewState) => vs.show,
+                        () =>
+                            de('ul', {}, [
+                                forEach(
+                                    (vs: NestedViewState) => vs.rows,
+                                    (row: { id: string }) => {
+                                        const probe = mkMountProbe();
+                                        probes.set(row.id, probe);
+                                        return e('li', {}, [probe.element()]);
+                                    },
+                                    'id',
+                                ),
+                            ]),
+                    ),
+                ]),
+        );
+        jayElement.unmount();
+        jayElement.update({ show: true, rows: [{ id: 'a' }] });
+        expect(probes.get('a').mountCount).toBe(0);
+        jayElement.mount();
+        expect(probes.get('a').mountCount).toBe(1);
     });
 });

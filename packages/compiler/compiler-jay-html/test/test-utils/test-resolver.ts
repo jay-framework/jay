@@ -35,6 +35,7 @@ export const TEST_IMPORT_RESOLVER: JayImportResolver = {
                 file: 'duplicate-ref-headless',
             },
             'test-product-card:product-card': { dir: 'product-card', file: 'product-card' },
+            'test-rich-card:rich-card': { dir: 'rich-card', file: 'rich-card' },
             'test-data-list:data-list-simple': {
                 dir: 'data-list-simple',
                 file: 'data-list-simple',
@@ -148,6 +149,20 @@ export const TEST_IMPORT_RESOLVER: JayImportResolver = {
                     ),
                     componentPath: path.resolve(projectRoot, 'contracts/product-card/product-card'),
                     componentName: 'productCard',
+                    isNpmPackage: false,
+                },
+                [],
+            );
+        }
+        if (pluginName === 'test-rich-card' && contractName === 'rich-card') {
+            return new WithValidations(
+                {
+                    contractPath: path.resolve(
+                        projectRoot,
+                        'contracts/rich-card/rich-card.jay-contract',
+                    ),
+                    componentPath: path.resolve(projectRoot, 'contracts/rich-card/rich-card'),
+                    componentName: 'richCard',
                     isNpmPackage: false,
                 },
                 [],

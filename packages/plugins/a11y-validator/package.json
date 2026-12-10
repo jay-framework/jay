@@ -1,9 +1,20 @@
 {
   "name": "@jay-framework/a11y-validator",
-  "version": "0.26.5",
+  "version": "0.26.10",
   "type": "module",
   "description": "Accessibility validation plugin for Jay Framework — checks jay-html templates for WCAG best practices",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/a11y-validator"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "main": "dist/index.js",
   "files": [
     "dist",
@@ -27,6 +38,10 @@
   },
   "peerDependencies": {
     "@jay-framework/compiler-shared": "workspace:^"
+  },
+  "dependencies": {
+    "postcss": "^8.5.6",
+    "postcss-selector-parser": "^7.1.0"
   },
   "devDependencies": {
     "@jay-framework/compiler-shared": "workspace:^",

@@ -11,6 +11,9 @@ export default defineConfig({
             fileName: 'index',
             formats: ['es'],
         },
+        rollupOptions: {
+            external: ['@jay-framework/runtime'],
+        },
     },
     test: {
         globals: true,

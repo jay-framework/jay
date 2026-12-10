@@ -19,7 +19,7 @@ export function hydrate(rootElement, options) {
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/1/1', (vs) => vs.headless?.count),
+                adoptText((vs) => vs.headless?.count, 'S0/0/1/1'),
                 adoptElement('S0/0/1/2', {}, [], refIncrement()),
             ]),
         );

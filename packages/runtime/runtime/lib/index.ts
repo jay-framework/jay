@@ -1,4 +1,5 @@
 export * from './element';
+export * from './html-content';
 export * from './element-types';
 export * from './node-reference-types';
 export * from './class-names';
@@ -20,6 +21,7 @@ export {
     restoreContext,
     ConstructContext,
     currentConstructionContext,
+    withSyntheticParentContext,
     registerGlobalContext,
     useGlobalContext,
     clearGlobalContextRegistry,

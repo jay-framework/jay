@@ -17,6 +17,9 @@ devServer:
   sourceEditing: true
 ```
 
+Or, without editing `.jay`, the env override `JAY_DEV_SERVER_SOURCE_EDITING=on` (DL#240; see
+[configuration.md](configuration.md)).
+
 When on, the dev server injects `jay-dev-*` markers into rendered pages (`jay-dev-src` line ranges on every
 element, `jay-dev-item` on `forEach` roots, `jay-dev-region*` on region roots). Off by default — the markers
 change rendered output, so enable only for source-editing sessions, never in production.
@@ -51,7 +54,7 @@ Send a point or a rectangle (iframe-relative CSS pixels); receive the resolved s
     html,                   // one-level HTML of the element (open tag + authored attrs + inline text;
                             //   grandchildren elided) — the single content field
     rect: { x, y, width, height },  // on-screen box, for overlaying a highlight
-    contentFromBinding?: true,      // set when the element is generated from a bound value (html-string)
+    contentFromBinding?: true,      // set when the element is generated from a bound value (html-content)
   } | null,
   stack: [              // enclosing data scopes, innermost → outermost (plain wrappers omitted)
     { kind: 'forEach', lines, itemId },        // itemId = runtime trackBy record id

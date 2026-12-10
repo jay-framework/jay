@@ -103,6 +103,26 @@ Then run `jay-stack sync` to flatten it.
 
 _No template yet (COMPONENT-NO-TEMPLATE) — this component can't be flattened until it ships a `.jay-html`._
 
+## ProductGallery
+
+| Variant   | Title | Template                                                  |
+| --------- | ----- | --------------------------------------------------------- |
+| (default) |       | ./src/components/product-gallery/product-gallery.jay-html |
+
+```html
+<script
+  type="application/jay-headless"
+  contract="./src/components/product-gallery/product-gallery.jay-contract"
+  template="./src/components/product-gallery/product-gallery.jay-html"
+></script>
+
+<jay:product-gallery ref="product-gallery"
+  ><!-- flattened copy; edit freely --></jay:product-gallery
+>
+```
+
+Then run `jay-stack sync` to flatten it.
+
 ## Section
 
 | Variant   | Title | Template                                  |

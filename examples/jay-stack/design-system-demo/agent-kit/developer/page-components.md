@@ -59,9 +59,8 @@ export const page = makeJayStackComponent<ProductPageContract>()
       { productId: product.id },
     );
   })
-  // carryForward (the slow phase's output) is the 2nd positional arg — services follow it.
-  .withFastRender(async (props, carryForward, db) => {
-    const price = await db.getPrice(carryForward.productId);
+  .withFastRender(async (props, db) => {
+    const price = await db.getPrice(props.carryForward.productId);
     return phaseOutput({ price, inStock: price > 0 }, {});
   });
 ```
@@ -76,17 +75,15 @@ export const page = makeJayStackComponent<ProductPageContract>()
   .withSlowlyRender(async (props, db) => {
     // ... slow render
   })
-  // With a slow phase, carryForward is the 2nd arg — the service (db) follows it.
-  .withFastRender(async (props, carryForward, db) => {
-    // ... fast render (use db for queries, carryForward for the slow phase's output)
+  .withFastRender(async (props, db) => {
+    // ... fast render
   })
-  // carryForward is the 4th positional arg: (props, refs, fastViewState, carryForward, ...contexts).
-  .withInteractive(function ProductPage(props, refs, fastViewState, carryForward) {
+  .withInteractive(function ProductPage(props, refs) {
     const [quantity, setQuantity] = createSignal(1);
 
     refs.addToCart.onClick(async () => {
       await addToCartAction({
-        productId: carryForward.productId,
+        productId: props.carryForward.productId,
         quantity: quantity(),
       });
     });

@@ -66,6 +66,44 @@ conditional.
 - **Non-content (make a new variant):** changing `class` or inline/scoped CSS, or adding net-new layout DOM
   (`<div>`/`<section>` wrappers, custom components) — a different look or structure.
 
+## Shareable design systems: build them in a local plugin
+
+If the design system may be reused by another site, **build shareable design-system resources in a
+local plugin by default** (`src/plugins/<name>/`, contracts + templates under `components/`) rather
+than in `src/components/`. A local plugin can later be shared through its own git repo with the
+`share` plugin (`jay-stack run share/publish`, see `developer/share-guide.md` when installed) or
+packaged as NPM.
+
+- Keep component CSS **inline in the template `<style>`** with prefixed tokens:
+  `.ds-card { background: var(--<plugin>-surface, #fff); }`. A `<link rel="stylesheet">` inside a
+  template does not travel with the region.
+- Put the plugin's **theme** — tokens, `@font-face`, font `@import url(https://…)` — in one plugin
+  stylesheet (`src/plugins/<plugin>/theme.css`) and declare it in `plugin.yaml` as
+  `styles: [theme.css]`. Declare tokens under **`:where(:root) { … }`** (specificity 0). Jay inlines the
+  stylesheet once, before the page CSS, into every page that imports a component of the plugin, and
+  previews of any component of the plugin load it. **Never hand-link it in a page.** `jay-stack validate`
+  warns on `DS-THEME-MISSING`, `DS-THEME-FILE-MISSING`, `DS-THEME-ROOT-SPECIFICITY`,
+  `DS-TOKEN-NO-FALLBACK`, `DS-THEME-HAND-LINKED`, `DS-THEME-NAME-CLASH` and `DS-THEME-VIA-CHILD`
+  (a plugin used only inside a headfull child — import one of its components on the page).
+- **Override the look per site or page by setting those variables in site CSS** — e.g.
+  `:root { --brand-ds-surface: #0f172a; }` in a page `<style>` or site stylesheet (beats the plugin's
+  `:where(:root)` in any order), or `.page-pricing { --brand-ds-surface: #fef3c7; }` on a page wrapper.
+- **Use variants (`as=`) before forking templates.**
+
+### Customizing a shared design system
+
+Pick the highest layer that solves the job; go lower only when necessary.
+
+| Layer | Name                                         | What changes                                                                                                                  | Upstream `share/pull`                                                                                              |
+| ----- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 1     | **Adjust brand (theme)**                     | The site or page sets `--<plugin>-*` custom properties on `:root`, over the plugin's `:where(:root)` theme                    | Updates shared components; the theme stays in the site                                                             |
+| 2     | **Use another variant**                      | A second `.jay-html` per contract, imported with `as=`                                                                        | New shared templates arrive on pull; pages keep their import choice                                                |
+| 3     | **Custom look for this site (project skin)** | A project-owned template under `src/components/` or `src/plugins/<site>-ds/`, using the shared contract / `.ts` when possible | Pull updates shared logic and contracts; re-check skins                                                            |
+| 4     | **Detach**                                   | A full copy in the site; references stop using `plugin="<shared>"` for it                                                     | No automatic sync — confirm first: "Updates from the shared design system will no longer apply to this component." |
+
+Do not use ad-hoc region CSS overrides on shared imports as the main customization path — prefer a
+variant or a project skin (see `REGION-OVERRIDE-NON-CONTENT`).
+
 ## Creating a design-system element
 
 Authoring a design-system element is just authoring a **component**: a `.jay-contract` (its data shape,
@@ -106,6 +144,54 @@ props:
 tags:
   - { tag: heading, type: data, dataType: string }
   - { tag: body, type: data, dataType: string }
+```
+
+**No logic → no `.ts`.** The `Card` above has **no `.ts` and no `src=`**. When a component has no logic,
+the framework synthesizes a _passthrough_ component for it (`makePassthroughInstanceComponent`, DL#196).
+Write a `.ts` (and add `src=`) **only** when the component computes, fetches, or handles events — never
+just to move a value into the template.
+
+**Getting a per-page value into the element.** Pick the lightest option that works — the first two need
+**no props at all**:
+
+| The value is…                                     | Do this                                                                | Contract       |
+| ------------------------------------------------- | ---------------------------------------------------------------------- | -------------- |
+| fixed text for this page (`"About this piece"`)   | edit it in the page's flattened copy (`jay-content` / `override`)      | name only      |
+| page data (`title`, `images`, `stockLabel`)       | bind `{$parent.title}` in the page's flattened copy                    | name only      |
+| a scalar every instance must set, owned by source | a **prop** + a **data tag of the same name**, bound `{text}` in source | `props` + tags |
+
+`$parent` is the scope that contains the `<jay:X>` tag: the page, or the page `forEach` item. It works in
+text, attributes, `if` and `forEach`, stays live when the page's data changes, and carries arrays and
+objects, which props cannot. It is written in the **page-owned** flattened copy, never in the source
+template: the source has no parent scope. See
+[jay-html-components.md](jay-html-components.md#binding-page-data-inside-a-region-parent).
+
+```html
+<!-- ✅ no props: the template is static markup; the page binds its own data with $parent -->
+<jay:glitch-text ref="aboutGlitch">
+  <span class="glitch" data-text="{$parent.title}" override="data-text children"
+    >{$parent.title}</span
+  >
+</jay:glitch-text>
+```
+
+Use a **prop** when the binding belongs in the source template (so every page gets it from `sync`
+without marking `override`) and the value is a scalar. Declare a prop and a data tag with the same name —
+the passthrough copies the prop into the tag — give the prop a `default:` if pages may omit it, and set the
+tag's `phase:` (`slow` by default; `fast` for per-request data):
+
+```yaml
+# glitch-text.jay-contract — the source template binds {text}
+name: glitch-text
+props:
+  - { name: text, type: string, default: 'Hello' }
+tags:
+  - { tag: text, type: data, dataType: string }
+```
+
+```html
+<!-- page usage: no src=, the prop fills {text} (in attributes too: data-text="{text}") -->
+<jay:glitch-text ref="aboutGlitch" text="{title}"></jay:glitch-text>
 ```
 
 **A pure presentational element can have an (almost) empty contract.** If the element binds no data and

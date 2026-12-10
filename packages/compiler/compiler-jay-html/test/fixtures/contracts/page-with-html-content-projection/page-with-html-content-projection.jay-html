@@ -1,0 +1,37 @@
+<html>
+<head>
+    <script type="application/jay-headless"
+            plugin="test-rich-card"
+            contract="rich-card"></script>
+    <script type="application/jay-data">
+data:
+    intro: html-content
+    sections:
+        - id: string
+          body: html-content
+          notes:
+              - id: string
+                text: html-content
+    </script>
+</head>
+<body>
+<div>
+    <div class="intro">{intro}</div>
+    <section forEach="sections" trackBy="id">
+        <div class="body">{body}</div>
+        <ul>
+            <li forEach="notes" trackBy="id">{text}</li>
+        </ul>
+        <jay:rich-card cardId="{id}">
+            <article>
+                <h2>{title}</h2>
+                <div>{body}</div>
+            </article>
+        </jay:rich-card>
+    </section>
+    <jay:rich-card cardId="top">
+        <aside>{body}</aside>
+    </jay:rich-card>
+</div>
+</body>
+</html>

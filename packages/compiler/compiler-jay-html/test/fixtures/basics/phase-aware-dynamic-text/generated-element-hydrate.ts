@@ -58,7 +58,7 @@ export function hydrate(
     const render = (viewState: PhaseAwareDynamicTextViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                adoptText('S0/0/2', (vs) => `Interactive Count: ${vs.interactiveCount}`),
+                adoptText((vs) => `Interactive Count: ${vs.interactiveCount}`, 'S0/0/2'),
             ]),
         ) as PhaseAwareDynamicTextElement;
     return [refManager.getPublicAPI() as PhaseAwareDynamicTextElementRefs, render];

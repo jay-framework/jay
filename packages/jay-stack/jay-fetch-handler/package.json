@@ -1,7 +1,18 @@
 {
   "name": "@jay-framework/jay-fetch-handler",
-  "version": "0.26.5",
+  "version": "0.26.10",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/jay-stack/jay-fetch-handler"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

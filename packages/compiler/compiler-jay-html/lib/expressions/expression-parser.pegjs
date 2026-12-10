@@ -8,6 +8,10 @@
     let ba = options.ba;
     let cx = options.cx;
 
+    // DL#250: CSS values keep their quotes ('Open Sans'), so the static text a style value emits
+    // into a '…' or `…` literal is escaped inside the grammar, with the compiler's escapeForGrammar.
+    let escapeForGrammar = options.escapeForGrammar;
+
     // Slow render context for partial evaluation
     let slowContext = options.slowContext;
     
@@ -154,8 +158,14 @@
         // output is unchanged; a `$parent` binding needs a parenthesized multi-param
         // list (`(vs, _p1, _p2) => …`).
         if (depth === 0) return vars.currentVar;
-        let params = vars.currentVar;
-        for (let i = 1; i <= depth; i++) params += `, _p${i}`;
+        // DL#241: annotate the scope param — with extra positional params TS cannot infer it from
+        // the call context (e.g. `adoptText(coord, (vs2, _p1) => vs2.label)` → `unknown`).
+        let params = `${vars.currentVar}: ${vars.currentType.name}`;
+        let scope = vars;
+        for (let i = 1; i <= depth; i++) {
+            scope = scope && scope.parent;
+            params += scope ? `, _p${i}: ${scope.currentType.name}` : `, _p${i}`;
+        }
         return `(${params})`;
     }
 
@@ -212,7 +222,7 @@ styleValueContent
         w.length?' ':''
     }
     if (tail.length === 0) {
-      const text = renderText(a, head);
+      const text = escapeForGrammar(renderText(a, head));
       return [new RenderFragment('\'' + text + '\'', none), false];
     }
     else if (tail.length === 1 && !head && a.length === 0 && tail[0][5].length === 0 && tail[0][6].length === 0) {
@@ -222,8 +232,8 @@ styleValueContent
     else {
       let reducedFragment = tail.reduce(function(result, element) {
         let accessor = element[2];
-        return RenderFragment.merge(result, accessor.map(_ => `\${${_}}${renderText(element[5], element[6])}`));
-      }, new RenderFragment(`\`${renderText(a, head)}`, none)).map(exp => exp + '\`')
+        return RenderFragment.merge(result, accessor.map(_ => `\${${_}}${escapeForGrammar(renderText(element[5], element[6]))}`));
+      }, new RenderFragment(`\`${escapeForGrammar(renderText(a, head))}`, none)).map(exp => exp + '\`')
 
       return [reducedFragment, true]
     }
@@ -289,8 +299,22 @@ classExpression
 
 singleClassExpression
   = ternaryClassExpression
-  / cssClassName
-  / singleClassPropertyAccessor
+  / compoundClassExpression
+
+// One whitespace-free class token, e.g. `btn-{variant}-lg`: adjacent literal text and
+// interpolations concatenate into a single class rather than splitting into several.
+compoundClassExpression
+  = head:(cssClassName / singleClassPropertyAccessor) tail:(classNameChunk / singleClassPropertyAccessor)* {
+    if (tail.length === 0)
+      return head;
+    const asFragment = part => part instanceof RenderFragment ? part : new RenderFragment(`'${part}'`);
+    return tail.reduce(
+      (result, part) => RenderFragment.merge(result, asFragment(part), ' + '),
+      asFragment(head));
+  }
+
+classNameChunk
+  = [_a-zA-Z0-9-]+ { return text() }
 
 singleClassPropertyAccessor
   =  '{' _ cls: propertyAccessor _ '}' {
@@ -445,6 +469,31 @@ templatePartBinding
   = "{" [^{}]* "}" {
     const raw = text();
     return { kind: 'binding', value: raw.slice(1, -1).trim() };
+  }
+
+// DL#244: the path of every `{…}` binding in a text, for phase classification. Mirrors `template`
+// (`{ [!] path }`) without resolving against Variables; static text yields nothing.
+textBindingPaths
+  = parts:(textBindingPath / textBindingStatic)* {
+    return parts.filter(function(part) { return part !== null; });
+  }
+
+textBindingStatic
+  = [^{}]+ {
+    return null;
+  }
+
+textBindingPath
+  = "{" _ bang? path:textBindingTerms _ "}" {
+    return path;
+  }
+
+textBindingTerms
+  = "." {
+    return ['.'];
+  }
+  / head:Identifier tail:(_ "." _ Identifier)* {
+    return [head].concat(tail.map(function(t) { return t[3]; }));
   }
 
 accessorExpression

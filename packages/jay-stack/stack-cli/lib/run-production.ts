@@ -6,7 +6,8 @@ import { setDevLogger, createDevLogger, getLogger, type LogLevel } from '@jay-fr
 import { surfaceValidationIssues } from './run-validate';
 import { generatePageDefinitionFiles } from './generate-page-definition-files';
 import { generateContractDefinitionFiles } from './generate-contract-definition-files';
-import { loadConfig, resolveActionBodyLimitBytes } from './config';
+import type { SiteJsonLdConfig } from '@jay-framework/production-server';
+import { loadConfig, resolveActionBodyLimitBytes, resolveActionPollAfterMs } from './config';
 
 export interface ProductionContext {
     resolvedPath: string;
@@ -16,14 +17,11 @@ export interface ProductionContext {
     tsConfigFilePath: string;
     /** Site base URL from .jay config (site.baseUrl), used for sitemap generation. */
     siteBaseUrl?: string;
-    /** Full site identity from .jay config (site.*), used for Organization/WebSite JSON-LD (DL#213). */
-    site?: {
-        name?: string;
-        baseUrl?: string;
-        logo?: string;
-        description?: string;
-        sameAs?: string[];
-    };
+    /**
+     * Full site identity from .jay config (site.*), used for site JSON-LD (DL#213) and the
+     * render-time head defaults (DL#260).
+     */
+    site?: SiteJsonLdConfig;
 }
 
 export async function resolveProductionContext(
@@ -158,6 +156,8 @@ export async function runServe(
         });
     } else {
         const { startMainServer } = await import('@jay-framework/production-server');
+        // One load — env overrides (DL#240) are already applied inside loadConfig.
+        const config = loadConfig(ctx.resolvedPath);
         await startMainServer({
             buildRoot: ctx.buildRoot,
             version: ctx.version,
@@ -165,7 +165,12 @@ export async function runServe(
             testMode: options.testMode,
             publicBasePath: options.staticBaseUrl,
             serveStatic: options.serveStatic,
-            actionBodyLimitBytes: resolveActionBodyLimitBytes(loadConfig(ctx.resolvedPath)),
+            actionBodyLimitBytes: resolveActionBodyLimitBytes(config),
+            actionPollAfterMs: resolveActionPollAfterMs(config),
+            staleWaitMs: config.server?.staleWaitMs,
+            missTimeoutMs: config.server?.missTimeoutMs,
+            slowRenderConcurrency: config.server?.slowRenderConcurrency,
+            freshnessHeader: config.server?.freshnessHeader,
         });
     }
 }

@@ -1,8 +1,19 @@
 {
   "name": "@jay-framework/gemini-agent-plugin",
-  "version": "0.26.5",
+  "version": "0.26.10",
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/plugins/gemini-agent"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
   "description": "Gemini AI agent plugin for jay-stack — embedded chat agent with page automation and server action calling",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

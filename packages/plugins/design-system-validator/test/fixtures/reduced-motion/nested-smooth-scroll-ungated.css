@@ -1,0 +1,5 @@
+.list {
+  &.open {
+    scroll-behavior: smooth;
+  }
+}

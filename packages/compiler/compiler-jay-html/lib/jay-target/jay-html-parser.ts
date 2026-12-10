@@ -1,4 +1,4 @@
-import { HTMLElement, parse } from 'node-html-parser';
+import { HTMLElement, Node, NodeType, parse, TextNode } from 'node-html-parser';
 import {
     JayComponentType,
     JayValidations,
@@ -35,6 +35,12 @@ import {
 import { SourceFileFormat } from '@jay-framework/compiler-shared';
 import { JayImportLink, JayImportName } from '@jay-framework/compiler-shared';
 import { JayYamlStructure } from './jay-yaml-structure';
+import {
+    assemblePageCss,
+    collectUsedPluginNames,
+    loadPluginStyleParts,
+    resolveNestedCssImports,
+} from './page-css';
 import { Contract, ContractTag, RenderingPhase } from '../contract';
 import { ERROR_CONTRACT, ERROR_CONTRACT_MODULE, isBuiltInErrorContract } from '../contract';
 
@@ -312,6 +318,11 @@ function resolveType(
             } else {
                 types[prop] = checkAsync(new JayArrayType(new JayRecursiveType(referencePath)));
             }
+        } else if (data[propKey] === 'html-string') {
+            let [, ...pathTail] = path;
+            validations.push(
+                `type [html-string] found at [${['data', ...pathTail, prop].join('.')}] was renamed to [html-content] (DL#261)`,
+            );
         } else {
             let [, ...pathTail] = path;
             validations.push(
@@ -712,6 +723,7 @@ async function parseHeadlessImports(
         // (kebab) contract name; for a local component `contract=` is a file path, so derive the tag
         // name from the loaded contract's name (DL#196).
         let contractTagName: string = contractAttr;
+        let pluginName: string | undefined;
 
         try {
             if (isBuiltInErrorContract(pluginAttr, contractAttr)) {
@@ -742,8 +754,13 @@ async function parseHeadlessImports(
                 const isNpmPackage = resolveResult.val.isNpmPackage;
                 const packageName = resolveResult.val.packageName;
 
-                // For NPM packages, use the package name; for local plugins, use relative path
-                if (isNpmPackage && packageName) {
+                // A plugin contract without `component:` ships only a contract + templates (e.g. a
+                // design-system plugin): a no-code structural passthrough, like the plugin-less form.
+                if (!name) {
+                    structural = true;
+                    module = '';
+                } else if (isNpmPackage && packageName) {
+                    // For NPM packages, use the package name; for local plugins, use relative path
                     module = packageName; // e.g. "example-jay-mood-tracker-plugin"
                 } else {
                     module = path.relative(filePath, absoluteComponentPath);
@@ -763,6 +780,8 @@ async function parseHeadlessImports(
                 loadedContract = contractResult.val.contract;
                 contractFile = contractResult.val.contractPath;
                 contractMetadata = contractResult.val.metadata;
+                if (structural) name = pascalCase(loadedContract.name);
+                pluginName = pluginAttr;
             } else {
                 // DL#196 — local (plugin-less) component from the components folder. `contract=` is a
                 // file path; `src=` present ⇒ coded (resolve the single exported component); absent ⇒
@@ -908,6 +927,7 @@ async function parseHeadlessImports(
                     headlessProps,
                     ...(structural && { structural }),
                     ...(templateAttr && { template: templateAttr }),
+                    ...(pluginName && { pluginName }),
                     ...(suppressedValidations.length && { suppressedValidations }),
                 });
             });
@@ -1083,7 +1103,12 @@ function parseHeadMeta(root: HTMLElement): JayHtmlHeadMeta | undefined {
         links.push({ rel, href: toParts(hrefRaw), ...extraAttrs });
     }
 
-    return { title, meta, links };
+    const styles = head
+        .querySelectorAll('style')
+        .map((el) => el.text.trim())
+        .filter((text) => text !== '');
+
+    return { title, meta, links, styles };
 }
 
 function parseValidationOverrides(
@@ -1109,26 +1134,9 @@ function parseValidationOverrides(
 }
 
 interface ExtractCssResult {
-    css: string | undefined;
+    /** Page CSS parts (linked files, then `<head><style>`), unjoined so imports can be hoisted. */
+    cssParts: string[];
     linkedCssFiles: string[];
-}
-
-function resolveNestedCssImports(css: string, cssDir: string, visited?: Set<string>): string {
-    if (!css.includes('@import')) return css;
-    const seen = visited ?? new Set<string>();
-
-    return css.replace(/@import\s+(?:url\(\s*)?['"]([^'"]+)['"]\s*\)?;?/g, (match, importPath) => {
-        if (importPath.startsWith('http') || importPath.startsWith('//')) return match;
-        const resolved = path.resolve(cssDir, importPath);
-        if (seen.has(resolved)) return `/* circular import: ${importPath} */`;
-        seen.add(resolved);
-        try {
-            const imported = fsSync.readFileSync(resolved, 'utf-8');
-            return `/* @import ${importPath} */\n${resolveNestedCssImports(imported, path.dirname(resolved), seen)}`;
-        } catch {
-            return `/* @import not found: ${importPath} */`;
-        }
-    });
 }
 
 async function extractCss(
@@ -1158,6 +1166,7 @@ async function extractCss(
                 const cssFilePath = path.resolve(filePath, href);
                 linkedCssFiles.push(cssFilePath);
 
+                // A hand link to a stylesheet a used plugin already ships in `styles` (DL#238).
                 if (skipPaths?.has(cssFilePath)) continue;
 
                 try {
@@ -1181,12 +1190,11 @@ async function extractCss(
     for (const style of styleTags) {
         const cssContent = style.text.trim();
         if (cssContent) {
-            cssParts.push(cssContent);
+            cssParts.push(`/* jay:head-style */\n${cssContent}`);
         }
     }
 
-    const css = cssParts.length > 0 ? cssParts.join('\n\n') : undefined;
-    return new WithValidations({ css, linkedCssFiles }, validations);
+    return new WithValidations({ cssParts, linkedCssFiles }, validations);
 }
 
 /**
@@ -1284,6 +1292,60 @@ function extractTrackByMaps(
     return { serverTrackByMap, clientTrackByMap };
 }
 
+/**
+ * DL#244 P3: a body with one root element renders only that element (`ensureSingleChildElement`), so
+ * text beside it would be silently dropped on every target. Two or more elements are wrapped instead.
+ */
+function validateLooseBodyText(body: HTMLElement, validations: JayValidations) {
+    const elements = body.childNodes.filter((child) => child.nodeType === NodeType.ELEMENT_NODE);
+    if (elements.length !== 1) return;
+    const root = (elements[0] as HTMLElement).rawTagName;
+    for (const child of body.childNodes) {
+        if (child.nodeType !== NodeType.TEXT_NODE) continue;
+        const text = child.innerText.trim().replace(/\s+/g, ' ');
+        if (text)
+            validations.push(
+                `Text "${text}" is outside the body's root element and is not rendered. Move it inside <${root}>.`,
+            );
+    }
+}
+
+/**
+ * DL#243 Q11: the parser drops template comments but keeps the text on either side as separate
+ * nodes, while the browser builds one. Merge runs of adjacent text nodes so every target compiles
+ * the text structure the browser will have.
+ */
+export function mergeAdjacentTextNodes(node: Node): void {
+    const children = node.childNodes;
+    for (let i = children.length - 1; i > 0; i--) {
+        const current = children[i];
+        const previous = children[i - 1];
+        if (current.nodeType === NodeType.TEXT_NODE && previous.nodeType === NodeType.TEXT_NODE) {
+            (previous as TextNode).rawText = previous.rawText + current.rawText;
+            (node as HTMLElement).removeChild(current);
+        }
+    }
+    for (const child of node.childNodes)
+        if (child.nodeType === NodeType.ELEMENT_NODE) mergeAdjacentTextNodes(child);
+}
+
+/**
+ * DL#262: the HTML parser drops one newline right after `<pre>`. Drop it here too, so every target
+ * compiles the text the browser will have (the element target builds the DOM without a parser).
+ */
+export function dropPreLeadingNewline(node: Node): void {
+    for (const child of node.childNodes) {
+        if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
+        const first = child.childNodes[0];
+        if ((child as HTMLElement).tagName === 'PRE' && first?.nodeType === NodeType.TEXT_NODE) {
+            const text = (first as TextNode).rawText.replace(/^\r?\n/, '');
+            if (text === '') (child as HTMLElement).removeChild(first);
+            else (first as TextNode).rawText = text;
+        }
+        dropPreLeadingNewline(child);
+    }
+}
+
 export async function parseJayFile(
     html: string,
     filename: string,
@@ -1300,7 +1362,11 @@ export async function parseJayFile(
 ): Promise<WithValidations<JayHtmlSourceFile>> {
     const normalizedFileName = normalizeFilename(filename);
     const baseElementName = capitalCase(normalizedFileName, { delimiter: '' });
-    const root = parse(html);
+    // DL#262: `pre` is parsed as HTML (node-html-parser's default treats it as raw text), as the
+    // coordinate, slow-render and dev-marker passes already parse it.
+    const root = parse(html, { blockTextElements: { script: true, noscript: true, style: true } });
+    mergeAdjacentTextNodes(root);
+    dropPreLeadingNewline(root);
 
     const namespaces = parseNamespaces(root);
     const { val: jayYaml, validations } = parseYaml(root);
@@ -1337,6 +1403,7 @@ export async function parseJayFile(
         validations.push(`jay file must have exactly a body tag`);
         return new WithValidations(undefined, validations);
     }
+    validateLooseBodyText(body, validations);
 
     const headlessImports = await parseHeadlessImports(
         root.querySelectorAll('script[type="application/jay-headless"]'),
@@ -1379,7 +1446,12 @@ export async function parseJayFile(
         ]),
     ];
 
-    const cssResult = await extractCss(root, filePath);
+    const pluginStyleParts = loadPluginStyleParts(
+        projectRoot,
+        collectUsedPluginNames(allHeadlessImports),
+    );
+    const pluginStylePaths = pluginStyleParts.map((_) => _.path);
+    const cssResult = await extractCss(root, filePath, new Set(pluginStylePaths));
     // Exclude CSS links from head links if CSS extraction is enabled (we have a file path)
     const excludeCssLinks = !!filePath;
     const headLinks = parseHeadLinks(root, excludeCssLinks);
@@ -1392,11 +1464,14 @@ export async function parseJayFile(
 
     if (validations.length > 0) return new WithValidations(undefined, validations);
 
-    let css = cssResult.val?.css;
-    if (css) {
-        detectCssNameCollisions(css, validations);
-    }
-    const allLinkedCssFiles = cssResult.val?.linkedCssFiles || [];
+    const pageCssParts = cssResult.val?.cssParts ?? [];
+    // Collisions are checked on the page's own CSS: a theme-vs-page clash is a validate warning
+    // (DS-THEME-NAME-CLASH), never a compile failure (DL#238).
+    if (pageCssParts.length > 0) detectCssNameCollisions(pageCssParts.join('\n\n'), validations);
+    const css = assemblePageCss([...pluginStyleParts.map((_) => _.css), ...pageCssParts]);
+    const allLinkedCssFiles = [
+        ...new Set([...(cssResult.val?.linkedCssFiles ?? []), ...pluginStylePaths]),
+    ];
     const allLinkedComponentFiles: string[] = [];
 
     // Extract trackBy information from contracts for deep merge

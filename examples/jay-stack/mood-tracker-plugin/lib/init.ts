@@ -57,7 +57,8 @@ export const MOOD_ANALYTICS_SERVICE =
  * Global context for mood tracker configuration.
  * Components can access this via useContext(MOOD_TRACKER_CONFIG_CONTEXT).
  */
-export const MOOD_TRACKER_CONFIG_CONTEXT = createJayContext<MoodTrackerConfig>();
+export const MOOD_TRACKER_CONFIG_CONTEXT =
+    createJayContext<MoodTrackerConfig>('mood-tracker-config');
 
 // ============================================================================
 // Plugin Initialization

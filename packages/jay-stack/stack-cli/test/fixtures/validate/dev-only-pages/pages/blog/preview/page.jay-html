@@ -1,0 +1,10 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <meta name="jay-dev-only" content="true" />
+</head>
+<body><h1>Blog preview (dev-only override of /blog/[slug])</h1></body>
+</html>

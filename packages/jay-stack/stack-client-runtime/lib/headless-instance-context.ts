@@ -26,6 +26,7 @@ import {
     makeJayComponent,
     materializeViewState,
     createSignal,
+    PARENT_CONTEXT_PROP,
     type ContextMarkers,
 } from '@jay-framework/component';
 import { Signals } from '@jay-framework/fullstack-component';
@@ -245,6 +246,12 @@ export function makeHeadlessInstanceComponent<
  * no-code region needs this identity constructor to compile as a real instance. Kept minimal (a thin
  * wrapper over the existing instance machinery). See DL#196 Implementation Results.
  */
+function withoutParentContext<PropsT extends object>(props: PropsT): PropsT {
+    if (!props || !(PARENT_CONTEXT_PROP in props)) return props;
+    const { [PARENT_CONTEXT_PROP]: _, ...rest } = props as any;
+    return rest;
+}
+
 export function makePassthroughHeadlessInstanceComponent<
     PropsT extends object,
     ViewState extends object,
@@ -264,9 +271,11 @@ export function makePassthroughHeadlessInstanceComponent<
         // The merged output ({ ...resolvedFastVS, ...signalProps.props() }) is the fast ViewState
         // with live props overlaid. Returning a static `{}` here (the earlier form) read nothing
         // reactively, so prop updates never re-rendered the region.
-        comp: (signalProps) => ({ render: () => signalProps.props() }),
+        // DL#241: the reserved `__parentContext` prop feeds the synthetic parent scope, not the
+        // region's own ViewState, so it is dropped from the echo.
+        comp: (signalProps) => ({ render: () => withoutParentContext(signalProps.props()) }),
         // Echo props as ViewState when the region has no server data (mirrors the server passthrough).
-        clientDefaults: (props) => ({ viewState: props }),
+        clientDefaults: (props) => ({ viewState: withoutParentContext(props) }),
     };
     return makeHeadlessInstanceComponent<PropsT, ViewState, Refs, JayElementT, CompCore>(
         preRender,

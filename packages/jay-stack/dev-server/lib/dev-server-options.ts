@@ -1,6 +1,7 @@
 import { JayRollupConfig } from '@jay-framework/rollup-plugin';
 import type { LogLevel } from '@jay-framework/logger';
 import type { Server } from 'node:http';
+import type { DiscoveryLinks, SiteHeadDefaults } from '@jay-framework/stack-server-runtime';
 
 export interface DevServerOptions {
     publicBaseUrlPath?: string;
@@ -34,7 +35,8 @@ export interface DevServerOptions {
     /**
      * Hosts the dev server's Vite host-check accepts, beyond localhost (DL#220). A list of hosts
      * (Vite host-suffix syntax, e.g. `.example.dev`), or `true` to disable the check entirely — for
-     * cloud preview proxies. Merged with the `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` env var.
+     * cloud preview proxies. Pre-resolved by stack-cli from `.jay` devServer.allowedHosts and its
+     * `JAY_DEV_SERVER_ALLOWED_HOSTS` env override (DL#240).
      */
     allowedHosts?: string[] | true;
     /**
@@ -46,4 +48,12 @@ export interface DevServerOptions {
     sourceEditing?: boolean;
     /** Cap on a JSON action request body in UTF-8 bytes (DL#234; default 1 MiB) */
     actionBodyLimitBytes?: number;
+    /** Long-request poll budget in ms (DL#239); absent → off */
+    actionPollAfterMs?: number;
+    /** `.jay` `site` config for render-time canonical / `og:*` head defaults (DL#260). */
+    site?: SiteHeadDefaults;
+    /** Serve markdown twins of pages (DL#257). Default `true`; `.jay` `site.markdown: false` opts out. */
+    markdown?: boolean;
+    /** Discovery files the dev site serves, for the page `Link` header (DL#257). */
+    markdownDiscovery?: DiscoveryLinks;
 }

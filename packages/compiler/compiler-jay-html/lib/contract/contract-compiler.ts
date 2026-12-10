@@ -4,6 +4,7 @@ import {
     ImportsFor,
     isArrayType,
     isAtomicType,
+    typeUsesHtmlContent,
     isEnumType,
     isObjectType,
     isPromiseType,
@@ -183,6 +184,12 @@ export async function compileContract(
             // Generate refs interface
             let { imports, renderedRefs } = generateRefsInterface(contract, refs);
             imports = imports.plus(Import.jayContract);
+            // DL#261: `html-content` tags and props print as the runtime's `HtmlContent` type.
+            if (
+                typeUsesHtmlContent(type) ||
+                (contract.props ?? []).some((p) => typeUsesHtmlContent(p.dataType))
+            )
+                imports = imports.plus(Import.htmlContent);
 
             const renderedImports = renderImports(imports, importLinks);
 

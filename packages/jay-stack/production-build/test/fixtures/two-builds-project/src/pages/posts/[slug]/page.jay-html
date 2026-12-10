@@ -1,0 +1,11 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    slug: string
+    </script>
+</head>
+<body>
+    <h1>{slug}</h1>
+</body>
+</html>

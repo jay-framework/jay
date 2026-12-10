@@ -10,6 +10,7 @@ import type {
 import { hasAllowComment } from '../css-cascade.js';
 import { CSS_NAMED_COLORS } from './css-color-keywords.js';
 import { isPageFile } from './page-file.js';
+import { parseFlatCss } from './flat-css.js';
 
 /**
  * DL#246 — dark-theme pages must declare color-scheme (meta + property) so native controls follow the
@@ -60,7 +61,7 @@ interface DarkThemeSignals {
 }
 
 function findDarkThemeSignals(css: string): DarkThemeSignals {
-    const root = postcss.parse(css);
+    const root = parseFlatCss(css);
     const signals: DarkThemeSignals = {
         toggleTokens: new Map(),
         lightDarkUses: [],

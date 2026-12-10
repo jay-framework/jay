@@ -85,7 +85,7 @@ export function hydrate(
                         adoptElement(
                             'S0/0/0',
                             { class: da((vs1) => cx('item', vs1.isActive ? 'active' : '')) },
-                            [adoptText('S1/0', (vs1) => vs1.name)],
+                            [adoptText((vs1) => vs1.name, 'S1/0')],
                             refItemsSelected(),
                         ),
                     ],

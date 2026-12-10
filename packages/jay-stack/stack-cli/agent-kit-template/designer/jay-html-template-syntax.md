@@ -39,6 +39,10 @@ A `.jay-html` file is standard HTML with jay-specific extensions.
 </html>
 ```
 
+**Wrap the body in one root element.** Text placed directly in `<body>` beside a single root element is
+not rendered, and the compiler reports it: `Text "…" is outside the body's root element and is not
+rendered. Move it inside <div>.` Move the text inside the root element.
+
 ## Head Tag Bindings
 
 `<title>`, `<meta>`, and `<link>` in `<head>` support `{binding}` syntax — the same expressions used in `<body>`. Bindings resolve against the merged ViewState at SSR time.
@@ -69,6 +73,35 @@ Use `{expression}` to bind contract data:
 <a href="/products/{slug}">{name}</a>
 <!-- interpolated in attr values -->
 ```
+
+### Literal braces
+
+`{` always starts a binding in text. For a literal brace write `&#123;` and `&#125;` (or `&lbrace;` / `&rbrace;`):
+
+```html
+<p>Bind with <code>&#123;title&#125;</code> — renders: Bind with {title}</p>
+```
+
+Attribute values do not support literal braces yet.
+
+### Code blocks (`<pre>`)
+
+Inside `<pre>`, whitespace is content: indentation, newlines and blank lines render exactly as written. As in HTML, one newline right after `<pre>` is dropped. Bindings still work inside `<pre>`, so escape the code's own braces, and its `<` / `&` as in any HTML:
+
+```html
+<pre><code class="language-ts">export interface Item &#123;
+    name: string;
+&#125;</code></pre>
+```
+
+For a long or brace-heavy sample, bind it instead. A bound value is never parsed as a template, so it needs no escaping:
+
+```html
+<pre class="language-ts">{codeSample}</pre>
+```
+
+- ✅ Put the language on `<code class="language-x">` or on `<pre>`: the page's markdown twin uses it for its fenced code block.
+- ❌ Do not imitate a code block with `<div>`s, `white-space: pre`, `&nbsp;` runs or braces from CSS `::before`: the markdown twin cannot see CSS.
 
 ## Boolean Attributes
 
@@ -250,12 +283,14 @@ See [contracts/examples/category-list.md](https://github.com/jay-framework/jay/b
 
 Invalid expressions produce a visible `[INVALID: expression]` marker in the page instead of crashing. The validation message includes the parse error and a pointer to this guide.
 
-| Error                          | Cause                                                                | Fix                                                      |
-| ------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Expected "." or identifier`   | Curly braces in non-expression context (e.g., CSS in body `<style>`) | Move `<style>` to `<head>` or use body styles per DL#164 |
-| `unexpected operator "^="`     | Using `^=` with an older framework version                           | Update framework or use `===` instead                    |
-| `Unknown enum value "X"`       | Comparing against a value not in the enum                            | Check the contract for valid enum values                 |
-| `the data field [X] not found` | Referencing a field not in the contract                              | Check the contract tags for available fields             |
+| Error                          | Cause                                                                | Fix                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Expected "." or identifier`   | Curly braces in non-expression context (e.g., CSS in body `<style>`) | Move `<style>` to `<head>` or use body styles per DL#164                                            |
+| `unexpected operator "^="`     | Using `^=` with an older framework version                           | Update framework or use `===` instead                                                               |
+| `Unknown enum value "X"`       | Comparing against a value not in the enum                            | Check the contract for valid enum values                                                            |
+| `the data field [X] not found` | Referencing a field not in the contract                              | Check the contract tags for available fields                                                        |
+| `Expected "." or "}"` in code  | A code sample's own `{` / `}` read as a binding                      | Write `&#123;` / `&#125;` — see [Literal braces](#literal-braces)                                   |
+| `… reach it with $parent.X`    | The field lives in the enclosing scope (outer item / page)           | Prefix it: `{$parent.X}` — see [Reaching the enclosing scope](#reaching-the-enclosing-scope-parent) |
 
 ## Loops (forEach / trackBy)
 
@@ -285,6 +320,29 @@ Iterate over repeated sub-contracts:
   </div>
 </div>
 ```
+
+### Reaching the enclosing scope (`$parent`)
+
+Inside a loop, bindings resolve to the **current item**. To read a field of the **enclosing** scope, prefix
+it with `$parent.` — in text, attributes, `if`, and `forEach`:
+
+```html
+<div forEach="lists" trackBy="id">
+  <li forEach="items" trackBy="id" data-list="{$parent.title}">
+    {name} — from {$parent.title}
+    <span if="$parent.showTags">
+      <b forEach="$parent.tags" trackBy="label">{label}</b>
+    </span>
+  </li>
+</div>
+```
+
+- Each `$parent.` climbs one scope; chain it to go further (`{$parent.$parent.pageTitle}`).
+- `$parent` at the page root (no enclosing scope) is an error.
+- The same works from a `<jay:X>` region body to the page — see
+  [jay-html-components.md](jay-html-components.md#binding-page-data-inside-a-region-parent).
+- Validation tells you when you forgot it: `the data field [title] not found in Jay data — it is defined
+in the enclosing scope; reach it with $parent.title`.
 
 ## Refs (Interactions)
 

@@ -1,11 +1,14 @@
 import type { ToolResult, ToolDescriptor, Agent } from './webmcp-types';
 
 /**
- * Convert a camelCase string to kebab-case.
- * "removeBtn" → "remove-btn"
+ * Convert a camelCase string to snake_case (WebMCP tool-name convention, DL#259).
+ * "removeBtn" → "remove_btn"
  */
-export function toKebab(s: string): string {
-    return s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+export function toSnake(s: string): string {
+    return s
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .replace(/-/g, '_')
+        .toLowerCase();
 }
 
 /**

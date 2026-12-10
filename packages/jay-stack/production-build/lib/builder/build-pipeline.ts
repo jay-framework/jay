@@ -15,9 +15,10 @@ import {
     generateSiteJsonLd,
     generateLlmsTxt,
     generateRobotsTxtIfAbsent,
+    isAuthoredPublicFile,
     FilesystemArtifactStore,
 } from '@jay-framework/production-server';
-import { scanPluginRoutes } from './plugin-routes';
+import { scanProductionPluginRoutes } from './plugin-routes';
 import { compileRouteServerElement, compileRouteHydrateScript } from './server-element-compile';
 import { generateRouteHydrationEntry } from './hydration-entry-gen';
 import { buildInstanceClient } from './instance-client-build';
@@ -123,6 +124,21 @@ async function computeBuildHash(buildDir: string): Promise<string> {
     return hash.digest('hex').slice(0, 12);
 }
 
+/**
+ * DL#259: names of installed npm plugins whose plugin.yaml sets `automation: true`.
+ * Local plugins are not detected (they are skipped by production client-init discovery too).
+ */
+async function discoverAutomationPlugins(projectRoot: string): Promise<string[]> {
+    const { discoverPluginsWithInit } = await import('@jay-framework/stack-server-runtime');
+    try {
+        const plugins = await discoverPluginsWithInit({ projectRoot });
+        return plugins.filter((p) => p.automation && !p.isLocal).map((p) => p.name);
+    } catch (err: any) {
+        getLogger().warn(`[Build] Automation plugin discovery failed: ${err.message}`);
+        return [];
+    }
+}
+
 export async function buildVersion(options: BuildOptions): Promise<RouteManifest> {
     const logger = getLogger();
     const buildDir = path.join(options.buildRoot, `v${options.version}`);
@@ -132,6 +148,10 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
     logger.important(`[Build] Starting production build v${options.version}`);
     logger.important(`[Build] Project: ${options.projectRoot}`);
 
+    // DL#256 — a full build is a function of the sources only: wipe this version's folder so no
+    // previous build's output (generated robots.txt/llms.txt, files deleted from public/, dropped
+    // instances' *.cache.json) lingers or feeds computeBuildHash. Other versions are untouched.
+    await fs.rm(buildDir, { recursive: true, force: true });
     await fs.mkdir(backendDir, { recursive: true });
     await fs.mkdir(frontendDir, { recursive: true });
 
@@ -158,13 +178,24 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         logger.important(`[Build] Plugin client packages: ${pluginClientPackages.join(', ')}`);
     }
 
+    // 0c'. DL#259: plugins that declare `automation: true` need AutomationAPI on every page.
+    // Decided before the shared chunks, since the hydration entry then imports runtime-automation
+    // (externalized like every @jay-framework package, so it must be a shared chunk).
+    const automationPlugins = await discoverAutomationPlugins(options.projectRoot);
+    const enableAutomation = automationPlugins.length > 0;
+    if (enableAutomation) {
+        logger.important(`[Build] Automation enabled by: ${automationPlugins.join(', ')}`);
+    }
+
     // 0d. Build shared client chunks → frontend/shared/
     const sharedOutputDir = path.join(frontendDir, 'shared');
     const { manifest: sharedManifest } = await buildSharedChunks(
         sharedOutputDir,
         options.projectRoot,
         options.minify ?? true,
-        pluginClientPackages,
+        enableAutomation
+            ? [...pluginClientPackages, '@jay-framework/runtime-automation']
+            : pluginClientPackages,
     );
 
     // 0d. Discover actions for manifest
@@ -277,10 +308,11 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         tsConfigFilePath: options.tsConfigFilePath,
         minify: options.minify ?? true,
         clientInits,
+        enableAutomation,
     };
 
     // 0f. Discover plugin routes
-    const pluginRoutes = await scanPluginRoutes(options.projectRoot, routes);
+    const pluginRoutes = await scanProductionPluginRoutes(options.projectRoot, routes);
 
     // DL#180 (finishing DL#171 Phase 2): dev-only routes are dev-server tooling (e.g. plugin
     // settings UIs). Exclude them from the production build entirely — never compiled, bundled,
@@ -437,8 +469,11 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
                 options.projectRoot,
                 options.tsConfigFilePath,
                 options.minify ?? true,
+                options.site?.markdown !== false,
             );
             entry.serverElementPath = path.relative(backendDir, serverElementPath);
+            if (seResult.markdownElementFile)
+                entry.markdownElementPath = path.relative(backendDir, seResult.markdownElementFile);
 
             if (seResult.cssFile) {
                 const srcCss = path.join(backendRouteDir, seResult.cssFile);
@@ -545,6 +580,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
                 outputPath: entryPath,
                 keyedParts: pageParts.keyedPartModules,
                 clientInits,
+                enableAutomation,
             });
 
             const clientResult = await buildInstanceClient(
@@ -651,6 +687,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
             options.minify ?? true,
             sharedManifest,
             buildDir,
+            options.site?.markdown !== false,
         );
         logger.important(
             `[Build] Error pages compiled: ${Object.keys(errorPageEntries).join(', ')}`,
@@ -665,6 +702,17 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
     const siteConfig =
         options.site ?? (options.siteBaseUrl ? { baseUrl: options.siteBaseUrl } : undefined);
     const siteHeadTags = generateSiteJsonLd(siteConfig);
+    // Render-time head defaults (DL#260): the build only copies config; values are per request.
+    const siteDefaults: RouteManifest['siteDefaults'] =
+        siteConfig &&
+        (siteConfig.baseUrl || siteConfig.name || siteConfig.ogImage || siteConfig.logo)
+            ? {
+                  ...(siteConfig.baseUrl && { baseUrl: siteConfig.baseUrl }),
+                  ...(siteConfig.name && { name: siteConfig.name }),
+                  ...(siteConfig.ogImage && { ogImage: siteConfig.ogImage }),
+                  ...(siteConfig.logo && { logo: siteConfig.logo }),
+              }
+            : undefined;
 
     const manifest: RouteManifest = {
         version: options.version,
@@ -674,6 +722,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         actions,
         plugins,
         ...(siteHeadTags.length > 0 && { siteHeadTags }),
+        ...(siteDefaults && { siteDefaults }),
         ...(errorPageEntries &&
             Object.keys(errorPageEntries).length > 0 && { errorPages: errorPageEntries }),
     };
@@ -704,29 +753,21 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
         logger.important(`[Build] Sitemap generated: ${urlCount} URLs`);
     }
 
-    // robots.txt — generate a default only when the author hasn't shipped one (DL#214). The
-    // public/ copy above already placed any author file into frontendDir, so this never clobbers.
+    // robots.txt — generate a default only when the author hasn't shipped public/robots.txt
+    // (DL#214, DL#256: "authored" is decided from public/, not the output).
     const robotsWritten = await generateRobotsTxtIfAbsent(
+        options.projectRoot,
         path.join(frontendDir, 'robots.txt'),
         siteConfig?.baseUrl,
     );
     if (robotsWritten) logger.important('[Build] robots.txt generated');
 
     // llms.txt — a markdown index of the site for LLMs (DL#214). Requires site.name (the H1);
-    // like the sitemap, generate-if-absent so an author file in public/ wins.
-    if (siteConfig?.name) {
+    // an author's public/llms.txt wins (DL#256: decided from public/, same rule as rebuild).
+    if (siteConfig?.name && !(await isAuthoredPublicFile(options.projectRoot, 'llms.txt'))) {
         const llmsPath = path.join(frontendDir, 'llms.txt');
-        let authored = false;
-        try {
-            await fs.access(llmsPath);
-            authored = true; // author shipped public/llms.txt — don't clobber
-        } catch {
-            // absent — generate
-        }
-        if (!authored) {
-            const count = await generateLlmsTxt(manifest, buildStore, siteConfig, llmsPath);
-            logger.important(`[Build] llms.txt generated: ${count} pages`);
-        }
+        const count = await generateLlmsTxt(manifest, buildStore, siteConfig, llmsPath);
+        logger.important(`[Build] llms.txt generated: ${count} pages`);
     }
 
     const sourceHash = await computeBuildHash(buildDir);

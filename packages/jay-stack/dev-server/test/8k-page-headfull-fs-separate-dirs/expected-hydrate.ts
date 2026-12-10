@@ -17,7 +17,7 @@ function _headlessHeader0HydrateRender(options) {
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
                 adoptElement('S1/0/0', { src: da((vs) => vs.logoUrl) }, []),
-                adoptText('S1/0/1', (vs) => vs.cartCount),
+                adoptText((vs) => vs.cartCount, 'S1/0/1'),
                 adoptElement('S1/0/2', {}, [], refIncrement()),
             ]),
         );

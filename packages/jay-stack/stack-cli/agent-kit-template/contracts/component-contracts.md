@@ -14,10 +14,17 @@ Each component lives in its own subdirectory under `src/components/`:
 
 ```
 src/components/site-header/
-  site-header.ts             # makeJayStackComponent logic
+  site-header.ts             # makeJayStackComponent logic (optional — see below)
   site-header.jay-html       # source template (flattened into the page)
   site-header.jay-contract   # contract (required)
 ```
+
+**The `.ts` is optional.** A component with no logic is just a contract + template: omit the `.ts` and
+the `src=` attribute, and the framework synthesizes a passthrough whose ViewState is the props passed on
+the `<jay:X>` tag (each prop fills the data tag of the same name). Often you need no props either: the
+page binds its own data inside the flattened copy with `{$parent.x}`. Add a `.ts` only when the
+component computes, fetches, or handles events — not to copy values into tags. See
+[No logic → no `.ts`](../designer/design-system-guide.md#2-write-the-contract).
 
 ## Contract with Props
 
@@ -57,8 +64,8 @@ tags:
 
 ## Importing in jay-html
 
-Import it as a headless component — `src=` for the logic, `contract=` for the data shape, and `template=`
-so `jay-stack sync` can flatten the component's markup into the page:
+Import it as a headless component — `src=` for the logic (omit it for a no-code component), `contract=`
+for the data shape, and `template=` so `jay-stack sync` can flatten the component's markup into the page:
 
 ```html
 <script

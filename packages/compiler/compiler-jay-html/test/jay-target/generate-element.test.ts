@@ -36,8 +36,16 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
@@ -186,6 +194,38 @@ describe('generate jay-html element', () => {
         // grandparent change reaches the inner leaf.
         it('for a $parent.$parent binding inside nested forEach', async () => {
             const folder = 'collections/foreach-parent-binding-grandparent';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#243 Q11 — template comments are dropped by the parser; the texts around them are merged
+        // into one text node, as the browser builds them.
+        it('for texts separated by a template comment (DL#243)', async () => {
+            const folder = 'basics/comment-between-texts';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('for dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('for forEach items whose root holds dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#241 G1 — `forEach="$parent.x"` and `if="$parent.x"` widen their getter closures
+        // (`(vs1, _p1) => _p1.tags`) so the runtime can supply the parent chain.
+        it('for forEach and if getters over $parent', async () => {
+            const folder = 'collections/foreach-parent-collection';
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
@@ -551,6 +591,35 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        // DL#241 — a region body binding `$parent` (text, attribute, `if`, `forEach`) compiles to
+        // widened closures, and the region mount site splices the enclosing scope as the reserved
+        // `__parentContext` prop (`vs` at the page, `vs1` for a region inside a page forEach).
+        it('generate element file with $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#241 V1 — a page field bound inside a region body without `$parent` names the fix.
+        it('suggests $parent for a page field bound in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-missing-parent';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([
+                'the data field [stockLabel] not found in Jay data — it is defined in the enclosing scope; reach it with $parent.stockLabel',
+                'forEach directive - failed to resolve forEach type [forEach=images] — it is defined in the enclosing scope; reach it with $parent.images',
+            ]);
+        });
+
+        // DL#241 — a region body reaches only the scope enclosing the `<jay:X>` tag.
+        it('reports $parent climbing past the scope enclosing a region (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding-too-deep';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([
+                '<jay:gallery> body uses $parent 2 levels up; a region body can only reach the scope enclosing the <jay:gallery> tag ($parent.x)',
+            ]);
+        });
+
         // DL#198 Design D (Case 1) — a COLLECTION of regions: a coded region (`<jay:card ref="region">`)
         // repeated under a page forEach, whose body carries a free ref (`<button ref="dismiss">`). The
         // region ref is a compCollection nested under the forEach child manager; its per-region
@@ -633,6 +702,46 @@ describe('generate jay-html element', () => {
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
+        it('for async groups among dynamic children (DL#244)', async () => {
+            const folder = 'async/async-among-dynamic';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
+        it('for text binding forms (DL#244)', async () => {
+            const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#262 — `<pre>` children are elements, and whitespace inside `<pre>` is content.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#262 — `&#123;` / `&#125;` are literal braces, not a binding.
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
+        it('for loose text in a headless instance body (DL#244)', async () => {
+            const folder = 'contracts/headless-instance-loose-text';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
         });
     });
 
@@ -731,6 +840,45 @@ describe('generate jay-html element', () => {
             const elementFile = await readFileAndGenerateElementFile(folder);
             expect(elementFile.validations).toEqual([]);
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+    });
+    /**
+     * Bug: string values containing a single quote (or a backslash) in jay-html are interpolated
+     * into single-quoted JS literals without escaping, so the generated code does not compile
+     * (`'the product's'`) or silently changes the value (`'a \ b'` evaluates to `a  b`).
+     * Found in: design-log/250 - compiler string literal escaping.md
+     * Expected: every static value is emitted as a JS literal that evaluates to the authored text.
+     * Actual: component props and `value`-style properties emit an unescaped `'`; text and
+     * attribute values drop `\`; SSR static attributes keep a raw `"` inside `attr="..."`;
+     * React static attributes keep a raw `"` inside `{"..."}`.
+     */
+    describe('string literal escaping (DL#250)', () => {
+        it('should escape quotes and backslashes in static text and attribute values', async () => {
+            const folder = 'basics/string-literal-escaping';
+            const generated = await readFileAndGenerateElementFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('should escape a single quote in a headless component prop value', async () => {
+            const folder = 'contracts/headless-prop-with-quote';
+            const generated = await readFileAndGenerateElementFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('should escape a single quote in a headfull component prop value', async () => {
+            const folder = 'components/prop-with-quote';
+            const generated = await readFileAndGenerateElementFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        it('should escape a quoted static part of a dynamic style attribute', async () => {
+            const folder = 'basics/style-with-quoted-static-part';
+            const generated = await readFileAndGenerateElementFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(await readFixtureElementFile(folder));
         });
     });
 });

@@ -1,4 +1,4 @@
-//import 'jay-reactive/tracing'
+//import '@jay-framework/reactive/tracing'
 import { render } from './app.jay-html';
 import './index.css';
 

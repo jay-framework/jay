@@ -1,0 +1,38 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    items:
+        - id: string
+          name: string
+    </script>
+</head>
+<body>
+<div>
+    <p>{title}</p>
+    <span>the product's \ "name"</span>
+    <img src="/a.jpg" alt="the product's \ &quot;image&quot;"/>
+    <div data-label="product's \ path" style="font: 12px 'Open Sans';">{title}</div>
+    <input ref="nameInput" value="it's \ value"/>
+    <div data-label="{title}'s \ label"></div>
+    <div data-label="{title}`s label"></div>
+    <div data-path="C:\dir" data-quote="say &quot;hi&quot;"></div>
+    <span>use &lt;b&gt; for bold &amp; more</span>
+    <input value="{title}'s \ v"/>
+    <span>{title}'s \ `x</span>
+    <div data-amp="a &amp;amp; b"></div>
+    <p style='font: 12px "Open Sans"; quotes: "\201C"'>quoted style</p>
+    <span>first line
+        second line</span>
+    <div title="first line
+        second line"></div>
+    <ul>
+        <li forEach="items" trackBy="id" data-label="item's \ label">
+            <span>the item's \ name</span>
+            <span>{name}</span>
+        </li>
+    </ul>
+</div>
+</body>
+</html>
