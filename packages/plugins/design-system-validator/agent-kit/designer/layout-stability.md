@@ -67,7 +67,7 @@ wait for a script, block rendering instead:
 Inline, or an external URL; local `src` files are not allowed (see `designer/script-tags.md`).
 
 The rule cannot see: classes toggled at runtime (`.async-hide` without `html`/`body` in the selector),
-nested CSS, inline `style` on `<html>`, and `<style>` inside `<body>`.
+inline `style` on `<html>`, and `<style>` inside `<body>`.
 
 ## View transitions
 

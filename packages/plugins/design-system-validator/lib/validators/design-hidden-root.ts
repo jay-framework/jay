@@ -68,7 +68,7 @@ function cssFindings(css: string | undefined, body: HTMLElement): JayHtmlValidat
     return findings;
 }
 
-/** Excluded at-rules, and nested CSS (a rule inside a rule — known gap). `@layer` counts as base. */
+/** Rules inside excluded at-rules (nesting is already unwrapped by `parseFlatCss`). `@layer` counts as base. */
 function isExcludedContext(rule: Rule): boolean {
     for (
         let parent: postcss.Node | undefined = rule.parent as postcss.Node | undefined;
