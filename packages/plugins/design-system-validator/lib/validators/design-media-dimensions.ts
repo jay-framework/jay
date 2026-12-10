@@ -45,8 +45,16 @@ export const validateMediaDimensions: JayHtmlValidatorFn = (ctx) => {
 
 /** Base (no `@media`) styles per element, inline `style` included. */
 function baseStyles(css: string | undefined, body: HTMLElement): Map<HTMLElement, Styles> {
-    const base = css ? resolveCascadeByBreakpoint([css], body).get(undefined) : undefined;
-    return base ?? resolveCascade([''], body);
+    return (css && cssBaseStyles(css, body)) || resolveCascade([''], body);
+}
+
+/** CSS that does not parse is ignored (attributes and inline styles still count): a throw would fail `validate`. */
+function cssBaseStyles(css: string, body: HTMLElement): Map<HTMLElement, Styles> | undefined {
+    try {
+        return resolveCascadeByBreakpoint([css], body).get(undefined);
+    } catch {
+        return undefined;
+    }
 }
 
 function valueOf(styles: Styles, property: string): string | undefined {

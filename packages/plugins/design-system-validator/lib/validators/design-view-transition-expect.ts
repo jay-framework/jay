@@ -1,6 +1,6 @@
-import postcss from 'postcss';
 import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framework/compiler-shared';
 import { isPageFile } from './page-file.js';
+import { parseFlatCss } from './flat-css.js';
 
 /**
  * DL#247 Rule 3 — a cross-document view transition without `<link rel="expect" blocking="render">` can
@@ -37,7 +37,7 @@ export const validateViewTransitionExpect: JayHtmlValidatorFn = (ctx) => {
 
 function enablesCrossDocumentTransition(css: string): boolean {
     let enabled = false;
-    postcss.parse(css).walkAtRules('view-transition', (atRule) => {
+    parseFlatCss(css).walkAtRules('view-transition', (atRule) => {
         atRule.walkDecls('navigation', (decl) => {
             if (decl.value.trim().toLowerCase() === 'auto') enabled = true;
         });

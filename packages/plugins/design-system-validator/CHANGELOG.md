@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Layout shift and flicker (DL#247).** Three new **warnings**: `design-media-dimensions` flags a
+  `<video>`/`<iframe>` with no width/height or `aspect-ratio` (attributes, inline style or CSS);
+  `design-hidden-root` flags anti-flicker `opacity: 0` / `visibility: hidden` on `html`, `body` or the
+  page root (pages only); `design-view-transition-expect` flags `@view-transition { navigation: auto }`
+  without `<link rel="expect" blocking="render">` (pages only). CSS nesting is unwrapped before
+  checking, and CSS that does not parse never fails validation. Suppress per page under
+  `design-system:` (`allow-media-no-dimensions`, `allow-hidden-root`,
+  `allow-view-transition-no-expect`). New guide: `agent-kit/designer/layout-stability.md`.
+
 - **Dark mode and theme-adaptive controls (DL#246).** New page validator `color-scheme` with five
   **warnings**: `no-color-scheme-meta`, `color-scheme-meta-light-only`,
   `dark-toggle-without-color-scheme`, `light-dark-without-color-scheme` and `fixed-control-colors`.

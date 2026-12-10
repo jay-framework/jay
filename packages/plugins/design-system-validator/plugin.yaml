@@ -68,10 +68,6 @@ validators:
     handler: validateColorScheme
     description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#246)
 
-  - name: color-scheme
-    handler: validateColorScheme
-    description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#246)
-
   - name: design-media-dimensions
     handler: validateMediaDimensions
     description: Flags <video>/<iframe> without width/height or aspect-ratio on the element (layout shift, DL#247)

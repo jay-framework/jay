@@ -143,3 +143,27 @@ describe('validateHiddenRoot (DL#247)', () => {
         ).toEqual([]);
     });
 });
+
+describe('validateHiddenRoot — nested and broken CSS', () => {
+    /**
+     * Bug: CSS that does not parse made the validator throw; stack-cli reports a thrown validator as
+     * an error. Found in: 08 pre-PR review. Expected: no findings. Actual: throws "Unclosed block".
+     */
+    it('should return no findings instead of throwing on CSS that does not parse', async () => {
+        const ctx = makeContext(`<html><head></head>${DEFAULT_BODY}</html>`, {
+            css: 'body { opacity: 0',
+        });
+        expect(await validateHiddenRoot(ctx)).toEqual([]);
+    });
+
+    /**
+     * Bug: a root rule written with CSS nesting was skipped. Found in: 08 pre-PR review.
+     * Expected: warning for `html body`. Actual: no finding.
+     */
+    it('should warn when the root is hidden by a nested rule', async () => {
+        const ctx = makeContext(`<html><head></head>${DEFAULT_BODY}</html>`, {
+            css: 'html { & body { opacity: 0 } }',
+        });
+        expect(await validateHiddenRoot(ctx)).toEqual([cssFinding('html body', 'opacity', '0')]);
+    });
+});

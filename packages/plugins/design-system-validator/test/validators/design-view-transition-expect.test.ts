@@ -51,3 +51,16 @@ describe('validateViewTransitionExpect (DL#247)', () => {
         expect(await check(ENABLED, suppressed('allow-view-transition-no-expect'))).toEqual([]);
     });
 });
+
+describe('validateViewTransitionExpect — broken CSS', () => {
+    /**
+     * Bug: CSS that does not parse made the validator throw; stack-cli reports a thrown validator as
+     * an error. Found in: 08 pre-PR review. Expected: no findings. Actual: throws.
+     */
+    it('should return no findings instead of throwing on CSS that does not parse', async () => {
+        const ctx = makeContext('<html><head></head><body><main></main></body></html>', {
+            css: '@view-transition { navigation: auto } .a {',
+        });
+        expect(await validateViewTransitionExpect(ctx)).toEqual([]);
+    });
+});

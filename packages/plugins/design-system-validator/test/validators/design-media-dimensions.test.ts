@@ -115,3 +115,23 @@ describe('validateMediaDimensions (DL#247)', () => {
         ).toEqual([videoFinding]);
     });
 });
+
+describe('validateMediaDimensions — broken CSS', () => {
+    /**
+     * Bug: CSS that does not parse made the cascade throw; stack-cli reports a thrown validator as
+     * an error. Found in: 08 pre-PR review. Expected: the unsized <video> is still reported from its
+     * attributes alone. Actual: throws.
+     */
+    it('should not throw on CSS that does not parse', async () => {
+        const ctx = makeContext(
+            '<html><head></head><body><video src="a.mp4"></video></body></html>',
+            {
+                css: '.a {',
+            },
+        );
+        const withoutCss = await validateMediaDimensions(
+            makeContext('<html><head></head><body><video src="a.mp4"></video></body></html>'),
+        );
+        expect(await validateMediaDimensions(ctx)).toEqual(withoutCss);
+    });
+});

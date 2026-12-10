@@ -351,3 +351,18 @@ Status after implementation: **[Implemented]**. Branch stacked on the dark-mode 
 
 - design-system-validator **290/290** (53 new).
 - `yarn confirm`: rebuild and type check green; the test step stopped on `dev-server/test/hydration.test.ts` (one timeout in "4a. Phase-aware forEach", heavy machine load; package not touched), which also skipped 11 packages. Re-run separately: dev-server 811/811 (8/8 files), stack-cli 213/213, a11y-validator 75/75, agent-skills 10/10, data-files 23/23, design-system-validator 290/290, editing-policy 79/79, markdown 35/35, seo-validator 66/66, design-system-demo 9/9, fake-shop 9/9, smoke-test 80/80. `yarn format` run separately before confirm.
+
+### Pre-PR review follow-ups (after merging main)
+
+Main now holds reduced motion as **DL#252** (the "DL#243" references above mean #252) and dark mode as #246, which added the shared `parseFlatCss` and a design-system-validator CHANGELOG.
+
+| #   | Finding                                                                                                                                      | Resolution                                                                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| C1  | `design-hidden-root` and `design-view-transition-expect` threw on CSS that does not parse (stack-cli reports a thrown validator as an error) | Both use the shared `parseFlatCss`; red-first tests                                  |
+| C2  | `design-media-dimensions` threw through the cascade on the same input                                                                        | Unparseable CSS is ignored; attributes and inline styles still count; red-first test |
+| C3  | `design-hidden-root` skipped root rules written with CSS nesting (the "known gap" above)                                                     | Closed by `parseFlatCss`; red-first test                                             |
+| C4  | Merge left `color-scheme` listed twice in `plugin.yaml`                                                                                      | Duplicate removed                                                                    |
+| C5  | No CHANGELOG entry                                                                                                                           | Added under `## Unreleased`                                                          |
+| C6  | A hidden modal placed directly under `<body>` is flagged                                                                                     | Kept: Jay pages have one root element, so this does not occur in practice            |
+
+Tests: design-system-validator 330/330, tsc clean.

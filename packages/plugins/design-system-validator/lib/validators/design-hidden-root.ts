@@ -3,6 +3,7 @@ import selectorParser from 'postcss-selector-parser';
 import type { HTMLElement } from 'node-html-parser';
 import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framework/compiler-shared';
 import { isPageFile } from './page-file.js';
+import { parseFlatCss } from './flat-css.js';
 
 /**
  * DL#247 Rule 2 — anti-flicker: the page root (html/:root/body, or a direct child of body) hidden with
@@ -45,7 +46,7 @@ function hidingValue(property: string, value: string): string | undefined {
 function cssFindings(css: string | undefined, body: HTMLElement): JayHtmlValidationFinding[] {
     if (!css) return [];
     const findings: JayHtmlValidationFinding[] = [];
-    postcss.parse(css).walkRules((rule) => {
+    parseFlatCss(css).walkRules((rule) => {
         if (isExcludedContext(rule)) return;
         const hidden = rule.nodes
             .filter((node): node is postcss.Declaration => node.type === 'decl')
