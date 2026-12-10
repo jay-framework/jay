@@ -222,6 +222,50 @@ Avoid positive `tabindex` — it disrupts natural tab order. Use `tabindex="0"` 
 
 Focus rings, roving tabindex, `autofocus`, dialogs and popovers: see `focus-and-dialogs.md`.
 
+## aria-hidden on Focusable Elements
+
+`aria-hidden="true"` hides an element and everything inside it from screen readers, but **not** from the keyboard. A keyboard user can still Tab to a link or button inside it, and the screen reader announces nothing. The validator reports an error (WCAG 4.1.2) for every link, button, form control, `summary`, `contenteditable`, `iframe`, `video[controls]` or `tabindex="0"` element inside `aria-hidden="true"`.
+
+```html
+<!-- Invalid: the button itself is hidden -->
+<button aria-hidden="true" ref="close">✕</button>
+
+<!-- Invalid: carousel clone still in the tab order -->
+<div class="slide clone" aria-hidden="true">
+  <a href="/p/1">Product</a>
+</div>
+
+<!-- Invalid: aria-hidden is permanent, hidden is a condition, so the open drawer is silent -->
+<nav aria-hidden="true" hidden="!isOpen">
+  <a href="/a">A</a>
+</nav>
+```
+
+Fixes:
+
+```html
+<!-- Hide only the decorative glyph and name the button -->
+<button aria-label="Close" ref="close"><span aria-hidden="true">✕</span></button>
+
+<!-- Hide a whole region from both screen readers and the keyboard -->
+<div class="slide clone" inert>
+  <a href="/p/1">Product</a>
+</div>
+
+<!-- Let one condition drive the whole state -->
+<nav hidden="!isOpen">
+  <a href="/a">A</a>
+</nav>
+```
+
+Not reported, because the element is not in the tab order: `tabindex="-1"`, a static `disabled` control, a control inside a static `<fieldset disabled>` (except inside its first `<legend>`), anything inside `inert`, and anything inside a static `hidden`.
+
+Boolean attributes with a value are Jay conditions (`disabled="isLoading"`, `hidden="!isOpen"`): they may be false, so they do **not** silence the error. A bound `aria-hidden="{collapsed}"` is not checked.
+
+Known limit: a `hidden` element that CSS shows anyway (`.panel { display: flex }` overrides `[hidden]`) is treated as hidden. Do not restyle `display` on elements you hide with `hidden`.
+
+A focus sentinel (`<div tabindex="0" aria-hidden="true">` that moves focus on arrival) is reported too: use `<dialog>` with `showModal()` instead of a hand-rolled focus trap (`focus-and-dialogs.md`), or suppress the rule with `a11y: { allow-aria-hidden-focusable: true }` in `<script type="application/jay-validations">`.
+
 ## Viewport Zoom
 
 Don't disable user zooming:

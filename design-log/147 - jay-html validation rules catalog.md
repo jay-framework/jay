@@ -73,6 +73,7 @@ Package: `@jay-framework/a11y-validator` (monorepo, dev dependency)
 | Invalid ARIA role              | error    | any                                 | 4.1.2 | `role` attribute value not in WAI-ARIA role list                                      |
 | Viewport disables zoom         | error    | `<meta>`                            | 1.4.4 | `user-scalable=no` or `maximum-scale` < 2 in viewport meta (via `ctx.head`)           |
 | Nested interactive elements    | error    | `<a href>`, `<button>`, `[role]`    | 4.1.2 | A focusable element inside a link/button container (DL#167)                           |
+| aria-hidden on focusable       | error    | keyboard-reachable                  | 4.1.2 | Reachable element with `aria-hidden="true"` on itself or an ancestor (DL#267)         |
 | Positive tabindex              | warning  | interactive + `[role]`              | 2.4.3 | `tabindex` > 0 disrupts natural tab order                                             |
 | Focusable without role         | warning  | non-interactive                     | 4.1.2 | `<div tabindex="0">` or similar without `role` — screen readers don't know what it is |
 | Multiple controls in `<label>` | warning  | `<label>`                           | 1.3.1 | More than one labelable control nested in one label (DL#166)                          |
@@ -82,6 +83,8 @@ Package: `@jay-framework/a11y-validator` (monorepo, dev dependency)
 The form label rule skips `type="hidden"`, `type="submit"`, `type="button"`, and `type="reset"` inputs. Labelable inputs include `checkbox` and `radio` (DL#166). Empty `aria-label` / unresolved `aria-labelledby` do not count as an accessible name.
 
 The nested interactive rule (DL#167) treats `<a href>`, `<button>`, `[role="button"]`, and `[role="link"]` as containers, and reports one error per focusable descendant — `<a href>`, `<button>`, non-hidden `<input>`, `<select>`, `<textarea>`, `<summary>`, `tabindex >= 0`, or a widget role.
+
+The aria-hidden rule (DL#267) exempts `inert`, a static `hidden`, a static `disabled` (including a `<fieldset disabled>` outside its first `<legend>`) and a negative `tabindex`. Jay conditions such as `hidden="!isOpen"` do not exempt.
 
 ### design-system-validator / design-system
 
