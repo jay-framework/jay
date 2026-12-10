@@ -5,12 +5,12 @@ import postcss, {
     type Node,
     type Rule,
 } from 'postcss';
-import postcssNested from 'postcss-nested';
 import type {
     JayHtmlValidationContext,
     JayHtmlValidatorFn,
     JayHtmlValidationFinding,
 } from '@jay-framework/compiler-shared';
+import { parseFlatCss } from './flat-css.js';
 
 /**
  * DL#252 — reduced-motion checks on page CSS.
@@ -44,7 +44,7 @@ export const validateReducedMotion: JayHtmlValidatorFn = (ctx) => {
     const overrides = ctx.validationOverrides?.['design-system'];
     const enabled = (rule: RuleKey) => overrides?.[SUPPRESS_KEYS[rule]] !== true;
 
-    const sheet = analyzeStylesheet(flatten(css));
+    const sheet = analyzeStylesheet(parseFlatCss(css));
     const findings: JayHtmlValidationFinding[] = [];
     if (enabled('missing')) findings.push(...checkMissing(sheet));
     if (enabled('blanketReset')) findings.push(...checkBlanketReset(sheet));
@@ -64,19 +64,6 @@ function pageCss(ctx: JayHtmlValidationContext): string {
 }
 
 // ── Stylesheet model ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Parses with CSS nesting unwrapped (`&` resolved, nested `@media` bubbled out after its parent),
- * so every check below sees flat rules. CSS that does not parse yields an empty sheet (no findings):
- * reporting broken CSS is not this validator's job.
- */
-function flatten(css: string): postcss.Root {
-    try {
-        return postcss([postcssNested()]).process(css, { from: undefined }).root;
-    } catch {
-        return postcss.root();
-    }
-}
 
 interface Stylesheet {
     root: postcss.Root;

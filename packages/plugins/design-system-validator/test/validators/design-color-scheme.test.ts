@@ -295,3 +295,34 @@ describe('validateColorScheme (DL#246)', () => {
         });
     });
 });
+
+describe('validateColorScheme — nested and broken CSS', () => {
+    const inline = (css: string) => run('14-fixed-input', 'light dark', { css });
+
+    /**
+     * Bug: CSS that does not parse made the validator throw; stack-cli reports a thrown validator as
+     * an error, so a warnings-only check failed `jay-stack validate`. Found in: 06 pre-PR review.
+     * Expected: no findings. Actual: throws "Unclosed block".
+     */
+    it('should return no findings instead of throwing on CSS that does not parse', async () => {
+        expect(await inline('.a{color:red; @media (prefers-color-scheme: dark){')).toEqual([]);
+    });
+
+    /**
+     * Bug: a dark override nested in the control's rule via `@media` was not seen.
+     * Found in: 06 pre-PR review. Expected: no finding. Actual: fixed-control-colors for `input`.
+     */
+    it('should accept a dark override nested as @media inside the control rule', async () => {
+        const css = `:root { color-scheme: light dark } input { background: #fff; ${DARK_MEDIA} { background: #000 } }`;
+        expect(await inline(css)).toEqual([]);
+    });
+
+    /**
+     * Bug: a nested `.dark &` toggle override was not seen as a toggle.
+     * Found in: 06 pre-PR review. Expected: no finding. Actual: fixed-control-colors for `input`.
+     */
+    it('should accept a dark override nested as `.dark &` inside the control rule', async () => {
+        const css = `:root { color-scheme: light } .dark { color-scheme: dark } input { background: #fff; .dark & { background: #000 } }`;
+        expect(await inline(css)).toEqual([]);
+    });
+});

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Dark mode and theme-adaptive controls (DL#246).** New page validator `color-scheme` with five
+  **warnings**: `no-color-scheme-meta`, `color-scheme-meta-light-only`,
+  `dark-toggle-without-color-scheme`, `light-dark-without-color-scheme` and `fixed-control-colors`.
+  It runs only on pages with a dark theme (`prefers-color-scheme: dark`, a `.dark` /
+  `[data-theme="dark"]` toggle, `light-dark()` or `color-scheme: dark`); component files are skipped.
+  CSS nesting is unwrapped before checking, and CSS that does not parse gives no findings. Suppress per
+  page under `design-system:` (`allow-*` per rule) or per line with `/* design-system: allow */`. New
+  guide: `agent-kit/designer/dark-mode-patterns.md`. New dependency: `postcss-value-parser`.
+
 ## 0.26.8 (2026-12-06)
 
 - **Reduced-motion validation (DL#252).** New page validator `design-reduced-motion` with six

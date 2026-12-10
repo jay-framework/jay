@@ -505,3 +505,17 @@ Status after implementation: **[Implemented]**. Branch stacked on the reduced-mo
 
 - `yarn format` reformatted the CSS fixtures (prettier turns `[data-theme="dark"]` into `[data-theme='dark']`). The finding names the selector as written, so test 7's expected `firstSelector` follows the formatted fixture (`[data-theme='dark']`); the token stays normalised (`[data-theme="dark"]`).
 - `yarn confirm`: rebuild and type check green; the test step stopped on `dev-server/test/hydration.test.ts` ("Hook timed out in 10000ms", heavy machine load; package not touched), which also skipped the format step and 11 packages. Re-run separately: dev-server 811/811 (8/8 files), stack-cli 213/213, a11y-validator 75/75, agent-skills 10/10, data-files 23/23, design-system-validator 237/237, editing-policy 79/79, markdown 35/35, seo-validator 66/66, design-system-demo 9/9, fake-shop 9/9, smoke-test 80/80. `yarn format` run separately.
+
+### Pre-PR review follow-ups (after merging main)
+
+Main now holds the reduced-motion work as **DL#252** (it was #243 when this log was written; the references above mean #252). The plugin now has a CHANGELOG, so an entry was added under `## Unreleased`.
+
+| #   | Finding                                                                                                           | Resolution                                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| R1  | CSS that does not parse threw; stack-cli reports a thrown validator as an error                                   | Shared `parseFlatCss` (`lib/validators/flat-css.ts`, extracted from reduced-motion) returns an empty sheet; red-first test |
+| R2  | Nested dark overrides (`.dark &`, nested `@media (prefers-color-scheme: dark)`) gave false `fixed-control-colors` | Same `parseFlatCss` unwraps nesting first; two red-first tests                                                             |
+| R3  | No CHANGELOG entry                                                                                                | Added under `## Unreleased`                                                                                                |
+| N1  | `@media not (prefers-color-scheme: dark)` counts as a dark signal                                                 | Kept: it can only add a warning on a page that has dark-related CSS; rare                                                  |
+| N2  | Overrides re-queried per base declaration                                                                         | Kept: page-sized inputs; no measurable cost                                                                                |
+
+Tests: design-system-validator 272/272, tsc clean.
