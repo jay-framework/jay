@@ -64,6 +64,10 @@ validators:
     handler: validateReducedMotion
     description: Flags page motion that ignores prefers-reduced-motion (ungated transforms, smooth scroll, scroll-driven animations, view transitions) and the blanket "*" reset (DL#252)
 
+  - name: color-scheme
+    handler: validateColorScheme
+    description: Dark-theme pages must declare color-scheme (meta + property) so native controls follow the theme (DL#246)
+
 projectValidators:
   - name: plugin-themes
     handler: validatePluginThemes

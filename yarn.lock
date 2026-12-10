@@ -3194,6 +3194,7 @@ __metadata:
     postcss: "npm:^8.5.6"
     postcss-nested: "npm:^6.2.0"
     postcss-selector-parser: "npm:^7.1.0"
+    postcss-value-parser: "npm:^4.2.0"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
     typescript: "npm:^5.3.3"
