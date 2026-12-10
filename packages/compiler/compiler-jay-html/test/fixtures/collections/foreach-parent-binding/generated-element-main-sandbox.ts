@@ -57,10 +57,28 @@ export function render(options?: RenderElementOptions): ForeachParentBindingElem
                 forEach(
                     (vs: ForeachParentBindingViewState) => vs.items,
                     (vs1: ItemOfForeachParentBindingViewState) => {
-                        return e('li', { 'data-group': da((vs1, _p1) => _p1.listTitle) }, [
-                            e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
-                            e('span', { class: 'title' }, [dt((vs1, _p1) => _p1.listTitle)]),
-                        ]);
+                        return e(
+                            'li',
+                            {
+                                'data-group': da(
+                                    (
+                                        vs1: ItemOfForeachParentBindingViewState,
+                                        _p1: ForeachParentBindingViewState,
+                                    ) => _p1.listTitle,
+                                ),
+                            },
+                            [
+                                e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
+                                e('span', { class: 'title' }, [
+                                    dt(
+                                        (
+                                            vs1: ItemOfForeachParentBindingViewState,
+                                            _p1: ForeachParentBindingViewState,
+                                        ) => _p1.listTitle,
+                                    ),
+                                ]),
+                            ],
+                        );
                     },
                     'id',
                     true,

@@ -111,6 +111,25 @@ describe('expression-compiler', () => {
                 );
             });
 
+            // DL#241 — a field missing here but defined in an enclosing scope names the `$parent.` form.
+            it('suggests $parent when a field resolves in the enclosing scope', () => {
+                expect(itemVars.resolveAccessor(['listTitle']).validations).toEqual([
+                    'the data field [listTitle] not found in Jay data — it is defined in the enclosing scope; reach it with $parent.listTitle',
+                ]);
+            });
+
+            it('suggests $parent.$parent when a field resolves two scopes up', () => {
+                expect(cellVars.resolveAccessor(['title']).validations).toEqual([
+                    'the data field [title] not found in Jay data — it is defined 2 scopes up; reach it with $parent.$parent.title',
+                ]);
+            });
+
+            it('does not suggest $parent when no enclosing scope defines the field', () => {
+                expect(itemVars.resolveAccessor(['nope']).validations).toEqual([
+                    'the data field [nope] not found in Jay data',
+                ]);
+            });
+
             it('reports an unknown member of the parent scope', () => {
                 expect(itemVars.resolveAccessor(['$parent', 'nope'])).toEqual(
                     new Accessor(
@@ -139,25 +158,27 @@ describe('expression-compiler', () => {
         describe('codegen widens the closure signature with parent params', () => {
             it('renders a $parent text binding with the parent param', () => {
                 const actual = parseTextExpression('{$parent.listTitle}', itemVars);
-                expect(actual.rendered).toEqual('dt((vs1, _p1) => _p1.listTitle)');
+                expect(actual.rendered).toEqual('dt((vs1: Item, _p1: data) => _p1.listTitle)');
                 expect(actual.imports.has(Import.dynamicText)).toBeTruthy();
             });
 
             it('renders a $parent.$parent text binding with both parent params', () => {
                 const actual = parseTextExpression('{$parent.$parent.title}', cellVars);
-                expect(actual.rendered).toEqual('dt((vs2, _p1, _p2) => _p2.title)');
+                expect(actual.rendered).toEqual(
+                    'dt((vs2: Cell, _p1: Row, _p2: data) => _p2.title)',
+                );
             });
 
             it('mixes self and $parent accessors in one text binding', () => {
                 const actual = parseTextExpression('{name} from {$parent.listTitle}', itemVars);
                 expect(actual.rendered).toEqual(
-                    'dt((vs1, _p1) => `${vs1.name} from ${_p1.listTitle}`)',
+                    'dt((vs1: Item, _p1: data) => `${vs1.name} from ${_p1.listTitle}`)',
                 );
             });
 
             it('renders a $parent attribute binding with the parent param', () => {
                 const actual = parseAttributeExpression('{$parent.listTitle}', itemVars);
-                expect(actual.rendered).toEqual('da((vs1, _p1) => _p1.listTitle)');
+                expect(actual.rendered).toEqual('da((vs1: Item, _p1: data) => _p1.listTitle)');
             });
         });
     });
@@ -445,6 +466,27 @@ describe('expression-compiler', () => {
             expect(actual.validations.length).toBeGreaterThan(0);
         });
 
+        /**
+         * Bug: the [INVALID] fallback re-escaped text that callers had already pre-escaped.
+         * Found in: design-log/250 - compiler string literal escaping.md (code review round 1)
+         * Expected: the pre-escaped `it\'s` is emitted once-escaped: '[INVALID: it\'s {{{bad}}}]'.
+         * Actual: it was escaped twice: '[INVALID: it\\'s {{{bad}}}]', which does not compile.
+         */
+        it('parseTextExpression fallback escapes pre-escaped input exactly once', () => {
+            const actual = parseTextExpression("it\\'s {{{bad}}}", defaultVars);
+            expect(actual.rendered).toEqual("dt(vs => '[INVALID: it\\'s {{{bad}}}]')");
+        });
+
+        /**
+         * Bug: React text reaches the fallback raw (it is not pre-escaped), so the fallback must escape it.
+         * Found in: design-log/250 - compiler string literal escaping.md (code review round 1)
+         * Expected: '[INVALID: it\'s {{{bad}}}]'. Actual (without escaping): '[INVALID: it's …]'.
+         */
+        it('parseReactTextExpression fallback escapes raw input once', () => {
+            const actual = parseReactTextExpression("it's {{{bad}}}", defaultVars);
+            expect(actual.rendered).toEqual("dt(vs => '[INVALID: it\\'s {{{bad}}}]')");
+        });
+
         it('parseClassExpression with malformed expression returns empty string', () => {
             const actual = parseClassExpression('{@@@ ? active}', defaultVars);
             expect(actual.rendered).toEqual("''");
@@ -496,6 +538,25 @@ describe('expression-compiler', () => {
             const actual = parseClassExpression('{classProperty}', defaultVars);
             expect(actual.rendered).toEqual('da(vs => vs.classProperty)');
             expect(actual.imports.has(Import.dynamicAttribute)).toBeTruthy();
+        });
+
+        /**
+         * Bug: an interpolation adjacent to literal text inside one class token was split into
+         * two classes — `ds-button-{variant}` rendered `ds-button- primary`.
+         * Found in: QA of the design-system Button (grey on page, purple in the AIditor panel).
+         * Expected: the literal and the interpolation concatenate into one class token.
+         * Actual: `_` between class tokens matches zero whitespace, so they were joined with ' '.
+         */
+        it('should concatenate an interpolation suffix into the same class token', () => {
+            const actual = parseClassExpression('ds-button ds-button-{classProperty}', defaultVars);
+            expect(actual.rendered).toEqual(
+                "da(vs => cx('ds-button', 'ds-button-' + vs.classProperty))",
+            );
+        });
+
+        it('should concatenate literal text on both sides of an interpolation', () => {
+            const actual = parseClassExpression('pre-{classProperty}-post', defaultVars);
+            expect(actual.rendered).toEqual("da(vs => 'pre-' + vs.classProperty + '-post')");
         });
 
         it('dynamic class declaration', () => {
@@ -552,6 +613,14 @@ describe('expression-compiler', () => {
         it('class as value from view state', () => {
             const actual = parseReactClassExpression('{classProperty}', defaultVars);
             expect(actual.rendered).toEqual('{vs.classProperty}');
+        });
+
+        it('should concatenate an interpolation suffix into the same class token', () => {
+            const actual = parseReactClassExpression(
+                'ds-button ds-button-{classProperty}',
+                defaultVars,
+            );
+            expect(actual.rendered).toEqual("{cx('ds-button', 'ds-button-' + vs.classProperty)}");
         });
 
         it('dynamic class declaration', () => {
@@ -1281,8 +1350,9 @@ describe('expression-compiler', () => {
             expect(result.declarations[1].property).toBe('width');
             expect(result.declarations[2].property).toBe('height');
             expect(result.declarations[3].property).toBe('background');
-            expect(result.declarations[3].valueFragment.rendered).toContain(
-                "url('/images/I2:2069;2:1758_FILL.png')",
+            // DL#250: the CSS string quotes are escaped for the emitted '…' literal.
+            expect(result.declarations[3].valueFragment.rendered).toEqual(
+                "'url(\\'/images/I2:2069;2:1758_FILL.png\\') lightgray 50% / cover no-repeat'",
             );
         });
     });

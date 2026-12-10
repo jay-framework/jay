@@ -11,6 +11,8 @@
     <div when-loading="asyncMessage">
       <p class="async-loading">Loading...</p>
     </div>
+    <!-- DL#244: the async group is one position among the if, the text and the button -->
+    <div class="async-mixed"><b if="shown">B</b><span when-loading="asyncNote">loading</span><span when-resolved="asyncNote">{.}</span> count {count} <button ref="bump">+1</button></div>
   </div>
 </body>
 </html>

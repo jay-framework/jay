@@ -1,0 +1,80 @@
+<html>
+<head>
+  <script type="application/jay-headless"
+          src="../../components/button/button"
+          contract="../../components/button/button.jay-contract"
+          jay-validations="REGION-NOT-LINKED"></script>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+  <div>
+    <h1>Text Adoption</h1>
+    <!-- DL#242 / DL#243: every way hydration adopts a text node or places a child that SSR did not render. Press Step to cycle the ViewState
+         (SSR = step 0); each case must update in place, in order, with no hydration warnings. -->
+    <button ref="step">Step</button>
+
+    <h2>Element holding only text — adoptText(accessor, coordinate)</h2>
+    <span class="c-element">{label}</span>
+    <span class="c-element-ref" ref="labelSpan">{label}</span>
+    <span class="c-element-empty">{empty}</span>
+
+    <h2>Text among siblings — adoptText(accessor) in adoptDynamicElement</h2>
+    <p class="c-before-true">{label} <em if="flagA">A</em></p>
+    <p class="c-before-false">{label} <em if="flagB">B</em> tail</p>
+    <p class="c-static-false">head <em if="flagB">B</em> tail</p>
+    <p class="c-between-static"><i if="flagA">1</i>mid<b if="flagA">2</b></p>
+    <p class="c-between-dynamic"><i if="flagA">1</i>mid {label}<b if="flagB">2</b></p>
+    <p class="c-empty-between"><i if="flagA">1</i>{empty}<b if="flagA">2</b></p>
+    <p class="c-empty-whitespace">{empty} <em if="flagA">A</em></p>
+    <p class="c-slow-and-fast">{title} <em if="flagA">A</em> {label}</p>
+
+
+    <h2>Binding forms the phase classifier must parse (DL#244)</h2>
+    <p class="c-bang">{!flagA} <em if="flagB">B</em></p>
+    <p class="c-spaced-dot">{info . name} <em if="flagB">B</em></p>
+
+    <h2>Absent child at the edges, or several in a row</h2>
+    <p class="c-absent-start"><em if="flagB">B</em> tail</p>
+    <p class="c-absent-end">head <em if="flagB">B</em></p>
+    <p class="c-absent-two">a <i if="flagB">1</i><b if="flagB">2</b> z</p>
+
+    <h2>Non-interactive conditionals false at SSR, beside interactive ones</h2>
+    <p class="c-fast-if-static">head <em if="fastHidden">F</em> {label} <b if="flagB">B</b></p>
+    <p class="c-fast-if-shift"><i if="fastHidden">F</i><span class="lbl">{label}</span><em if="flagB">B</em></p>
+    <p class="c-fast-if-guarded">head <span if="fastHidden">{label}</span> tail <em if="flagB">B</em></p>
+    <p class="c-slow-if">head <em if="slowHidden">S</em> {label} <b if="flagB">B</b></p>
+    <p class="c-slow-if-true">head <em if="slowShown">S</em> {label} <b if="flagB">B</b></p>
+
+    <h2>Formatted (multi-line) markup</h2>
+    <p class="c-formatted">
+      {label}
+      <em if="flagB">B</em>
+      tail
+    </p>
+
+    <h2>Headless component under an if, between texts</h2>
+    <p class="c-component">{label} <jay:button if="flagB" label="Go"><button ref="clickAction" class="btn">Button: {label}</button></jay:button> tail</p>
+
+    <h2>A template comment between texts (the parser drops it, leaving two text nodes)</h2>
+    <p class="c-comment-dynamic">head <!-- note --> {label} <b if="flagB">B</b></p>
+    <p class="c-comment-static">a <!-- note --> b <em if="flagB">B</em> z</p>
+    <span class="c-comment-text-only">{label}<!-- note -->{empty}</span>
+
+    <h2>Text beside a forEach</h2>
+    <p class="c-foreach">{label}: <span forEach="items" trackBy="_id">{label}</span> ({count})</p>
+    <p class="c-foreach-empty">{label}: <span forEach="noItems" trackBy="_id">{label}</span> end</p>
+
+    <h2>Text in a forEach item</h2>
+    <ul class="c-item-root">
+      <li forEach="items" trackBy="_id">{label}</li>
+    </ul>
+    <ul class="c-item-mixed">
+      <li forEach="items" trackBy="_id">{label} of {$parent.label} <em if="hot">hot</em></li>
+    </ul>
+
+    <h2>Text beside an interactive element (mixed content)</h2>
+    <p class="c-mixed">Count {count} <button ref="bump">+1</button> clicks</p>
+    <label class="c-dynamic-attr {flagA ? on}"><input type="checkbox" ref="toggle" /> {label}</label>
+  </div>
+</body>
+</html>

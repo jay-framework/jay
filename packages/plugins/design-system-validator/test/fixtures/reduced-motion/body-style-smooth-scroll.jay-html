@@ -1,0 +1,6 @@
+<body>
+  <div class="track"></div>
+  <style>
+    .track { scroll-behavior: smooth; }
+  </style>
+</body>

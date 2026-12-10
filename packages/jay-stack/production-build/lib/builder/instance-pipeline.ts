@@ -34,6 +34,8 @@ export interface InstanceBuildContext {
     tsConfigFilePath?: string;
     minify?: boolean;
     clientInits?: ClientInitEntry[];
+    /** DL#259: an installed plugin declares `automation: true` */
+    enableAutomation?: boolean;
 }
 
 export type InstanceBuildResult =

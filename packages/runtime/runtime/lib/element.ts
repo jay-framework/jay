@@ -24,6 +24,7 @@ import {
     parentDataChain,
 } from './context';
 import { PrivateRef } from './node-reference';
+import { htmlOf, type HtmlContent } from './html-content';
 
 const STYLE = 'style';
 
@@ -73,9 +74,9 @@ export function childComp<
     if (freeRefManager && ref) {
         let teardown: (() => void) | undefined;
         mounts.push(() => {
-            // Idempotent: a jay component element is mounted twice — once by `withRootContext` at
-            // construction, once by the component's mounted-signal reaction (mkMounts). DOM/ref mounts
-            // tolerate that; the driver mints a fresh RefImpl per call, so guard against re-driving.
+            // Idempotent: the component's own mount() is guarded, but conditional/hydrate paths may call
+            // this element mount directly while already mounted. DOM/ref mounts tolerate that; the driver
+            // mints a fresh RefImpl per call, so guard against re-driving.
             if (teardown) return;
             teardown = freeRefManager.driveFreeRefsFrom(
                 (childComp as any).freeRefs,
@@ -186,7 +187,7 @@ function setAttribute<ViewState, S>(
 }
 
 export function conditional<ViewState>(
-    condition: (newData: ViewState) => boolean,
+    condition: (newData: ViewState, ...parents: any[]) => boolean,
     elem: () => BaseJayElement<ViewState> | TextElement<ViewState> | string,
 ): Conditional<ViewState> {
     return {
@@ -199,7 +200,7 @@ export function conditional<ViewState>(
 }
 
 export interface Conditional<ViewState> {
-    condition: (newData: ViewState) => boolean;
+    condition: (newData: ViewState, ...parents: any[]) => boolean;
     elem: () => BaseJayElement<ViewState> | TextElement<ViewState>;
 }
 
@@ -402,7 +403,7 @@ function mkWhenPendingCondition<ViewState>(
 }
 
 export function forEach<T, Item>(
-    getItems: (T) => Array<Item>,
+    getItems: (T, ...parents: any[]) => Array<Item>,
     elemCreator: (Item) => BaseJayElement<Item>,
     matchBy: string,
     dependsOnParent: boolean = false,
@@ -411,7 +412,7 @@ export function forEach<T, Item>(
 }
 
 export interface ForEach<ViewState, Item> {
-    getItems: (T) => Array<Item>;
+    getItems: (T, ...parents: any[]) => Array<Item>;
     elemCreator: (Item, String) => BaseJayElement<Item>;
     trackBy: string;
     /**
@@ -423,26 +424,32 @@ export interface ForEach<ViewState, Item> {
 }
 
 export function withData<ParentViewState, ChildViewState>(
-    accessor: (data: ParentViewState) => ChildViewState | null | undefined,
+    accessor: (data: ParentViewState, ...parents: any[]) => ChildViewState | null | undefined,
     elem: () => BaseJayElement<ChildViewState>,
 ): WithData<ParentViewState, ChildViewState> {
     return { accessor, elem };
 }
 
 export interface WithData<ParentViewState, ChildViewState> {
-    accessor: (data: ParentViewState) => ChildViewState | null | undefined;
+    accessor: (data: ParentViewState, ...parents: any[]) => ChildViewState | null | undefined;
     elem: () => BaseJayElement<ChildViewState>;
 }
 
-function applyListChanges<Item>(
+/**
+ * Applies list-compare instructions to the DOM. An added item is mounted only when the
+ * enclosing collection is mounted (DL#264). A removed item is always unmounted: it may hold
+ * a child component that mounted itself at construction, and once removed nothing else
+ * could reach it.
+ */
+export function applyListChanges<Item>(
     group: KindergartenGroup,
     instructions: Array<MatchResult<Item, BaseJayElement<Item>>>,
+    isMounted: boolean,
 ) {
-    // todo add update
     instructions.forEach((instruction) => {
         if (instruction.action === ITEM_ADDED) {
             group.ensureNode(instruction.elem.dom, instruction.pos);
-            instruction.elem.mount();
+            if (isMounted) instruction.elem.mount();
         } else if (instruction.action === ITEM_REMOVED) {
             group.removeNodeAt(instruction.pos);
             instruction.elem.unmount();
@@ -458,8 +465,17 @@ export function mkUpdateCollection<ViewState, Item>(
 ): [updateFunc<ViewState>, MountFunc, MountFunc] {
     let lastItems = [];
     let lastItemsList = new List<Item, BaseJayElement<Item>>([], child.trackBy);
-    let mount = () => lastItemsList.forEach((value, attach) => attach.mount);
-    let unmount = () => lastItemsList.forEach((value, attach) => attach.unmount);
+    let isMounted = false;
+    const mount = () => {
+        if (isMounted) return;
+        isMounted = true;
+        lastItemsList.forEach((_value, item) => item.mount());
+    };
+    const unmount = () => {
+        if (!isMounted) return;
+        isMounted = false;
+        lastItemsList.forEach((_value, item) => item.unmount());
+    };
     // DL#193: the parent context is made live in place (resolves the former TODO here),
     // so item leaves binding `{$parent.…}` read fresh parent data.
     let parentContext = currentConstructionContext();
@@ -468,7 +484,8 @@ export function mkUpdateCollection<ViewState, Item>(
     const update = (newData: ViewState) => {
         // Make the captured parent context live *before* any item update reads it.
         parentContext.update(newData);
-        const items = child.getItems(newData) || [];
+        // DL#241: a `forEach="$parent.x"` getter runs in the enclosing scope and climbs from it.
+        const items = child.getItems(newData, ...parentDataChain(parentContext)) || [];
         let isModified = items !== lastItems;
         lastItems = items;
         if (isModified) {
@@ -495,7 +512,7 @@ export function mkUpdateCollection<ViewState, Item>(
                 },
             );
             lastItemsList = itemsList;
-            applyListChanges(group, instructions);
+            applyListChanges(group, instructions, isMounted);
             itemsList.forEach((value, elem) => elem.update(value));
         } else if (dependsOnParent) {
             // Gate 1 weakened for `$parent`-dependent scopes: the items are structurally
@@ -514,25 +531,34 @@ function mkUpdateCondition<ViewState>(
     child: Conditional<ViewState>,
     group: KindergartenGroup,
 ): [updateFunc<ViewState>, MountFunc, MountFunc] {
-    let mount = noopMount,
-        unmount = noopMount;
+    let isMounted = false;
     let lastResult = false;
     let childElement: BaseJayElement<ViewState> | TextElement<ViewState> = undefined;
+    const mount = () => {
+        if (isMounted) return;
+        isMounted = true;
+        if (lastResult) childElement.mount();
+    };
+    const unmount = () => {
+        if (!isMounted) return;
+        isMounted = false;
+        if (lastResult) childElement.unmount();
+    };
+    const context = currentConstructionContext();
     const savedContext = saveContext();
     const update = (newData: ViewState) => {
-        const result = child.condition(newData);
+        // DL#241: an `if="$parent.x"` condition reads the live parent chain like any leaf binding.
+        const result = child.condition(newData, ...parentDataChain(context));
         if (!childElement && result) {
             restoreContext(savedContext, () => {
                 childElement = child.elem();
             });
-            mount = () => lastResult && childElement.mount();
-            unmount = () => childElement.unmount();
         }
 
         if (result) {
             if (!lastResult) {
                 group.ensureNode(childElement.dom);
-                childElement.mount();
+                if (isMounted) childElement.mount();
             }
             childElement.update(newData);
         } else if (lastResult) {
@@ -548,10 +574,19 @@ function mkUpdateWithData<ParentViewState, ChildViewState>(
     child: WithData<ParentViewState, ChildViewState>,
     group: KindergartenGroup,
 ): [updateFunc<ParentViewState>, MountFunc, MountFunc] {
-    let mount = noopMount,
-        unmount = noopMount;
+    let isMounted = false;
     let lastResult = false;
     let childElement: BaseJayElement<ChildViewState> | undefined = undefined;
+    const mount = () => {
+        if (isMounted) return;
+        isMounted = true;
+        if (lastResult) childElement!.mount();
+    };
+    const unmount = () => {
+        if (!isMounted) return;
+        isMounted = false;
+        if (lastResult) childElement!.unmount();
+    };
     const parentContext = currentConstructionContext();
     const savedContext = saveContext();
 
@@ -559,7 +594,7 @@ function mkUpdateWithData<ParentViewState, ChildViewState>(
         // DL#193: keep the captured parent context live so a `$parent` binding inside
         // this scope reads fresh enclosing-scope data.
         parentContext.update(newData);
-        const childData = child.accessor(newData);
+        const childData = child.accessor(newData, ...parentDataChain(parentContext));
         const result = childData != null;
 
         // Construct the child element when first needed
@@ -568,15 +603,13 @@ function mkUpdateWithData<ParentViewState, ChildViewState>(
             childElement = restoreContext(savedContext, () =>
                 withContext(CONSTRUCTION_CONTEXT_MARKER, childContext, () => child.elem()),
             );
-            mount = () => lastResult && childElement!.mount();
-            unmount = () => childElement!.unmount();
         }
 
         // Handle mounting/unmounting based on condition
         if (result) {
             if (!lastResult) {
                 group.ensureNode(childElement!.dom);
-                childElement!.mount();
+                if (isMounted) childElement!.mount();
             }
             // Update child with child data, not parent data
             const childContext = parentContext.forAsync(childData);
@@ -626,23 +659,29 @@ export function dynamicText<ViewState>(
     };
 }
 
-export interface HtmlContent<ViewState> {
+/** A `dh()` child: an element's sole child bound to an `html-content` value (DL#261). */
+export interface HtmlChild<ViewState> {
     __htmlContent: true;
-    htmlAccessor: (vs: ViewState, ...parents: any[]) => string;
+    htmlAccessor: (vs: ViewState, ...parents: any[]) => HtmlContent;
 }
 
 export function dynamicHtml<ViewState>(
-    htmlContent: (vs: ViewState, ...parents: any[]) => string,
-): HtmlContent<ViewState> {
+    htmlContent: (vs: ViewState, ...parents: any[]) => HtmlContent,
+): HtmlChild<ViewState> {
     return { __htmlContent: true, htmlAccessor: htmlContent };
 }
 
-export function isHtmlContent(child: any): child is HtmlContent<any> {
+export function isHtmlChild(child: any): child is HtmlChild<any> {
     return child && child.__htmlContent;
 }
 
+/**
+ * Render an `html-content` child as `innerHTML`. Compares the HTML strings (`htmlOf`), not the
+ * values: a producer that rebuilds the `{ html, markdown }` object on each update must not reset
+ * `innerHTML` when the HTML is unchanged (DL#261).
+ */
 export function applyHtmlContent<ViewState>(
-    child: HtmlContent<ViewState>,
+    child: HtmlChild<ViewState>,
     parentElement: Element,
     updates: updateFunc<ViewState>[],
     skipInitial: boolean = false,
@@ -650,12 +689,12 @@ export function applyHtmlContent<ViewState>(
     const accessor = child.htmlAccessor;
     const context = currentConstructionContext();
     const sanitize = context.sanitizeHtml;
-    let content = accessor(context.currData, ...parentDataChain(context));
+    let content = htmlOf(accessor(context.currData, ...parentDataChain(context)));
     if (!skipInitial) {
         parentElement.innerHTML = sanitize ? sanitize(content) : content;
     }
     updates.push((newData: ViewState) => {
-        const newContent = accessor(newData, ...parentDataChain(context));
+        const newContent = htmlOf(accessor(newData, ...parentDataChain(context)));
         if (newContent !== content) {
             parentElement.innerHTML = sanitize ? sanitize(newContent) : newContent;
             content = newContent;
@@ -664,7 +703,7 @@ export function applyHtmlContent<ViewState>(
 }
 
 type ElementChildren<ViewState> = Array<
-    BaseJayElement<ViewState> | TextElement<ViewState> | HtmlContent<ViewState> | string
+    BaseJayElement<ViewState> | TextElement<ViewState> | HtmlChild<ViewState> | string
 >;
 const elementNS =
     (ns: string) =>
@@ -677,7 +716,7 @@ const elementNS =
         let { e, updates, mounts, unmounts } = createBaseElement(ns, tagName, attributes, ref);
 
         children.forEach((child) => {
-            if (isHtmlContent(child)) {
+            if (isHtmlChild(child)) {
                 applyHtmlContent(child, e, updates);
                 return;
             }
@@ -710,7 +749,7 @@ type DynamicElementChildren<ViewState> = Array<
     | WithData<ViewState, any>
     | TextElement<ViewState>
     | BaseJayElement<ViewState>
-    | HtmlContent<ViewState>
+    | HtmlChild<ViewState>
     | When<ViewState, any>
     | string
 >;
@@ -727,7 +766,7 @@ export const dynamicElementNS =
 
         let kindergarten = new Kindergarten(e);
         children.forEach((child) => {
-            if (isHtmlContent(child)) {
+            if (isHtmlChild(child)) {
                 applyHtmlContent(child, e, updates);
                 return;
             }

@@ -1,7 +1,19 @@
 {
   "name": "@jay-framework/jay-cli",
-  "version": "0.26.5",
+  "version": "0.26.10",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/compiler/cli"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack",
+    "cli"
+  ],
   "main": "dist/index.js",
   "bin": "dist/index.js",
   "type": "module",

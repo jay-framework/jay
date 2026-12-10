@@ -4,6 +4,9 @@ import {
     resolveErrorPageToken,
     defaultErrorTitle,
     defaultErrorMessage,
+    errorJsonBody,
+    errorJsonResponse,
+    describeErrorCause,
     type ErrorInfo,
 } from '../lib';
 
@@ -91,5 +94,72 @@ describe('buildErrorViewState (DL#218)', () => {
         expect(vs.brand).toBe('Acme');
         expect(vs.__jay.error.status).toBe(404);
         expect(vs.__jay.url.path).toBe('/x');
+    });
+});
+
+describe('JSON error responses (DL#265)', () => {
+    it('applies the per-status defaults and keeps details as a record', () => {
+        expect(errorJsonBody({ status: 404, url: '/missing' })).toEqual({
+            error: {
+                status: 404,
+                code: '',
+                title: 'Page Not Found',
+                message: 'The page you are looking for could not be found.',
+                url: '/missing',
+                details: {},
+            },
+        });
+    });
+
+    it('passes title, message, code and details through', () => {
+        const info: ErrorInfo = {
+            status: 403,
+            url: '/admin',
+            title: 'No access',
+            message: 'Sign in as admin',
+            code: 'NOT_ADMIN',
+            details: { role: 'guest', attempts: 3 },
+        };
+        expect(errorJsonBody(info)).toEqual({
+            error: {
+                status: 403,
+                code: 'NOT_ADMIN',
+                title: 'No access',
+                message: 'Sign in as admin',
+                url: '/admin',
+                details: { role: 'guest', attempts: 3 },
+            },
+        });
+    });
+
+    it('responds with the status, JSON content type, Vary: Accept and extra headers', async () => {
+        const response = errorJsonResponse(
+            { status: 503, url: '/item/new' },
+            { 'Retry-After': '5' },
+        );
+        expect(response.status).toBe(503);
+        expect(Object.fromEntries(response.headers.entries())).toEqual({
+            'content-type': 'application/json; charset=utf-8',
+            vary: 'Accept',
+            'retry-after': '5',
+        });
+        expect(await response.json()).toEqual(errorJsonBody({ status: 503, url: '/item/new' }));
+    });
+});
+
+describe('describeErrorCause (DL#265)', () => {
+    it('logs an Error by its stack', () => {
+        const err = new Error('boom');
+        expect(describeErrorCause(err)).toEqual(err.stack);
+    });
+
+    it('falls back to the message when an Error has no stack', () => {
+        const err = new Error('boom');
+        err.stack = undefined;
+        expect(describeErrorCause(err)).toEqual('boom');
+    });
+
+    it('stringifies a non-Error throw', () => {
+        expect(describeErrorCause('plain string')).toEqual('plain string');
     });
 });

@@ -9,6 +9,7 @@ import {
     ConstructContext,
     RenderElementOptions,
     JayContract,
+    adoptText,
     hydrateForEach,
     adoptDynamicElement,
 } from '@jay-framework/runtime';
@@ -74,10 +75,25 @@ export function hydrate(
                                 (vs1: RowOfForeachParentBindingGrandparentViewState) => vs1.cells,
                                 'id',
                                 'S1/0',
-                                (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => [],
+                                (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => [
+                                    adoptText(
+                                        (
+                                            vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
+                                            _p1: RowOfForeachParentBindingGrandparentViewState,
+                                            _p2: ForeachParentBindingGrandparentViewState,
+                                        ) => _p2.title,
+                                        'S1/0',
+                                    ),
+                                ],
                                 (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => {
                                     return e('td', { class: 'cell' }, [
-                                        dt((vs2, _p1, _p2) => _p2.title),
+                                        dt(
+                                            (
+                                                vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
+                                                _p1: RowOfForeachParentBindingGrandparentViewState,
+                                                _p2: ForeachParentBindingGrandparentViewState,
+                                            ) => _p2.title,
+                                        ),
                                     ]);
                                 },
                                 true,
@@ -90,7 +106,13 @@ export function hydrate(
                                 (vs1: RowOfForeachParentBindingGrandparentViewState) => vs1.cells,
                                 (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => {
                                     return e('td', { class: 'cell' }, [
-                                        dt((vs2, _p1, _p2) => _p2.title),
+                                        dt(
+                                            (
+                                                vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
+                                                _p1: RowOfForeachParentBindingGrandparentViewState,
+                                                _p2: ForeachParentBindingGrandparentViewState,
+                                            ) => _p2.title,
+                                        ),
                                     ]);
                                 },
                                 'id',

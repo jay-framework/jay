@@ -1,4 +1,4 @@
-import type { RouteManifest, ErrorPageEntry } from '../types';
+import type { RouteManifest, ErrorPageEntry, MarkdownElementModule } from '../types';
 import type { ArtifactStore } from './artifact-store';
 import {
     mergeHeadTags,
@@ -9,16 +9,35 @@ import {
     buildErrorViewState,
     resolveErrorPageToken,
     type ErrorInfo,
+    MARKDOWN_CONTENT_TYPE,
+    fallbackNotFoundMarkdown,
+    frontmatterFromHeadTags,
+    errorJsonResponse,
+    type DiscoveryLinks,
 } from '@jay-framework/stack-server-runtime';
 import type { HeadTag } from '@jay-framework/fullstack-component';
-import { asyncSwapScript } from '@jay-framework/ssr-runtime';
+import { asyncSwapScript, renderMarkdownBody } from '@jay-framework/ssr-runtime';
 import { buildImportMap } from './import-map';
 import { getLogger } from '@jay-framework/logger';
+
+/** Which representation of an error to send: negotiated from `Accept` (DL#257, DL#265). */
+export type ErrorFormat = 'html' | 'markdown' | 'json';
+
+export interface ErrorPageOptions {
+    /**
+     * `markdown` → the error page's markdown element, else a markdown fallback (DL#257).
+     * `json` → a JSON error body, never the designed page (DL#265).
+     */
+    format?: ErrorFormat;
+    /** Discovery files the site serves, linked from the markdown fallback (DL#257). */
+    discovery?: DiscoveryLinks;
+}
 
 /**
  * Render a designed error page for a 4xx/5xx outcome (DL#218). Resolves the page by status
  * (exact → family) from `manifest.errorPages`; when none matches — or when rendering throws —
- * falls back to the built-in plain-text response. The response always carries `info.status`.
+ * falls back to the built-in plain-text response. A JSON-negotiated request gets a JSON body
+ * (DL#265). The response always carries `info.status`.
  *
  * Error pages are a pass-through: no fast render runs; the framework injects the `error` ViewState
  * (`buildErrorViewState`). Interactivity (hydration) still works via the compiled client bundle.
@@ -28,12 +47,20 @@ export async function renderErrorPage(
     artifacts: ArtifactStore,
     staticBaseUrl: string,
     info: ErrorInfo,
+    options: ErrorPageOptions = {},
 ): Promise<Response> {
+    if (options.format === 'json') return errorJsonResponse(info);
+    const markdown = options.format === 'markdown';
     const plainText = () =>
-        new Response(info.message || info.title || 'Error', {
-            status: info.status,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        });
+        markdown
+            ? new Response(fallbackNotFoundMarkdown(info.status, info.title, options.discovery), {
+                  status: info.status,
+                  headers: { 'Content-Type': MARKDOWN_CONTENT_TYPE, Vary: 'Accept' },
+              })
+            : new Response(info.message || info.title || 'Error', {
+                  status: info.status,
+                  headers: { 'Content-Type': 'text/plain; charset=utf-8', Vary: 'Accept' },
+              });
 
     const errorPages = manifest.errorPages;
     if (!errorPages) return plainText();
@@ -42,6 +69,10 @@ export async function renderErrorPage(
     const entry = errorPages[token];
 
     try {
+        if (markdown) {
+            if (!entry.markdownElementPath) return plainText();
+            return await markdownErrorPage(entry, manifest, artifacts, info);
+        }
         return await streamErrorPage(entry, manifest, artifacts, staticBaseUrl, info);
     } catch (err: any) {
         getLogger().error(
@@ -49,6 +80,42 @@ export async function renderErrorPage(
         );
         return plainText();
     }
+}
+
+function errorHeadTags(
+    entry: ErrorPageEntry,
+    manifest: RouteManifest,
+    fullViewState: object,
+): HeadTag[] {
+    // Head tags: site identity (DL#213) then the error template's <head> resolved against error VS.
+    const headTagSources: HeadTag[][] = [];
+    if (manifest.siteHeadTags && manifest.siteHeadTags.length > 0)
+        headTagSources.push(manifest.siteHeadTags);
+    const templateHeadTags = headMetaToHeadTags(entry.headMeta, fullViewState);
+    return headTagSources.length > 0 || templateHeadTags.length > 0
+        ? mergeHeadTags(headTagSources, templateHeadTags)
+        : [];
+}
+
+/** The markdown body of a designed error page (DL#257 TL;DR 5). */
+async function markdownErrorPage(
+    entry: ErrorPageEntry,
+    manifest: RouteManifest,
+    artifacts: ArtifactStore,
+    info: ErrorInfo,
+): Promise<Response> {
+    const slowViewState = entry.slowCache?.slowViewState ?? {};
+    const fullViewState = buildErrorViewState(info, slowViewState);
+    const markdownElement: MarkdownElementModule = await artifacts.loadModule(
+        entry.markdownElementPath!,
+    );
+    const body =
+        frontmatterFromHeadTags(errorHeadTags(entry, manifest, fullViewState)) +
+        (await renderMarkdownBody(markdownElement.renderMarkdown, fullViewState));
+    return new Response(body, {
+        status: info.status,
+        headers: { 'Content-Type': MARKDOWN_CONTENT_TYPE, Vary: 'Accept' },
+    });
 }
 
 async function streamErrorPage(
@@ -61,15 +128,7 @@ async function streamErrorPage(
     const slowViewState = entry.slowCache?.slowViewState ?? {};
     const fullViewState = buildErrorViewState(info, slowViewState);
 
-    // Head tags: site identity (DL#213) then the error template's <head> resolved against error VS.
-    const headTagSources: HeadTag[][] = [];
-    if (manifest.siteHeadTags && manifest.siteHeadTags.length > 0)
-        headTagSources.push(manifest.siteHeadTags);
-    const templateHeadTags = headMetaToHeadTags(entry.headMeta, fullViewState);
-    const headTags =
-        headTagSources.length > 0 || templateHeadTags.length > 0
-            ? mergeHeadTags(headTagSources, templateHeadTags)
-            : [];
+    const headTags = errorHeadTags(entry, manifest, fullViewState);
     const hasCustomTitle = headTags.some((t) => t.tag?.toLowerCase() === 'title');
     const titleTag = hasCustomTitle ? '' : `    <title>${info.status} Error</title>\n`;
     const preconnectTags = headTags.filter(
@@ -153,7 +212,9 @@ ${headParts}
             // An error page has no fast/slow split — the whole error VS hydrates as fastViewState.
             if (clientBundleUrl) {
                 const clientInitData = getClientInitData();
-                const initArgs = `${JSON.stringify({})}, ${JSON.stringify(fullViewState)}, ${JSON.stringify({})}, ${JSON.stringify(clientInitData)}`;
+                // DL#261: the client gets only the HTML of html-content values.
+                const clientVS = serverElement.toClientViewState?.(fullViewState) ?? fullViewState;
+                const initArgs = `${JSON.stringify({})}, ${JSON.stringify(clientVS)}, ${JSON.stringify({})}, ${JSON.stringify(clientInitData)}`;
                 write(`
     <script type="module">
       import { init } from '${clientBundleUrl}';
@@ -170,6 +231,10 @@ ${headParts}
 
     return new Response(stream, {
         status: info.status,
-        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            // Every error response varies on Accept: JSON clients get a JSON body (DL#265).
+            Vary: 'Accept',
+        },
     });
 }

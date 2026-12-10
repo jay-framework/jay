@@ -97,7 +97,7 @@ describe('adoptElement', () => {
         const { jayElement, root } = hydrate<VS>(
             '<div jay-coordinate="box"><span jay-coordinate="0">Hello</span></div>',
             { text: 'Hello' },
-            () => adoptElement<VS>('box', {}, [adoptText<VS>('0', (vs) => vs.text)]),
+            () => adoptElement<VS>('box', {}, [adoptText<VS>((vs) => vs.text, '0')]),
         );
 
         jayElement.update({ text: 'World' });
@@ -155,7 +155,7 @@ describe('adoptElement', () => {
                 '<span jay-coordinate="0">Dynamic text</span>' +
                 '</div>',
             { dynamicText: 'Dynamic text' },
-            () => adoptElement<VS>('container', {}, [adoptText<VS>('0', (vs) => vs.dynamicText)]),
+            () => adoptElement<VS>('container', {}, [adoptText<VS>((vs) => vs.dynamicText, '0')]),
         );
 
         jayElement.update({ dynamicText: 'Updated dynamic' });

@@ -50,6 +50,8 @@ export interface PluginWithInit {
     dependencies: string[];
     /** When true, plugin is loaded on every page regardless of usage in jay-html */
     global: boolean;
+    /** DL#259: plugin needs `AutomationAPI` on the page in production builds */
+    automation: boolean;
 }
 
 /**
@@ -105,6 +107,7 @@ export async function discoverPluginsWithInit(
             initConfirmed: initConfig.explicit,
             dependencies: scanned.dependencies,
             global: scanned.manifest.global === true,
+            automation: scanned.manifest.automation === true,
         });
 
         if (verbose) {
@@ -169,7 +172,7 @@ function resolvePluginInit(
  * Sorts plugins by their dependencies (topological sort).
  * Plugins with no dependencies come first, then plugins that depend on them, etc.
  */
-export function sortPluginsByDependencies(plugins: PluginWithInit[]): PluginWithInit[] {
+export function sortPluginsByDependencies<T extends PluginWithDependencies>(plugins: T[]): T[] {
     return sortPluginsByPackageDependencies(plugins);
 }
 

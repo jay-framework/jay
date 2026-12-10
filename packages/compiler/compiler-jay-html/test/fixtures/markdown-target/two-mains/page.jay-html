@@ -1,0 +1,15 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    showFirst: boolean
+    </script>
+</head>
+<body>
+<div>
+    <nav>Menu</nav>
+    <main if="showFirst"><p>First main</p></main>
+    <main if="!showFirst"><p>Second main</p></main>
+</div>
+</body>
+</html>

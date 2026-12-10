@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="../styles/page.css" />
+    <script type="application/jay-data">
+        data:
+    </script>
+</head>
+<body>
+    <div>
+        <h1 class="title">Linked CSS Page</h1>
+    </div>
+</body>
+</html>

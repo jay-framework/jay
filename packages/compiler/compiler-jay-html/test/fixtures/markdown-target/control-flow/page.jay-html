@@ -1,0 +1,29 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    showIntro: boolean
+    intro: string
+    posts:
+        - id: string
+          title: string
+          url: string
+          tags:
+              - name: string
+    </script>
+</head>
+<body>
+<div>
+    <header>Site header</header>
+    <main>
+        <h1>{title}</h1>
+        <p if="showIntro">{intro}</p>
+        <p if="!showIntro">Hidden intro</p>
+        <ul>
+            <li forEach="posts" trackBy="id"><a href="{url}">{title}</a> <span forEach="tags" trackBy="name">#{name} </span></li>
+        </ul>
+    </main>
+</div>
+</body>
+</html>

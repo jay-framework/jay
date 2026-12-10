@@ -89,13 +89,13 @@ export function hydrate(
     const render = (viewState: DuplicateRefOnlyOneUsedViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
-                adoptText('S0/0/0', (vs) => vs.title),
+                adoptText((vs) => vs.title, 'S0/0/0'),
                 hydrateForEach(
                     (vs: DuplicateRefOnlyOneUsedViewState) => vs.filters?.filter2?.categories,
                     'id',
                     'S0/0/1',
                     (vs1: CategoryOfFilter2OfDuplicateRefHeadlessViewState) => [
-                        adoptText('S1/0', (vs1) => vs1.name),
+                        adoptText((vs1) => vs1.name, 'S1/0'),
                         adoptElement('S1/1', {}, [], refIsSelected()),
                     ],
                     (vs1: CategoryOfFilter2OfDuplicateRefHeadlessViewState) => {

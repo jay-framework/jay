@@ -22,17 +22,19 @@ Every form control needs an accessible name. Three valid approaches:
 
 ```html
 <!-- 1. Wrapping label (simplest) -->
-<label>Email <input type="text" /></label>
+<label>Email <input type="email" autocomplete="email" /></label>
 
 <!-- 2. Explicit label with for/id -->
 <label for="email">Email</label>
-<input type="text" id="email" />
+<input type="email" id="email" autocomplete="email" />
 
 <!-- 3. aria-label (when no visible label) -->
 <input type="search" aria-label="Search products" />
 ```
 
 One label per control — don't nest multiple inputs in one `<label>`.
+
+A placeholder is not a label. Hints, error messages, `autocomplete` tokens, sign-in fields and `:user-invalid` styling: see `forms-and-autofill.md` (findings starting with `[a11y/…]`).
 
 ### Checkbox and Radio
 
@@ -45,6 +47,18 @@ Same rules apply:
 <input type="radio" name="size" id="size-s" />
 <label for="size-s">Small</label>
 ```
+
+A radio or checkbox that drives CSS (tabs, toggles, show-more) must stay focusable. Hide it visually with a `.visually-hidden` class (absolute, 1px, `clip-path: inset(50%)`), never with the `hidden` attribute or `display: none`: those take it off the keyboard, and the control works only with a mouse.
+
+```html
+<!-- Invalid: keyboard users cannot reach the tab -->
+<input type="radio" name="tab" id="tab-details" hidden />
+
+<!-- Valid: focusable, invisible -->
+<label><input type="radio" name="tab" class="visually-hidden" /> Details</label>
+```
+
+Show focus on the visible part (`label:has(input:focus-visible)`), since the input itself is invisible.
 
 ### ARIA Labeling
 
@@ -181,6 +195,8 @@ Use valid WAI-ARIA roles. Common roles: `button`, `link`, `navigation`, `search`
 <div role="search">...</div>
 ```
 
+For `role="dialog"` / `aria-modal`, use a real `<dialog>` instead — see `focus-and-dialogs.md`.
+
 Non-interactive elements with `tabindex="0"` must have a role:
 
 ```html
@@ -203,6 +219,8 @@ Avoid positive `tabindex` — it disrupts natural tab order. Use `tabindex="0"` 
 <button>First</button>
 <button>Second</button>
 ```
+
+Focus rings, roving tabindex, `autofocus`, dialogs and popovers: see `focus-and-dialogs.md`.
 
 ## Viewport Zoom
 

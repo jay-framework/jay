@@ -281,6 +281,67 @@ describe('seo-validator', () => {
         });
     });
 
+    describe('markdown twin landmarks (DL#257)', () => {
+        const page = (html: string) => makeContext(html, { wrapInMain: false });
+        const elements = (findings: Awaited<ReturnType<typeof validate>>) =>
+            findings.map((f) => `${f.severity} ${f.element} ${f.attribute ?? ''}`.trim());
+
+        it('says the markdown twin repeats the chrome when there is no <main>', async () => {
+            const findings = await validate(page('<div><h1>Title</h1></div>'));
+            expect(findings.map((f) => f.message)).toEqual([
+                "Page has no <main> landmark — helps search engines identify primary content, and without it the page's markdown twin holds the whole page, menu and footer included",
+            ]);
+        });
+
+        it('warns on more than one <main>', async () => {
+            const findings = await validate(
+                page('<div><main><h1>A</h1></main><main>B</main></div>'),
+            );
+            expect(findings.map((f) => f.message)).toEqual([
+                'Page has 2 <main> elements — HTML allows one visible <main>',
+            ]);
+        });
+
+        it('warns on <main> under if or forEach', async () => {
+            const findings = await validate(
+                page('<div><div if="ready"><main><h1>A</h1></main></div></div>'),
+            );
+            expect(elements(findings)).toEqual(['warning <main>']);
+            expect(findings[0].message).toEqual(
+                '<main> is inside an if/forEach — when it is not rendered, the page markdown twin is empty',
+            );
+        });
+
+        it('warns on unmarked <aside> outside <main>, once per page', async () => {
+            const findings = await validate(
+                page(
+                    '<div><main><h1>A</h1><aside>toc</aside></main><aside>x</aside><aside>y</aside></div>',
+                ),
+            );
+            expect(elements(findings)).toEqual(['warning <aside> jay-markdown']);
+            expect(findings[0].message).toEqual(
+                '2 <aside> elements outside <main> have no jay-markdown mark — included in the page markdown twin by default',
+            );
+        });
+
+        it('accepts marked <aside> elements', async () => {
+            const findings = await validate(
+                page(
+                    '<div><main><h1>A</h1></main><aside jay-markdown="include">bio</aside><aside jay-markdown="exclude">ad</aside></div>',
+                ),
+            );
+            expect(findings).toEqual([]);
+        });
+
+        it('errors on an invalid jay-markdown value', async () => {
+            const findings = await validate(
+                makeContext('<h1>A</h1><div jay-markdown="hide">x</div>'),
+            );
+            expect(elements(findings)).toEqual(['error <div> jay-markdown']);
+            expect(findings[0].message).toEqual('Invalid jay-markdown="hide" on <div>');
+        });
+    });
+
     describe('head metadata', () => {
         it('flags missing title', async () => {
             const ctx = makeContext('<div><h1>Title</h1></div>', {
@@ -730,5 +791,91 @@ describe('seo-validator', () => {
             const findings = await validate(ctx);
             expect(findings.find((f) => f.message.includes('fetchpriority'))).toBeDefined();
         });
+    });
+});
+
+/** Design Log #249 — content-visibility: auto needs contain-intrinsic-size. */
+describe('content-visibility-without-intrinsic-size', () => {
+    function cssFindings(css: string, suppressed = false) {
+        const ctx: JayHtmlValidationContext = {
+            ...makeContext('<h1>Title</h1>'),
+            css,
+            validationOverrides: suppressed
+                ? { seo: { 'allow-content-visibility-without-size': true } }
+                : undefined,
+        };
+        const findings = validate(ctx) as Awaited<ReturnType<typeof validate>>;
+        return findings.filter((f) => f.message.includes('content-visibility'));
+    }
+
+    function expected(selector: string) {
+        return {
+            severity: 'warning',
+            message: `content-visibility-without-intrinsic-size: ${selector} uses content-visibility: auto without contain-intrinsic-size — scrollbar jumps and layout shift`,
+            suggestion:
+                'Add contain-intrinsic-size: auto <px>. ' +
+                'Suppress with seo: { allow-content-visibility-without-size: true } in <script type="application/jay-validations">. ' +
+                'See agent-kit/designer/jay-html-styling.md',
+        };
+    }
+
+    it('flags content-visibility: auto with no intrinsic size', () => {
+        expect(cssFindings('.a{content-visibility:auto}')).toEqual([expected('.a')]);
+    });
+
+    it.each([
+        '.a{content-visibility:auto;contain-intrinsic-size:auto 300px}',
+        '.a{content-visibility:auto;contain-intrinsic-block-size:300px}',
+        '.a{content-visibility:var(--cv)}',
+        ':root{--cv: auto}',
+        '.a{content-visibility:visible}',
+    ])('does not flag %s', (css) => {
+        expect(cssFindings(css)).toEqual([]);
+    });
+
+    it('flags rules nested in @media', () => {
+        expect(
+            cssFindings('@media (min-width:600px){ .list > li { content-visibility: auto; } }'),
+        ).toEqual([expected('.list > li')]);
+    });
+
+    it('is not unbalanced by braces in CSS strings or comments', () => {
+        expect(cssFindings('.a{content:"}"} /* } */ .b{content-visibility:auto}')).toEqual([
+            expected('.b'),
+        ]);
+    });
+
+    it('matches property names and values case-insensitively', () => {
+        expect(cssFindings('.A{CONTENT-VISIBILITY:AUTO}')).toEqual([expected('.A')]);
+        expect(cssFindings('.a{Content-Visibility:Auto;Contain-Intrinsic-Size:auto 10px}')).toEqual(
+            [],
+        );
+    });
+
+    /** Bug: `auto !important` was not recognised as `auto`, so the rule stayed silent. */
+    it('treats !important values like plain values', () => {
+        expect(cssFindings('.a{content-visibility:auto !important}')).toEqual([expected('.a')]);
+        expect(
+            cssFindings(
+                '.a{content-visibility:auto!important;contain-intrinsic-size:10px !important}',
+            ),
+        ).toEqual([]);
+    });
+
+    it('can be suppressed', () => {
+        expect(cssFindings('.a{content-visibility:auto}', true)).toEqual([]);
+    });
+
+    it('points to an existing guide', () => {
+        const guide = /See agent-kit\/(\S+)$/.exec(expected('.a').suggestion)![1];
+        expect(
+            fs.existsSync(
+                path.resolve(
+                    __dirname,
+                    '../../../../jay-stack/stack-cli/agent-kit-template',
+                    guide,
+                ),
+            ),
+        ).toBe(true);
     });
 });

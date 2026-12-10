@@ -91,7 +91,7 @@ export async function runAction(
 
         const result = await registry.execute(matchedName, input);
 
-        if (result.success) {
+        if (result.success === true) {
             if (options.yaml) {
                 getLogger().important(YAML.stringify(result.data));
             } else {

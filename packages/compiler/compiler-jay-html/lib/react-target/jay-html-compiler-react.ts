@@ -37,7 +37,8 @@ import {
     isForEach,
     getComponentName,
 } from '../jay-target/jay-html-helpers';
-import { generateTypes } from '../jay-target/jay-html-compile-types';
+import { escapeForGrammar } from '../jay-target/jay-html-compiler-shared';
+import { generateTypes, typeImports } from '../jay-target/jay-html-compile-types';
 import { Indent } from '../jay-target/indent';
 import {
     elementNameToJayType,
@@ -64,8 +65,9 @@ function inlineStyleToReact(inlineStyle: string): string {
         '{' +
         Object.entries(styleObject)
             .map(([key, value]) => {
-                if (key.match(attributesRequiresQuotes)) return `"${key}": "${value}"`;
-                else return `${key}: "${value}"`;
+                const literal = JSON.stringify(value);
+                if (key.match(attributesRequiresQuotes)) return `"${key}": ${literal}`;
+                else return `${key}: ${literal}`;
             })
             .join(',') +
         '}'
@@ -75,11 +77,6 @@ function inlineStyleToReact(inlineStyle: string): string {
 const reactRenamedAttributes = {
     for: 'htmlFor',
 };
-
-// Helper to escape single quotes in strings (used for text content)
-function textEscape(s: string): string {
-    return s.replace(/'/g, "\\'");
-}
 
 // Boolean attributes use condition-style parsing
 // The presence/absence is controlled by a condition expression
@@ -148,24 +145,9 @@ function renderAttributes(element: HTMLElement, { variables }: RenderContext): R
                 );
             }
         } else {
-            let attributeExpression = parseReactPropertyExpression(attributes[attrName], variables);
-            if (attributeExpression.rendered === "''")
-                renderedAttributes.push(attributeExpression.map((_) => `${reactAttributeName}`));
-            else {
-                // For JSX, if the value contains single quotes, use expression syntax {value}
-                // instead of single-quoted attribute values which don't support escaping
-                const rawValue = attributes[attrName];
-                if (rawValue.includes("'") && attributeExpression.rendered.startsWith("'")) {
-                    // Static value with single quotes - use expression syntax with double quotes
-                    renderedAttributes.push(
-                        new RenderFragment(`${reactAttributeName}={"${rawValue}"}`),
-                    );
-                } else {
-                    renderedAttributes.push(
-                        attributeExpression.map((_) => `${reactAttributeName}=${_}`),
-                    );
-                }
-            }
+            renderedAttributes.push(
+                renderReactPropertyAttribute(reactAttributeName, attributes[attrName], variables),
+            );
         }
     });
 
@@ -202,6 +184,39 @@ function renderElementRef(
     } else return RenderFragment.empty();
 }
 
+/**
+ * A JSX `attr='…'` string is literal for backslashes but decodes HTML entities, so a static value
+ * containing `'` or `&` is emitted as a JS expression instead (DL#250).
+ */
+function renderReactPropertyAttribute(
+    reactAttributeName: string,
+    rawValue: string,
+    variables: Variables,
+): RenderFragment {
+    if (isStaticValue(rawValue)) {
+        const staticExpression = parseReactPropertyExpression(rawValue, variables);
+        if (staticExpression.rendered === "''") return new RenderFragment(reactAttributeName);
+        return renderReactStaticAttribute(reactAttributeName, staticExpression.rendered);
+    }
+    return parseReactPropertyExpression(escapeForGrammar(rawValue), variables).map(
+        (_) => `${reactAttributeName}=${_}`,
+    );
+}
+
+function isStaticValue(rawValue: string): boolean {
+    return !rawValue.includes('{');
+}
+
+function renderReactStaticAttribute(
+    reactAttributeName: string,
+    quotedValue: string,
+): RenderFragment {
+    const value = quotedValue.slice(1, -1);
+    if (/['&]/.test(value))
+        return new RenderFragment(`${reactAttributeName}={${JSON.stringify(value)}}`);
+    return new RenderFragment(`${reactAttributeName}=${quotedValue}`);
+}
+
 function renderChildCompProps(element: HTMLElement, { variables }: RenderContext): RenderFragment {
     let attributes = element.attributes;
     let props: RenderFragment[] = [];
@@ -218,13 +233,16 @@ function renderChildCompProps(element: HTMLElement, { variables }: RenderContext
         if (attrCanonical === 'ref') {
             return;
         } else {
-            let prop = parseComponentPropExpression(attributes[attrName], variables);
+            let prop = parseComponentPropExpression(
+                escapeForGrammar(attributes[attrName]),
+                variables,
+            );
             props.push(prop.map((_) => `${attrKey}={${_}}`));
         }
     });
 
     if (isPropsDirectAssignment) {
-        let prop = parseComponentPropExpression(attributes.props, variables);
+        let prop = parseComponentPropExpression(escapeForGrammar(attributes.props), variables);
         return RenderFragment.merge(prop, new RenderFragment('', imports, [], mkRefsTree([], {})));
     } else {
         return props.reduce(
@@ -272,9 +290,8 @@ function renderReactNode(
         renderContext;
 
     function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-        return parseReactTextExpression(textEscape(text), variables).map(
-            (_) => indent.firstLine + _,
-        );
+        // JSX text is raw and JSX decodes its entities once; the raw source text keeps them encoded.
+        return parseReactTextExpression(text, variables).map((_) => indent.firstLine + _);
     }
 
     function e(
@@ -554,7 +571,7 @@ export function generateElementFileReactTarget(
         );
     let renderedFile = [
         renderImports(
-            renderedImplementation.imports,
+            renderedImplementation.imports.plus(typeImports(jayFile.types)),
             ImportsFor.implementation,
             jayFile.imports,
             importerMode,

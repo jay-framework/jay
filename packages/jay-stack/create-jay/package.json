@@ -1,9 +1,21 @@
 {
   "name": "create-jay",
-  "version": "0.26.5",
+  "version": "0.26.10",
   "type": "module",
   "description": "Create a new Jay Stack project",
   "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/jay-stack/create-jay"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack",
+    "cli"
+  ],
   "bin": "./dist/index.js",
   "files": [
     "dist",

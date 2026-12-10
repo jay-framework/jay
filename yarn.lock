@@ -2929,6 +2929,8 @@ __metadata:
     "@jay-framework/jay-stack-cli": "workspace:^"
     "@types/node": "npm:^22.15.21"
     node-html-parser: "npm:^6.1.0"
+    postcss: "npm:^8.5.6"
+    postcss-selector-parser: "npm:^7.1.0"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
     typescript: "npm:^5.3.3"
@@ -3017,6 +3019,7 @@ __metadata:
     "@jay-framework/logger": "workspace:^"
     "@jay-framework/runtime": "workspace:^"
     "@jay-framework/secure": "workspace:^"
+    "@jay-framework/ssr-runtime": "workspace:^"
     "@testing-library/jest-dom": "npm:^6.2.0"
     "@types/js-beautify": "npm:^1"
     "@types/js-yaml": "npm:^4.0.9"
@@ -3189,6 +3192,7 @@ __metadata:
     js-yaml: "npm:^4.1.0"
     node-html-parser: "npm:^6.1.0"
     postcss: "npm:^8.5.6"
+    postcss-nested: "npm:^6.2.0"
     postcss-selector-parser: "npm:^7.1.0"
     postcss-value-parser: "npm:^4.2.0"
     rimraf: "npm:^5.0.5"
@@ -3659,11 +3663,37 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@jay-framework/share@workspace:packages/plugins/share":
+  version: 0.0.0-use.local
+  resolution: "@jay-framework/share@workspace:packages/plugins/share"
+  dependencies:
+    "@jay-framework/compiler-jay-html": "workspace:^"
+    "@jay-framework/compiler-shared": "workspace:^"
+    "@jay-framework/dev-environment": "workspace:^"
+    "@jay-framework/dev-server": "workspace:^"
+    "@jay-framework/fullstack-component": "workspace:^"
+    "@jay-framework/jay-stack-cli": "workspace:^"
+    "@jay-framework/plugin-validator": "workspace:^"
+    "@jay-framework/stack-server-build": "workspace:^"
+    "@jay-framework/stack-server-runtime": "workspace:^"
+    "@types/node": "npm:^22.15.21"
+    rimraf: "npm:^5.0.5"
+    tsup: "npm:^8.0.1"
+    typescript: "npm:^5.3.3"
+    vite: "npm:^6.4.4"
+    vitest: "npm:^4.1.11"
+    yaml: "npm:^2.3.4"
+  peerDependencies:
+    "@jay-framework/compiler-shared": "workspace:^"
+  languageName: unknown
+  linkType: soft
+
 "@jay-framework/ssr-runtime@workspace:^, @jay-framework/ssr-runtime@workspace:packages/runtime/ssr-runtime":
   version: 0.0.0-use.local
   resolution: "@jay-framework/ssr-runtime@workspace:packages/runtime/ssr-runtime"
   dependencies:
     "@jay-framework/dev-environment": "workspace:^"
+    "@jay-framework/runtime": "workspace:^"
     "@types/node": "npm:^20.11.5"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
@@ -10401,6 +10431,7 @@ __metadata:
     "@jay-framework/stack-client-runtime": "workspace:^"
     "@jay-framework/stack-server-runtime": "workspace:^"
     "@types/node": "npm:^22.10.0"
+    playwright: "npm:^1.58.2"
     typescript: "npm:~5.7.2"
     vitest: "npm:^4.1.11"
   languageName: unknown

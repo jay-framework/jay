@@ -166,9 +166,27 @@ refs.track.exec$((el) => {
 Use `'instant'`, never `'auto'`: `'auto'` defers to CSS `scroll-behavior`, which may still be `smooth`.
 Skip `element.animate()` (or use a fade) when `reduce` is true.
 
-`reduced-motion/js-motion` reports a file that uses `behavior: 'smooth'` or `.animate(` and never
-mentions `prefers-reduced-motion`. It has **no** suppression key: checking the preference in that file
-is both the fix and the way to silence it.
+`reduced-motion/js-motion` reports a file that uses `behavior: 'smooth'` or `.animate(` in code and
+has no `matchMedia(...prefers-reduced-motion...)` call. Comments and strings are ignored: a comment
+that mentions `prefers-reduced-motion` is not a check. Write the query inline, as in `matchMedia('(prefers-reduced-motion: reduce)')`: a query held in a variable (`matchMedia(q)`) is not recognised as a check. It has **no** suppression key: checking the
+preference in that file is both the fix and the way to silence it.
+
+## Known limits
+
+- Selectors are compared as written. `html` and `:root` count as the same; other equivalent forms do
+  not (`.a:hover` vs `.a:is(:hover)`, reordered compounds). Write the reduce override with the same
+  selector as the rule it overrides.
+- A reduce override only counts when it comes **after** the rule it overrides in the page CSS.
+- `reduced-motion/missing` is page-wide: any `prefers-reduced-motion` block on the page, even one that
+  covers a different element, silences it. The targeted rules still check each selector.
+- Inside a reduce block, a transition of 1ms or less (`0.01ms`, `0.001s`) is a reset, not motion.
+- CSS nesting is unwrapped before checking: `&.open` is reported as `.list.open`, and a
+  `@media (prefers-reduced-motion: reduce)` block nested inside a rule overrides that rule.
+- When the check cannot tell, it counts motion: `transition: all`, and an animation whose
+  `@keyframes` are not in the page CSS (e.g. from a plugin theme), are treated as movement.
+- Only `transform`, `translate`, `scale` and `rotate` count as movement. Moving an element by
+  animating `left`, `top` or `margin` is not detected, so animate `transform` instead; it is also
+  smoother.
 
 ## Suppression keys
 

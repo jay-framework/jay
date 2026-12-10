@@ -251,27 +251,13 @@ describe('design-tokens validator', () => {
         expect(findings).toEqual([]);
     });
 
-    // DL#243: the reduced-motion check moved to design-reduced-motion, and a fade is not movement.
+    // DL#252: the reduced-motion check moved to design-reduced-motion, and a fade is not movement.
     it('does not report reduced motion for a fade (moved to design-reduced-motion)', async () => {
         const ctx = makeContext(`<html><body>
             <style>.fade { transition: opacity 300ms; }</style>
             <div class="fade">Text</div>
         </body></html>`);
         expect(await validateTokens(ctx)).toEqual([]);
-    });
-
-    it('passes when prefers-reduced-motion is present', async () => {
-        const ctx = makeContext(`<html><body>
-            <style>
-                .fade { transition: opacity 300ms; }
-                @media (prefers-reduced-motion: reduce) {
-                    .fade { transition-duration: 0s; }
-                }
-            </style>
-            <div class="fade">Text</div>
-        </body></html>`);
-        const findings = await validateTokens(ctx);
-        expect(findings).toEqual([]);
     });
 
     it('finds styles in <head> (not just <body>)', async () => {

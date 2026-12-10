@@ -28,6 +28,8 @@ export async function buildErrorPages(
     minify: boolean,
     sharedManifest: Record<string, string>,
     buildDir: string,
+    /** Also compile markdown elements, for markdown 404/5xx bodies (DL#257). */
+    markdown: boolean = true,
 ): Promise<Record<string, ErrorPageEntry>> {
     const logger = getLogger();
     const result: Record<string, ErrorPageEntry> = {};
@@ -58,8 +60,14 @@ export async function buildErrorPages(
                 projectRoot,
                 tsConfigFilePath,
                 minify,
+                markdown,
             );
             entry.serverElementPath = path.relative(ctx.backendDir, serverElementPath);
+            if (seResult.markdownElementFile)
+                entry.markdownElementPath = path.relative(
+                    ctx.backendDir,
+                    seResult.markdownElementFile,
+                );
 
             if (seResult.cssFile) {
                 const srcCss = path.join(backendPageDir, seResult.cssFile);
@@ -150,6 +158,7 @@ export async function buildErrorPages(
                 outputPath: entryPath,
                 keyedParts: pageParts.keyedPartModules,
                 clientInits: ctx.clientInits,
+                enableAutomation: ctx.enableAutomation,
             });
 
             const clientResult = await buildInstanceClient(

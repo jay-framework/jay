@@ -14,8 +14,16 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
-        it('for html-string binding', async () => {
-            const folder = 'basics/html-string-binding';
+        // DL#257: `jay-markdown` is read by the markdown target only; HTML targets strip it.
+        it('strips the jay-markdown attribute', async () => {
+            const folder = 'basics/jay-markdown-stripped';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        it('for html-content binding', async () => {
+            const folder = 'basics/html-content-binding';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
             expect(hydrateFile.validations).toEqual([]);
             expect(await prettify(hydrateFile.val)).toEqual(
@@ -94,6 +102,51 @@ describe('generate jay-html element hydrate', () => {
                 await readFixtureElementHydrateFile(folder),
             );
         });
+
+        /**
+         * Regression guard (Design Log #253): the hydrate target keeps the non-throwing
+         * `parseServerCondition` for non-interactive conditions, so an invalid one is a
+         * validation, not an uncaught exception.
+         */
+        it('reports an invalid non-interactive if condition as a validation without throwing', async () => {
+            const folder = 'basics/hydrate-invalid-non-interactive-condition';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toHaveLength(1);
+            expect(hydrateFile.validations[0]).toMatch(
+                /^Failed to parse expression \[slowFlag ==\]/,
+            );
+        });
+
+        // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
+        it('for text binding forms (DL#244)', async () => {
+            const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        // DL#262 — whitespace text inside `<pre>` is kept by the server, so it takes a STATIC position.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
+        it('for async groups among dynamic children (DL#244)', async () => {
+            const folder = 'async/async-among-dynamic';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
     });
 
     describe('conditions', () => {
@@ -158,6 +211,51 @@ describe('generate jay-html element hydrate', () => {
         // DL#193 Capability A — `$parent.$parent` forces both nested hydrateForEach loops.
         it('for a $parent.$parent binding inside nested forEach', async () => {
             const folder = 'collections/foreach-parent-binding-grandparent';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#243 Q11 — texts around a dropped template comment are one text node: one adoptText (or
+        // STATIC), and a span with `{a}<!-- -->{b}` is element-only text again.
+        it('for texts separated by a template comment (DL#243)', async () => {
+            const folder = 'basics/comment-between-texts';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#242 — inside adoptDynamicElement every significant text child takes a position: dynamic
+        // text is adopted positionally (positional `adoptText(accessor)`), static text is a STATIC placeholder — on a
+        // regular element and on a forEach item root, beside interactive conditionals.
+        it('for dynamic text beside an interactive conditional (DL#242)', async () => {
+            const folder = 'conditions/text-beside-conditional';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // A forEach item root holding dynamic text directly (text only, with a dynamic attr, mixed with
+        // an element child) adopts that text at the item root coordinate — per-child rendering
+        // emitted nothing for a bare text node, leaving `adoptItem = () => []`.
+        it('for forEach items whose root holds dynamic text', async () => {
+            const folder = 'collections/foreach-text-item';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#241 G1 — hydrateForEach / hydrateConditional getters over `$parent` are widened.
+        it('for forEach and if getters over $parent', async () => {
+            const folder = 'collections/foreach-parent-collection';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
             expect(hydrateFile.validations).toEqual([]);
             expect(await prettify(hydrateFile.val)).toEqual(
@@ -313,6 +411,14 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // DL#244 P3 — loose text in a headless instance body is wrapped with the element (three targets).
+        it('for loose text in a headless instance body (DL#244)', async () => {
+            const folder = 'contracts/headless-instance-loose-text';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
         // DL#196 — a coded (`src=`) headless region flattens the card template into the page and hydrates
         // it via `makeHeadlessInstanceComponent(renderFn, card, coord)`. The two `<jay:card>` regions carry
         // the card body as source-owned markup (no slots/overrides); each hydrates its own `childComp`.
@@ -387,6 +493,25 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // DL#241 — `$parent` bindings in a region body are adopted (classified interactive even though
+        // the region's own contract does not list them), and childCompHydrate receives `__parentContext`.
+        it('for $parent bindings in a region body (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('reports $parent climbing past the scope enclosing a region once (DL#241)', async () => {
+            const folder = 'contracts/page-with-region-parent-binding-too-deep';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([
+                '<jay:gallery> body uses $parent 2 levels up; a region body can only reach the scope enclosing the <jay:gallery> tag ($parent.x)',
+            ]);
+        });
+
         it('for a collection of regions each carrying a free ref (DL#198 Case 1)', async () => {
             const folder = 'contracts/page-with-free-ref-collection';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
@@ -401,6 +526,53 @@ describe('generate jay-html element hydrate', () => {
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
             expect(hydrateFile.validations).toEqual([]);
             expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+    });
+    /**
+     * Bug: string values containing a single quote (or a backslash) in jay-html are interpolated
+     * into single-quoted JS literals without escaping, so the generated code does not compile
+     * (`'the product's'`) or silently changes the value (`'a \ b'` evaluates to `a  b`).
+     * Found in: design-log/250 - compiler string literal escaping.md
+     * Expected: every static value is emitted as a JS literal that evaluates to the authored text.
+     * Actual: component props and `value`-style properties emit an unescaped `'`; text and
+     * attribute values drop `\`; SSR static attributes keep a raw `"` inside `attr="..."`;
+     * React static attributes keep a raw `"` inside `{"..."}`.
+     */
+    describe('string literal escaping (DL#250)', () => {
+        it('should escape quotes and backslashes in static text and attribute values', async () => {
+            const folder = 'basics/string-literal-escaping';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('should escape a single quote in a headless component prop value', async () => {
+            const folder = 'contracts/headless-prop-with-quote';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('should escape a single quote in a headfull component prop value', async () => {
+            const folder = 'components/prop-with-quote';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('should escape a quoted static part of a dynamic style attribute', async () => {
+            const folder = 'basics/style-with-quoted-static-part';
+            const generated = await readFileAndGenerateElementHydrateFile(folder);
+            expect(generated.validations).toEqual([]);
+            expect(await prettify(generated.val)).toEqual(
                 await readFixtureElementHydrateFile(folder),
             );
         });
