@@ -95,6 +95,8 @@ import { getLogger, getDevLogger, type RequestTiming } from '@jay-framework/logg
 import { FreezeStore } from './freeze';
 import { DevServerService, DEV_SERVER_SERVICE } from './dev-server-service';
 import { registerService } from '@jay-framework/stack-server-runtime';
+import { logPageReloads } from './hot-reload-log';
+import { pluginClientDeps } from './plugin-client-deps';
 
 /**
  * Percent-encode `[`/`]` in the path of asset URLs (`href`/`src`) in served HTML.
@@ -1709,6 +1711,14 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     // Set up graceful shutdown handlers
     setupGracefulShutdown(lifecycleManager);
 
+    // Pre-bundle every plugin's client entry at startup — including dev-only plugins — so no page
+    // visit makes Vite re-optimize and full-reload the browser (DL#266).
+    const scannedPlugins = await scanPlugins({
+        projectRoot: projectRootFolder,
+        includeDevDeps: true,
+        discoverTransitive: true,
+    });
+
     const vite = await createViteServer({
         projectRoot: projectRootFolder,
         pagesRoot: pagesRootFolder,
@@ -1717,7 +1727,11 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         logLevel: viteLogLevel,
         httpServer: options.httpServer,
         allowedHosts: options.allowedHosts,
+        optimizeDepsInclude: pluginClientDeps(scannedPlugins),
     });
+
+    // Log every page reload sent to the browser, with its cause
+    logPageReloads(vite);
 
     // Set the Vite server and initialize services
     lifecycleManager.setViteServer(vite);
@@ -1913,6 +1927,7 @@ function setupServiceHotReload(
                 vite.ws.send({
                     type: 'full-reload',
                     path: '*',
+                    triggeredBy: initFilePath,
                 });
             } catch (error) {
                 getLogger().error(`[Services] Failed to reload services: ${error}`);
@@ -2043,12 +2058,17 @@ function getRoutePrefix(jayHtmlPath: string, pagesRootFolder: string): string {
  * Send a targeted page reload via Vite custom HMR event.
  * Only pages whose pathname starts with the route prefix will reload.
  */
-function sendPageReload(vite: ViteDevServer, jayHtmlPath: string, pagesRootFolder: string): void {
+function sendPageReload(
+    vite: ViteDevServer,
+    jayHtmlPath: string,
+    pagesRootFolder: string,
+    triggeredBy: string,
+): void {
     const routePrefix = getRoutePrefix(jayHtmlPath, pagesRootFolder);
     vite.ws.send({
         type: 'custom',
         event: 'jay:page-reload',
-        data: { routePrefix },
+        data: { routePrefix, triggeredBy },
     });
 }
 
@@ -2145,11 +2165,11 @@ function setupSlowRenderCacheInvalidation(
                             vite.ws.send({
                                 type: 'custom',
                                 event: 'jay:page-reload',
-                                data: { routePrefix },
+                                data: { routePrefix, triggeredBy: changedPath },
                             });
                         }
                     } else {
-                        vite.ws.send({ type: 'full-reload' });
+                        vite.ws.send({ type: 'full-reload', triggeredBy: changedPath });
                     }
                 })
                 .catch(logInvalidationFailure);
@@ -2165,7 +2185,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
                     );
-                    sendPageReload(vite, changedPath, pagesRootFolder);
+                    sendPageReload(vite, changedPath, pagesRootFolder, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2188,7 +2208,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
                     );
-                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2205,7 +2225,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
                     );
-                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;

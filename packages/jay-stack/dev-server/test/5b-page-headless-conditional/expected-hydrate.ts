@@ -10,9 +10,9 @@ import {
     hydrateConditional,
     adoptDynamicElement,
     // @ts-ignore
-} from '/@fs{{ROOT}}/packages/runtime/runtime/dist/index.js';
+} from '/node_modules/.vite/deps/@jay-framework_runtime.js';
 // @ts-ignore
-import { makeHeadlessInstanceComponent } from '/@fs{{ROOT}}/packages/jay-stack/stack-client-runtime/dist/index.js';
+import { makeHeadlessInstanceComponent } from '/node_modules/.vite/deps/@jay-framework_stack-client-runtime.js';
 // @ts-ignore
 import { widget } from '/widget';
 function _headlessWidget0HydrateRender(options) {

@@ -157,7 +157,10 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
     };
 }
 
-/** Dev-only: subscribe to jay:page-reload and reload when route prefix matches. */
+/**
+ * Dev-only: subscribe to jay:page-reload and reload when route prefix matches.
+ * Logs every page reload (Jay's and Vite's own full-reload) with its cause to the browser console.
+ */
 export function buildPageReloadHmrScript(): string {
     return `
       if (import.meta.hot) {
@@ -165,8 +168,12 @@ export function buildPageReloadHmrScript(): string {
           const prefix = data.routePrefix;
           const pathname = window.location.pathname;
           if (pathname === prefix || pathname.startsWith(prefix + '/')) {
+            console.info('[jay] page reload', data);
             window.location.reload();
           }
+        });
+        import.meta.hot.on('vite:beforeFullReload', (payload) => {
+          console.info('[jay] vite full-reload', payload);
         });
       }`;
 }
