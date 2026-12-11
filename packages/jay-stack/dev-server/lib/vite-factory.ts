@@ -10,6 +10,21 @@ import { jayStackCompiler, JayRollupConfig } from '@jay-framework/compiler-jay-s
 import path from 'node:path';
 import type { Server } from 'node:http';
 
+/**
+ * Runtime packages that must have a single instance in the browser. Deduped on resolution and
+ * pre-bundled at startup so Vite never discovers them mid-session (DL#266).
+ */
+export const JAY_RUNTIME_SINGLETONS = [
+    '@jay-framework/runtime',
+    '@jay-framework/reactive',
+    '@jay-framework/component',
+    '@jay-framework/fullstack-component',
+    '@jay-framework/stack-client-runtime',
+    '@jay-framework/runtime-automation',
+    '@jay-framework/view-state-merge',
+    '@jay-framework/json-patch',
+];
+
 export interface CreateViteServerOptions {
     /** Project root directory */
     projectRoot: string;
@@ -32,6 +47,11 @@ export interface CreateViteServerOptions {
      * `undefined` → Vite's localhost-only default.
      */
     allowedHosts?: string[] | true;
+    /**
+     * Extra bare specifiers to pre-bundle at startup, beyond JAY_RUNTIME_SINGLETONS (plugin client
+     * entries). A dep first discovered mid-session makes Vite re-optimize and full-reload (DL#266).
+     */
+    optimizeDepsInclude?: string[];
 }
 
 /**
@@ -50,6 +70,7 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         clearScreen = true,
         httpServer,
         allowedHosts,
+        optimizeDepsInclude = [],
     } = options;
 
     // `allowedHosts` arrives pre-resolved from stack-cli (`.jay` devServer.allowedHosts +
@@ -87,21 +108,16 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         base,
         // Root directory for module resolution
         root: pagesRoot,
+        // Pre-bundled deps live with the project. Vite's default is the nearest package.json above
+        // `root` — the same for a real project, but shared by every package.json-less project below
+        // one package (test fixtures), where concurrent servers would wipe each other's deps (DL#266).
+        cacheDir: path.join(projectRoot, 'node_modules', '.vite'),
         // Force singleton resolution for all runtime packages.
         // Without this, pre-bundled deps (in .vite/deps/) inline their own copy
         // of these packages, while plugin client bundles (served as raw ESM via /@fs/)
         // resolve to a separate instance → duplicate createJayContext() → runtime crash.
         resolve: {
-            dedupe: [
-                '@jay-framework/runtime',
-                '@jay-framework/reactive',
-                '@jay-framework/component',
-                '@jay-framework/fullstack-component',
-                '@jay-framework/stack-client-runtime',
-                '@jay-framework/runtime-automation',
-                '@jay-framework/view-state-merge',
-                '@jay-framework/json-patch',
-            ],
+            dedupe: JAY_RUNTIME_SINGLETONS,
         },
         // SSR configuration
         ssr: {
@@ -114,8 +130,15 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         // Explicitly include singleton packages so Vite pre-bundles them as separate entries.
         // Without this, stack-client-runtime inlines its own copy of component/reactive/runtime
         // into the .vite/deps/ chunk, while plugin client bundles import the raw ESM copy → duplicates.
+        // Plugin client entries are included too: anything Vite discovers after startup triggers a
+        // re-optimize and a full page reload (DL#266).
         optimizeDeps: {
             entries: [],
+            include: [...JAY_RUNTIME_SINGLETONS, ...optimizeDepsInclude],
+            // Every dep is known up front, so don't hold requests until the static-import crawl
+            // ends; with holding on, the first request on a second server in the same process
+            // could wait on an optimize run that never commits (DL#266).
+            holdUntilCrawlEnd: false,
         },
         // Logging
         logLevel,
@@ -151,9 +174,11 @@ export async function createViteForCli(options: {
         ssr: {
             external: ['@jay-framework/stack-server-runtime', '@jay-framework/fullstack-component'],
         },
-        // Disable dependency optimization — CLI only uses SSR, no browser bundles
+        // Disable dependency optimization — CLI only uses SSR, no browser bundles.
+        // `noDiscovery` with no `include` is what turns the optimizer off; with it on, this instance
+        // shares node_modules/.vite with a running dev server and wipes its pre-bundled deps (→ 504s).
         optimizeDeps: {
-            entries: [],
+            noDiscovery: true,
         },
         logLevel: 'warn',
         clearScreen: false,

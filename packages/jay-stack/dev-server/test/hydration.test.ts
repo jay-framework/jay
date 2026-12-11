@@ -102,9 +102,11 @@ function stripTsExtensionsFromImports(code: string): string {
 const MONOREPO_ROOT = path.resolve(__dirname, '../../../..');
 const MONOREPO_ROOT_REGEX = new RegExp(MONOREPO_ROOT.replace(/[/\\]/g, '[/\\\\]'), 'g');
 
-/** Replace monorepo-absolute paths with a canonical placeholder */
+/** Replace monorepo-absolute paths with a canonical placeholder, and drop Vite's pre-bundle hash */
 function canonicalizePaths(code: string): string {
-    return code.replace(MONOREPO_ROOT_REGEX, '{{ROOT}}');
+    return code
+        .replace(MONOREPO_ROOT_REGEX, '{{ROOT}}')
+        .replace(/(\.vite\/deps\/[^'"?]+)\?v=[0-9a-f]+/g, '$1');
 }
 
 /** Read expected fixture file */
