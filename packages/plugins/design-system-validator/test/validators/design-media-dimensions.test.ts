@@ -116,7 +116,7 @@ describe('validateMediaDimensions (DL#247)', () => {
     });
 });
 
-describe('validateMediaDimensions — broken CSS', () => {
+describe('validateMediaDimensions — nested and broken CSS', () => {
     /**
      * Bug: CSS that does not parse made the cascade throw; stack-cli reports a thrown validator as
      * an error. Found in: 08 pre-PR review. Expected: the unsized <video> is still reported from its
@@ -133,5 +133,18 @@ describe('validateMediaDimensions — broken CSS', () => {
             makeContext('<html><head></head><body><video src="a.mp4"></video></body></html>'),
         );
         expect(await validateMediaDimensions(ctx)).toEqual(withoutCss);
+    });
+
+    /**
+     * Bug: the cascade read raw CSS, so a nested `& video` rule never matched. Found in: PR #246 review.
+     * Expected: no finding. Actual: warns on a sized video.
+     */
+    it('should see aspect-ratio from a nested rule', async () => {
+        expect(
+            await check(
+                '<div class="card"><video src="/v.mp4"></video></div>',
+                '.card { & video { aspect-ratio: 16 / 9; } }',
+            ),
+        ).toEqual([]);
     });
 });

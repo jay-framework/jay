@@ -1,6 +1,7 @@
 import type { HTMLElement } from 'node-html-parser';
 import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framework/compiler-shared';
 import { resolveCascade, resolveCascadeByBreakpoint, type ResolvedStyle } from '../css-cascade.js';
+import { parseFlatCss } from './flat-css.js';
 
 /**
  * DL#247 Rule 1 — `<video>`/`<iframe>` without reserved space start at 300x150 and shift the layout.
@@ -48,10 +49,13 @@ function baseStyles(css: string | undefined, body: HTMLElement): Map<HTMLElement
     return (css && cssBaseStyles(css, body)) || resolveCascade([''], body);
 }
 
-/** CSS that does not parse is ignored (attributes and inline styles still count): a throw would fail `validate`. */
+/**
+ * Nesting is unwrapped first, so `.card { & video {…} }` matches. CSS that does not parse is ignored
+ * (attributes and inline styles still count): a throw would fail `validate`.
+ */
 function cssBaseStyles(css: string, body: HTMLElement): Map<HTMLElement, Styles> | undefined {
     try {
-        return resolveCascadeByBreakpoint([css], body).get(undefined);
+        return resolveCascadeByBreakpoint([parseFlatCss(css).toString()], body).get(undefined);
     } catch {
         return undefined;
     }

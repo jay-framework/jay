@@ -5,7 +5,7 @@
 - **Layout shift and flicker (DL#247).** Three new **warnings**: `design-media-dimensions` flags a
   `<video>`/`<iframe>` with no width/height or `aspect-ratio` (attributes, inline style or CSS);
   `design-hidden-root` flags anti-flicker `opacity: 0` / `visibility: hidden` on `html`, `body` or the
-  page root (pages only); `design-view-transition-expect` flags `@view-transition { navigation: auto }`
+  page root (pages only; a CSS `animation` beside it gets a fade-in message instead); `design-view-transition-expect` flags `@view-transition { navigation: auto }`
   without `<link rel="expect" blocking="render">` (pages only). CSS nesting is unwrapped before
   checking, and CSS that does not parse never fails validation. Suppress per page under
   `design-system:` (`allow-media-no-dimensions`, `allow-hidden-root`,

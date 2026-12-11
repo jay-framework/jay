@@ -366,3 +366,13 @@ Main now holds reduced motion as **DL#252** (the "DL#243" references above mean 
 | C6  | A hidden modal placed directly under `<body>` is flagged                                                                                     | Kept: Jay pages have one root element, so this does not occur in practice            |
 
 Tests: design-system-validator 330/330, tsc clean.
+
+### PR #246 review follow-ups
+
+| #   | Finding                                                                                                                                             | Resolution                                                                                                                                                                                         |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | `design-media-dimensions` read raw CSS, so `.card { & video { aspect-ratio: 16/9 } }` never matched and the sized video was flagged                 | The cascade now reads `parseFlatCss(css).toString()`, matching the other two rules; red-first test                                                                                                 |
+| R2  | `design-hidden-root` told a CSS-only fade-in (`opacity: 0; animation: in .3s forwards`) that a script hides the page and to use `blocking="render"` | Still a warning (the root is invisible until the animation runs), but a rule or inline style with `animation`/`animation-name` (not `none`) gets a fade-in message and suggestion; red-first tests |
+| R3  | An `<iframe>`/`<video>` inside a `display: none` ancestor is flagged: only the element itself is checked for hidden/out-of-flow                     | Kept, known limit: once shown it still starts at 300x150 and can shift when the embed resizes                                                                                                      |
+
+Tests: design-system-validator 334/334, tsc clean.
