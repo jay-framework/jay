@@ -22,6 +22,9 @@ export { validatePluginThemeUsage } from './validators/design-plugin-theme-usage
 export { validatePluginThemes } from './validators/design-plugin-themes.js';
 export { validateReducedMotion } from './validators/design-reduced-motion.js';
 export { validateColorScheme } from './validators/design-color-scheme.js';
+export { validateMediaDimensions } from './validators/design-media-dimensions.js';
+export { validateHiddenRoot } from './validators/design-hidden-root.js';
+export { validateViewTransitionExpect } from './validators/design-view-transition-expect.js';
 
 // Project validators (DL#232)
 export { validateReducedMotionJs } from './validators/reduced-motion-js.js';
