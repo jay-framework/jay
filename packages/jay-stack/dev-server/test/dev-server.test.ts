@@ -477,6 +477,11 @@ function clearScriptForTest(script: string) {
             )
             .replace(cmd, '')
             .replace(/\/\/\#.*/, '// source-map')
+            // Pre-bundled runtime packages (DL#266): `.vite/deps/@jay-framework_<name>.js?v=…`
+            .replace(
+                /from "[^"]*?\.vite\/deps\/@jay-framework_([a-z-]+)\.js[^"]*"/g,
+                'from "@jay-framework/$1"',
+            )
             .replace(
                 /from "(\/@fs\/.*?stack-client-runtime.*?)"/g,
                 'from "@jay-framework/stack-client-runtime"',

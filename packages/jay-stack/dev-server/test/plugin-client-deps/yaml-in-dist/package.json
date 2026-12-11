@@ -1,0 +1,7 @@
+{
+  "name": "@test/yaml-in-dist",
+  "exports": {
+    "./client": "./dist/index.client.js",
+    "./plugin.yaml": "./dist/plugin.yaml"
+  }
+}
