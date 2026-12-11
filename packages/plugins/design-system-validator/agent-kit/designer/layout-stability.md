@@ -66,6 +66,10 @@ wait for a script, block rendering instead:
 
 Inline, or an external URL; local `src` files are not allowed (see `designer/script-tags.md`).
 
+A CSS fade-in on the page root (`opacity: 0` plus an `animation`) is reported too, with its own
+message: no script is involved, but the page is still invisible until the animation runs. Remove it, or
+fade only content below the fold.
+
 The rule cannot see: classes toggled at runtime (`.async-hide` without `html`/`body` in the selector),
 inline `style` on `<html>`, and `<style>` inside `<body>`.
 

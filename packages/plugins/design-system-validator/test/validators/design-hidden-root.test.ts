@@ -26,6 +26,20 @@ function inlineFinding(tag: string, property: string, value: string) {
     };
 }
 
+const FADE_IN_SUGGESTION =
+    'Remove the fade-in from the page root, or fade only content below the fold. If intentional, suppress with design-system: { allow-hidden-root: true } in <script type="application/jay-validations">. See agent-kit/designer/layout-stability.md';
+const FADE_IN_TAIL =
+    'A CSS animation reveals the page, so it stays invisible until the animation runs. This delays LCP.';
+
+function fadeInFinding(element: string, property: string, value: string) {
+    return {
+        severity: 'warning',
+        message: `"${element}" sets ${property}: ${value}. ${FADE_IN_TAIL}`,
+        suggestion: FADE_IN_SUGGESTION,
+        element,
+    };
+}
+
 const DEFAULT_BODY = '<body><main id="app"><div class="modal"></div></main></body>';
 
 const check = (css: string, body = DEFAULT_BODY, overrides = {}) =>
@@ -165,5 +179,38 @@ describe('validateHiddenRoot — nested and broken CSS', () => {
             css: 'html { & body { opacity: 0 } }',
         });
         expect(await validateHiddenRoot(ctx)).toEqual([cssFinding('html body', 'opacity', '0')]);
+    });
+});
+
+describe('validateHiddenRoot — CSS fade-in', () => {
+    /**
+     * Bug: a CSS-only fade-in got the anti-flicker message, which blames a script and suggests a
+     * render-blocking one. Found in: PR #246 review. Expected: a fade-in message. Actual: anti-flicker.
+     */
+    it('should report a CSS fade-in on the root as a fade-in, not anti-flicker', async () => {
+        expect(
+            await check(
+                '#app { opacity: 0; animation: in .3s forwards; } @keyframes in { to { opacity: 1; } }',
+            ),
+        ).toEqual([fadeInFinding('#app', 'opacity', '0')]);
+    });
+    it('should report an inline fade-in on the root as a fade-in', async () => {
+        expect(
+            await check(
+                '',
+                '<body><main style="opacity:0; animation: in .3s forwards"></main></body>',
+            ),
+        ).toEqual([
+            {
+                ...fadeInFinding('<main>', 'opacity', '0'),
+                message: `<main> style sets opacity: 0. ${FADE_IN_TAIL}`,
+                attribute: 'style',
+            },
+        ]);
+    });
+    it('animation: none is still anti-flicker', async () => {
+        expect(await check('body { opacity: 0; animation: none; }')).toEqual([
+            cssFinding('body', 'opacity', '0'),
+        ]);
     });
 });

@@ -26,6 +26,29 @@ const SUGGESTION =
     'Remove it. If content must wait for a script, use <script blocking="render" jay-script="allow"> (inline, or an external URL; local src files are not allowed) instead, see designer/script-tags.md. ' +
     'If intentional, suppress with design-system: { allow-hidden-root: true } in <script type="application/jay-validations">. ' +
     'See agent-kit/designer/layout-stability.md';
+const FADE_IN_TAIL =
+    'A CSS animation reveals the page, so it stays invisible until the animation runs. This delays LCP.';
+const FADE_IN_SUGGESTION =
+    'Remove the fade-in from the page root, or fade only content below the fold. ' +
+    'If intentional, suppress with design-system: { allow-hidden-root: true } in <script type="application/jay-validations">. ' +
+    'See agent-kit/designer/layout-stability.md';
+
+/** A CSS animation beside the hiding value reveals the page itself: a fade-in, not a script-gated anti-flicker. */
+function finding(
+    label: string,
+    animated: boolean,
+): Pick<JayHtmlValidationFinding, 'message' | 'suggestion'> {
+    return animated
+        ? { message: `${label}. ${FADE_IN_TAIL}`, suggestion: FADE_IN_SUGGESTION }
+        : { message: `${label}. ${TAIL}`, suggestion: SUGGESTION };
+}
+
+function isAnimation(property: string, value: string): boolean {
+    const prop = property.trim().toLowerCase();
+    return (
+        (prop === 'animation' || prop === 'animation-name') && value.trim().toLowerCase() !== 'none'
+    );
+}
 
 export const validateHiddenRoot: JayHtmlValidatorFn = (ctx) => {
     if (!isPageFile(ctx.filePath)) return [];
@@ -48,8 +71,11 @@ function cssFindings(css: string | undefined, body: HTMLElement): JayHtmlValidat
     const findings: JayHtmlValidationFinding[] = [];
     parseFlatCss(css).walkRules((rule) => {
         if (isExcludedContext(rule)) return;
-        const hidden = rule.nodes
-            .filter((node): node is postcss.Declaration => node.type === 'decl')
+        const decls = rule.nodes.filter(
+            (node): node is postcss.Declaration => node.type === 'decl',
+        );
+        const animated = decls.some((decl) => isAnimation(decl.prop, decl.value));
+        const hidden = decls
             .map((decl) => ({ property: decl.prop, value: hidingValue(decl.prop, decl.value) }))
             .filter((entry) => entry.value != null);
         if (hidden.length === 0) return;
@@ -58,8 +84,7 @@ function cssFindings(css: string | undefined, body: HTMLElement): JayHtmlValidat
             for (const { property, value } of hidden) {
                 findings.push({
                     severity: 'warning',
-                    message: `"${selector}" sets ${property}: ${value}. ${TAIL}`,
-                    suggestion: SUGGESTION,
+                    ...finding(`"${selector}" sets ${property}: ${value}`, animated),
                     element: selector,
                 });
             }
@@ -136,16 +161,19 @@ function inlineFindings(body: HTMLElement): JayHtmlValidationFinding[] {
     for (const el of [body, ...elementChildren(body)]) {
         const style = el.getAttribute('style');
         if (!style) continue;
-        for (const declaration of style.split(';')) {
-            const [property, ...rest] = declaration.split(':');
-            if (!property || rest.length === 0) continue;
-            const value = hidingValue(property.trim(), rest.join(':'));
+        const decls = style
+            .split(';')
+            .map((declaration) => declaration.split(':'))
+            .filter(([property, ...rest]) => property && rest.length > 0)
+            .map(([property, ...rest]) => ({ property: property.trim(), value: rest.join(':') }));
+        const animated = decls.some((decl) => isAnimation(decl.property, decl.value));
+        for (const { property, value: raw } of decls) {
+            const value = hidingValue(property, raw);
             if (value == null) continue;
             const tag = el.rawTagName.toLowerCase();
             findings.push({
                 severity: 'warning',
-                message: `<${tag}> style sets ${property.trim()}: ${value}. ${TAIL}`,
-                suggestion: SUGGESTION,
+                ...finding(`<${tag}> style sets ${property}: ${value}`, animated),
                 element: `<${tag}>`,
                 attribute: 'style',
             });
