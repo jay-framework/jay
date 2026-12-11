@@ -8,9 +8,12 @@ import { lastCompound } from '../css/selectors.js';
 import { flattenAll, lastDeclaration, valueTokens, type FlatRule } from '../css/flat-rules.js';
 import {
     allElements,
+    elementChildren,
     hasAttribute,
     isComponentTag,
-    isDynamicAttribute,
+    isKeyboardReachable,
+    isStaticallyDisabled,
+    isStaticallyHidden,
     staticAttribute,
     tagOf,
 } from '../dom.js';
@@ -211,45 +214,20 @@ function matches(el: any, selector: SimpleSelector): boolean {
     return selector.classes.every((c) => classes.has(c));
 }
 
-function isKeyboardReachable(el: any): boolean {
-    if (isOutOfTabOrder(el)) return false;
-    const tag = tagOf(el);
-    // A bound `tabindex="{t}"` cannot be judged statically, so it counts as reachable.
-    if (isDynamicAttribute(el, 'tabindex')) return true;
-    const tabindex = staticAttribute(el, 'tabindex');
-    if (tabindex !== undefined && /^\s*\d+\s*$/.test(tabindex)) return true;
-    if ((tag === 'a' || tag === 'area') && hasAttribute(el, 'href')) return true;
-    if (['button', 'select', 'textarea'].includes(tag)) return !isStaticallyDisabled(el);
-    if (tag === 'input') {
-        return (
-            (staticAttribute(el, 'type') ?? '').toLowerCase() !== 'hidden' &&
-            !isStaticallyDisabled(el)
-        );
-    }
-    if (tag === 'summary')
-        return tagOf(el.parentNode) === 'details' && firstElementChild(el.parentNode) === el;
-    if (hasAttribute(el, 'contenteditable'))
-        return staticAttribute(el, 'contenteditable')?.toLowerCase() !== 'false';
-    if (tag === 'video' || tag === 'audio') return hasAttribute(el, 'controls');
-    return tag === 'iframe';
+/**
+ * Usable as a swipe alternative from the keyboard. The shared `isKeyboardReachable` (DL#267) ignores
+ * `aria-hidden`, because it does not leave the tab order; a control hidden from screen readers is still
+ * not a usable prev/next path, so the swipe rules add that check here.
+ */
+function isKeyboardPath(el: any): boolean {
+    return !isOutOfTabOrder(el) && isKeyboardReachable(el);
 }
 
-/** A static `disabled` only; `disabled="atStart"` / `disabled="{x}"` is a Jay condition and may be false. */
-function isStaticallyDisabled(el: any): boolean {
-    if (!hasAttribute(el, 'disabled')) return false;
-    const value = (el.getAttribute('disabled') ?? '').trim().toLowerCase();
-    return value === '' || value === 'disabled';
-}
-
-function firstElementChild(el: any): any {
-    return elementChildren(el)[0];
-}
-
-/** A static negative tabindex, `hidden` or `aria-hidden="true"`; bound values may be false and do not count. */
+/** A static negative tabindex, a static `hidden` or `aria-hidden="true"`; conditions may be false and do not count. */
 function isOutOfTabOrder(el: any): boolean {
     const tabindex = staticAttribute(el, 'tabindex');
     if (tabindex !== undefined && /^\s*-\d+\s*$/.test(tabindex)) return true;
-    if (staticAttribute(el, 'hidden') !== undefined) return true;
+    if (isStaticallyHidden(el)) return true;
     return (staticAttribute(el, 'aria-hidden') ?? '').trim().toLowerCase() === 'true';
 }
 
@@ -265,8 +243,7 @@ function isPrevNextControl(el: any): boolean {
  * with other content does not count).
  */
 function hasKeyboardPath(container: any): boolean {
-    if (isKeyboardReachable(container) || allElements(container).some(isKeyboardReachable))
-        return true;
+    if (isKeyboardPath(container) || allElements(container).some(isKeyboardPath)) return true;
     const siblings = elementChildren(container.parentNode).filter((el) => el !== container);
     return siblings.some((el) => isPrevNextControl(el) || isControlsWrapper(el));
 }
@@ -274,10 +251,6 @@ function hasKeyboardPath(container: any): boolean {
 function isControlsWrapper(el: any): boolean {
     const children = elementChildren(el);
     return children.length > 0 && children.every(isPrevNextControl);
-}
-
-function elementChildren(el: any): any[] {
-    return (el?.childNodes ?? []).filter((child: any) => child.nodeType === 1);
 }
 
 function hasName(el: any): boolean {

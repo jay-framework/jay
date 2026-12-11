@@ -273,10 +273,26 @@ describe('SWIPE-CAROUSEL-KEYBOARD (full finding lists)', () => {
      * Actual: `hidden` and `aria-hidden="true"` buttons passed.
      */
     it('should not count a hidden, disabled or aria-hidden sibling button as a keyboard path', async () => {
-        for (const attribute of ['hidden', 'disabled', 'aria-hidden="true"']) {
+        for (const attribute of ['hidden', 'disabled']) {
             const button = `<button type="button" ${attribute}>Next</button>`;
             expect(await run(gallery(IMAGES, button))).toEqual([keyboardA('`.gallery`')]);
         }
+        // The aria-hidden button is still in the tab order, so DL#267 also reports it.
+        const ariaHidden = '<button type="button" aria-hidden="true">Next</button>';
+        expect(await run(gallery(IMAGES, ariaHidden))).toEqual([
+            {
+                severity: 'error',
+                message: 'Focusable <button> has aria-hidden="true" (WCAG 4.1.2)',
+                suggestion:
+                    'aria-hidden hides the element from screen readers but not from the keyboard. ' +
+                    'Remove aria-hidden, move it to the decorative child, or use inert to hide the whole region. ' +
+                    'Suppress with a11y: { allow-aria-hidden-focusable: true }.' +
+                    '\nSee: agent-kit/designer/a11y-patterns.md',
+                element: '<button>',
+                attribute: 'aria-hidden',
+            },
+            keyboardA('`.gallery`'),
+        ]);
     });
 
     it('a bound tabindex cannot be judged and is treated as reachable', async () => {
@@ -306,6 +322,29 @@ describe('SWIPE-CAROUSEL-KEYBOARD (full finding lists)', () => {
         ).toEqual([]);
         expect(
             await run(gallery(IMAGES, '<button type="button" disabled="disabled">Prev</button>')),
+        ).toEqual([keyboardA('`.gallery`')]);
+    });
+
+    /**
+     * DL#267 — the shared isKeyboardReachable checks a static `disabled` before `tabindex`:
+     * a disabled control is not focusable even with tabindex="0" (HTML).
+     */
+    it('should not count a disabled slide button with tabindex="0" as keyboard-reachable', async () => {
+        expect(
+            await run(gallery('<button type="button" disabled tabindex="0">One</button>')),
+        ).toEqual([keyboardA('`.gallery`')]);
+    });
+
+    /**
+     * DL#267 — `hidden="!isVisible"` is a Jay condition, like `disabled="atStart"`: only a static
+     * `hidden` / `hidden=""` / `hidden="hidden"` takes the control out of the tab order.
+     */
+    it('should count a conditionally hidden prev/next button as a keyboard path', async () => {
+        expect(
+            await run(gallery(IMAGES, '<button type="button" hidden="!isVisible">Prev</button>')),
+        ).toEqual([]);
+        expect(
+            await run(gallery(IMAGES, '<button type="button" hidden="hidden">Prev</button>')),
         ).toEqual([keyboardA('`.gallery`')]);
     });
 

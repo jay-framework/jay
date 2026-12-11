@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { validate } from '../../lib/validators/a11y-validator.js';
 import type {
     JayHtmlValidationContext,
+    JayHtmlValidationFinding,
     JayHtmlHeadMeta,
     TemplatePart,
 } from '@jay-framework/compiler-shared';
@@ -825,6 +826,233 @@ describe('a11y-validator', () => {
             const findings = await validate(ctx);
             const dup = findings.find((f) => f.message.includes('identical text'));
             expect(dup).toBeDefined();
+        });
+    });
+
+    describe('aria-hidden on focusable elements (DL#267)', () => {
+        const SUGGESTION =
+            'aria-hidden hides the element from screen readers but not from the keyboard. ' +
+            'Remove aria-hidden, move it to the decorative child, or use inert to hide the whole region. ' +
+            'Suppress with a11y: { allow-aria-hidden-focusable: true }.' +
+            '\nSee: agent-kit/designer/a11y-patterns.md';
+
+        /** The finding for a reachable `<tag>`; `root` names the outermost aria-hidden element, if not itself. */
+        function hiddenFocusable(tag: string, root?: string): JayHtmlValidationFinding {
+            return {
+                severity: 'error',
+                message: root
+                    ? `Focusable <${tag}> is inside aria-hidden="true" <${root}> (WCAG 4.1.2)`
+                    : `Focusable <${tag}> has aria-hidden="true" (WCAG 4.1.2)`,
+                suggestion: SUGGESTION,
+                element: `<${tag}>`,
+                attribute: 'aria-hidden',
+            };
+        }
+
+        /** Only this rule's findings: other rules (labels, names) are not under test here. */
+        async function ariaHiddenFindings(html: string, overrides?: Record<string, boolean>) {
+            const ctx = makeContext(html);
+            if (overrides) ctx.validationOverrides = { a11y: overrides };
+            const findings = await validate(ctx);
+            return findings.filter((f) => f.attribute === 'aria-hidden');
+        }
+
+        const inHidden = (inner: string) => `<div aria-hidden="true">${inner}</div>`;
+
+        describe('fires on a reachable element inside aria-hidden="true"', () => {
+            it.each([
+                ['a[href]', '<a href="/x">x</a>', 'a'],
+                ['area[href]', '<map name="m"><area href="/x" alt="x"></map>', 'area'],
+                ['button', '<button>x</button>', 'button'],
+                ['text input', '<input type="text" aria-label="x">', 'input'],
+                ['select', '<select aria-label="x"><option>1</option></select>', 'select'],
+                ['textarea', '<textarea aria-label="x"></textarea>', 'textarea'],
+                [
+                    'summary of details',
+                    '<details><summary>More</summary><p>x</p></details>',
+                    'summary',
+                ],
+                [
+                    'summary after other content is still the summary',
+                    '<details><p>x</p><summary>More</summary></details>',
+                    'summary',
+                ],
+                ['div with tabindex="0"', '<div tabindex="0">x</div>', 'div'],
+                ['contenteditable', '<div contenteditable="true">x</div>', 'div'],
+                ['video with controls', '<video controls src="a.mp4"></video>', 'video'],
+                ['iframe', '<iframe src="/x" title="x"></iframe>', 'iframe'],
+                ['bound href', '<a href="{url}">x</a>', 'a'],
+                ['invalid tabindex on a button', '<button tabindex="abc">x</button>', 'button'],
+                [
+                    'aria-disabled is not disabled',
+                    '<button aria-disabled="true">x</button>',
+                    'button',
+                ],
+                [
+                    'nested aria-hidden="false" does not undo true',
+                    '<div aria-hidden="false"><a href="/x">x</a></div>',
+                    'a',
+                ],
+                ['Jay condition on hidden', '<button hidden="!isOpen">x</button>', 'button'],
+                ['bound hidden', '<button hidden="{isClosed}">x</button>', 'button'],
+                [
+                    'hidden="until-found" (a condition in jay-html)',
+                    '<div hidden="until-found"><a href="/x">x</a></div>',
+                    'a',
+                ],
+                ['Jay condition on disabled', '<button disabled="isLoading">x</button>', 'button'],
+                [
+                    'Jay condition on disabled with tabindex="0"',
+                    '<button tabindex="0" disabled="isLoading">x</button>',
+                    'button',
+                ],
+                ['bound tabindex', '<div tabindex="{t}">x</div>', 'div'],
+                [
+                    'link inside a disabled fieldset',
+                    '<fieldset disabled><a href="/x">x</a></fieldset>',
+                    'a',
+                ],
+                [
+                    'tabindex element inside a disabled fieldset',
+                    '<fieldset disabled><div tabindex="0">x</div></fieldset>',
+                    'div',
+                ],
+                [
+                    'control in a fieldset with a Jay condition on disabled',
+                    '<fieldset disabled="isLocked"><input aria-label="x"></fieldset>',
+                    'input',
+                ],
+            ])('%s', async (_name, inner, tag) => {
+                expect(await ariaHiddenFindings(inHidden(inner))).toEqual([
+                    hiddenFocusable(tag, 'div'),
+                ]);
+            });
+        });
+
+        describe('does not fire', () => {
+            const DISABLED_FORMS = ['disabled', 'disabled=""', 'disabled="disabled"'];
+            const CONTROLS: [string, (attr: string) => string][] = [
+                ['button', (attr) => `<button ${attr}>x</button>`],
+                ['input', (attr) => `<input aria-label="x" ${attr}>`],
+                ['select', (attr) => `<select aria-label="x" ${attr}><option>1</option></select>`],
+                ['textarea', (attr) => `<textarea aria-label="x" ${attr}></textarea>`],
+            ];
+            const disabledCases = CONTROLS.flatMap(([tag, make]) =>
+                DISABLED_FORMS.map((attr) => [`<${tag} ${attr}>`, inHidden(make(attr))]),
+            );
+
+            it.each([
+                ['tabindex="-1"', inHidden('<a href="/x" tabindex="-1">x</a>')],
+                ...disabledCases,
+                [
+                    'disabled button with tabindex="0"',
+                    inHidden('<button disabled tabindex="0">x</button>'),
+                ],
+                [
+                    'controls inside a disabled fieldset',
+                    inHidden(
+                        '<fieldset disabled><input aria-label="x"><button>y</button></fieldset>',
+                    ),
+                ],
+                ['inside inert', inHidden('<div inert><a href="/x">x</a></div>')],
+                ['inside bound inert', inHidden('<div inert="{closed}"><a href="/x">x</a></div>')],
+                [
+                    'inert above aria-hidden',
+                    '<div inert><div aria-hidden="true"><a href="/x">x</a></div></div>',
+                ],
+                ['inside static hidden', inHidden('<div hidden><a href="/x">x</a></div>')],
+                ['hidden="hidden" on the element', inHidden('<a href="/x" hidden="hidden">x</a>')],
+                ['hidden on the element', inHidden('<button hidden>x</button>')],
+                ['a without href', inHidden('<a>x</a>')],
+                ['summary outside details', inHidden('<summary>x</summary>')],
+                ['role without tabindex', inHidden('<div role="button">x</div>')],
+                ['contenteditable="false"', inHidden('<div contenteditable="false">x</div>')],
+                ['video without controls', inHidden('<video src="a.mp4" muted></video>')],
+                ['hidden input', inHidden('<input type="hidden" name="x">')],
+                ['aria-hidden="false"', '<div aria-hidden="false"><a href="/x">x</a></div>'],
+                ['bound aria-hidden', '<div aria-hidden="{collapsed}"><a href="/x">x</a></div>'],
+                ['valueless aria-hidden', '<div aria-hidden><a href="/x">x</a></div>'],
+                ['aria-hidden="yes"', '<div aria-hidden="yes"><a href="/x">x</a></div>'],
+                [
+                    'aria-hidden on a component tag',
+                    '<jay:card aria-hidden="true"><a href="/x">x</a></jay:card>',
+                ],
+                ['tabindex on a component tag', inHidden('<my-widget tabindex="0"></my-widget>')],
+                [
+                    'decorative span inside a button',
+                    '<button aria-label="Close"><span aria-hidden="true">✕</span></button>',
+                ],
+            ])('%s', async (_name, html) => {
+                expect(await ariaHiddenFindings(html)).toEqual([]);
+            });
+        });
+
+        it('reports the element itself when it carries aria-hidden', async () => {
+            expect(await ariaHiddenFindings('<button aria-hidden="true">x</button>')).toEqual([
+                hiddenFocusable('button'),
+            ]);
+        });
+
+        it('trims and lower-cases the aria-hidden value', async () => {
+            expect(await ariaHiddenFindings('<button aria-hidden=" TRUE ">x</button>')).toEqual([
+                hiddenFocusable('button'),
+            ]);
+        });
+
+        it('names the outermost aria-hidden element once for nested aria-hidden', async () => {
+            const html =
+                '<section aria-hidden="true"><div aria-hidden="true"><a href="/x">x</a></div></section>';
+            expect(await ariaHiddenFindings(html)).toEqual([hiddenFocusable('a', 'section')]);
+        });
+
+        it('names the outer element when the focusable also carries aria-hidden', async () => {
+            const html = inHidden('<button aria-hidden="true">x</button>');
+            expect(await ariaHiddenFindings(html)).toEqual([hiddenFocusable('button', 'div')]);
+        });
+
+        it('reports each reachable element under one wrapper', async () => {
+            const html = inHidden('<a href="/1">One</a><button>Two</button>');
+            expect(await ariaHiddenFindings(html)).toEqual([
+                hiddenFocusable('a', 'div'),
+                hiddenFocusable('button', 'div'),
+            ]);
+        });
+
+        it('fires on a summary inside details with aria-hidden (ACT 6cfa84)', async () => {
+            const html = '<details aria-hidden="true"><summary>More</summary><p>x</p></details>';
+            expect(await ariaHiddenFindings(html)).toEqual([hiddenFocusable('summary', 'details')]);
+        });
+
+        it('reports only the first summary of details', async () => {
+            const html = inHidden('<details><summary>A</summary><summary>B</summary></details>');
+            expect(await ariaHiddenFindings(html)).toEqual([hiddenFocusable('summary', 'div')]);
+        });
+
+        it('keeps controls in the first legend of a disabled fieldset enabled', async () => {
+            const html = inHidden(
+                '<fieldset disabled>' +
+                    '<legend><input type="checkbox" aria-label="Enable"></legend>' +
+                    '<input aria-label="Name">' +
+                    '</fieldset>',
+            );
+            expect(await ariaHiddenFindings(html)).toEqual([hiddenFocusable('input', 'div')]);
+        });
+
+        it('disables controls in a second legend of a disabled fieldset', async () => {
+            const html = inHidden(
+                '<fieldset disabled>' +
+                    '<legend>Title</legend>' +
+                    '<legend><input type="checkbox" aria-label="Enable"></legend>' +
+                    '</fieldset>',
+            );
+            expect(await ariaHiddenFindings(html)).toEqual([]);
+        });
+
+        it('is suppressed by a11y: { allow-aria-hidden-focusable: true }', async () => {
+            const html = inHidden('<a href="/x">x</a>');
+            expect(await ariaHiddenFindings(html, { 'allow-aria-hidden-focusable': true })).toEqual(
+                [],
+            );
         });
     });
 });
