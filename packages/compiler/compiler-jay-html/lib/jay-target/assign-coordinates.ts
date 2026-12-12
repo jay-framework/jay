@@ -30,6 +30,22 @@ export const SCOPE_ATTR = 'jay-scope';
  */
 const AUTO_REF_PATTERN = /^AR\d+$/;
 
+/**
+ * DL#268 — the page-side ref of a region. `AR<n>` placeholders are numbered per contract, so two ref-less
+ * regions of different contracts share `AR0`; qualify the page ref name with the contract to keep them
+ * distinct. Placeholders (and ref-less regions) are auto refs — not part of the page's public Refs.
+ */
+export function regionPageRef(
+    refAttr: string | undefined,
+    contractName: string,
+    newAutoRefName: () => string,
+): { originalName: string; autoRef: boolean } {
+    if (!refAttr) return { originalName: newAutoRefName(), autoRef: true };
+    if (AUTO_REF_PATTERN.test(refAttr))
+        return { originalName: `${contractName}-${refAttr}`, autoRef: true };
+    return { originalName: refAttr, autoRef: false };
+}
+
 export interface AssignCoordinatesOptions {
     /** Set of headless contract names (for detecting <jay:xxx> tags) */
     headlessContractNames: Set<string>;

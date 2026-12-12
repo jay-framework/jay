@@ -521,6 +521,26 @@ describe('generate jay-html element hydrate', () => {
             );
         });
 
+        // DL#268 — nested region: the inner region's auto ref is not a free ref of the outer region.
+        it('for a region nested inside a region (DL#268)', async () => {
+            const folder = 'contracts/page-with-nested-region';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#268 — ref-less regions of different contracts get distinct, contract-qualified page refs.
+        it('for ref-less regions of different contracts (DL#268)', async () => {
+            const folder = 'contracts/page-with-auto-ref-regions';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
         it('for a free ref inside a region-internal forEach (DL#198 Case 2)', async () => {
             const folder = 'contracts/page-with-free-ref-in-foreach';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);

@@ -1,0 +1,12 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./gallery.jay-contract"></script>
+</head>
+<body>
+  <div class="gallery">
+    <h2>{galleryTitle}</h2>
+    <span>{selectedIndex}</span>
+    <button ref="next">Next</button>
+  </div>
+</body>
+</html>

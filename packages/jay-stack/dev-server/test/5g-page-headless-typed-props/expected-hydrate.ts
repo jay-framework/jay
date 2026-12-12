@@ -95,11 +95,11 @@ const _HeadlessWidget1 = makeHeadlessInstanceComponent(
     'S0/0/widget:AR1',
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refAr0, refAr1]] = ReferencesManager.for(
+    const [refManager, [refWidgetAr0, refWidgetAr1]] = ReferencesManager.for(
         options,
         [],
         [],
-        ['ar0', 'ar1'],
+        ['widgetAr0', 'widgetAr1'],
         [],
     );
     const render = (viewState) =>
@@ -109,7 +109,7 @@ export function hydrate(rootElement, options) {
                     _HeadlessWidget0,
                     (vs) => ({ itemId: 'A', status: Status.warning, count: 5, active: false }),
                     'S1/0',
-                    refAr0(),
+                    refWidgetAr0(),
                 ),
                 childCompHydrate(
                     _HeadlessWidget1,
@@ -120,7 +120,7 @@ export function hydrate(rootElement, options) {
                         active: vs.reqActive,
                     }),
                     'S2/0',
-                    refAr1(),
+                    refWidgetAr1(),
                 ),
             ]),
         );

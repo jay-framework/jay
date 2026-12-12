@@ -28,7 +28,9 @@ const isComponentType = (type: JayType): boolean =>
     type instanceof JayComponentType ||
     type instanceof JayTypeAlias ||
     (type instanceof JayUnionType && type.ofTypes.every(isComponentType));
-const isComponentRef = (ref: Ref) => isComponentType(ref.elementType);
+// DL#268 — the single comp-vs-element ref predicate (region refs are JayTypeAlias); the region free-ref
+// collectors must use this too, not compiler-shared's narrower `isComponentType`.
+export const isComponentRef = (ref: Ref) => isComponentType(ref.elementType);
 const isCollectionRef = (ref: Ref) => ref.repeated;
 const isComponentCollectionRef = (ref: Ref) => isCollectionRef(ref) && isComponentRef(ref);
 

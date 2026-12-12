@@ -42,9 +42,6 @@ export interface PageWithRegionParentBindingViewState {
 
 export interface PageWithRegionParentBindingElementRefs {
     gallery: GalleryRefs;
-    variants: {
-        ar0: GalleryRepeatedRefs;
-    };
 }
 
 export type PageWithRegionParentBindingSlowViewState = {};
@@ -171,7 +168,13 @@ const _HeadlessGallery1 = makeHeadlessInstanceComponent(
 export function render(
     options?: RenderElementOptions,
 ): PageWithRegionParentBindingElementPreRender {
-    const [variantsRefManager, [refAr0]] = ReferencesManager.for(options, [], [], [], ['ar0']);
+    const [variantsRefManager, [refGalleryAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        [],
+        ['galleryAr0'],
+    );
     const [refManager, [refGallery]] = ReferencesManager.for(options, [], [], ['gallery'], [], {
         variants: variantsRefManager,
     });
@@ -193,7 +196,7 @@ export function render(
                                 (vs1: VariantOfPageWithRegionParentBindingViewState) => ({
                                     __parentContext: vs1,
                                 }),
-                                refAr0(),
+                                refGalleryAr0(),
                             ),
                         ]);
                     },

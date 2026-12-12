@@ -22,9 +22,7 @@ export interface PageWithStructuralBadgeViewState {
     pageTitle: string;
 }
 
-export interface PageWithStructuralBadgeElementRefs {
-    ar0: BadgeRefs;
-}
+export interface PageWithStructuralBadgeElementRefs {}
 
 export type PageWithStructuralBadgeSlowViewState = {};
 export type PageWithStructuralBadgeFastViewState = PageWithStructuralBadgeViewState;
@@ -119,7 +117,7 @@ export function hydrate(
     rootElement: Element,
     options?: RenderElementOptions,
 ): PageWithStructuralBadgeElementPreRender {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refBadgeAr0]] = ReferencesManager.for(options, [], [], ['badgeAr0'], []);
     const render = (viewState: PageWithStructuralBadgeViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -133,7 +131,7 @@ export function hydrate(
                         featured: true,
                     }),
                     'S1/0',
-                    refAr0(),
+                    refBadgeAr0(),
                 ),
             ]),
         ) as PageWithStructuralBadgeElement;

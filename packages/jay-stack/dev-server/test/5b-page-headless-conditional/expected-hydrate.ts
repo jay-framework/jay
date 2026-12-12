@@ -49,11 +49,11 @@ const _HeadlessWidget0Create = makeHeadlessInstanceComponent(
     'S0/0/widget:AR0',
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refToggleButton, refAr0]] = ReferencesManager.for(
+    const [refManager, [refToggleButton, refWidgetAr0]] = ReferencesManager.for(
         options,
         ['toggleButton'],
         [],
-        ['ar0'],
+        ['widgetAr0'],
         [],
     );
     const render = (viewState) =>
@@ -67,9 +67,14 @@ export function hydrate(rootElement, options) {
                             _HeadlessWidget0,
                             (vs) => ({ itemId: '1' }),
                             'S1/0',
-                            refAr0(),
+                            refWidgetAr0(),
                         ),
-                    () => childComp(_HeadlessWidget0Create, (vs) => ({ itemId: '1' }), refAr0()),
+                    () =>
+                        childComp(
+                            _HeadlessWidget0Create,
+                            (vs) => ({ itemId: '1' }),
+                            refWidgetAr0(),
+                        ),
                     'S0/0/widget:AR0',
                 ),
                 hydrateConditional(

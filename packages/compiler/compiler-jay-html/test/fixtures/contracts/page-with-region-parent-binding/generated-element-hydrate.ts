@@ -45,9 +45,6 @@ export interface PageWithRegionParentBindingViewState {
 
 export interface PageWithRegionParentBindingElementRefs {
     gallery: GalleryRefs;
-    variants: {
-        ar0: GalleryRepeatedRefs;
-    };
 }
 
 export type PageWithRegionParentBindingSlowViewState = {};
@@ -206,7 +203,13 @@ export function hydrate(
     rootElement: Element,
     options?: RenderElementOptions,
 ): PageWithRegionParentBindingElementPreRender {
-    const [variantsRefManager, [refAr0]] = ReferencesManager.for(options, [], [], [], ['ar0']);
+    const [variantsRefManager, [refGalleryAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        [],
+        ['galleryAr0'],
+    );
     const [refManager, [refGallery]] = ReferencesManager.for(options, [], [], ['gallery'], [], {
         variants: variantsRefManager,
     });
@@ -231,7 +234,7 @@ export function hydrate(
                                 __parentContext: vs1,
                             }),
                             'S4/0',
-                            refAr0(),
+                            refGalleryAr0(),
                         ),
                     ],
                     (vs1: VariantOfPageWithRegionParentBindingViewState) => {
@@ -241,7 +244,7 @@ export function hydrate(
                                 (vs1: VariantOfPageWithRegionParentBindingViewState) => ({
                                     __parentContext: vs1,
                                 }),
-                                refAr0(),
+                                refGalleryAr0(),
                             ),
                         ]);
                     },

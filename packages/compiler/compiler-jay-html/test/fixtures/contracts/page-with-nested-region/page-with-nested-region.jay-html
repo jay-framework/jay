@@ -1,0 +1,29 @@
+<html>
+<head>
+    <script type="application/jay-headless"
+            src="./shelf/shelf"
+            contract="./shelf/shelf.jay-contract"></script>
+    <script type="application/jay-headless"
+            src="./gallery/gallery"
+            contract="./gallery/gallery.jay-contract"></script>
+    <script type="application/jay-data">
+data:
+    pageTitle: string
+    </script>
+</head>
+<body>
+<div>
+    <h1>{pageTitle}</h1>
+    <jay:shelf>
+        <section class="shelf">
+            <jay:gallery>
+                <div class="gallery">
+                    <figure forEach="$parent.products" trackBy="_id">{name}</figure>
+                    <button ref="next">Next</button>
+                </div>
+            </jay:gallery>
+        </section>
+    </jay:shelf>
+</div>
+</body>
+</html>

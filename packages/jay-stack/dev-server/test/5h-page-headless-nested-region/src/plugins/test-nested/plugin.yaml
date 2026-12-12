@@ -1,0 +1,12 @@
+name: test-nested
+module: ../../../plugin
+contracts:
+  - name: widget
+    contract: ../../../widget.jay-contract
+    component: widget
+  - name: shelf
+    contract: ../../../shelf.jay-contract
+    component: shelf
+  - name: gallery
+    contract: ../../../gallery.jay-contract
+    component: gallery

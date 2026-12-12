@@ -8,7 +8,6 @@ import {
     hoistFreeRefs,
     Import,
     Imports,
-    isComponentType,
     JayImportLink,
     JayType,
     JayTypeAlias,
@@ -45,13 +44,14 @@ import {
 } from './jay-html-helpers';
 import { Indent } from './indent';
 import {
+    isComponentRef,
     optimizeRefs,
     ReferenceManagerTarget,
     RefNameGenerator,
     renderReferenceManager,
 } from './jay-html-compile-refs';
 import { processImportedComponents } from './jay-html-compile-imports';
-import { assignCoordinates } from './assign-coordinates';
+import { assignCoordinates, regionPageRef } from './assign-coordinates';
 import {
     buildContractRefMap,
     COORD_ATTR,
@@ -784,7 +784,8 @@ function renderHydrateHeadlessInstance(
     const seenFreeRefNames = new Set<string>();
     const collectFreeRefs = (tree: RefsTree) => {
         for (const r of tree.refs) {
-            if (isComponentType(r.elementType)) continue;
+            // DL#268: also skips a nested region's ref (JayTypeAlias) — it is not a free ref.
+            if (isComponentRef(r)) continue;
             if (contractRefNames.has(camelCase(r.ref))) continue;
             if (seenFreeRefNames.has(r.ref)) continue;
             seenFreeRefNames.add(r.ref);
@@ -814,8 +815,11 @@ function renderHydrateHeadlessInstance(
         ReferenceManagerTarget.element,
     );
 
-    const refOriginalName =
-        element.attributes.ref || context.refNameGenerator.newAutoRefNameGenerator();
+    const { originalName: refOriginalName, autoRef: isAutoRef } = regionPageRef(
+        element.attributes.ref,
+        contractName,
+        () => context.refNameGenerator.newAutoRefNameGenerator(),
+    );
     const refRefName = camelCase(refOriginalName);
 
     // Adopt render function code
@@ -999,7 +1003,7 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
         refOriginalName,
         refConstName,
         isRepeated,
-        !element.attributes.ref,
+        isAutoRef,
         context.variables.currentType,
         new JayTypeAlias(augmented.type),
         // DL#198 — declare free refs on the page-side region ref so the page-level renderReferenceManager

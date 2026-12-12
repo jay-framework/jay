@@ -139,7 +139,13 @@ export function hydrate(
     rootElement: Element,
     options?: RenderElementOptions,
 ): HeadlessInstanceInKeyedForeachElementPreRender {
-    const [itemsRefManager, [refAr0]] = ReferencesManager.for(options, [], [], [], ['ar0']);
+    const [itemsRefManager, [refSimpleActionAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        [],
+        ['simpleActionAr0'],
+    );
     const [dataRefManager, []] = ReferencesManager.for(options, [], [], [], [], {
         items: itemsRefManager,
     });
@@ -160,7 +166,7 @@ export function hydrate(
                             _HeadlessSimpleAction0Adopt,
                             (vs1: ItemOfDataListSimpleViewState) => ({ text: vs1.title }),
                             'S2/0',
-                            refAr0(),
+                            refSimpleActionAr0(),
                         ),
                     ],
                     (vs1: ItemOfDataListSimpleViewState) => {
@@ -169,7 +175,7 @@ export function hydrate(
                             childComp(
                                 _HeadlessSimpleAction1,
                                 (vs1: ItemOfDataListSimpleViewState) => ({ text: vs1.title }),
-                                refAr0(),
+                                refSimpleActionAr0(),
                             ),
                         ]);
                     },
