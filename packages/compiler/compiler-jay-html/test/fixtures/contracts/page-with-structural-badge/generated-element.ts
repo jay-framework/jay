@@ -20,9 +20,7 @@ export interface PageWithStructuralBadgeViewState {
     pageTitle: string;
 }
 
-export interface PageWithStructuralBadgeElementRefs {
-    ar0: BadgeRefs;
-}
+export interface PageWithStructuralBadgeElementRefs {}
 
 export type PageWithStructuralBadgeSlowViewState = {};
 export type PageWithStructuralBadgeFastViewState = PageWithStructuralBadgeViewState;
@@ -105,7 +103,7 @@ const _HeadlessBadge0 = makePassthroughHeadlessInstanceComponent(
 );
 
 export function render(options?: RenderElementOptions): PageWithStructuralBadgeElementPreRender {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refBadgeAr0]] = ReferencesManager.for(options, [], [], ['badgeAr0'], []);
     const render = (viewState: PageWithStructuralBadgeViewState) =>
         ConstructContext.withRootContext(viewState, refManager, () =>
             e('div', {}, [
@@ -118,7 +116,7 @@ export function render(options?: RenderElementOptions): PageWithStructuralBadgeE
                         count: 42,
                         featured: true,
                     }),
-                    refAr0(),
+                    refBadgeAr0(),
                 ),
             ]),
         ) as PageWithStructuralBadgeElement;

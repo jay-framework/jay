@@ -49,11 +49,11 @@ const _HeadlessHeader0Create = makeHeadlessInstanceComponent(
     'S0/0/header:AR0',
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refToggleButton, refAr0]] = ReferencesManager.for(
+    const [refManager, [refToggleButton, refHeaderAr0]] = ReferencesManager.for(
         options,
         ['toggleButton'],
         [],
-        ['ar0'],
+        ['headerAr0'],
         [],
     );
     const render = (viewState) =>
@@ -67,9 +67,14 @@ export function hydrate(rootElement, options) {
                             _HeadlessHeader0,
                             (vs) => ({ itemId: '1' }),
                             'S1/0',
-                            refAr0(),
+                            refHeaderAr0(),
                         ),
-                    () => childComp(_HeadlessHeader0Create, (vs) => ({ itemId: '1' }), refAr0()),
+                    () =>
+                        childComp(
+                            _HeadlessHeader0Create,
+                            (vs) => ({ itemId: '1' }),
+                            refHeaderAr0(),
+                        ),
                     'S0/0/header:AR0',
                 ),
                 hydrateConditional(

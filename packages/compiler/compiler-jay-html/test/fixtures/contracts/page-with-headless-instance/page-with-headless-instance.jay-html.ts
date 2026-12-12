@@ -21,9 +21,7 @@ export interface PageWithHeadlessInstanceViewState {
     pageTitle: string;
 }
 
-export interface PageWithHeadlessInstanceElementRefs {
-    ar0: ProductCardRefs;
-}
+export interface PageWithHeadlessInstanceElementRefs {}
 
 export type PageWithHeadlessInstanceSlowViewState = {};
 export type PageWithHeadlessInstanceFastViewState = PageWithHeadlessInstanceViewState;
@@ -87,7 +85,13 @@ const _HeadlessProductCard0 = makeHeadlessInstanceComponent(
 );
 
 export function render(options?: RenderElementOptions): PageWithHeadlessInstanceElementPreRender {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refProductCardAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        ['productCardAr0'],
+        [],
+    );
     const render = (viewState: PageWithHeadlessInstanceViewState) =>
         ConstructContext.withRootContext(viewState, refManager, () =>
             e('div', {}, [
@@ -95,7 +99,7 @@ export function render(options?: RenderElementOptions): PageWithHeadlessInstance
                 childComp(
                     _HeadlessProductCard0,
                     (vs: PageWithHeadlessInstanceViewState) => ({ productId: 'prod-hero' }),
-                    refAr0(),
+                    refProductCardAr0(),
                 ),
             ]),
         ) as PageWithHeadlessInstanceElement;

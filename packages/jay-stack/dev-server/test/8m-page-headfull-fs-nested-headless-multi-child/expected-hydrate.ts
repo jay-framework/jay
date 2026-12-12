@@ -56,12 +56,17 @@ const _HeadlessWidget1 = makeHeadlessInstanceComponent(
     'S1/0/1/widget:AR0',
 );
 function _headlessHeader0HydrateRender(options) {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refWidgetAr0]] = ReferencesManager.for(options, [], [], ['widgetAr0'], []);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
                 adoptElement('S1/0/0/0', { src: da((vs) => vs.logoUrl) }, []),
-                childCompHydrate(_HeadlessWidget1, (vs) => ({ itemId: '1' }), 'S2/0', refAr0()),
+                childCompHydrate(
+                    _HeadlessWidget1,
+                    (vs) => ({ itemId: '1' }),
+                    'S2/0',
+                    refWidgetAr0(),
+                ),
             ]),
         );
     return [refManager.getPublicAPI(), render];
@@ -70,12 +75,9 @@ const _HeadlessHeader0 = makeHeadlessInstanceComponent(
     _headlessHeader0HydrateRender,
     header,
     'S0/0/header:AR0',
-    ['ar0'],
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refAr02]] = ReferencesManager.for(options, [], [], ['ar0'], []);
-    const [refAr02FreeRefManager] = ReferencesManager.for(options, ['ar0'], [], [], []);
-    refManager.get('ar0').setFreeRefManager(refAr02FreeRefManager);
+    const [refManager, [refHeaderAr0]] = ReferencesManager.for(options, [], [], ['headerAr0'], []);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -83,8 +85,7 @@ export function hydrate(rootElement, options) {
                     _HeadlessHeader0,
                     (vs) => ({ logoUrl: '/logo.png' }),
                     'S1/0',
-                    refAr02(),
-                    refAr02FreeRefManager,
+                    refHeaderAr0(),
                 ),
             ]),
         );

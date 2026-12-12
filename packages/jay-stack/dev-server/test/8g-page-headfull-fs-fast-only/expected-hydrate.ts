@@ -27,12 +27,17 @@ const _HeadlessHeader0 = makeHeadlessInstanceComponent(
     'S0/0/header:AR0',
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refHeaderAr0]] = ReferencesManager.for(options, [], [], ['headerAr0'], []);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
                 adoptText((vs) => vs.title, 'S0/0/0'),
-                childCompHydrate(_HeadlessHeader0, (vs) => ({ itemId: '1' }), 'S1/0', refAr0()),
+                childCompHydrate(
+                    _HeadlessHeader0,
+                    (vs) => ({ itemId: '1' }),
+                    'S1/0',
+                    refHeaderAr0(),
+                ),
             ]),
         );
     return [refManager.getPublicAPI(), render];

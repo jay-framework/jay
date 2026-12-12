@@ -48,7 +48,13 @@ const _HeadlessWidget1 = makeHeadlessInstanceComponent(_headlessWidget1Render, w
     [...dataIds, 'widget:AR0'].toString(),
 );
 export function hydrate(rootElement, options) {
-    const [itemsRefManager, [refAr0]] = ReferencesManager.for(options, [], [], [], ['ar0']);
+    const [itemsRefManager, [refWidgetAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        [],
+        ['widgetAr0'],
+    );
     const [refManager, [refAddButton]] = ReferencesManager.for(options, ['addButton'], [], [], [], {
         items: itemsRefManager,
     });
@@ -67,7 +73,7 @@ export function hydrate(rootElement, options) {
                                 _HeadlessWidget0Adopt,
                                 (vs12) => ({ itemId: vs12._id }),
                                 'S2/0',
-                                refAr0(),
+                                refWidgetAr0(),
                             ),
                         ],
                         (vs1) => {
@@ -77,7 +83,7 @@ export function hydrate(rootElement, options) {
                                     childComp(
                                         _HeadlessWidget1,
                                         (vs12) => ({ itemId: vs12._id }),
-                                        refAr0(),
+                                        refWidgetAr0(),
                                     ),
                                 ]),
                             ]);

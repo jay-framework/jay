@@ -1,0 +1,13 @@
+name: Gallery
+tags:
+  - tag: galleryTitle
+    type: data
+    dataType: string
+    phase: slow
+  - tag: selectedIndex
+    type: data
+    dataType: number
+    phase: fast+interactive
+  - tag: next
+    type: interactive
+    elementType: HTMLButtonElement
