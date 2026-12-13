@@ -1,0 +1,16 @@
+@keyframes fade {
+  to {
+    opacity: 0.5;
+  }
+}
+@keyframes shape-only {
+  to {
+    caret: manual block;
+  }
+}
+.hint {
+  animation: fade 1s;
+}
+.terminal input {
+  animation: shape-only 1s;
+}

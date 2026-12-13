@@ -16,7 +16,7 @@ import { parseFlatCss } from './flat-css.js';
  * DL#252 — reduced-motion checks on page CSS.
  *
  * Only **movement** counts (transform, scroll, scroll-driven and view transitions). Opacity/colour fades
- * never trigger a rule. Each declaration is reported by at most one rule; findings come in rule-table
+ * never trigger a rule — except a caret-colour blink (DL#272 `caret-animation`). Each declaration is reported by at most one rule; findings come in rule-table
  * order, then source order. Pages only: a component's `ctx.css` lacks the page/global CSS that may gate it.
  */
 
@@ -29,6 +29,7 @@ const SUPPRESS_KEYS = {
     scrollTimeline: 'allow-scroll-animation',
     viewTransition: 'allow-view-transition',
     transformKept: 'allow-transform-under-reduce',
+    caretAnimation: 'allow-caret-animation',
 } as const;
 
 type RuleKey = keyof typeof SUPPRESS_KEYS;
@@ -52,6 +53,7 @@ export const validateReducedMotion: JayHtmlValidatorFn = (ctx) => {
     if (enabled('scrollTimeline')) findings.push(...checkScrollTimeline(sheet));
     if (enabled('viewTransition')) findings.push(...checkViewTransition(sheet));
     if (enabled('transformKept')) findings.push(...checkTransformKept(sheet));
+    if (enabled('caretAnimation')) findings.push(...checkCaretAnimation(sheet));
     return findings;
 };
 
@@ -71,6 +73,7 @@ interface Stylesheet {
     reduceRules: Rule[];
     hasReducedMotionBlock: boolean;
     movingKeyframes: Map<string, boolean>;
+    caretKeyframes: Set<string>;
 }
 
 function analyzeStylesheet(root: postcss.Root): Stylesheet {
@@ -88,6 +91,7 @@ function analyzeStylesheet(root: postcss.Root): Stylesheet {
         reduceRules: rules.filter(isInReduce),
         hasReducedMotionBlock,
         movingKeyframes: collectKeyframes(root),
+        caretKeyframes: collectCaretKeyframes(root),
     };
 }
 
@@ -101,6 +105,31 @@ function collectKeyframes(root: postcss.Root): Map<string, boolean> {
         keyframes.set(atRule.params.trim(), moves || keyframes.get(atRule.params.trim()) === true);
     });
     return keyframes;
+}
+
+const CARET_KEYWORDS =
+    /^(auto|manual|bar|block|underscore|inherit|initial|unset|revert|revert-layer)$/i;
+
+/**
+ * DL#272: keyframes that change the caret colour (`caret-color`, or a `caret` shorthand with a colour
+ * token). Colour animations are not movement (DL#252 TL;DR 5); a caret blink is the one exception.
+ */
+function collectCaretKeyframes(root: postcss.Root): Set<string> {
+    const names = new Set<string>();
+    root.walkAtRules(/keyframes$/i, (atRule) => {
+        atRule.walkDecls((decl) => {
+            const prop = decl.prop.toLowerCase();
+            const colours =
+                prop === 'caret-color' ||
+                (prop === 'caret' &&
+                    decl.value
+                        .trim()
+                        .split(/\s+/)
+                        .some((token) => !CARET_KEYWORDS.test(token)));
+            if (colours) names.add(atRule.params.trim());
+        });
+    });
+    return names;
 }
 
 function isInsideKeyframes(node: Node): boolean {
@@ -401,6 +430,29 @@ function checkScrollTimeline(sheet: Stylesheet): JayHtmlValidationFinding[] {
                       'scrollTimeline',
                       `[reduced-motion/scroll-timeline] "${selector}" runs a scroll-driven animation (animation-timeline: ${decl.value.trim()}) for every user`,
                       `Move the animation-timeline rule inside @media (prefers-reduced-motion: no-preference), or set animation: none for "${selector}" inside @media (prefers-reduced-motion: reduce).`,
+                  ),
+    );
+}
+
+/** DL#272: an `animation` / `animation-name` that runs caret keyframes and reaches reduce users. */
+function checkCaretAnimation(sheet: Stylesheet): JayHtmlValidationFinding[] {
+    const caretName = (d: Declaration) =>
+        animationNames(d).find((n) => sheet.caretKeyframes.has(n));
+    const runsCaretKeyframes = (d: Declaration) =>
+        /^animation(-name)?$/i.test(d.prop) && caretName(d) !== undefined;
+    const isNone = (value: string) => value.trim().toLowerCase() === 'none';
+    return ungatedRules(sheet, runsCaretKeyframes, ['animation', 'animation-name'], isNone).map(
+        ({ selector, decl, inReduce }) =>
+            inReduce
+                ? finding(
+                      'caretAnimation',
+                      `[reduced-motion/caret-animation] "${selector}" animates the text caret (@keyframes ${caretName(decl)}) inside @media (prefers-reduced-motion: reduce)`,
+                      `Remove the caret animation for "${selector}" from @media (prefers-reduced-motion: reduce) and set animation: none there instead.`,
+                  )
+                : finding(
+                      'caretAnimation',
+                      `[reduced-motion/caret-animation] "${selector}" animates the text caret (@keyframes ${caretName(decl)}) for every user`,
+                      'Wrap it in @media (prefers-reduced-motion: no-preference), keep it at 3 flashes per second or fewer, or leave blinking to the browser (caret-animation: auto). CSS cannot read OS caret-blink settings.',
                   ),
     );
 }

@@ -151,6 +151,42 @@ Removing the transition is not enough: the transform still applies, so the item 
 
 Or keep `.slide:hover { transform }` inside `no-preference`.
 
+## Caret blink (`caret-animation`)
+
+Colour and opacity fades never trigger these rules — with one exception: a custom **caret blink**. A
+caret is often the only focus indicator in a text field, a fast blink can be a flashing hazard
+(WCAG 2.3.1), and an author blink overrides the "stop blinking" setting people choose in their OS,
+which CSS cannot read.
+
+`reduced-motion/caret-animation` reports an `animation` / `animation-name` that runs `@keyframes`
+changing `caret-color` (or a `caret` shorthand with a colour) and is not gated. `caret-animation: manual`
+on its own (no blink at all) is fine and never reported.
+
+```css
+@keyframes caret-blink {
+  50% {
+    caret-color: transparent;
+  }
+}
+
+/* ❌ runs for everyone */
+.terminal input {
+  caret-animation: manual;
+  animation: caret-blink 1s step-end infinite;
+}
+
+/* ✅ opt-in, 1 blink per second */
+@media (prefers-reduced-motion: no-preference) {
+  .terminal input {
+    caret-animation: manual;
+    animation: caret-blink 1s step-end infinite;
+  }
+}
+```
+
+Better still: leave blinking to the browser (`caret-animation: auto`). Keep any custom blink at
+3 flashes per second or fewer — the check does not measure the rate.
+
 ## JS motion
 
 `scrollTo`/`scrollBy`/`scrollIntoView({ behavior: 'smooth' })` and `element.animate()` ignore CSS
@@ -200,3 +236,4 @@ In `<script type="application/jay-validations">` under `design-system:`:
 | `allow-scroll-animation`       | `reduced-motion/scroll-timeline`                                                                    |
 | `allow-view-transition`        | `reduced-motion/view-transition`                                                                    |
 | `allow-transform-under-reduce` | `reduced-motion/transform-kept`                                                                     |
+| `allow-caret-animation`        | `reduced-motion/caret-animation`                                                                    |
