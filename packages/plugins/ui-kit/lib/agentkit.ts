@@ -3,6 +3,9 @@
  *
  * Writes AIditor Add Menu catalog: agent-kit/aiditor/add-menu/ui-kit.yaml
  * Copies effect skill markdown into agent-kit/aiditor/skills/ui-kit/
+ *
+ * These files are package-owned copies, so they are always rewritten — a skip-if-exists copy never
+ * picks up a package upgrade.
  */
 
 import * as fs from 'fs';
@@ -46,11 +49,6 @@ function writeAiditorSkills(ctx: PluginAgentKitContext): string[] {
 
     for (const { sourceRel, outputRel } of AIDITOR_SKILL_COPIES) {
         const outputPath = path.join(ctx.projectRoot, outputRel);
-
-        if (fs.existsSync(outputPath) && !ctx.force) {
-            continue;
-        }
-
         const sourcePath = resolvePackageAgentKitPath(sourceRel);
         const skillContent = fs.readFileSync(sourcePath, 'utf-8');
 
@@ -62,13 +60,8 @@ function writeAiditorSkills(ctx: PluginAgentKitContext): string[] {
     return created;
 }
 
-function writeAddMenuCatalog(ctx: PluginAgentKitContext): string | null {
+function writeAddMenuCatalog(ctx: PluginAgentKitContext): string {
     const outputPath = path.join(ctx.projectRoot, ADD_MENU_OUTPUT_REL);
-
-    if (fs.existsSync(outputPath) && !ctx.force) {
-        return null;
-    }
-
     const templatePath = resolveAddMenuTemplatePath();
     const templateContent = fs.readFileSync(templatePath, 'utf-8');
 
@@ -89,22 +82,14 @@ export async function generateUiKitAgentKit(
     }
 
     const agentKitCreated: string[] = [];
-    const addMenuCreated = writeAddMenuCatalog(ctx);
-    if (addMenuCreated) {
-        agentKitCreated.push(addMenuCreated);
-    }
+    agentKitCreated.push(writeAddMenuCatalog(ctx));
     agentKitCreated.push(...writeAiditorSkills(ctx));
     agentKitCreated.push(
         ...copyAiditorAddMenuThumbnails(ctx, resolvePackageAgentKitPath, 'ui-kit'),
     );
 
-    const message =
-        agentKitCreated.length > 0
-            ? 'ui-kit Add Menu catalog and effect skills generated.'
-            : 'ui-kit Add Menu catalog already present (use --force to rewrite).';
-
     return {
         agentKitCreated,
-        message,
+        message: 'ui-kit Add Menu catalog and effect skills generated.',
     };
 }

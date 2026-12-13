@@ -47,7 +47,7 @@ export async function generateDesignSystemAgentKit(
 ): Promise<PluginAgentKitResult> {
     const designMdFiles = findAllDesignMdFiles(ctx.projectRoot);
 
-    const settingsGenerated = materializeDesignSystemAiditorSettings(ctx.projectRoot, ctx.force);
+    const settingsGenerated = materializeDesignSystemAiditorSettings(ctx.projectRoot);
 
     if (designMdFiles.length === 0) {
         return {

@@ -4,6 +4,8 @@ Plugins contribute items to the AIditor's Add Menu via YAML catalog files genera
 
 The agent-kit handler writes to `agent-kit/aiditor/add-menu/<plugin-name>.yaml`. The AIditor discovers and loads all YAML files in this directory.
 
+The handler **always overwrites** the catalog: never skip an existing file. Catalog files aren't hand-edited; to change items, change the package template or the source the catalog is derived from (e.g. `DESIGN.md`). See [the overwrite rule](setup-guide.md#file-ownership--the-overwrite-rule).
+
 ## Required and recommended fields
 
 ```yaml
