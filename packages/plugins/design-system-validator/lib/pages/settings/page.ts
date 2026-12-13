@@ -11,10 +11,27 @@ import {
     loadDesignSystemTokens,
     regenerateDesignSystemAddMenu,
     runDesignSystemAnalysisAction,
+    resolveDesignMdSource,
     saveDesignSystemTokens,
+    searchDesignMdLibrary,
+    writeDesignMdFile,
+    type DesignMdSource,
 } from '../../settings-actions.js';
 import { buildDesignAnalysisAgentPrompt } from '../../build-analysis-prompt.js';
 import type { DesignAnalysisResult } from '../../run-design-analysis.js';
+import type { DesignMdSeed, DesignMdTarget } from '../../design-md-sources.js';
+import type { LibraryPage } from '../../design-md-library.js';
+import {
+    defaultSource,
+    itemRows,
+    reviewView,
+    sourceTabs,
+    targetLabel,
+    targetRows,
+    type ImportListRow,
+    type ImportSourceType,
+    type ImportTab,
+} from './design-md-import.js';
 import {
     buildTreeRows,
     draftedInstructions,
@@ -65,6 +82,38 @@ type PageFastViewState = {
     showReport: boolean;
     reportSummary: string;
     reportBody: string;
+    showImportPanel: boolean;
+    showEmptyEditor: boolean;
+    importTargetRows: ImportListRow[];
+    importSourceTabs: ImportTab[];
+    showImportSources: boolean;
+    showParentSource: boolean;
+    parentSourceLabel: string;
+    showSeedList: boolean;
+    seedRows: ImportListRow[];
+    showLibrary: boolean;
+    libraryQuery: string;
+    libraryRows: ImportListRow[];
+    libraryStatus: string;
+    libraryPrevDisabled: boolean;
+    libraryNextDisabled: boolean;
+    showUpload: boolean;
+    showReview: boolean;
+    reviewLoading: boolean;
+    reviewSourceLabel: string;
+    reviewSourceUrl: string;
+    showReviewSourceUrl: boolean;
+    reviewTitle: string;
+    reviewCounts: string;
+    reviewRemoved: string;
+    showReviewRemoved: boolean;
+    reviewInstructions: string;
+    reviewError: string;
+    showReviewError: boolean;
+    importBlockedNote: string;
+    showImportBlockedNote: boolean;
+    writeDesignMdLabel: string;
+    writeDesignMdDisabled: boolean;
 };
 
 type RefEventHandler = (payload: { event: Event }) => void;
@@ -83,6 +132,24 @@ type PageElementRefs = {
     runAnalysisBtn: { onclick: (handler: () => void) => void };
     sendToAgentBtn: { onclick: (handler: () => void) => void };
     toggleAnalysisBtn: { onclick: (handler: () => void) => void };
+    newDesignMdBtn: { onclick: (handler: () => void) => void };
+    emptyCreateDesignMdBtn: { onclick: (handler: () => void) => void };
+    replaceDesignMdBtn: { onclick: (handler: () => void) => void };
+    importTargetList: { onclick: (handler: RefEventHandler) => void };
+    importSourceTabList: { onclick: (handler: RefEventHandler) => void };
+    useParentSourceBtn: { onclick: (handler: () => void) => void };
+    seedList: { onclick: (handler: RefEventHandler) => void };
+    libraryQueryInput: {
+        oninput: (handler: RefEventHandler) => void;
+        onkeydown: (handler: RefEventHandler) => void;
+    };
+    librarySearchBtn: { onclick: (handler: () => void) => void };
+    libraryList: { onclick: (handler: RefEventHandler) => void };
+    libraryPrevBtn: { onclick: (handler: () => void) => void };
+    libraryNextBtn: { onclick: (handler: () => void) => void };
+    uploadInput: { onchange: (handler: RefEventHandler) => void };
+    writeDesignMdBtn: { onclick: (handler: () => void) => void };
+    cancelImportBtn: { onclick: (handler: () => void) => void };
 };
 
 function notifyAddMenuChanged(): void {
@@ -144,6 +211,38 @@ async function renderFast() {
             showReport: false,
             reportSummary: '',
             reportBody: '',
+            showImportPanel: false,
+            showEmptyEditor: false,
+            importTargetRows: [],
+            importSourceTabs: [],
+            showImportSources: false,
+            showParentSource: false,
+            parentSourceLabel: '',
+            showSeedList: false,
+            seedRows: [],
+            showLibrary: false,
+            libraryQuery: '',
+            libraryRows: [],
+            libraryStatus: '',
+            libraryPrevDisabled: true,
+            libraryNextDisabled: true,
+            showUpload: false,
+            showReview: false,
+            reviewLoading: false,
+            reviewSourceLabel: '',
+            reviewSourceUrl: '',
+            showReviewSourceUrl: false,
+            reviewTitle: '',
+            reviewCounts: '',
+            reviewRemoved: '',
+            showReviewRemoved: false,
+            reviewInstructions: '',
+            reviewError: '',
+            showReviewError: false,
+            importBlockedNote: '',
+            showImportBlockedNote: false,
+            writeDesignMdLabel: 'Create',
+            writeDesignMdDisabled: true,
         },
         {},
     );
@@ -167,6 +266,22 @@ function settingsPageConstructor(
     const [showReport, setShowReport] = createSignal(false);
     const [reportSummary, setReportSummary] = createSignal('');
     const [reportBody, setReportBody] = createSignal('');
+    // DL#270: new / replace DESIGN.md
+    const [targets, setTargets] = createSignal<DesignMdTarget[]>([]);
+    const [seeds, setSeeds] = createSignal<DesignMdSeed[]>([]);
+    const [importOpen, setImportOpen] = createSignal(false);
+    const [importDir, setImportDir] = createSignal<string | null>(null);
+    const [importSource, setImportSource] = createSignal<ImportSourceType>('seed');
+    const [selectedSourceKey, setSelectedSourceKey] = createSignal<string | null>(null);
+    const [libraryQuery, setLibraryQuery] = createSignal('');
+    const [libraryResult, setLibraryResult] = createSignal<LibraryPage | null>(null);
+    const [libraryError, setLibraryError] = createSignal('');
+    const [libraryLoading, setLibraryLoading] = createSignal(false);
+    type Resolved = Awaited<ReturnType<typeof resolveDesignMdSource>>;
+    const [resolved, setResolved] = createSignal<Resolved | null>(null);
+    const [resolving, setResolving] = createSignal(false);
+    const [resolveError, setResolveError] = createSignal('');
+    const [writing, setWriting] = createSignal(false);
 
     let lastAnalysis: DesignAnalysisResult | null = null;
 
@@ -272,6 +387,8 @@ function settingsPageConstructor(
         try {
             const result = await loadDesignSystemTokens({});
             setFiles(result.files);
+            setTargets(result.targets);
+            setSeeds(result.seeds);
             setDraft(new Map());
             if (initial) selectFirst(result.files);
             else keepSelection(result.files);
@@ -372,6 +489,245 @@ function settingsPageConstructor(
         }
     });
 
+    // ── DL#270: new / replace DESIGN.md ─────────────────────────────────
+
+    const importTarget = createMemo(() => targets().find((target) => target.dir === importDir()));
+    let resolveRequest = 0;
+    let lastSource: DesignMdSource | null = null;
+
+    function clearReview() {
+        resolveRequest++;
+        lastSource = null;
+        setResolved(null);
+        setResolveError('');
+        setResolving(false);
+        setSelectedSourceKey(null);
+    }
+
+    async function resolveSource(source: DesignMdSource, key: string | null) {
+        const dir = importDir();
+        if (dir === null) return;
+        const request = ++resolveRequest;
+        lastSource = source;
+        setSelectedSourceKey(key);
+        setResolved(null);
+        setResolveError('');
+        setResolving(true);
+        try {
+            const result = await resolveDesignMdSource({ dir, source });
+            if (request === resolveRequest) setResolved(result);
+        } catch (error) {
+            if (request === resolveRequest) {
+                setResolveError(
+                    error instanceof Error ? error.message : 'Could not load the file.',
+                );
+            }
+        } finally {
+            if (request === resolveRequest) setResolving(false);
+        }
+    }
+
+    async function loadLibrary(page: number) {
+        setLibraryLoading(true);
+        setLibraryError('');
+        try {
+            setLibraryResult(await searchDesignMdLibrary({ query: libraryQuery(), page }));
+        } catch (error) {
+            setLibraryResult(null);
+            setLibraryError(
+                error instanceof Error ? error.message : 'designmd.app is unavailable.',
+            );
+        } finally {
+            setLibraryLoading(false);
+        }
+    }
+
+    // Event handlers set `importDir` and act on it in the same tick, before the `importTarget`
+    // memo recomputes — so they pass the target explicitly.
+    function selectSource(type: ImportSourceType, target = importTarget()) {
+        if (!target || (type === 'parent' && !target.parent)) return;
+        setImportSource(type);
+        clearReview();
+        if (type === 'parent') void resolveSource({ type: 'parent' }, 'parent');
+        if (type === 'library' && !libraryResult() && !libraryLoading()) void loadLibrary(1);
+    }
+
+    function selectTarget(dir: string) {
+        const target = targets().find((entry) => entry.dir === dir);
+        if (!target) return;
+        const previous = lastSource;
+        const previousKey = selectedSourceKey();
+        setImportDir(dir);
+        // Keep the chosen seed/library/upload and re-check it against the new location;
+        // otherwise start from the location's default (the parent, DL#270 Q3).
+        if (previous && previous.type !== 'parent') {
+            void resolveSource(previous, previousKey);
+        } else {
+            selectSource(defaultSource(target), target);
+        }
+    }
+
+    function openImport(dir: string | null) {
+        setImportOpen(true);
+        setImportDir(null);
+        clearReview();
+        if (dir !== null) selectTarget(dir);
+    }
+
+    function closeImport() {
+        clearReview();
+        setImportOpen(false);
+    }
+
+    function rowKeyFrom(event: Event, attribute: string): string | null {
+        const target = (event.target as HTMLElement | null)?.closest(`[${attribute}]`);
+        return target?.getAttribute(attribute) ?? null;
+    }
+
+    refs.newDesignMdBtn.onclick(() => openImport(null));
+    refs.emptyCreateDesignMdBtn.onclick(() => openImport(''));
+    refs.replaceDesignMdBtn.onclick(() => {
+        const file = selectedFile();
+        if (!file) return;
+        const target = targets().find((entry) => entry.designMdPath === file.designMdPath);
+        openImport(target ? target.dir : null);
+    });
+    refs.cancelImportBtn.onclick(() => closeImport());
+
+    refs.importTargetList.onclick(({ event }) => {
+        const dir = rowKeyFrom(event, 'data-import-target');
+        if (dir !== null) selectTarget(dir);
+    });
+    refs.importSourceTabList.onclick(({ event }) => {
+        const type = rowKeyFrom(event, 'data-import-source') as ImportSourceType | null;
+        if (type) selectSource(type);
+    });
+    refs.useParentSourceBtn.onclick(() => void resolveSource({ type: 'parent' }, 'parent'));
+    refs.seedList.onclick(({ event }) => {
+        const id = rowKeyFrom(event, 'data-seed');
+        if (id) void resolveSource({ type: 'seed', id }, id);
+    });
+
+    refs.libraryQueryInput.oninput(({ event }) => {
+        setLibraryQuery((event.target as HTMLInputElement).value);
+    });
+    refs.libraryQueryInput.onkeydown(({ event }) => {
+        if ((event as KeyboardEvent).key === 'Enter') void loadLibrary(1);
+    });
+    refs.librarySearchBtn.onclick(() => void loadLibrary(1));
+    refs.libraryPrevBtn.onclick(() => void loadLibrary((libraryResult()?.page ?? 2) - 1));
+    refs.libraryNextBtn.onclick(() => void loadLibrary((libraryResult()?.page ?? 0) + 1));
+    refs.libraryList.onclick(({ event }) => {
+        const slug = rowKeyFrom(event, 'data-library-style');
+        if (slug) void resolveSource({ type: 'library', slug }, slug);
+    });
+
+    refs.uploadInput.onchange(async ({ event }) => {
+        const input = event.target as HTMLInputElement;
+        const file = input.files?.[0];
+        if (!file) return;
+        const content = await file.text();
+        void resolveSource({ type: 'upload', fileName: file.name, content }, null);
+    });
+
+    const importBlockedNote = createMemo(() =>
+        unsavedChangeCount() > 0
+            ? 'Save or discard your token changes before creating or replacing a DESIGN.md.'
+            : '',
+    );
+
+    refs.writeDesignMdBtn.onclick(async () => {
+        const dir = importDir();
+        const result = resolved();
+        if (dir === null || !result || !result.summary.ok || importBlockedNote()) return;
+        setWriting(true);
+        showStatus('Writing DESIGN.md and regenerating the Add Menu…', 'info');
+        try {
+            const written = await writeDesignMdFile({ dir, content: result.content });
+            closeImport();
+            await loadTokens(false);
+            setExpanded((previous) => new Set([...previous, fileRowKey(written.designMdPath)]));
+            setSelection({ type: 'file', designMdPath: written.designMdPath });
+            showStatus(written.message, written.replaced ? 'warning' : 'success');
+            notifyAddMenuChanged();
+        } catch (error) {
+            showStatus(
+                error instanceof Error ? error.message : 'Writing DESIGN.md failed.',
+                'error',
+            );
+        } finally {
+            setWriting(false);
+        }
+    });
+
+    function importView() {
+        const target = importTarget();
+        const source = importSource();
+        const library = libraryResult();
+        const result = resolved();
+        const review = result ? reviewView(result.summary, result.sourceLabel) : null;
+        const blocked = importBlockedNote();
+        const libraryStatus = libraryLoading()
+            ? 'Loading…'
+            : libraryError()
+              ? libraryError()
+              : library
+                ? `${library.total} style(s) · page ${library.page} of ${Math.max(1, library.totalPages)}`
+                : '';
+        const showReview = !!target && (resolving() || !!result || !!resolveError());
+        return {
+            showImportPanel: importOpen(),
+            showEmptyEditor: !importOpen() && files().length === 0,
+            importTargetRows: targetRows(targets(), importDir()),
+            importSourceTabs: sourceTabs(target, source),
+            showImportSources: !!target,
+            showParentSource: !!target && source === 'parent',
+            parentSourceLabel: target?.parent ? `Copy ${target.parent} as the starting point.` : '',
+            showSeedList: !!target && source === 'seed',
+            seedRows: itemRows(
+                seeds().map((seed) => ({
+                    key: seed.id,
+                    title: seed.title,
+                    description: seed.description,
+                })),
+                selectedSourceKey(),
+            ),
+            showLibrary: !!target && source === 'library',
+            libraryQuery: libraryQuery(),
+            libraryRows: itemRows(
+                (library?.styles ?? []).map((style) => ({
+                    key: style.slug,
+                    title: style.title,
+                    description: style.description,
+                    meta: style.type,
+                })),
+                selectedSourceKey(),
+            ),
+            libraryStatus,
+            libraryPrevDisabled: libraryLoading() || !library || library.page <= 1,
+            libraryNextDisabled: libraryLoading() || !library || library.page >= library.totalPages,
+            showUpload: !!target && source === 'upload',
+            showReview,
+            reviewLoading: resolving(),
+            reviewSourceLabel: result?.sourceLabel ?? '',
+            reviewSourceUrl: result?.sourceUrl ?? '',
+            showReviewSourceUrl: !!result?.sourceUrl,
+            reviewTitle: review?.title ?? '',
+            reviewCounts: review?.counts ?? '',
+            reviewRemoved: review?.removed ?? '',
+            showReviewRemoved: !!review?.removed,
+            reviewInstructions: review?.instructions ?? '',
+            reviewError: resolveError() || review?.error || '',
+            showReviewError: !!resolveError() || (!!review && !review.ok),
+            importBlockedNote: blocked,
+            showImportBlockedNote: importOpen() && !!blocked,
+            writeDesignMdLabel: target
+                ? `${target.exists ? 'Replace' : 'Create'} ${target.designMdPath}`
+                : 'Choose a location',
+            writeDesignMdDisabled: !target || !review?.ok || resolving() || writing() || !!blocked,
+        };
+    }
+
     refs.toggleAnalysisBtn.onclick(() => {
         setShowAnalysisSection((value) => !value);
     });
@@ -431,9 +787,9 @@ function settingsPageConstructor(
                 tokensLoading: tokensLoading(),
                 showNoDesignMd: files().length === 0,
                 treeRows: treeRows(),
-                showNoSelection: current.mode === 'none',
-                showFileEditor: current.mode === 'file',
-                showTokenEditor: current.mode === 'token',
+                showNoSelection: !importOpen() && current.mode === 'none' && files().length > 0,
+                showFileEditor: !importOpen() && current.mode === 'file',
+                showTokenEditor: !importOpen() && current.mode === 'token',
                 editorHeading: current.mode === 'none' ? '' : current.heading,
                 editorSubheading: current.mode === 'none' ? '' : current.subheading,
                 fileInstructions: current.mode === 'file' ? current.instructions : '',
@@ -452,6 +808,7 @@ function settingsPageConstructor(
                 showReport: showReport(),
                 reportSummary: reportSummary(),
                 reportBody: reportBody(),
+                ...importView(),
             };
         },
     };

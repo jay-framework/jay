@@ -35,6 +35,54 @@ data:
     showReport: boolean
     reportSummary: string
     reportBody: string
+    showImportPanel: boolean
+    showEmptyEditor: boolean
+    importTargetRows:
+      - rowKey: string
+        label: string
+        meta: string
+        rowClass: string
+    importSourceTabs:
+      - rowKey: string
+        label: string
+        rowClass: string
+        disabled: boolean
+    showImportSources: boolean
+    showParentSource: boolean
+    parentSourceLabel: string
+    showSeedList: boolean
+    seedRows:
+      - rowKey: string
+        label: string
+        meta: string
+        rowClass: string
+    showLibrary: boolean
+    libraryQuery: string
+    libraryRows:
+      - rowKey: string
+        label: string
+        meta: string
+        rowClass: string
+    libraryStatus: string
+    libraryPrevDisabled: boolean
+    libraryNextDisabled: boolean
+    showUpload: boolean
+    showReview: boolean
+    reviewLoading: boolean
+    reviewSourceLabel: string
+    reviewSourceUrl: string
+    showReviewSourceUrl: boolean
+    reviewTitle: string
+    reviewCounts: string
+    reviewRemoved: string
+    showReviewRemoved: boolean
+    reviewInstructions: string
+    reviewError: string
+    showReviewError: boolean
+    importBlockedNote: string
+    showImportBlockedNote: boolean
+    writeDesignMdLabel: string
+    writeDesignMdDisabled: boolean
     </script>
     <style>
       .ds-settings {
@@ -315,6 +363,139 @@ data:
         margin-bottom: 6px;
         color: #3d4f5f;
       }
+      /* Scrollable lists (overflow: auto) in the column would otherwise shrink to nothing. */
+      .ds-settings .editor-body > * {
+        flex-shrink: 0;
+      }
+      .ds-settings .panel-head--actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .ds-settings button.small {
+        padding: 3px 8px;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .ds-settings .editor-heading-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .ds-settings .import-section-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #3d4f5f;
+        margin-bottom: 4px;
+      }
+      .ds-settings .import-list {
+        max-height: 220px;
+        overflow: auto;
+        border: 1px solid #e8edf1;
+        border-radius: 8px;
+        background: #fff;
+        padding: 4px;
+      }
+      .ds-settings .import-row {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        width: 100%;
+        text-align: left;
+        padding: 6px 8px;
+        margin: 0 0 2px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .ds-settings .import-row:hover {
+        background: #eef3f8;
+      }
+      .ds-settings .import-row--selected {
+        background: #e8f1ff;
+        border-color: #b8d4ff;
+      }
+      .ds-settings .import-row-label {
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .ds-settings .import-row-meta {
+        font-size: 11px;
+        color: #6b7f92;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ds-settings .import-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .ds-settings .import-tab--active {
+        background: #116dff;
+        border-color: #116dff;
+        color: #fff;
+      }
+      .ds-settings .library-search {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .ds-settings .library-search input {
+        flex: 1;
+        padding: 6px 9px;
+        border: 1px solid #c5d0d8;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      .ds-settings .library-pager {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        font-size: 11px;
+        color: #6b7f92;
+      }
+      .ds-settings .review-card {
+        padding: 10px 12px;
+        border: 1px solid #d8e0e6;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 12px;
+        line-height: 1.5;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .ds-settings .review-title {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .ds-settings .review-meta {
+        color: #6b7f92;
+      }
+      .ds-settings .review-instructions {
+        max-height: 140px;
+        overflow: auto;
+        padding: 6px 8px;
+        background: #f8fafc;
+        border-radius: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        white-space: pre-wrap;
+      }
+      .ds-settings .error-note {
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: #fff1f0;
+        border: 1px solid #f5b5b0;
+        font-size: 12px;
+        color: #8a2a22;
+      }
     </style>
   </head>
   <body>
@@ -343,10 +524,18 @@ data:
 
       <div class="workspace" if="!tokensLoading">
         <div class="catalog-panel">
-          <div class="panel-head">Design tokens</div>
+          <div class="panel-head panel-head--actions">
+            <span>Design tokens</span>
+            <button type="button" class="small" ref="newDesignMdBtn">New / replace…</button>
+          </div>
           <div class="empty-card" if="showNoDesignMd">
-            No <code>DESIGN.md</code> found — add one at the project root or under
-            <code>src/pages/</code>.
+            <p style="margin: 0 0 10px;">
+              No <code>DESIGN.md</code> yet. Start from a seed, the designmd.app library or a file
+              you upload.
+            </p>
+            <button type="button" class="primary" ref="emptyCreateDesignMdBtn">
+              Create DESIGN.md
+            </button>
           </div>
           <div class="token-tree" ref="tokenTree" if="!showNoDesignMd">
             <button
@@ -366,14 +555,148 @@ data:
 
         <div class="editor-panel">
           <div class="panel-head">Editor</div>
+
+          <div class="editor-body" if="showImportPanel">
+            <div class="editor-heading-row">
+              <div>
+                <div class="editor-heading">New or replace DESIGN.md</div>
+                <div class="editor-subheading">
+                  The nearest DESIGN.md applies to the pages at and below its folder.
+                </div>
+              </div>
+              <button type="button" class="small" ref="cancelImportBtn">Cancel</button>
+            </div>
+
+            <div>
+              <div class="import-section-label">1. Location</div>
+              <div class="import-list" ref="importTargetList">
+                <button
+                  type="button"
+                  class="{rowClass}"
+                  forEach="importTargetRows"
+                  trackBy="rowKey"
+                  data-import-target="{rowKey}"
+                >
+                  <span class="import-row-label">{label}</span>
+                  <span class="import-row-meta">{meta}</span>
+                </button>
+              </div>
+            </div>
+
+            <div if="showImportSources">
+              <div class="import-section-label">2. Start from</div>
+              <div class="import-tabs" ref="importSourceTabList">
+                <button
+                  type="button"
+                  class="{rowClass}"
+                  forEach="importSourceTabs"
+                  trackBy="rowKey"
+                  data-import-source="{rowKey}"
+                  disabled="disabled"
+                >
+                  {label}
+                </button>
+              </div>
+            </div>
+
+            <div if="showParentSource">
+              <div class="review-meta">{parentSourceLabel}</div>
+              <button type="button" class="small" ref="useParentSourceBtn">Reload</button>
+            </div>
+
+            <div class="import-list" ref="seedList" if="showSeedList">
+              <button
+                type="button"
+                class="{rowClass}"
+                forEach="seedRows"
+                trackBy="rowKey"
+                data-seed="{rowKey}"
+              >
+                <span class="import-row-label">{label}</span>
+                <span class="import-row-meta">{meta}</span>
+              </button>
+            </div>
+
+            <div if="showLibrary">
+              <div class="library-search">
+                <input
+                  type="search"
+                  placeholder="Search designmd.app (e.g. glassmorphism, retro, dark)"
+                  ref="libraryQueryInput"
+                  value="{libraryQuery}"
+                />
+                <button type="button" ref="librarySearchBtn">Search</button>
+              </div>
+              <div class="import-list" ref="libraryList">
+                <button
+                  type="button"
+                  class="{rowClass}"
+                  forEach="libraryRows"
+                  trackBy="rowKey"
+                  data-library-style="{rowKey}"
+                >
+                  <span class="import-row-label">{label}</span>
+                  <span class="import-row-meta">{meta}</span>
+                </button>
+              </div>
+              <div class="library-pager">
+                <button type="button" class="small" ref="libraryPrevBtn" disabled="libraryPrevDisabled">
+                  Prev
+                </button>
+                <button type="button" class="small" ref="libraryNextBtn" disabled="libraryNextDisabled">
+                  Next
+                </button>
+                <span>{libraryStatus}</span>
+              </div>
+            </div>
+
+            <div class="field" if="showUpload">
+              <label for="design-md-upload">DESIGN.md file</label>
+              <input id="design-md-upload" type="file" accept=".md,text/markdown" ref="uploadInput" />
+            </div>
+
+            <div class="review-card" if="showReview">
+              <div class="import-section-label">3. Review</div>
+              <div class="review-meta" if="reviewLoading">Loading…</div>
+              <div class="review-title">{reviewTitle}</div>
+              <div class="review-meta">
+                {reviewSourceLabel}
+                <a href="{reviewSourceUrl}" target="_blank" rel="noopener" if="showReviewSourceUrl">source</a>
+              </div>
+              <div>{reviewCounts}</div>
+              <div class="read-only-note" if="showReviewRemoved">{reviewRemoved}</div>
+              <div class="error-note" if="showReviewError">{reviewError}</div>
+              <div class="review-instructions">{reviewInstructions}</div>
+            </div>
+
+            <div class="read-only-note" if="showImportBlockedNote">{importBlockedNote}</div>
+
+            <div class="toolbar" style="margin-top: 0;">
+              <button
+                type="button"
+                class="primary"
+                ref="writeDesignMdBtn"
+                disabled="writeDesignMdDisabled"
+              >
+                {writeDesignMdLabel}
+              </button>
+            </div>
+          </div>
           <div class="empty-card" if="showNoSelection">
             Select a DESIGN.md file to edit its instructions, or a token to edit and preview it.
           </div>
 
+          <div class="empty-card" if="showEmptyEditor">
+            No DESIGN.md yet — use <strong>Create DESIGN.md</strong> to start.
+          </div>
+
           <div class="editor-body" if="showFileEditor">
-            <div>
-              <div class="editor-heading">{editorHeading}</div>
-              <div class="editor-subheading">{editorSubheading}</div>
+            <div class="editor-heading-row">
+              <div>
+                <div class="editor-heading">{editorHeading}</div>
+                <div class="editor-subheading">{editorSubheading}</div>
+              </div>
+              <button type="button" class="small" ref="replaceDesignMdBtn">Replace…</button>
             </div>
             <div class="field">
               <label for="file-instructions">Instructions</label>

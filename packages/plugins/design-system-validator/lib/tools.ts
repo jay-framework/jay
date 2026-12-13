@@ -39,6 +39,9 @@ export {
     runDesignSystemAnalysisAction as runDesignSystemAnalysis,
     loadDesignSystemTokens,
     saveDesignSystemTokens,
+    searchDesignMdLibrary,
+    resolveDesignMdSource,
+    writeDesignMdFile,
     regenerateDesignSystemAddMenu,
 } from './settings-actions.js';
 

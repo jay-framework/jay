@@ -19,7 +19,8 @@
   "files": [
     "dist",
     "plugin.yaml",
-    "agent-kit"
+    "agent-kit",
+    "design-md-seeds"
   ],
   "typesVersions": {
     "*": {
