@@ -14,3 +14,5 @@ build
 /packages/compiler/compiler-jay-html/test/fixtures/markdown-target/**/*.md
 # Byte-exact DESIGN.md round-trip fixtures (DL#269): prettier rewrites YAML frontmatter quoting
 /packages/plugins/design-system-validator/test/fixtures/settings-edit/**/*.md
+/packages/plugins/design-system-validator/test/fixtures/grouped/**/*.md
+/packages/plugins/design-system-validator/test/fixtures/design-md-refs/**/*.md

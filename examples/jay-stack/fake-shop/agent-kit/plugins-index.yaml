@@ -80,8 +80,8 @@ plugins:
         path: ./../../../packages/plugins/design-system-validator/dist/actions/font-fallback.jay-action
     routes:
       - path: /design-system/settings
-        description: Design system project settings — token overview, analysis report,
-          add-menu regeneration
+        description: Design system project settings — edit DESIGN.md tokens and
+          instructions, analysis report, add-menu regeneration
   - name: seo-validator
     path: ./../../../packages/plugins/seo-validator
     contracts: []

@@ -28,6 +28,7 @@ export { validateViewTransitionExpect } from './validators/design-view-transitio
 
 // Project validators (DL#232)
 export { validateReducedMotionJs } from './validators/reduced-motion-js.js';
+export { validateDesignMdRefs } from './validators/design-md-refs.js';
 
 // Agent-kit generator
 export { generateDesignSystemAgentKit, ADD_MENU_GENERATED_REL } from './generate-add-menu.js';

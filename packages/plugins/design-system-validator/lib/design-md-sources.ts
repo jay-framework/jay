@@ -34,13 +34,16 @@ function walkPageDirs(dir: string, out: string[]): void {
     }
 }
 
-/** Every place a DESIGN.md is discovered (`findAllDesignMdFiles`): the root and every `src/pages/**` dir. */
+/**
+ * Where a DESIGN.md can be created or replaced: every `src/pages/**` dir. The project root is listed
+ * only when it already has a DESIGN.md (so it can be replaced); new files go under `src/pages`.
+ */
 export function listDesignMdTargets(projectRoot: string): DesignMdTarget[] {
-    const dirs = [projectRoot];
+    const existing = new Set(findAllDesignMdFiles(projectRoot));
+    const dirs = existing.has(path.join(projectRoot, 'DESIGN.md')) ? [projectRoot] : [];
     const pagesRoot = path.join(projectRoot, 'src', 'pages');
     if (fs.existsSync(pagesRoot)) walkPageDirs(pagesRoot, dirs);
 
-    const existing = new Set(findAllDesignMdFiles(projectRoot));
     return dirs.map((absoluteDir) => {
         const designMd = path.join(absoluteDir, 'DESIGN.md');
         const parent = nearestParentDesignMd(projectRoot, absoluteDir, existing);

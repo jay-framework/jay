@@ -196,3 +196,10 @@ rounded.pill`), and the button reads "Replace DESIGN.md".
 4. **Bugs found in the live check, fixed:** (a) handlers set `importDir` and read the `importTarget` memo in the same
    tick, before it recomputes, so the parent copy never loaded; the target is now passed explicitly. (b) The seed list
    (`overflow: auto`, a flex-column child) shrank to 0 height; `.editor-body > * { flex-shrink: 0 }`.
+
+## Follow-up: no new project-root DESIGN.md (2026-12-13)
+
+**yoav:** no need for a new `DESIGN.md` at the project root. `listDesignMdTargets` now lists the root only when a root
+`DESIGN.md` already exists (so it can still be replaced); new files go under `src/pages/**`. The empty-state "Create
+DESIGN.md" opens on `src/pages`. `writeDesignMd(projectRoot, '', …)` without an existing root file throws "Not a
+DESIGN.md location". Tests updated.

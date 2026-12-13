@@ -6,7 +6,7 @@ import {
 } from '@jay-framework/fullstack-component';
 import { createEffect, createMemo, createSignal, Props } from '@jay-framework/component';
 
-import type { DesignMdFile, DesignToken, TypographyField } from '../../design-md-edit.js';
+import type { DesignMdFile, DesignToken, TokenOp } from '../../design-md-edit.js';
 import {
     loadDesignSystemTokens,
     regenerateDesignSystemAddMenu,
@@ -26,132 +26,30 @@ import {
     itemRows,
     reviewView,
     sourceTabs,
-    targetLabel,
     targetRows,
-    type ImportListRow,
     type ImportSourceType,
-    type ImportTab,
 } from './design-md-import.js';
 import {
-    buildTreeRows,
-    draftedInstructions,
-    draftedToken,
+    buildBoard,
+    buildFileRows,
+    buildInspector,
+    buildTypeRows,
     draftChangedSince,
+    draftedFile,
     draftToEdits,
-    fileRowKey,
-    findFile,
-    findToken,
-    KIND_LABELS,
-    kindRowKey,
-    parseRowKey,
+    duplicateName,
+    renameTarget,
     setInstructions,
+    setMeta,
     setTokenField,
-    tokenPreviewHtml,
+    setTokenValue,
+    tokenKey,
     unsavedCount,
     type Draft,
-    type Selection,
-    type TreeRow,
 } from './design-token-draft.js';
+import type { PageElementRefs, PageViewState } from './page.jay-html';
 
 type StatusTone = 'info' | 'success' | 'warning' | 'error';
-
-type PageFastViewState = {
-    statusMessage: string;
-    statusTone: StatusTone;
-    showStatusMessage: boolean;
-    tokensLoading: boolean;
-    showNoDesignMd: boolean;
-    treeRows: TreeRow[];
-    showNoSelection: boolean;
-    showFileEditor: boolean;
-    showTokenEditor: boolean;
-    editorHeading: string;
-    editorSubheading: string;
-    fileInstructions: string;
-    editorTokenValue: string;
-    editorFontFamily: string;
-    editorFontSize: string;
-    editorFontWeight: string;
-    showTokenValueField: boolean;
-    showTypographyFields: boolean;
-    editorReadOnly: boolean;
-    editorReadOnlyReason: string;
-    unsavedChangeCount: number;
-    saveDisabled: boolean;
-    discardDisabled: boolean;
-    showAnalysisSection: boolean;
-    showReport: boolean;
-    reportSummary: string;
-    reportBody: string;
-    showImportPanel: boolean;
-    showEmptyEditor: boolean;
-    importTargetRows: ImportListRow[];
-    importSourceTabs: ImportTab[];
-    showImportSources: boolean;
-    showParentSource: boolean;
-    parentSourceLabel: string;
-    showSeedList: boolean;
-    seedRows: ImportListRow[];
-    showLibrary: boolean;
-    libraryQuery: string;
-    libraryRows: ImportListRow[];
-    libraryStatus: string;
-    libraryPrevDisabled: boolean;
-    libraryNextDisabled: boolean;
-    showUpload: boolean;
-    showReview: boolean;
-    reviewLoading: boolean;
-    reviewSourceLabel: string;
-    reviewSourceUrl: string;
-    showReviewSourceUrl: boolean;
-    reviewTitle: string;
-    reviewCounts: string;
-    reviewRemoved: string;
-    showReviewRemoved: boolean;
-    reviewInstructions: string;
-    reviewError: string;
-    showReviewError: boolean;
-    importBlockedNote: string;
-    showImportBlockedNote: boolean;
-    writeDesignMdLabel: string;
-    writeDesignMdDisabled: boolean;
-};
-
-type RefEventHandler = (payload: { event: Event }) => void;
-
-type PageElementRefs = {
-    tokenTree: { onclick: (handler: RefEventHandler) => void };
-    fileInstructionsInput: { oninput: (handler: RefEventHandler) => void };
-    editorTokenValueInput: { oninput: (handler: RefEventHandler) => void };
-    editorFontFamilyInput: { oninput: (handler: RefEventHandler) => void };
-    editorFontSizeInput: { oninput: (handler: RefEventHandler) => void };
-    editorFontWeightInput: { oninput: (handler: RefEventHandler) => void };
-    previewHost: { exec$: (fn: (el: HTMLElement) => void) => void };
-    saveTokensBtn: { onclick: (handler: () => void) => void };
-    discardTokensBtn: { onclick: (handler: () => void) => void };
-    regenerateCatalogBtn: { onclick: (handler: () => void) => void };
-    runAnalysisBtn: { onclick: (handler: () => void) => void };
-    sendToAgentBtn: { onclick: (handler: () => void) => void };
-    toggleAnalysisBtn: { onclick: (handler: () => void) => void };
-    newDesignMdBtn: { onclick: (handler: () => void) => void };
-    emptyCreateDesignMdBtn: { onclick: (handler: () => void) => void };
-    replaceDesignMdBtn: { onclick: (handler: () => void) => void };
-    importTargetList: { onclick: (handler: RefEventHandler) => void };
-    importSourceTabList: { onclick: (handler: RefEventHandler) => void };
-    useParentSourceBtn: { onclick: (handler: () => void) => void };
-    seedList: { onclick: (handler: RefEventHandler) => void };
-    libraryQueryInput: {
-        oninput: (handler: RefEventHandler) => void;
-        onkeydown: (handler: RefEventHandler) => void;
-    };
-    librarySearchBtn: { onclick: (handler: () => void) => void };
-    libraryList: { onclick: (handler: RefEventHandler) => void };
-    libraryPrevBtn: { onclick: (handler: () => void) => void };
-    libraryNextBtn: { onclick: (handler: () => void) => void };
-    uploadInput: { onchange: (handler: RefEventHandler) => void };
-    writeDesignMdBtn: { onclick: (handler: () => void) => void };
-    cancelImportBtn: { onclick: (handler: () => void) => void };
-};
 
 function notifyAddMenuChanged(): void {
     window.parent.postMessage({ type: 'aiditor:addMenuCatalogChanged' }, window.location.origin);
@@ -178,72 +76,131 @@ function formatReportBody(result: DesignAnalysisResult): string {
     return lines.join('\n').trim();
 }
 
-function kindLabel(kind: string): string {
-    return KIND_LABELS.find(([value]) => value === kind)?.[1] ?? kind;
+/** The `data-*` value on the clicked element (or its closest ancestor) — list rows use event delegation. */
+function dataFrom(event: Event, attribute: string): string | null {
+    const target = (event.target as HTMLElement | null)?.closest(`[${attribute}]`);
+    return target?.getAttribute(attribute) ?? null;
 }
 
+const EMPTY_PREVIEW = {
+    previewIsColor: false,
+    previewIsTypography: false,
+    previewIsSpacing: false,
+    previewIsRounded: false,
+    previewIsMotion: false,
+    previewIsComponent: false,
+    previewIsBreakpoint: false,
+    previewSwatch: '',
+    previewFontFamily: '',
+    previewFontSize: '',
+    previewFontWeight: '',
+    previewLineHeight: '',
+    previewLetterSpacing: '',
+    previewBarWidth: '',
+    previewRadius: '',
+    previewCompBackground: '',
+    previewCompColor: '',
+    previewCompRadius: '',
+    previewCompPadding: '',
+    previewCompLabel: '',
+    previewMeta: '',
+    contrastOnLight: '',
+    contrastOnDark: '',
+    contrastOnLightClass: '',
+    contrastOnDarkClass: '',
+};
+
+const EMPTY_INSPECTOR = {
+    showInspector: false,
+    showInspectorEmpty: true,
+    inspectorBreadcrumb: '',
+    inspectorHeading: '',
+    inspectorKeyName: '',
+    inspectorGroupName: '',
+    inspectorShowGroup: false,
+    inspectorIsScalar: true,
+    inspectorValue: '',
+    inspectorResolvedNote: '',
+    inspectorPickerColor: '',
+    inspectorShowPicker: false,
+    inspectorShowLink: false,
+    linkOptions: [],
+    fieldRows: [],
+    addFieldOptions: [],
+    inspectorYaml: '',
+    inspectorReadOnly: false,
+    inspectorReadOnlyReason: '',
+    inspectorActionsDisabled: true,
+    ...EMPTY_PREVIEW,
+};
+
+const EMPTY_IMPORT = {
+    showImportPanel: false,
+    importTargetRows: [],
+    importSourceTabs: [],
+    showImportSources: false,
+    showParentSource: false,
+    parentSourceLabel: '',
+    showSeedList: false,
+    seedRows: [],
+    showLibrary: false,
+    libraryQuery: '',
+    libraryRows: [],
+    libraryStatus: '',
+    libraryPrevDisabled: true,
+    libraryNextDisabled: true,
+    showUpload: false,
+    showReview: false,
+    reviewLoading: false,
+    reviewSourceLabel: '',
+    reviewSourceUrl: '',
+    showReviewSourceUrl: false,
+    reviewTitle: '',
+    reviewCounts: '',
+    reviewRemoved: '',
+    showReviewRemoved: false,
+    reviewInstructions: '',
+    reviewError: '',
+    showReviewError: false,
+    importBlockedNote: '',
+    showImportBlockedNote: false,
+    writeDesignMdLabel: 'Create',
+    writeDesignMdDisabled: true,
+};
+
 async function renderFast() {
-    return phaseOutput<PageFastViewState, {}>(
+    return phaseOutput<PageViewState, {}>(
         {
             statusMessage: '',
             statusTone: 'info',
             showStatusMessage: false,
             tokensLoading: true,
             showNoDesignMd: false,
-            treeRows: [],
-            showNoSelection: true,
-            showFileEditor: false,
-            showTokenEditor: false,
-            editorHeading: '',
-            editorSubheading: '',
-            fileInstructions: '',
-            editorTokenValue: '',
-            editorFontFamily: '',
-            editorFontSize: '',
-            editorFontWeight: '',
-            showTokenValueField: false,
-            showTypographyFields: false,
-            editorReadOnly: false,
-            editorReadOnlyReason: '',
-            unsavedChangeCount: 0,
+            showBoard: false,
+            searchQuery: '',
+            dirtyLabel: 'All changes saved',
+            dirtyClass: 'dirty-badge',
             saveDisabled: true,
             discardDisabled: true,
+            validationToggleLabel: 'Validation',
+            fileRows: [],
+            typeRows: [],
+            overviewName: '',
+            overviewDescription: '',
+            overviewInstructions: '',
+            overviewInstructionsClass: 'instructions',
+            showMoreLabel: 'Show more',
+            showFileError: false,
+            fileError: '',
+            boardSummary: '',
+            showNoMatches: false,
+            boardSections: [],
+            ...EMPTY_INSPECTOR,
             showAnalysisSection: false,
             showReport: false,
             reportSummary: '',
             reportBody: '',
-            showImportPanel: false,
-            showEmptyEditor: false,
-            importTargetRows: [],
-            importSourceTabs: [],
-            showImportSources: false,
-            showParentSource: false,
-            parentSourceLabel: '',
-            showSeedList: false,
-            seedRows: [],
-            showLibrary: false,
-            libraryQuery: '',
-            libraryRows: [],
-            libraryStatus: '',
-            libraryPrevDisabled: true,
-            libraryNextDisabled: true,
-            showUpload: false,
-            showReview: false,
-            reviewLoading: false,
-            reviewSourceLabel: '',
-            reviewSourceUrl: '',
-            showReviewSourceUrl: false,
-            reviewTitle: '',
-            reviewCounts: '',
-            reviewRemoved: '',
-            showReviewRemoved: false,
-            reviewInstructions: '',
-            reviewError: '',
-            showReviewError: false,
-            importBlockedNote: '',
-            showImportBlockedNote: false,
-            writeDesignMdLabel: 'Create',
-            writeDesignMdDisabled: true,
+            ...EMPTY_IMPORT,
         },
         {},
     );
@@ -252,7 +209,7 @@ async function renderFast() {
 function settingsPageConstructor(
     _props: Props<PageProps>,
     refs: PageElementRefs,
-    _fastViewState: Signals<PageFastViewState>,
+    _fastViewState: Signals<PageViewState>,
 ) {
     const [statusMessage, setStatusMessage] = createSignal('');
     const [statusTone, setStatusTone] = createSignal<StatusTone>('info');
@@ -260,8 +217,11 @@ function settingsPageConstructor(
     const [tokensLoading, setTokensLoading] = createSignal(true);
     const [files, setFiles] = createSignal<DesignMdFile[]>([]);
     const [draft, setDraft] = createSignal<Draft>(new Map());
-    const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
-    const [selection, setSelection] = createSignal<Selection | null>(null);
+    const [selectedPath, setSelectedPath] = createSignal('');
+    const [selectedKey, setSelectedKey] = createSignal<string | null>(null);
+    const [activeType, setActiveType] = createSignal('overview');
+    const [search, setSearch] = createSignal('');
+    const [instructionsExpanded, setInstructionsExpanded] = createSignal(false);
     const [saving, setSaving] = createSignal(false);
     const [showAnalysisSection, setShowAnalysisSection] = createSignal(false);
     const [showReport, setShowReport] = createSignal(false);
@@ -292,106 +252,20 @@ function settingsPageConstructor(
         setShowStatusMessage(true);
     }
 
-    const treeRows = createMemo(() => buildTreeRows(files(), draft(), expanded(), selection()));
-    const unsavedChangeCount = createMemo(() => unsavedCount(draft()));
-    const saveDisabled = createMemo(
-        () => tokensLoading() || saving() || unsavedChangeCount() === 0,
-    );
-    const discardDisabled = createMemo(() => tokensLoading() || unsavedChangeCount() === 0);
-
-    const selectedFile = createMemo(() => {
-        const current = selection();
-        return current ? findFile(files(), current.designMdPath) : undefined;
-    });
-
-    /** The selected token with unsaved edits applied. */
+    const selectedFile = createMemo(() => files().find((f) => f.designMdPath === selectedPath()));
     const selectedToken = createMemo((): DesignToken | undefined => {
-        const current = selection();
-        if (current?.type !== 'token') return undefined;
-        const token = findToken(files(), current.designMdPath, current.kind, current.name);
-        return token ? draftedToken(draft(), token) : undefined;
+        const key = selectedKey();
+        return key ? selectedFile()?.tokens.find((token) => tokenKey(token) === key) : undefined;
     });
+    const unsavedChangeCount = createMemo(() => unsavedCount(draft()));
 
-    const editor = createMemo(() => {
-        const current = selection();
-        const file = selectedFile();
-        const token = selectedToken();
-        if (current?.type === 'file' && file) {
-            return {
-                mode: 'file' as const,
-                heading: file.label,
-                subheading: file.error
-                    ? `${file.designMdPath} — the frontmatter is not valid YAML (${file.error}), so its tokens are not shown. Fix the file, or use Replace…`
-                    : `${file.designMdPath} — instructions (markdown after the frontmatter)`,
-                instructions: draftedInstructions(draft(), file),
-            };
-        }
-        if (token && file) {
-            return {
-                mode: 'token' as const,
-                heading: token.name,
-                subheading: `${kindLabel(token.kind)} · ${file.designMdPath}`,
-                token,
-                readOnlyReason: token.editable
-                    ? ''
-                    : token.readOnlyReason
-                      ? `${token.readOnlyReason} Edit ${file.designMdPath} directly, then Regenerate.`
-                      : `${kindLabel(token.kind)} are read-only here — edit ${file.designMdPath} directly, then Regenerate.`,
-            };
-        }
-        return { mode: 'none' as const };
-    });
-
-    // The preview is HTML from the add-menu builders; render it into the host element. The host
-    // sits inside `if="showTokenEditor"`, which creates it during this same update — so write
-    // after the update settles, when the ref has its element.
-    createEffect(() => {
-        const current = editor();
-        if (current.mode !== 'token') return;
-        const html = tokenPreviewHtml(current.token, selectedFile()?.label ?? '');
-        queueMicrotask(() =>
-            refs.previewHost.exec$((element) => {
-                element.innerHTML = html;
-            }),
-        );
-    });
-
-    function toggleExpanded(key: string, open?: boolean) {
-        setExpanded((previous) => {
-            const next = new Set(previous);
-            const shouldOpen = open ?? !next.has(key);
-            if (shouldOpen) next.add(key);
-            else next.delete(key);
-            return next;
-        });
-    }
-
-    function selectFirst(loaded: DesignMdFile[]) {
-        const first = loaded[0];
-        if (!first) {
-            setSelection(null);
-            return;
-        }
-        setExpanded(new Set([fileRowKey(first.designMdPath)]));
-        setSelection({ type: 'file', designMdPath: first.designMdPath });
-    }
-
-    /** Keep the selection if it still exists after a reload. */
-    function keepSelection(loaded: DesignMdFile[]) {
-        const current = selection();
-        const stillThere =
-            current &&
-            (current.type === 'file'
-                ? findFile(loaded, current.designMdPath)
-                : findToken(loaded, current.designMdPath, current.kind, current.name));
-        if (!stillThere) selectFirst(loaded);
-    }
+    // ── Loading ─────────────────────────────────────────────────────────
 
     /**
      * `keepDraft`: draft entries to carry over the reload — edits typed while a save was in flight
      * (anything not in the snapshot that was sent). Otherwise the draft is cleared.
      */
-    async function loadTokens(initial: boolean, keepDraft?: Draft) {
+    async function loadTokens(keepDraft?: Draft) {
         setTokensLoading(true);
         try {
             const result = await loadDesignSystemTokens({});
@@ -399,8 +273,13 @@ function settingsPageConstructor(
             setTargets(result.targets);
             setSeeds(result.seeds);
             setDraft(keepDraft ?? new Map());
-            if (initial) selectFirst(result.files);
-            else keepSelection(result.files);
+            const stillThere = result.files.find((f) => f.designMdPath === selectedPath());
+            if (!stillThere) {
+                setSelectedPath(result.files[0]?.designMdPath ?? '');
+                setSelectedKey(null);
+            } else if (!stillThere.tokens.some((token) => tokenKey(token) === selectedKey())) {
+                setSelectedKey(null);
+            }
         } catch (error) {
             setFiles([]);
             showStatus(
@@ -413,59 +292,27 @@ function settingsPageConstructor(
     }
 
     createEffect(() => {
-        void loadTokens(true);
+        // DL#271 Q6: the Add Menu catalog is regenerated when the page opens (and on every save),
+        // so DESIGN.md edits made outside this page show up without a Regenerate button.
+        void regenerateDesignSystemAddMenu({})
+            .then(() => notifyAddMenuChanged())
+            .catch(() => undefined)
+            .finally(() => void loadTokens());
     });
 
-    refs.tokenTree.onclick(({ event }) => {
-        const target = (event.target as HTMLElement | null)?.closest('[data-tree-row]');
-        const row = parseRowKey(target?.getAttribute('data-tree-row') ?? '');
-        if (!row) return;
-        if (row.type === 'kind') {
-            toggleExpanded(kindRowKey(row.designMdPath, row.kind));
-        } else if (row.type === 'file') {
-            const current = selection();
-            const alreadySelected =
-                current?.type === 'file' && current.designMdPath === row.designMdPath;
-            // First click selects (and opens); clicking the selected file toggles it.
-            toggleExpanded(fileRowKey(row.designMdPath), alreadySelected ? undefined : true);
-            setSelection({ type: 'file', designMdPath: row.designMdPath });
-        } else {
-            setSelection(row);
-        }
-    });
+    // ── Saving ──────────────────────────────────────────────────────────
 
-    refs.fileInstructionsInput.oninput(({ event }) => {
-        const file = selectedFile();
-        if (!file) return;
-        const value = (event.target as HTMLTextAreaElement).value;
-        setDraft((current) => setInstructions(current, file, value));
-    });
-
-    function onTokenInput(field: 'value' | TypographyField): RefEventHandler {
-        return ({ event }) => {
-            const current = selection();
-            if (current?.type !== 'token') return;
-            const token = findToken(files(), current.designMdPath, current.kind, current.name);
-            if (!token) return;
-            const value = (event.target as HTMLInputElement).value;
-            setDraft((existing) => setTokenField(existing, token, field, value));
-        };
-    }
-
-    refs.editorTokenValueInput.oninput(onTokenInput('value'));
-    refs.editorFontFamilyInput.oninput(onTokenInput('fontFamily'));
-    refs.editorFontSizeInput.oninput(onTokenInput('fontSize'));
-    refs.editorFontWeightInput.oninput(onTokenInput('fontWeight'));
-
-    refs.saveTokensBtn.onclick(async () => {
-        const edits = draftToEdits(draft());
+    /** Save the draft (and, for structural edits, `ops` on one file), then reload. */
+    async function save(ops?: { designMdPath: string; ops: TokenOp[] }, selectAfter?: string) {
+        const edits = draftToEdits(draft(), ops);
         if (edits.length === 0) return;
         setSaving(true);
         showStatus('Saving DESIGN.md and regenerating the Add Menu…', 'info');
         const sent = draft();
         try {
             const result = await saveDesignSystemTokens({ edits });
-            await loadTokens(false, draftChangedSince(sent, draft()));
+            if (selectAfter !== undefined) setSelectedKey(selectAfter);
+            await loadTokens(draftChangedSince(sent, draft()));
             showStatus(result.message, result.regenerated ? 'success' : 'warning');
             notifyAddMenuChanged();
         } catch (error) {
@@ -473,30 +320,171 @@ function settingsPageConstructor(
         } finally {
             setSaving(false);
         }
-    });
+    }
 
+    refs.saveTokensBtn.onclick(() => void save());
     refs.discardTokensBtn.onclick(() => {
         setDraft(new Map());
         showStatus('Discarded unsaved changes.', 'info');
     });
 
-    refs.regenerateCatalogBtn.onclick(async () => {
-        if (unsavedChangeCount() > 0) {
-            showStatus(
-                'Save or discard your changes before regenerating from DESIGN.md.',
-                'warning',
-            );
-            return;
+    // ── Rails, search, overview ─────────────────────────────────────────
+
+    refs.searchInput.oninput(({ event }) => setSearch((event.target as HTMLInputElement).value));
+
+    refs.fileList.onclick(({ event }) => {
+        const path = dataFrom(event, 'data-file');
+        if (path === null) return;
+        setSelectedPath(path);
+        setSelectedKey(null);
+        setActiveType('overview');
+    });
+
+    refs.typeList.onclick(({ event }) => {
+        const type = dataFrom(event, 'data-type');
+        if (type === null) return;
+        setActiveType(type);
+        // Scroll the board (only) to the section; the section-head refs are a collection in the forEach.
+        const scroll = (el: HTMLElement) => {
+            const board = el.closest('.board');
+            if (board) board.scrollTo({ top: el.offsetTop - 16, behavior: 'smooth' });
+        };
+        if (type === 'overview') void refs.overviewAnchor.exec$(scroll);
+        else
+            void refs.boardSections.sectionAnchor
+                .find((section) => section.rowKey === type)
+                ?.exec$(scroll);
+    });
+
+    function withSelectedFile(update: (draft: Draft, file: DesignMdFile) => Draft) {
+        const file = selectedFile();
+        if (file) setDraft((current) => update(current, file));
+    }
+
+    refs.metaNameInput.oninput(({ event }) =>
+        withSelectedFile((d, f) => setMeta(d, f, 'name', (event.target as HTMLInputElement).value)),
+    );
+    refs.metaDescriptionInput.oninput(({ event }) =>
+        withSelectedFile((d, f) =>
+            setMeta(d, f, 'description', (event.target as HTMLInputElement).value),
+        ),
+    );
+    refs.instructionsInput.oninput(({ event }) =>
+        withSelectedFile((d, f) =>
+            setInstructions(d, f, (event.target as HTMLTextAreaElement).value),
+        ),
+    );
+    refs.showMoreBtn.onclick(() => setInstructionsExpanded((value) => !value));
+
+    // ── Board and inspector ─────────────────────────────────────────────
+
+    refs.board.onclick(({ event }) => {
+        const key = dataFrom(event, 'data-card');
+        if (key === null) return;
+        setSelectedKey(key);
+        const token = selectedFile()?.tokens.find((t) => tokenKey(t) === key);
+        if (token) setActiveType(token.kind);
+    });
+
+    function withSelectedToken(update: (draft: Draft, token: DesignToken) => Draft) {
+        const token = selectedToken();
+        if (token) setDraft((current) => update(current, token));
+    }
+
+    refs.inspectorValueInput.oninput(({ event }) =>
+        withSelectedToken((d, t) => setTokenValue(d, t, (event.target as HTMLInputElement).value)),
+    );
+    refs.colorPicker.oninput(({ event }) =>
+        withSelectedToken((d, t) => setTokenValue(d, t, (event.target as HTMLInputElement).value)),
+    );
+    refs.linkSelect.onchange(({ event }) => {
+        const select = event.target as HTMLSelectElement;
+        const ref = select.value;
+        select.value = '';
+        if (ref) withSelectedToken((d, t) => setTokenValue(d, t, ref));
+    });
+    refs.fieldList.oninput(({ event }) => {
+        const field = (event.target as HTMLElement).getAttribute('data-field');
+        if (field) {
+            const value = (event.target as HTMLInputElement).value;
+            withSelectedToken((d, t) => setTokenField(d, t, field, value));
         }
-        showStatus('Regenerating the Add Menu from DESIGN.md…', 'info');
-        try {
-            const result = await regenerateDesignSystemAddMenu({});
-            await loadTokens(false);
-            showStatus(result.message, 'success');
-            notifyAddMenuChanged();
-        } catch (error) {
-            showStatus(error instanceof Error ? error.message : 'Regenerate failed.', 'error');
-        }
+    });
+    refs.fieldList.onclick(({ event }) => {
+        const field = dataFrom(event, 'data-remove-field');
+        if (field) withSelectedToken((d, t) => setTokenField(d, t, field, null));
+    });
+    refs.addFieldSelect.onchange(({ event }) => {
+        const select = event.target as HTMLSelectElement;
+        const field = select.value;
+        select.value = '';
+        if (field) withSelectedToken((d, t) => setTokenField(d, t, field, ''));
+    });
+
+    /** Rename / move (Name or Group changed): a structural edit, saved right away with the draft. */
+    function commitRename(keyName: string, groupName: string) {
+        const token = selectedToken();
+        if (!token || !keyName.trim()) return;
+        const to = renameTarget(token, keyName, groupName);
+        if (to === token.name) return;
+        void save(
+            {
+                designMdPath: token.designMdPath,
+                ops: [
+                    {
+                        op: 'rename',
+                        kind: token.kind,
+                        section: token.section,
+                        name: token.name,
+                        to,
+                    },
+                ],
+            },
+            tokenKey({ section: token.section, name: to }),
+        );
+    }
+    refs.inspectorNameInput.onchange(({ event }) =>
+        commitRename((event.target as HTMLInputElement).value, selectedToken()?.group ?? ''),
+    );
+    refs.inspectorGroupInput.onchange(({ event }) => {
+        const token = selectedToken();
+        if (!token) return;
+        const keyName = token.group ? token.name.slice(token.group.length + 1) : token.name;
+        commitRename(keyName, (event.target as HTMLInputElement).value);
+    });
+
+    refs.duplicateBtn.onclick(() => {
+        const token = selectedToken();
+        const file = selectedFile();
+        if (!token || !file) return;
+        const to = duplicateName(file, token);
+        void save(
+            {
+                designMdPath: token.designMdPath,
+                ops: [
+                    {
+                        op: 'duplicate',
+                        kind: token.kind,
+                        section: token.section,
+                        name: token.name,
+                        to,
+                    },
+                ],
+            },
+            tokenKey({ section: token.section, name: to }),
+        );
+    });
+    refs.deleteBtn.onclick(() => {
+        const token = selectedToken();
+        if (!token) return;
+        // No reference check: validation reports broken uses after the delete (DL#271 Q2).
+        void save(
+            {
+                designMdPath: token.designMdPath,
+                ops: [{ op: 'delete', kind: token.kind, section: token.section, name: token.name }],
+            },
+            '',
+        );
     });
 
     // ── DL#270: new / replace DESIGN.md ─────────────────────────────────
@@ -589,13 +577,9 @@ function settingsPageConstructor(
         setImportOpen(false);
     }
 
-    function rowKeyFrom(event: Event, attribute: string): string | null {
-        const target = (event.target as HTMLElement | null)?.closest(`[${attribute}]`);
-        return target?.getAttribute(attribute) ?? null;
-    }
-
     refs.newDesignMdBtn.onclick(() => openImport(null));
-    refs.emptyCreateDesignMdBtn.onclick(() => openImport(''));
+    // New DESIGN.md files live under src/pages (no new project-root file).
+    refs.emptyCreateDesignMdBtn.onclick(() => openImport('src/pages'));
     refs.replaceDesignMdBtn.onclick(() => {
         const file = selectedFile();
         if (!file) return;
@@ -605,16 +589,16 @@ function settingsPageConstructor(
     refs.cancelImportBtn.onclick(() => closeImport());
 
     refs.importTargetList.onclick(({ event }) => {
-        const dir = rowKeyFrom(event, 'data-import-target');
+        const dir = dataFrom(event, 'data-import-target');
         if (dir !== null) selectTarget(dir);
     });
     refs.importSourceTabList.onclick(({ event }) => {
-        const type = rowKeyFrom(event, 'data-import-source') as ImportSourceType | null;
+        const type = dataFrom(event, 'data-import-source') as ImportSourceType | null;
         if (type) selectSource(type);
     });
     refs.useParentSourceBtn.onclick(() => void resolveSource({ type: 'parent' }, 'parent'));
     refs.seedList.onclick(({ event }) => {
-        const id = rowKeyFrom(event, 'data-seed');
+        const id = dataFrom(event, 'data-seed');
         if (id) void resolveSource({ type: 'seed', id }, id);
     });
 
@@ -628,7 +612,7 @@ function settingsPageConstructor(
     refs.libraryPrevBtn.onclick(() => void loadLibrary((libraryResult()?.page ?? 2) - 1));
     refs.libraryNextBtn.onclick(() => void loadLibrary((libraryResult()?.page ?? 0) + 1));
     refs.libraryList.onclick(({ event }) => {
-        const slug = rowKeyFrom(event, 'data-library-style');
+        const slug = dataFrom(event, 'data-library-style');
         if (slug) void resolveSource({ type: 'library', slug }, slug);
     });
 
@@ -655,9 +639,9 @@ function settingsPageConstructor(
         try {
             const written = await writeDesignMdFile({ dir, content: result.content });
             closeImport();
-            await loadTokens(false);
-            setExpanded((previous) => new Set([...previous, fileRowKey(written.designMdPath)]));
-            setSelection({ type: 'file', designMdPath: written.designMdPath });
+            setSelectedPath(written.designMdPath);
+            setSelectedKey(null);
+            await loadTokens();
             showStatus(written.message, written.replaced ? 'warning' : 'success');
             notifyAddMenuChanged();
         } catch (error) {
@@ -687,7 +671,6 @@ function settingsPageConstructor(
         const showReview = !!target && (resolving() || !!result || !!resolveError());
         return {
             showImportPanel: importOpen(),
-            showEmptyEditor: !importOpen() && files().length === 0,
             importTargetRows: targetRows(targets(), importDir()),
             importSourceTabs: sourceTabs(target, source),
             showImportSources: !!target,
@@ -738,14 +721,14 @@ function settingsPageConstructor(
         };
     }
 
+    // ── Validation view ─────────────────────────────────────────────────
+
     refs.toggleAnalysisBtn.onclick(() => {
         setShowAnalysisSection((value) => !value);
     });
 
     refs.runAnalysisBtn.onclick(async () => {
-        setStatusMessage('Running design-system analysis…');
-        setStatusTone('info');
-        setShowStatusMessage(true);
+        showStatus('Running design-system analysis…', 'info');
         try {
             const result = await runDesignSystemAnalysisAction({});
             lastAnalysis = result;
@@ -754,22 +737,19 @@ function settingsPageConstructor(
                 `Scanned ${result.filesScanned} file(s) — ${result.errorCount} error(s), ${result.warningCount} warning(s).`,
             );
             setReportBody(formatReportBody(result));
-            setStatusMessage('Analysis complete.');
-            setStatusTone(
+            showStatus(
+                'Analysis complete.',
                 result.errorCount > 0 ? 'error' : result.warningCount > 0 ? 'warning' : 'success',
             );
         } catch (error) {
             setShowReport(false);
-            setStatusMessage(error instanceof Error ? error.message : 'Analysis failed.');
-            setStatusTone('error');
+            showStatus(error instanceof Error ? error.message : 'Analysis failed.', 'error');
         }
     });
 
     refs.sendToAgentBtn.onclick(() => {
         if (!lastAnalysis || lastAnalysis.findings.length === 0) {
-            setStatusMessage('Run analysis first and ensure there are findings to send.');
-            setStatusTone('warning');
-            setShowStatusMessage(true);
+            showStatus('Run analysis first and ensure there are findings to send.', 'warning');
             return;
         }
         window.parent.postMessage(
@@ -785,35 +765,122 @@ function settingsPageConstructor(
         );
     });
 
+    // ── Render ──────────────────────────────────────────────────────────
+
+    function boardView() {
+        const file = selectedFile();
+        if (!file) return { fileRows: [], typeRows: [], boardSections: [] };
+        const drafted = draftedFile(draft(), file);
+        const sections = buildBoard(file, draft(), search(), selectedKey());
+        const cardCount = sections.reduce(
+            (n, section) => n + section.groups.reduce((m, group) => m + group.cards.length, 0),
+            0,
+        );
+        return {
+            fileRows: buildFileRows(files(), draft(), file.designMdPath),
+            typeRows: buildTypeRows(file, activeType()),
+            overviewName: drafted.name,
+            overviewDescription: drafted.description,
+            overviewInstructions: drafted.instructions,
+            overviewInstructionsClass: `instructions${instructionsExpanded() ? ' expanded' : ''}`,
+            showMoreLabel: instructionsExpanded() ? 'Show less' : 'Show more',
+            showFileError: !!file.error,
+            fileError: file.error
+                ? `The frontmatter is not valid YAML (${file.error}), so its tokens are not shown. Fix the file, or use Replace…`
+                : '',
+            boardSummary: `${file.tokens.length} token${file.tokens.length === 1 ? '' : 's'} in ${file.designMdPath}`,
+            showNoMatches: !!search() && cardCount === 0,
+            boardSections: sections,
+        };
+    }
+
+    function inspectorView() {
+        const file = selectedFile();
+        const token = selectedToken();
+        if (!file || !token) return EMPTY_INSPECTOR;
+        const view = buildInspector(file, draft(), token);
+        const { preview } = view;
+        return {
+            showInspector: true,
+            showInspectorEmpty: false,
+            inspectorBreadcrumb: view.breadcrumb,
+            inspectorHeading: view.heading,
+            inspectorKeyName: view.keyName,
+            inspectorGroupName: view.groupName,
+            inspectorShowGroup: view.showGroup,
+            inspectorIsScalar: view.isScalar,
+            inspectorValue: view.value,
+            inspectorResolvedNote: view.resolvedNote,
+            inspectorPickerColor: view.pickerColor,
+            inspectorShowPicker: view.showPicker && !!view.pickerColor,
+            inspectorShowLink: view.isScalar && view.editable,
+            linkOptions: view.linkOptions,
+            fieldRows: view.fieldRows,
+            addFieldOptions: view.addFieldOptions,
+            inspectorYaml: view.yaml,
+            inspectorReadOnly: !view.editable,
+            inspectorReadOnlyReason: view.readOnlyReason,
+            inspectorActionsDisabled: saving() || !view.editable,
+            previewIsColor: view.isColor,
+            previewIsTypography: view.isTypography,
+            previewIsSpacing: view.isSpacing,
+            previewIsRounded: view.isRounded,
+            previewIsMotion: view.isMotion,
+            previewIsComponent: view.isComponent,
+            previewIsBreakpoint: view.isBreakpoint,
+            previewSwatch: preview.swatch,
+            previewFontFamily: preview.fontFamily,
+            previewFontSize: preview.fontSize,
+            previewFontWeight: preview.fontWeight,
+            previewLineHeight: preview.lineHeight,
+            previewLetterSpacing: preview.letterSpacing,
+            previewBarWidth: preview.barWidth,
+            previewRadius: preview.radius,
+            previewCompBackground: preview.compBackground,
+            previewCompColor: preview.compColor,
+            previewCompRadius: preview.compRadius,
+            previewCompPadding: preview.compPadding,
+            previewCompLabel: preview.compLabel,
+            previewMeta: preview.meta,
+            contrastOnLight: view.contrastOnLight,
+            contrastOnDark: view.contrastOnDark,
+            contrastOnLightClass: view.contrastOnLightClass,
+            contrastOnDarkClass: view.contrastOnDarkClass,
+        };
+    }
+
     return {
         render: () => {
-            const current = editor();
-            const token = current.mode === 'token' ? current.token : undefined;
-            const typography = token?.kind === 'typography';
+            const count = unsavedChangeCount();
+            const loaded = !tokensLoading();
             return {
                 statusMessage: statusMessage(),
                 statusTone: statusTone(),
                 showStatusMessage: showStatusMessage(),
                 tokensLoading: tokensLoading(),
-                showNoDesignMd: files().length === 0,
-                treeRows: treeRows(),
-                showNoSelection: !importOpen() && current.mode === 'none' && files().length > 0,
-                showFileEditor: !importOpen() && current.mode === 'file',
-                showTokenEditor: !importOpen() && current.mode === 'token',
-                editorHeading: current.mode === 'none' ? '' : current.heading,
-                editorSubheading: current.mode === 'none' ? '' : current.subheading,
-                fileInstructions: current.mode === 'file' ? current.instructions : '',
-                editorTokenValue: token?.value ?? '',
-                editorFontFamily: token?.typography?.fontFamily ?? '',
-                editorFontSize: token?.typography?.fontSize ?? '',
-                editorFontWeight: token?.typography?.fontWeight ?? '',
-                showTokenValueField: !!token && !typography,
-                showTypographyFields: typography,
-                editorReadOnly: !!token && !token.editable,
-                editorReadOnlyReason: current.mode === 'token' ? current.readOnlyReason : '',
-                unsavedChangeCount: unsavedChangeCount(),
-                saveDisabled: saveDisabled(),
-                discardDisabled: discardDisabled(),
+                showNoDesignMd: loaded && !showAnalysisSection() && files().length === 0,
+                // Validation replaces the board.
+                showBoard: loaded && !showAnalysisSection() && files().length > 0,
+                searchQuery: search(),
+                dirtyLabel:
+                    count === 0
+                        ? 'All changes saved'
+                        : `${count} unsaved change${count === 1 ? '' : 's'}`,
+                dirtyClass: `dirty-badge${count > 0 ? ' unsaved' : ''}`,
+                saveDisabled: tokensLoading() || saving() || count === 0,
+                discardDisabled: tokensLoading() || count === 0,
+                validationToggleLabel: showAnalysisSection() ? 'Back to tokens' : 'Validation',
+                overviewName: '',
+                overviewDescription: '',
+                overviewInstructions: '',
+                overviewInstructionsClass: 'instructions',
+                showMoreLabel: 'Show more',
+                showFileError: false,
+                fileError: '',
+                boardSummary: '',
+                showNoMatches: false,
+                ...boardView(),
+                ...inspectorView(),
                 showAnalysisSection: showAnalysisSection(),
                 showReport: showReport(),
                 reportSummary: reportSummary(),

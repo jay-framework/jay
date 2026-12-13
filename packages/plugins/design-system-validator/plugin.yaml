@@ -93,6 +93,10 @@ projectValidators:
     handler: validatePluginThemes
     description: "DL#238: local plugins' styles — DS-THEME-MISSING, DS-THEME-FILE-MISSING, DS-THEME-ROOT-SPECIFICITY, DS-TOKEN-NO-FALLBACK"
 
+  - name: design-md-refs
+    handler: validateDesignMdRefs
+    description: 'DL#271: {path.to.token} references in DESIGN.md must resolve — DS-REF-BROKEN (unknown, cyclic or group targets), DS-DESIGN-MD-INVALID (frontmatter is not valid YAML)'
+
   - name: reduced-motion-js
     handler: validateReducedMotionJs
     description: "Flags src files that call scroll*({ behavior: 'smooth' }) or element.animate() without checking prefers-reduced-motion (DL#252)"

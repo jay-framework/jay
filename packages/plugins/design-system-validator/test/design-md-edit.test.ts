@@ -53,7 +53,7 @@ describe('applyDesignMdEdit', () => {
                     {
                         kind: 'typography',
                         name: 'heading',
-                        typography: { fontFamily: 'Lora', fontWeight: '600' },
+                        fields: { fontFamily: 'Lora', fontWeight: '600' },
                     },
                     { kind: 'spacing', name: 'md', value: '20px' },
                     { kind: 'rounded', name: 'none', value: '2' },
@@ -94,7 +94,7 @@ describe('applyDesignMdEdit', () => {
         const result = applyDesignMdEdit(
             input,
             edit({
-                tokens: [{ kind: 'typography', name: 'body', typography: { fontWeight: '500' } }],
+                tokens: [{ kind: 'typography', name: 'body', fields: { fontWeight: '500' } }],
             }),
         );
         expect(result).toEqual(
@@ -121,63 +121,133 @@ describe('applyDesignMdEdit', () => {
 });
 
 describe('readDesignMdFiles', () => {
-    it('reads raw token values, typography fields and the body', () => {
+    it('reads raw and resolved values, fields and the body; every plain-valued token is editable', () => {
         const projectRoot = makeProject();
         const [file] = readDesignMdFiles(projectRoot);
 
         expect(file!.designMdPath).toEqual('DESIGN.md');
         expect(file!.label).toEqual('Onsko');
+        expect(file!.name).toEqual('Onsko');
         expect(file!.instructions).toEqual(
             '\n# Onsko design system\n\nUse warm neutrals. Never use pure black.\n',
         );
-        const editable = file!.tokens
-            .filter((token) => token.editable)
-            .map(({ kind, name, value, typography }) => ({ kind, name, value, typography }));
-        expect(editable).toEqual([
-            { kind: 'color', name: 'bg-primary', value: '#faf7f2', typography: undefined },
-            { kind: 'color', name: 'bg-surface', value: '#ffffff', typography: undefined },
-            { kind: 'color', name: 'text-primary', value: '#1c1917', typography: undefined },
+        expect(
+            file!.tokens.map(({ kind, section, name, value, resolved, fields, editable }) => ({
+                kind,
+                section,
+                name,
+                ...(value !== undefined ? { value, resolved } : { fields }),
+                editable,
+            })),
+        ).toEqual([
             {
                 kind: 'color',
+                section: 'colors',
+                name: 'bg-primary',
+                value: '#faf7f2',
+                resolved: '#faf7f2',
+                editable: true,
+            },
+            {
+                kind: 'color',
+                section: 'colors',
+                name: 'bg-surface',
+                value: '#ffffff',
+                resolved: '#ffffff',
+                editable: true,
+            },
+            {
+                kind: 'color',
+                section: 'colors',
+                name: 'text-primary',
+                value: '#1c1917',
+                resolved: '#1c1917',
+                editable: true,
+            },
+            {
+                kind: 'color',
+                section: 'colors',
                 name: 'accent',
                 value: '{colors.text-primary}',
-                typography: undefined,
+                resolved: '#1c1917',
+                editable: true,
             },
             {
                 kind: 'typography',
+                section: 'typography',
                 name: 'heading',
-                value: undefined,
-                typography: {
+                fields: {
                     fontFamily: 'Poppins',
                     fontSize: '32px',
                     fontWeight: '700',
                     lineHeight: '1.2',
                 },
+                editable: true,
             },
             {
                 kind: 'typography',
+                section: 'typography',
                 name: 'body',
-                value: undefined,
-                typography: { fontFamily: 'Inter, sans-serif', fontSize: '16px' },
+                fields: { fontFamily: 'Inter, sans-serif', fontSize: '16px' },
+                editable: true,
             },
-            { kind: 'spacing', name: 'sm', value: '8px', typography: undefined },
-            { kind: 'spacing', name: 'md', value: '16px', typography: undefined },
-            { kind: 'rounded', name: 'none', value: '0', typography: undefined },
-            { kind: 'rounded', name: 'card', value: '12px', typography: undefined },
-        ]);
-        const readOnly = file!.tokens
-            .filter((token) => !token.editable)
-            .map(({ kind, name, value }) => ({ kind, name, value }));
-        expect(readOnly).toEqual([
-            { kind: 'breakpoint', name: 'mobile', value: '600px' },
+            {
+                kind: 'spacing',
+                section: 'spacing',
+                name: 'sm',
+                value: '8px',
+                resolved: '8px',
+                editable: true,
+            },
+            {
+                kind: 'spacing',
+                section: 'spacing',
+                name: 'md',
+                value: '16px',
+                resolved: '16px',
+                editable: true,
+            },
+            {
+                kind: 'rounded',
+                section: 'rounded',
+                name: 'none',
+                value: '0',
+                resolved: '0',
+                editable: true,
+            },
+            {
+                kind: 'rounded',
+                section: 'rounded',
+                name: 'card',
+                value: '12px',
+                resolved: '12px',
+                editable: true,
+            },
             {
                 kind: 'component',
+                section: 'components',
                 name: 'button-primary',
-                value: 'backgroundColor: {colors.accent}; rounded: 12px',
+                fields: { backgroundColor: '{colors.accent}', rounded: '12px' },
+                editable: true,
+            },
+            {
+                kind: 'breakpoint',
+                section: 'breakpoints',
+                name: 'mobile',
+                value: '600px',
+                resolved: '600px',
+                editable: true,
             },
         ]);
+        expect(file!.tokens.find((token) => token.name === 'heading')!.yaml).toEqual(
+            'typography:\n  heading:\n    fontFamily: Poppins\n    fontSize: 32px\n    fontWeight: 700\n    lineHeight: 1.2',
+        );
+        const button = file!.tokens.find((token) => token.name === 'button-primary')!;
+        expect(button.resolvedFields).toEqual({ backgroundColor: '#1c1917', rounded: '12px' });
+        expect(button.yaml).toEqual(
+            "components:\n  button-primary:\n    backgroundColor: '{colors.accent}'\n    rounded: 12px",
+        );
     });
-
     it('lists page-scoped DESIGN.md files with their own tokens', () => {
         const projectRoot = makeProject({ shop: '---\ncolors:\n  sale: "#e11d48"\n---\n' });
         const files = readDesignMdFiles(projectRoot);
@@ -269,9 +339,7 @@ describe('review fixes', () => {
         const result = applyDesignMdEdit(
             shapes(),
             edit({
-                tokens: [
-                    { kind: 'typography', name: 'body', typography: { fontFamily: FONT_STACK } },
-                ],
+                tokens: [{ kind: 'typography', name: 'body', fields: { fontFamily: FONT_STACK } }],
             }),
         );
         expect(result).toEqual(fixture('expected-font-stack.DESIGN.md'));
@@ -289,7 +357,7 @@ describe('review fixes', () => {
                     {
                         kind: 'typography',
                         name: 'inline',
-                        typography: { fontFamily: 'Inter, sans-serif' },
+                        fields: { fontFamily: 'Inter, sans-serif' },
                     },
                 ],
             }),
@@ -314,7 +382,9 @@ describe('review fixes', () => {
             ['color', 'base', true, false],
             ['color', 'primary', true, false],
             ['color', 'primary-alias', false, true],
-            ['color', 'brand', false, true],
+            // `brand: { 500: …, 600: … }` is a one-level group (DL#271).
+            ['color', 'brand.500', true, false],
+            ['color', 'brand.600', true, false],
             ['typography', 'body', true, false],
             ['typography', 'inline', true, false],
             ['typography', 'ref', false, true],
@@ -344,5 +414,108 @@ describe('review fixes', () => {
         expect(
             fs.readFileSync(path.join(projectRoot, 'src/pages/broken/DESIGN.md'), 'utf-8'),
         ).toEqual(fixture('invalid.DESIGN.md').split('\n---\n')[0] + '\n---\n\n# Fixed later\n');
+    });
+});
+
+/** DL#271: groups, every kind editable, metadata, rename / move / duplicate / delete. */
+describe('board edits', () => {
+    const board = () => fixture('board.DESIGN.md');
+
+    it('edits a grouped color, motion and component fields (add / delete), name and description', () => {
+        const result = applyDesignMdEdit(
+            board(),
+            edit({
+                tokens: [
+                    { kind: 'color', name: 'surface.base', value: '#f0ebe3' },
+                    {
+                        kind: 'animation',
+                        section: 'motion',
+                        name: 'quick',
+                        fields: { duration: '150ms', delay: '20ms' },
+                    },
+                    {
+                        kind: 'component',
+                        name: 'button',
+                        fields: { rounded: null, padding: '10px 20px' },
+                    },
+                ],
+                meta: { name: 'Jay site', description: 'Warm, editorial.' },
+            }),
+        );
+        expect(result).toEqual(fixture('expected-board-values.DESIGN.md'));
+    });
+
+    it('renames a token in place', () => {
+        const result = applyDesignMdEdit(
+            board(),
+            edit({
+                ops: [{ op: 'rename', kind: 'color', name: 'surface.raised', to: 'surface.card' }],
+            }),
+        );
+        expect(result).toEqual(fixture('expected-board-rename.DESIGN.md'));
+    });
+
+    it('moves a token to another group (renaming the group key), dropping the emptied group', () => {
+        const result = applyDesignMdEdit(
+            board(),
+            edit({
+                ops: [{ op: 'rename', kind: 'color', name: 'brand.primary', to: 'accent.primary' }],
+            }),
+        );
+        expect(result).toEqual(fixture('expected-board-move.DESIGN.md'));
+    });
+
+    it('duplicates a token next to the original', () => {
+        const result = applyDesignMdEdit(
+            board(),
+            edit({
+                ops: [
+                    { op: 'duplicate', kind: 'color', name: 'surface.base', to: 'surface.sunken' },
+                ],
+            }),
+        );
+        expect(result).toEqual(fixture('expected-board-duplicate.DESIGN.md'));
+    });
+
+    it('deletes a token and its emptied group', () => {
+        const result = applyDesignMdEdit(
+            board(),
+            edit({ ops: [{ op: 'delete', kind: 'color', name: 'brand.primary' }] }),
+        );
+        expect(result).toEqual(fixture('expected-board-delete.DESIGN.md'));
+    });
+
+    it('rejects a rename onto an existing token, an invalid name and a second group level', () => {
+        const op = (to: string) => () =>
+            applyDesignMdEdit(
+                board(),
+                edit({ ops: [{ op: 'rename', kind: 'color', name: 'text', to }] }),
+            );
+        expect(op('surface.base')).toThrow('colors.surface.base already exists');
+        expect(op('bad name')).toThrow('Invalid token name "bad name"');
+        expect(op('a.b.c')).toThrow('Invalid token name "a.b.c"');
+    });
+
+    it('reads groups, sections and the YAML snippet of a grouped token', () => {
+        const projectRoot = makeProject({ board: board() });
+        const file = readDesignMdFiles(projectRoot).find(
+            (entry) => entry.designMdPath === 'src/pages/board/DESIGN.md',
+        )!;
+        expect(
+            file.tokens.map((token) => [token.section, token.name, token.group ?? null]),
+        ).toEqual([
+            ['colors', 'surface.base', 'surface'],
+            ['colors', 'surface.raised', 'surface'],
+            ['colors', 'brand.primary', 'brand'],
+            ['colors', 'text', null],
+            ['typography', 'body', null],
+            ['motion', 'quick', null],
+            ['components', 'button', null],
+        ]);
+        expect(file.tokens[0]!.yaml).toEqual("colors:\n  surface:\n    base: '#f9f5f2' # page");
+        // A map token followed by a sibling: the snippet stops at its own last line.
+        expect(file.tokens.find((token) => token.name === 'surface.raised')!.yaml).toEqual(
+            "colors:\n  surface:\n    raised: '#ffffff'",
+        );
     });
 });

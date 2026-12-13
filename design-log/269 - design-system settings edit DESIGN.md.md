@@ -300,3 +300,11 @@ Tests: DSV 383/383. 7 new (fixtures `shapes.DESIGN.md`, `invalid.DESIGN.md`, `ex
 generator's skip path that triggers it is tested. Deferred from the review: duplicate frontmatter split in
 `instructionsOf`, unbounded designmd.app response read, `url(...)` allowed by `safeCssValue`, repeated tree walks,
 the `queueMicrotask` preview write.
+
+### UI feedback (2026-12-13)
+
+- **Save / Discard** moved to a footer at the lower right (Save rightmost). The header toolbar keeps **Regenerate from
+  DESIGN.md** and **Validation**.
+- **Validation** is a view, not a panel appended below the workspace: the button switches the page between the token
+  workspace and the validation screen (Run analysis, Send to agent, report filling the height); its label becomes "Back
+  to tokens". `showTokensView = !tokensLoading && !showAnalysisSection`.

@@ -64,11 +64,10 @@ describe('listDesignMdTargets', () => {
         ]);
     });
 
-    it('has no parent anywhere without a root DESIGN.md', () => {
+    it('omits the project root without a root DESIGN.md (new files go under src/pages)', () => {
         const targets = listDesignMdTargets(makeProject(false));
         expect(targets.map((target) => [target.dir, target.exists, target.parent ?? null])).toEqual(
             [
-                ['', false, null],
                 ['src/pages', false, null],
                 ['src/pages/about', false, null],
                 ['src/pages/shop', true, null],
@@ -154,10 +153,13 @@ describe('writeDesignMd', () => {
         expect(read(projectRoot, 'src/pages/shop/DESIGN.md')).toEqual(readDesignMdSeed('dark'));
     });
 
-    it('creates the root DESIGN.md in an empty project', () => {
+    it('creates src/pages/DESIGN.md in a project without one, and refuses a new root DESIGN.md', () => {
         const projectRoot = makeProject(false);
-        writeDesignMd(projectRoot, '', readDesignMdSeed('neutral'));
-        expect(read(projectRoot, 'DESIGN.md')).toEqual(readDesignMdSeed('neutral'));
+        writeDesignMd(projectRoot, 'src/pages', readDesignMdSeed('neutral'));
+        expect(read(projectRoot, 'src/pages/DESIGN.md')).toEqual(readDesignMdSeed('neutral'));
+        expect(() => writeDesignMd(projectRoot, '', readDesignMdSeed('neutral'))).toThrow(
+            'Not a DESIGN.md location of this project: (root)',
+        );
     });
 
     it('writes nothing for an unknown location or content without tokens', () => {
