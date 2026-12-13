@@ -71,8 +71,14 @@ export function tokenKey(token: Pick<DesignToken, 'section' | 'name'>): string {
     return `${token.section}|${token.name}`;
 }
 
+/**
+ * Unsaved changes of one file. Everything waits for Save (DL#273 follow-up): value edits (keyed by the
+ * token's name after `ops`), instructions, metadata, and structural `ops` (rename / move, duplicate,
+ * delete) in the order they were made. The server applies `ops` first, then the value edits.
+ */
 export type FileDraft = {
     tokens: Map<string, TokenEdit>;
+    ops?: TokenOp[];
     instructions?: string;
     meta?: { name?: string; description?: string };
 };
@@ -87,12 +93,14 @@ function withFileDraft(
     const previous = draft.get(designMdPath);
     const entry: FileDraft = {
         tokens: new Map(previous?.tokens),
+        ...(previous?.ops?.length ? { ops: [...previous.ops] } : {}),
         ...(previous?.instructions !== undefined ? { instructions: previous.instructions } : {}),
         ...(previous?.meta ? { meta: { ...previous.meta } } : {}),
     };
     update(entry);
     if (entry.meta && Object.keys(entry.meta).length === 0) delete entry.meta;
-    if (entry.tokens.size === 0 && entry.instructions === undefined && !entry.meta) {
+    if (entry.ops && entry.ops.length === 0) delete entry.ops;
+    if (entry.tokens.size === 0 && !entry.ops && entry.instructions === undefined && !entry.meta) {
         next.delete(designMdPath);
     } else {
         next.set(designMdPath, entry);
@@ -104,7 +112,10 @@ function baseEdit(token: DesignToken, previous?: TokenEdit): TokenEdit {
     return { kind: token.kind, section: token.section, name: token.name, ...previous };
 }
 
-/** Set a scalar token's value. Reverting to the loaded value clears the edit. */
+/**
+ * Set a scalar token's value. `token` is the structural token (see {@link structuralFile}); reverting
+ * to its value clears the edit.
+ */
 export function setTokenValue(draft: Draft, token: DesignToken, value: string): Draft {
     if (!token.editable || !isScalarKind(token.kind)) return draft;
     return withFileDraft(draft, token.designMdPath, (entry) => {
@@ -161,7 +172,94 @@ export function setMeta(
     });
 }
 
-/** The token with unsaved edits applied (value, fields; resolved values are recomputed by the caller). */
+const NAME_PART = /^[A-Za-z0-9_-]+$/;
+
+/** Why `to` can't be the token's new name in this file (`''` when it can). Same rules as the server. */
+export function nameProblem(structural: DesignMdFile, token: DesignToken, to: string): string {
+    const parts = to.split('.');
+    const maxParts = isGroupableKind(token.kind) ? 2 : 1;
+    if (parts.length > maxParts || !parts.every((part) => NAME_PART.test(part))) {
+        return maxParts === 2
+            ? `"${to}" is not a valid name — use letters, digits, - and _, with at most one group`
+            : `"${to}" is not a valid name — use letters, digits, - and _`;
+    }
+    const taken = structural.tokens.some((t) => t.section === token.section && t.name === to);
+    return taken ? `${token.section}.${to} already exists` : '';
+}
+
+function moveEdit(entry: FileDraft, token: DesignToken, to: string, keepSource: boolean) {
+    const from = tokenKey(token);
+    const edit = entry.tokens.get(from);
+    if (!edit) return;
+    if (!keepSource) entry.tokens.delete(from);
+    entry.tokens.set(tokenKey({ section: token.section, name: to }), { ...edit, name: to });
+}
+
+/** Rename or move (another group) a token. Its pending value edit follows it. */
+export function renameToken(draft: Draft, token: DesignToken, to: string): Draft {
+    if (to === token.name) return draft;
+    return withFileDraft(draft, token.designMdPath, (entry) => {
+        entry.ops = [
+            ...(entry.ops ?? []),
+            { op: 'rename', kind: token.kind, section: token.section, name: token.name, to },
+        ];
+        moveEdit(entry, token, to, false);
+    });
+}
+
+/** Duplicate a token; the copy starts with the source's pending value edit too. */
+export function duplicateToken(draft: Draft, token: DesignToken, to: string): Draft {
+    return withFileDraft(draft, token.designMdPath, (entry) => {
+        entry.ops = [
+            ...(entry.ops ?? []),
+            { op: 'duplicate', kind: token.kind, section: token.section, name: token.name, to },
+        ];
+        moveEdit(entry, token, to, true);
+    });
+}
+
+export function deleteToken(draft: Draft, token: DesignToken): Draft {
+    return withFileDraft(draft, token.designMdPath, (entry) => {
+        entry.ops = [
+            ...(entry.ops ?? []),
+            { op: 'delete', kind: token.kind, section: token.section, name: token.name },
+        ];
+        entry.tokens.delete(tokenKey(token));
+    });
+}
+
+/**
+ * The file's tokens after the draft's structural ops (renamed, moved, duplicated, deleted), before
+ * value edits. Edits compare against these tokens.
+ */
+export function structuralFile(draft: Draft, file: DesignMdFile): DesignMdFile {
+    const ops = draft.get(file.designMdPath)?.ops ?? [];
+    if (ops.length === 0) return file;
+    const tokens = [...file.tokens];
+    for (const op of ops) {
+        const index = tokens.findIndex((t) => t.section === op.section && t.name === op.name);
+        if (index < 0) continue;
+        const source = tokens[index]!;
+        if (op.op === 'delete') {
+            tokens.splice(index, 1);
+            continue;
+        }
+        const parts = op.to.split('.');
+        const moved: DesignToken = {
+            ...source,
+            name: op.to,
+            ...(parts.length === 2 ? { group: parts[0]! } : { group: undefined }),
+            // The snippet is the saved YAML; it refreshes after Save.
+            yaml: `# not saved yet (${op.op} of ${source.name})\n${source.yaml}`,
+        };
+        if (!moved.group) delete moved.group;
+        if (op.op === 'rename') tokens.splice(index, 1, moved);
+        else tokens.splice(index + 1, 0, moved);
+    }
+    return { ...file, tokens };
+}
+
+/** The token with unsaved value edits applied (resolved values are recomputed by the caller). */
 export function draftedToken(draft: Draft, token: DesignToken): DesignToken {
     const edit = draft.get(token.designMdPath)?.tokens.get(tokenKey(token));
     if (!edit) return token;
@@ -174,20 +272,31 @@ export function draftedToken(draft: Draft, token: DesignToken): DesignToken {
     return { ...token, fields };
 }
 
+/** The file as it will be after Save: structural ops, then value edits, metadata and instructions. */
 export function draftedFile(draft: Draft, file: DesignMdFile): DesignMdFile {
     const entry = draft.get(file.designMdPath);
     if (!entry) return file;
+    const structural = structuralFile(draft, file);
     return {
-        ...file,
+        ...structural,
         name: entry.meta?.name ?? file.name,
         description: entry.meta?.description ?? file.description,
         instructions: entry.instructions ?? file.instructions,
-        tokens: file.tokens.map((token) => draftedToken(draft, token)),
+        tokens: structural.tokens.map((token) => draftedToken(draft, token)),
     };
 }
 
+/** A token with a pending value edit, or created / renamed by a pending op. */
 export function isTokenDirty(draft: Draft, token: DesignToken): boolean {
-    return !!draft.get(token.designMdPath)?.tokens.has(tokenKey(token));
+    const entry = draft.get(token.designMdPath);
+    if (!entry) return false;
+    const key = tokenKey(token);
+    return (
+        entry.tokens.has(key) ||
+        (entry.ops ?? []).some(
+            (op) => op.op !== 'delete' && tokenKey({ section: op.section!, name: op.to }) === key,
+        )
+    );
 }
 
 export function unsavedCount(draft: Draft): number {
@@ -195,34 +304,28 @@ export function unsavedCount(draft: Draft): number {
     for (const entry of draft.values()) {
         count +=
             entry.tokens.size +
+            (entry.ops?.length ?? 0) +
             (entry.instructions !== undefined ? 1 : 0) +
             Object.keys(entry.meta ?? {}).length;
     }
     return count;
 }
 
-/** The `saveDesignSystemTokens` payload: changed entries only, plus structural ops for one file. */
-export function draftToEdits(
-    draft: Draft,
-    ops?: { designMdPath: string; ops: TokenOp[] },
-): DesignMdEdit[] {
-    const edits: DesignMdEdit[] = [...draft.entries()].map(([designMdPath, entry]) => ({
+/** The `saveDesignSystemTokens` payload: changed entries only. */
+export function draftToEdits(draft: Draft): DesignMdEdit[] {
+    return [...draft.entries()].map(([designMdPath, entry]) => ({
         designMdPath,
         tokens: [...entry.tokens.values()],
+        ...(entry.ops?.length ? { ops: entry.ops } : {}),
         ...(entry.instructions !== undefined ? { instructions: entry.instructions } : {}),
         ...(entry.meta ? { meta: entry.meta } : {}),
     }));
-    if (ops) {
-        const existing = edits.find((edit) => edit.designMdPath === ops.designMdPath);
-        if (existing) existing.ops = ops.ops;
-        else edits.push({ designMdPath: ops.designMdPath, tokens: [], ops: ops.ops });
-    }
-    return edits;
 }
 
 /**
  * The part of `current` that differs from `sent` — edits made after a save snapshot was taken, so a
- * reload after the save keeps them instead of clearing the whole draft.
+ * reload after the save keeps them instead of clearing the whole draft. Ops are append-only, so the
+ * ones after the sent ones are kept (they act on the saved names).
  */
 export function draftChangedSince(sent: Draft, current: Draft): Draft {
     const kept: Draft = new Map();
@@ -233,6 +336,7 @@ export function draftChangedSince(sent: Draft, current: Draft): Draft {
                 ([key, edit]) => JSON.stringify(before?.tokens.get(key)) !== JSON.stringify(edit),
             ),
         );
+        const ops = (entry.ops ?? []).slice(before?.ops?.length ?? 0);
         const instructions =
             entry.instructions !== undefined && entry.instructions !== before?.instructions
                 ? entry.instructions
@@ -243,9 +347,10 @@ export function draftChangedSince(sent: Draft, current: Draft): Draft {
             ),
         );
         const hasMeta = Object.keys(meta).length > 0;
-        if (tokens.size > 0 || instructions !== undefined || hasMeta) {
+        if (tokens.size > 0 || ops.length > 0 || instructions !== undefined || hasMeta) {
             kept.set(designMdPath, {
                 tokens,
+                ...(ops.length > 0 ? { ops } : {}),
                 ...(instructions !== undefined ? { instructions } : {}),
                 ...(hasMeta ? { meta } : {}),
             });
@@ -734,6 +839,7 @@ export function buildInspector(file: DesignMdFile, draft: Draft, token: DesignTo
 }
 
 /** A free name for a duplicate: `name-copy`, `name-copy-2`, … in the same group. */
+/** `file` is the structural file (pending renames / duplicates count as taken). */
 export function duplicateName(file: DesignMdFile, token: DesignToken): string {
     const taken = new Set(
         file.tokens.filter((t) => t.section === token.section).map((t) => t.name),

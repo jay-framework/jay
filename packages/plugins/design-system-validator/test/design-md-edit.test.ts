@@ -485,6 +485,28 @@ describe('board edits', () => {
         expect(result).toEqual(fixture('expected-board-delete.DESIGN.md'));
     });
 
+    it('applies structural ops first, then value edits by the resulting names', () => {
+        const result = applyDesignMdEdit(
+            board(),
+            edit({
+                ops: [
+                    { op: 'rename', kind: 'color', name: 'surface.raised', to: 'surface.card' },
+                    { op: 'duplicate', kind: 'color', name: 'surface.card', to: 'surface.raised' },
+                ],
+                tokens: [
+                    { kind: 'color', name: 'surface.card', value: '#fefefe' },
+                    { kind: 'color', name: 'surface.raised', value: '#eeeeee' },
+                ],
+            }),
+        );
+        const frontmatter = yaml.load(result.split('\n---\n')[0]!.replace(/^---\n/, '')) as any;
+        expect(frontmatter.colors.surface).toEqual({
+            base: '#f9f5f2',
+            card: '#fefefe',
+            raised: '#eeeeee',
+        });
+    });
+
     it('rejects a rename onto an existing token, an invalid name and a second group level', () => {
         const op = (to: string) => () =>
             applyDesignMdEdit(

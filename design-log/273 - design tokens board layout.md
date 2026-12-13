@@ -179,3 +179,16 @@ New / replace is an overlay. Validation replaces the board.
   - Onsko's `DESIGN.md` was restored byte-identical (md5) afterwards.
 - **Found live, and fixed with tests:** a map token's YAML snippet ran into the next key; the search box width; the
   rail highlight on card click; the contrast text color.
+
+## Follow-up: every edit waits for Save (2026-12-13)
+
+**yoav:** changing a group and pressing Enter saved `DESIGN.md`, while color, name and instruction edits needed the
+explicit Save. That was the "structural ops save immediately" split from Implementation Results, and it was
+inconsistent with the page's single **Save to DESIGN.md** and unsaved badge.
+
+**Change:** rename / move, duplicate and delete are drafted too. `FileDraft.ops` holds them in order. `structuralFile`
+shows them on the board before Save (pending value edits follow a rename, and a duplicate starts with the source's
+pending edit). `nameProblem` checks names client-side against the post-op names, and Discard drops everything.
+The server now applies **ops first, then value edits by the resulting names**. Each op's postcondition is checked
+right after it, because a later op may reuse a name an earlier one freed. Tests: 439/439, 4 new
+(client draft ops and the server's ops-then-values ordering).

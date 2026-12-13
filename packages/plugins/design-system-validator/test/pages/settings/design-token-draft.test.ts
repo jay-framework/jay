@@ -8,7 +8,13 @@ import {
     buildTypeRows,
     contrastRatio,
     cssSafe,
+    deleteToken,
     draftChangedSince,
+    draftedFile,
+    duplicateToken,
+    nameProblem,
+    renameToken,
+    structuralFile,
     draftToEdits,
     duplicateName,
     makeTokenResolver,
@@ -150,14 +156,10 @@ describe('draft', () => {
         draft = setTokenField(draft, byName('button'), 'typography', null);
         draft = setMeta(draft, file(), 'description', 'Warm.');
         draft = setInstructions(draft, file(), '# Jay\n\nWarm.\n');
+        draft = deleteToken(draft, byName('link'));
 
-        expect(unsavedCount(draft)).toEqual(4);
-        expect(
-            draftToEdits(draft, {
-                designMdPath: 'DESIGN.md',
-                ops: [{ op: 'delete', kind: 'color', section: 'colors', name: 'link' }],
-            }),
-        ).toEqual([
+        expect(unsavedCount(draft)).toEqual(5);
+        expect(draftToEdits(draft)).toEqual([
             {
                 designMdPath: 'DESIGN.md',
                 tokens: [
@@ -169,9 +171,9 @@ describe('draft', () => {
                         fields: { padding: '10px', typography: null },
                     },
                 ],
+                ops: [{ op: 'delete', kind: 'color', section: 'colors', name: 'link' }],
                 instructions: '# Jay\n\nWarm.\n',
                 meta: { description: 'Warm.' },
-                ops: [{ op: 'delete', kind: 'color', section: 'colors', name: 'link' }],
             },
         ]);
     });
@@ -261,5 +263,60 @@ describe('helpers', () => {
         expect(renameTarget(byName('surface.base'), 'canvas', 'surface')).toEqual('surface.canvas');
         expect(renameTarget(byName('surface.base'), 'canvas', '')).toEqual('canvas');
         expect(renameTarget(byName('tablet'), 'wide', 'ignored')).toEqual('wide');
+    });
+});
+
+/** DL#273 follow-up: rename / move / duplicate / delete wait for Save like every other edit. */
+describe('structural edits in the draft', () => {
+    it('shows renames, moves, duplicates and deletes before Save, and carries pending values along', () => {
+        let draft: Draft = setTokenValue(new Map(), byName('surface.base'), '#fafafa');
+        draft = renameToken(draft, byName('surface.base'), 'canvas.base');
+        const moved = structuralFile(draft, file()).tokens.find((t) => t.name === 'canvas.base')!;
+        draft = duplicateToken(draft, moved, 'canvas.alt');
+        draft = deleteToken(draft, byName('md'));
+
+        const drafted = draftedFile(draft, file());
+        expect(
+            drafted.tokens
+                .filter((t) => t.kind === 'color' || t.kind === 'spacing')
+                .map((t) => [t.name, t.group ?? null, t.value]),
+        ).toEqual([
+            ['canvas.base', 'canvas', '#fafafa'],
+            ['canvas.alt', 'canvas', '#fafafa'],
+            ['brand.primary', 'brand', '#e2552d'],
+            ['link', null, '{colors.brand.primary}'],
+        ]);
+        expect(unsavedCount(draft)).toEqual(5);
+        expect(draftToEdits(draft)[0]!.ops!.map((op) => op.op)).toEqual([
+            'rename',
+            'duplicate',
+            'delete',
+        ]);
+        expect(draftToEdits(draft)[0]!.tokens.map((t) => t.name)).toEqual([
+            'canvas.base',
+            'canvas.alt',
+        ]);
+    });
+
+    it('rejects a taken or invalid name, using the names after pending ops', () => {
+        const draft = renameToken(new Map(), byName('surface.base'), 'canvas');
+        const structural = structuralFile(draft, file());
+        expect(nameProblem(structural, byName('link'), 'canvas')).toEqual(
+            'colors.canvas already exists',
+        );
+        expect(nameProblem(structural, byName('link'), 'surface.base')).toEqual('');
+        expect(nameProblem(structural, byName('link'), 'a.b.c')).toMatch(/not a valid name/);
+    });
+
+    it('keeps ops made after the save snapshot', () => {
+        const sent = renameToken(new Map(), byName('surface.base'), 'canvas');
+        const current = deleteToken(sent, byName('md'));
+        expect(draftToEdits(draftChangedSince(sent, current))).toEqual([
+            {
+                designMdPath: 'DESIGN.md',
+                tokens: [],
+                ops: [{ op: 'delete', kind: 'spacing', section: 'spacing', name: 'md' }],
+            },
+        ]);
     });
 });

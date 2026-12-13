@@ -6,7 +6,7 @@ import {
 } from '@jay-framework/fullstack-component';
 import { createEffect, createMemo, createSignal, Props } from '@jay-framework/component';
 
-import type { DesignMdFile, DesignToken, TokenOp } from '../../design-md-edit.js';
+import type { DesignMdFile, DesignToken } from '../../design-md-edit.js';
 import {
     loadDesignSystemTokens,
     regenerateDesignSystemAddMenu,
@@ -36,8 +36,13 @@ import {
     buildTypeRows,
     draftChangedSince,
     draftedFile,
+    deleteToken,
     draftToEdits,
     duplicateName,
+    duplicateToken,
+    nameProblem,
+    renameToken,
+    structuralFile,
     renameTarget,
     setInstructions,
     setMeta,
@@ -253,9 +258,14 @@ function settingsPageConstructor(
     }
 
     const selectedFile = createMemo(() => files().find((f) => f.designMdPath === selectedPath()));
+    /** The selected file with pending renames / duplicates / deletes applied (before value edits). */
+    const structural = createMemo(() => {
+        const file = selectedFile();
+        return file ? structuralFile(draft(), file) : undefined;
+    });
     const selectedToken = createMemo((): DesignToken | undefined => {
         const key = selectedKey();
-        return key ? selectedFile()?.tokens.find((token) => tokenKey(token) === key) : undefined;
+        return key ? structural()?.tokens.find((token) => tokenKey(token) === key) : undefined;
     });
     const unsavedChangeCount = createMemo(() => unsavedCount(draft()));
 
@@ -303,15 +313,15 @@ function settingsPageConstructor(
     // ── Saving ──────────────────────────────────────────────────────────
 
     /** Save the draft (and, for structural edits, `ops` on one file), then reload. */
-    async function save(ops?: { designMdPath: string; ops: TokenOp[] }, selectAfter?: string) {
-        const edits = draftToEdits(draft(), ops);
+    /** Save every unsaved change (values, metadata, instructions and structural edits), then reload. */
+    async function save() {
+        const edits = draftToEdits(draft());
         if (edits.length === 0) return;
         setSaving(true);
         showStatus('Saving DESIGN.md and regenerating the Add Menu…', 'info');
         const sent = draft();
         try {
             const result = await saveDesignSystemTokens({ edits });
-            if (selectAfter !== undefined) setSelectedKey(selectAfter);
             await loadTokens(draftChangedSince(sent, draft()));
             showStatus(result.message, result.regenerated ? 'success' : 'warning');
             notifyAddMenuChanged();
@@ -382,7 +392,7 @@ function settingsPageConstructor(
         const key = dataFrom(event, 'data-card');
         if (key === null) return;
         setSelectedKey(key);
-        const token = selectedFile()?.tokens.find((t) => tokenKey(t) === key);
+        const token = structural()?.tokens.find((t) => tokenKey(t) === key);
         if (token) setActiveType(token.kind);
     });
 
@@ -422,26 +432,20 @@ function settingsPageConstructor(
     });
 
     /** Rename / move (Name or Group changed): a structural edit, saved right away with the draft. */
+    /** Rename / move (Name or Group changed). Like every edit, it waits for Save (DL#273 follow-up). */
     function commitRename(keyName: string, groupName: string) {
         const token = selectedToken();
-        if (!token || !keyName.trim()) return;
+        const file = structural();
+        if (!token || !file || !keyName.trim()) return;
         const to = renameTarget(token, keyName, groupName);
         if (to === token.name) return;
-        void save(
-            {
-                designMdPath: token.designMdPath,
-                ops: [
-                    {
-                        op: 'rename',
-                        kind: token.kind,
-                        section: token.section,
-                        name: token.name,
-                        to,
-                    },
-                ],
-            },
-            tokenKey({ section: token.section, name: to }),
-        );
+        const problem = nameProblem(file, token, to);
+        if (problem) {
+            showStatus(problem, 'error');
+            return;
+        }
+        setDraft((current) => renameToken(current, token, to));
+        setSelectedKey(tokenKey({ section: token.section, name: to }));
     }
     refs.inspectorNameInput.onchange(({ event }) =>
         commitRename((event.target as HTMLInputElement).value, selectedToken()?.group ?? ''),
@@ -455,36 +459,18 @@ function settingsPageConstructor(
 
     refs.duplicateBtn.onclick(() => {
         const token = selectedToken();
-        const file = selectedFile();
+        const file = structural();
         if (!token || !file) return;
         const to = duplicateName(file, token);
-        void save(
-            {
-                designMdPath: token.designMdPath,
-                ops: [
-                    {
-                        op: 'duplicate',
-                        kind: token.kind,
-                        section: token.section,
-                        name: token.name,
-                        to,
-                    },
-                ],
-            },
-            tokenKey({ section: token.section, name: to }),
-        );
+        setDraft((current) => duplicateToken(current, token, to));
+        setSelectedKey(tokenKey({ section: token.section, name: to }));
     });
     refs.deleteBtn.onclick(() => {
         const token = selectedToken();
         if (!token) return;
         // No reference check: validation reports broken uses after the delete (DL#273 Q2).
-        void save(
-            {
-                designMdPath: token.designMdPath,
-                ops: [{ op: 'delete', kind: token.kind, section: token.section, name: token.name }],
-            },
-            '',
-        );
+        setDraft((current) => deleteToken(current, token));
+        setSelectedKey(null);
     });
 
     // ── DL#270: new / replace DESIGN.md ─────────────────────────────────
@@ -778,7 +764,7 @@ function settingsPageConstructor(
         );
         return {
             fileRows: buildFileRows(files(), draft(), file.designMdPath),
-            typeRows: buildTypeRows(file, activeType()),
+            typeRows: buildTypeRows(structural() ?? file, activeType()),
             overviewName: drafted.name,
             overviewDescription: drafted.description,
             overviewInstructions: drafted.instructions,
@@ -788,7 +774,7 @@ function settingsPageConstructor(
             fileError: file.error
                 ? `The frontmatter is not valid YAML (${file.error}), so its tokens are not shown. Fix the file, or use Replace…`
                 : '',
-            boardSummary: `${file.tokens.length} token${file.tokens.length === 1 ? '' : 's'} in ${file.designMdPath}`,
+            boardSummary: `${drafted.tokens.length} token${drafted.tokens.length === 1 ? '' : 's'} in ${file.designMdPath}`,
             showNoMatches: !!search() && cardCount === 0,
             boardSections: sections,
         };

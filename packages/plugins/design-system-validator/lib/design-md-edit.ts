@@ -509,7 +509,20 @@ export function applyTokenEdits(
     ops: TokenOp[] = [],
     meta: DesignMdEdit['meta'] = {},
 ): string {
-    const doc = parseDocument(frontmatter);
+    // Structural ops first (on the names as loaded), then value edits by the resulting names — the
+    // order the page drafts them in (DL#273 follow-up: every edit waits for Save).
+    let current = frontmatter;
+    if (ops.length > 0) {
+        const structural = parseDocument(current);
+        for (const op of ops) {
+            applyOp(structural, op);
+            verifyOp(structural, op, designMdPath);
+        }
+        current = reserialize(structural, frontmatter);
+        verifyFrontmatter(current, designMdPath);
+    }
+
+    const doc = parseDocument(current);
     const splices: Splice[] = [];
     const additions: ScalarSet[] = [];
     const deletes: string[][] = [];
@@ -545,7 +558,7 @@ export function applyTokenEdits(
         }
     }
 
-    let result = frontmatter;
+    let result = current;
     for (const splice of splices.sort((a, b) => b.start - a.start)) {
         result = result.slice(0, splice.start) + splice.text + result.slice(splice.end);
     }
@@ -561,14 +574,6 @@ export function applyTokenEdits(
     }
     verifyFrontmatter(result, designMdPath);
     verifySets(result, sets, deletes, designMdPath);
-
-    if (ops.length > 0) {
-        const structural = parseDocument(result);
-        for (const op of ops) applyOp(structural, op);
-        result = reserialize(structural, frontmatter);
-        verifyFrontmatter(result, designMdPath);
-        verifyOps(result, ops, designMdPath);
-    }
     return result;
 }
 
@@ -627,27 +632,19 @@ function verifySets(
     }
 }
 
-function verifyOps(frontmatter: string, ops: TokenOp[], designMdPath: string): void {
-    const doc = parseDocument(frontmatter);
-    for (const op of ops) {
-        const section = sectionOf(op.kind, op.section);
-        const expectPresent = op.op === 'delete' ? [] : [[section, ...op.to.split('.')]];
-        const expectGone = op.op === 'duplicate' ? [] : [[section, ...op.name.split('.')]];
-        for (const keyPath of expectPresent) {
-            if (!doc.hasIn(keyPath)) {
-                throw new Error(
-                    `${keyPath.join('.')} is missing after ${op.op} in ${designMdPath}; nothing was saved`,
-                );
-            }
-        }
-        for (const keyPath of expectGone) {
-            // A rename onto the same name never happens (`to` must not exist), so the old path must be gone.
-            if (doc.hasIn(keyPath)) {
-                throw new Error(
-                    `${keyPath.join('.')} still exists after ${op.op} in ${designMdPath}; nothing was saved`,
-                );
-            }
-        }
+/** Each op's postcondition, checked right after it (a later op may reuse a name an earlier one freed). */
+function verifyOp(doc: Document, op: TokenOp, designMdPath: string): void {
+    const section = sectionOf(op.kind, op.section);
+    const from = [section, ...op.name.split('.')];
+    if (op.op !== 'delete' && !doc.hasIn([section, ...op.to.split('.')])) {
+        throw new Error(
+            `${section}.${op.to} is missing after ${op.op} in ${designMdPath}; nothing was saved`,
+        );
+    }
+    if (op.op !== 'duplicate' && doc.hasIn(from)) {
+        throw new Error(
+            `${from.join('.')} still exists after ${op.op} in ${designMdPath}; nothing was saved`,
+        );
     }
 }
 
