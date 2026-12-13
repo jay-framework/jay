@@ -1,0 +1,10 @@
+@keyframes caret-blink {
+  to {
+    caret: transparent;
+  }
+}
+.terminal textarea {
+  caret-animation: manual;
+  animation-name: caret-blink;
+  animation-duration: 1s;
+}

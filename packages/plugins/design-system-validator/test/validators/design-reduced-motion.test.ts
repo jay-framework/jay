@@ -532,3 +532,67 @@ describe('validateReducedMotion — unparseable CSS', () => {
         ).toEqual([]);
     });
 });
+
+/** DL#272 — caret-animation: @keyframes that change the caret colour, run for every user. */
+describe('DL#272 caret-animation', () => {
+    function caretAnimation(selector: string, name: string): JayHtmlValidationFinding {
+        return {
+            severity: 'warning',
+            message: `[reduced-motion/caret-animation] "${selector}" animates the text caret (@keyframes ${name}) for every user`,
+            suggestion:
+                'Wrap it in @media (prefers-reduced-motion: no-preference), keep it at 3 flashes per second or fewer, or leave blinking to the browser (caret-animation: auto). CSS cannot read OS caret-blink settings. ' +
+                `${GUIDE} ${suppress('allow-caret-animation')}`,
+        };
+    }
+
+    function caretAnimationInReduce(selector: string, name: string): JayHtmlValidationFinding {
+        return {
+            severity: 'warning',
+            message: `[reduced-motion/caret-animation] "${selector}" animates the text caret (@keyframes ${name}) inside @media (prefers-reduced-motion: reduce)`,
+            suggestion:
+                `Remove the caret animation for "${selector}" from @media (prefers-reduced-motion: reduce) and set animation: none there instead. ` +
+                `${GUIDE} ${suppress('allow-caret-animation')}`,
+        };
+    }
+
+    it('fires on an ungated caret blink', async () => {
+        expect(await validateReducedMotion(makeContext('caret-animation-ungated'))).toEqual([
+            caretAnimation('.terminal input', 'caret-blink'),
+        ]);
+    });
+
+    it('fires on animation-name and on keyframes that use the caret shorthand', async () => {
+        expect(await validateReducedMotion(makeContext('caret-animation-name'))).toEqual([
+            caretAnimation('.terminal textarea', 'caret-blink'),
+        ]);
+    });
+
+    it('fires on a caret blink written inside the reduce block', async () => {
+        expect(await validateReducedMotion(makeContext('caret-animation-in-reduce'))).toEqual([
+            caretAnimationInReduce('.terminal input', 'caret-blink'),
+        ]);
+    });
+
+    it.each([
+        'caret-animation-no-preference',
+        'caret-animation-reduce-override',
+        'caret-animation-manual-only',
+        'caret-animation-not-caret',
+    ])('does not fire on %s', async (fixture) => {
+        expect(await validateReducedMotion(makeContext(fixture))).toEqual([]);
+    });
+
+    it('is suppressed with design-system: { allow-caret-animation: true }', async () => {
+        const ctx = makeContext('caret-animation-ungated', {
+            validationOverrides: { 'design-system': { 'allow-caret-animation': true } },
+        });
+        expect(await validateReducedMotion(ctx)).toEqual([]);
+    });
+
+    it('skips non-page files', async () => {
+        const ctx = makeContext('caret-animation-ungated', {
+            filePath: 'src/components/terminal/terminal.jay-html',
+        });
+        expect(await validateReducedMotion(ctx)).toEqual([]);
+    });
+});
