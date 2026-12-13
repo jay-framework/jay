@@ -37,8 +37,8 @@ export { generateDesignSystemAgentKit, ADD_MENU_GENERATED_REL } from './generate
 export {
     getDesignSystemSettingsStatus,
     runDesignSystemAnalysisAction as runDesignSystemAnalysis,
-    loadDesignSystemAddMenuCatalog,
-    saveDesignSystemAddMenuCatalog,
+    loadDesignSystemTokens,
+    saveDesignSystemTokens,
     regenerateDesignSystemAddMenu,
 } from './settings-actions.js';
 

@@ -1,11 +1,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { makeJayAction, makeJayQuery } from '@jay-framework/fullstack-component';
-import type { AddMenuItem } from '@jay-framework/plugin-validator';
 import type { PluginAgentKitContext } from '@jay-framework/stack-server-runtime';
 
 import { ADD_MENU_GENERATED_REL, generateDesignSystemAgentKit } from './generate-add-menu.js';
-import { readAddMenuCatalog, writeAddMenuCatalog } from './add-menu-catalog-io.js';
+import { readAddMenuCatalog } from './add-menu-catalog-io.js';
+import { applyDesignMdEdits, readDesignMdFiles, type DesignMdEdit } from './design-md-edit.js';
 import { findAllDesignMdFiles } from './design-md-files.js';
 import { parseDesignMd } from './parse-design-md.js';
 import { runDesignSystemAnalysis } from './run-design-analysis.js';
@@ -73,27 +73,38 @@ export const runDesignSystemAnalysisAction = makeJayQuery(
     return runDesignSystemAnalysis(projectRoot);
 });
 
-export const loadDesignSystemAddMenuCatalog = makeJayQuery(
-    'designSystem.loadAddMenuCatalog',
+export const loadDesignSystemTokens = makeJayQuery(
+    'designSystem.loadDesignSystemTokens',
 ).withHandler(async () => {
     const projectRoot = process.cwd();
-    const items = readAddMenuCatalog(projectRoot);
-    return {
-        items,
-        outputRel: ADD_MENU_GENERATED_REL,
-        itemCount: items.length,
-    };
+    return { files: readDesignMdFiles(projectRoot) };
 });
 
-export const saveDesignSystemAddMenuCatalog = makeJayAction(
-    'designSystem.saveAddMenuCatalog',
-).withHandler(async (input: { items: AddMenuItem[] }) => {
-    const projectRoot = process.cwd();
-    const outputRel = writeAddMenuCatalog(projectRoot, input.items);
+function agentKitContext(projectRoot: string): PluginAgentKitContext {
     return {
-        itemCount: input.items.length,
-        outputRel,
-        message: `Saved ${input.items.length} add-menu items to ${outputRel}.`,
+        pluginName: 'design-system-validator',
+        projectRoot,
+        referencesDir: path.join(projectRoot, 'agent-kit', 'references', 'design-system-validator'),
+        services: new Map(),
+        force: true,
+    };
+}
+
+/** DL#269: write token/instruction edits to DESIGN.md, then regenerate the catalog from it. */
+export const saveDesignSystemTokens = makeJayAction(
+    'designSystem.saveDesignSystemTokens',
+).withHandler(async (input: { edits: DesignMdEdit[] }) => {
+    const projectRoot = process.cwd();
+    const files = applyDesignMdEdits(projectRoot, input.edits);
+    await generateDesignSystemAgentKit(agentKitContext(projectRoot));
+    const itemCount = countAddMenuItems(projectRoot);
+    return {
+        files,
+        itemCount,
+        message:
+            files.length > 0
+                ? `Saved ${files.join(', ')}; Add Menu has ${itemCount} items.`
+                : `No changes to save; Add Menu has ${itemCount} items.`,
     };
 });
 
@@ -101,15 +112,7 @@ export const regenerateDesignSystemAddMenu = makeJayQuery(
     'designSystem.regenerateDesignSystemAddMenu',
 ).withHandler(async () => {
     const projectRoot = process.cwd();
-    const ctx: PluginAgentKitContext = {
-        pluginName: 'design-system-validator',
-        projectRoot,
-        referencesDir: path.join(projectRoot, 'agent-kit', 'references', 'design-system-validator'),
-        services: new Map(),
-        force: true,
-    };
-
-    const result = await generateDesignSystemAgentKit(ctx);
+    const result = await generateDesignSystemAgentKit(agentKitContext(projectRoot));
     const itemCount = countAddMenuItems(projectRoot);
 
     return {

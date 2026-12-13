@@ -10,9 +10,10 @@ actions:
     devOnly: true
   - name: runDesignSystemAnalysis
     devOnly: true
-  - name: loadDesignSystemAddMenuCatalog
+  # DL#269: the settings page edits DESIGN.md (tokens + instructions), then regenerates the catalog.
+  - name: loadDesignSystemTokens
     devOnly: true
-  - name: saveDesignSystemAddMenuCatalog
+  - name: saveDesignSystemTokens
     devOnly: true
   - name: regenerateDesignSystemAddMenu
     devOnly: true
@@ -24,7 +25,7 @@ routes:
   - path: /design-system/settings
     jayHtml: ./dist/pages/settings/page.jay-html
     component: designSystemSettingsPage
-    description: Design system project settings — token overview, analysis report, add-menu regeneration
+    description: Design system project settings — edit DESIGN.md tokens and instructions, analysis report, add-menu regeneration
     devOnly: true
 
 validators:

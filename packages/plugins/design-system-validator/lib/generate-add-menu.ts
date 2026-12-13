@@ -12,7 +12,6 @@ import type {
     PluginAgentKitResult,
 } from '@jay-framework/stack-server-runtime';
 import type { AddMenuItem } from '@jay-framework/plugin-validator';
-import yaml from 'js-yaml';
 
 import {
     buildAnimationItems,
@@ -30,7 +29,8 @@ import { parseDesignMd } from './parse-design-md.js';
 
 export { ADD_MENU_GENERATED_REL } from './add-menu-catalog-io.js';
 
-function categoryName(
+/** Add-menu category for a DESIGN.md file; also the settings-page file label (DL#269). */
+export function categoryName(
     designMdPath: string,
     projectRoot: string,
     tokens: { name?: string },
@@ -104,9 +104,4 @@ export async function generateDesignSystemAgentKit(
         agentKitCreated,
         message: `Generated ${allItems.length} add-menu items from ${designMdFiles.length} DESIGN.md file(s)`,
     };
-}
-
-/** @internal — used by settings-actions when saving edited catalog */
-export function dumpAddMenuCatalogYaml(items: AddMenuItem[]): string {
-    return yaml.dump({ items }, { lineWidth: 120, noRefs: true });
 }

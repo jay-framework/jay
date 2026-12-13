@@ -5,27 +5,30 @@ data:
     statusMessage: string
     statusTone: string
     showStatusMessage: boolean
-    catalogLoading: boolean
-    showNoCatalog: boolean
-    addMenuListRows:
+    tokensLoading: boolean
+    showNoDesignMd: boolean
+    treeRows:
       - rowKey: string
-        itemId: string
-        title: string
-        subCategory: string
+        label: string
+        meta: string
+        chevron: string
+        dirtyMark: string
         rowClass: string
-    showAddMenuEditor: boolean
-    editorTitle: string
-    editorSubCategory: string
+    showNoSelection: boolean
+    showFileEditor: boolean
+    showTokenEditor: boolean
+    editorHeading: string
+    editorSubheading: string
+    fileInstructions: string
     editorTokenValue: string
+    editorFontFamily: string
     editorFontSize: string
     editorFontWeight: string
-    editorFontFamily: string
-    showTypographyFields: boolean
     showTokenValueField: boolean
+    showTypographyFields: boolean
     editorReadOnly: boolean
     editorReadOnlyReason: string
     unsavedChangeCount: number
-    saveButtonLabel: string
     saveDisabled: boolean
     discardDisabled: boolean
     showAnalysisSection: boolean
@@ -145,41 +148,83 @@ data:
         font-weight: 600;
         color: #3d4f5f;
       }
-      .ds-settings .catalog-list {
+      .ds-settings .token-tree {
         flex: 1;
         min-height: 0;
         overflow: auto;
         padding: 6px;
       }
-      .ds-settings .catalog-item {
-        display: block;
+      .ds-settings .tree-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         width: 100%;
         text-align: left;
-        padding: 8px 10px;
-        margin: 0 0 4px;
+        padding: 5px 8px;
+        margin: 0 0 2px;
         border: 1px solid transparent;
-        border-radius: 8px;
+        border-radius: 6px;
         background: transparent;
+        font-size: 13px;
+        color: #162d3d;
         cursor: pointer;
       }
-      .ds-settings .catalog-item:hover {
+      .ds-settings .tree-row:hover {
         background: #eef3f8;
       }
-      .ds-settings .catalog-item--selected {
+      .ds-settings .tree-row--file {
+        font-weight: 600;
+      }
+      .ds-settings .tree-row--kind {
+        padding-left: 22px;
+        color: #3d4f5f;
+      }
+      .ds-settings .tree-row--token {
+        padding-left: 44px;
+      }
+      .ds-settings .tree-row--selected {
         background: #e8f1ff;
         border-color: #b8d4ff;
       }
-      .ds-settings .catalog-item-title {
-        display: block;
-        font-size: 13px;
-        font-weight: 500;
-        color: #162d3d;
+      .ds-settings .tree-chevron {
+        width: 10px;
+        flex-shrink: 0;
+        color: #6b7f92;
       }
-      .ds-settings .catalog-item-meta {
-        display: block;
+      .ds-settings .tree-label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ds-settings .tree-meta {
+        font-size: 11px;
+        font-weight: 400;
+        color: #6b7f92;
+      }
+      .ds-settings .tree-dirty {
+        font-size: 9px;
+        color: #116dff;
+      }
+      .ds-settings .editor-heading {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .ds-settings .editor-subheading {
         margin-top: 2px;
         font-size: 11px;
         color: #6b7f92;
+      }
+      .ds-settings .field textarea {
+        min-height: 320px;
+        padding: 8px 9px;
+        border: 1px solid #c5d0d8;
+        border-radius: 6px;
+        font-size: 12px;
+        line-height: 1.5;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        resize: vertical;
       }
       .ds-settings .editor-body {
         flex: 1;
@@ -222,8 +267,9 @@ data:
       }
       .ds-settings .preview-panel {
         flex-shrink: 0;
-        border-top: 1px solid #e8edf1;
         padding: 12px;
+        border: 1px solid #e8edf1;
+        border-radius: 8px;
         background: #fff;
       }
       .ds-settings .preview-label {
@@ -276,20 +322,16 @@ data:
       <div class="header">
         <h1>Design themes</h1>
         <p>
-          Edit add-menu items below. Changes preview live — click <strong>Save and sync</strong> to
-          write <code>agent-kit/aiditor/add-menu/design-system.generated.yaml</code> and refresh the
-          Add Menu. Regenerating from <code>DESIGN.md</code> overwrites manual edits.
+          Edit the tokens and instructions in your <code>DESIGN.md</code> files.
+          <strong>Save</strong> writes <code>DESIGN.md</code> and refreshes the Add Menu. Use
+          <strong>Regenerate from DESIGN.md</strong> after editing <code>DESIGN.md</code> outside
+          this page.
         </p>
         <div class="toolbar">
-          <button
-            type="button"
-            class="primary"
-            ref="saveCatalogBtn"
-            disabled="saveDisabled"
-          >
-            {saveButtonLabel}
+          <button type="button" class="primary" ref="saveTokensBtn" disabled="saveDisabled">
+            Save ({unsavedChangeCount})
           </button>
-          <button type="button" ref="discardCatalogBtn" disabled="discardDisabled">
+          <button type="button" ref="discardTokensBtn" disabled="discardDisabled">
             Discard changes
           </button>
           <button type="button" ref="regenerateCatalogBtn">Regenerate from DESIGN.md</button>
@@ -299,50 +341,62 @@ data:
 
       <div class="operation-status {statusTone}" if="showStatusMessage">{statusMessage}</div>
 
-      <div class="workspace" if="!catalogLoading">
+      <div class="workspace" if="!tokensLoading">
         <div class="catalog-panel">
-          <div class="panel-head">Add Menu items</div>
-          <div class="empty-card" if="showNoCatalog">
-            No add-menu catalog found. Run <strong>Regenerate from DESIGN.md</strong> or
-            <code>yarn agent-kit</code> after adding <code>DESIGN.md</code>.
+          <div class="panel-head">Design tokens</div>
+          <div class="empty-card" if="showNoDesignMd">
+            No <code>DESIGN.md</code> found — add one at the project root or under
+            <code>src/pages/</code>.
           </div>
-          <div class="catalog-list" ref="catalogList" if="!showNoCatalog">
+          <div class="token-tree" ref="tokenTree" if="!showNoDesignMd">
             <button
               type="button"
               class="{rowClass}"
-              forEach="addMenuListRows"
+              forEach="treeRows"
               trackBy="rowKey"
-              data-catalog-item="{itemId}"
+              data-tree-row="{rowKey}"
             >
-              <span class="catalog-item-title">{title}</span>
-              <span class="catalog-item-meta">{subCategory}</span>
+              <span class="tree-chevron">{chevron}</span>
+              <span class="tree-label">{label}</span>
+              <span class="tree-dirty">{dirtyMark}</span>
+              <span class="tree-meta">{meta}</span>
             </button>
           </div>
         </div>
 
         <div class="editor-panel">
           <div class="panel-head">Editor</div>
-          <div class="empty-card" if="!showAddMenuEditor">
-            Select an add-menu item to edit and preview.
+          <div class="empty-card" if="showNoSelection">
+            Select a DESIGN.md file to edit its instructions, or a token to edit and preview it.
           </div>
-          <div class="editor-body" if="showAddMenuEditor">
+
+          <div class="editor-body" if="showFileEditor">
+            <div>
+              <div class="editor-heading">{editorHeading}</div>
+              <div class="editor-subheading">{editorSubheading}</div>
+            </div>
+            <div class="field">
+              <label for="file-instructions">Instructions</label>
+              <textarea
+                id="file-instructions"
+                ref="fileInstructionsInput"
+                value="{fileInstructions}"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="editor-body" if="showTokenEditor">
+            <div>
+              <div class="editor-heading">{editorHeading}</div>
+              <div class="editor-subheading">{editorSubheading}</div>
+            </div>
+
+            <div class="preview-panel">
+              <div class="preview-label">Preview</div>
+              <div class="preview-host" ref="previewHost"></div>
+            </div>
+
             <div class="read-only-note" if="editorReadOnly">{editorReadOnlyReason}</div>
-
-            <div class="field">
-              <label for="editor-title">Title</label>
-              <input
-                id="editor-title"
-                type="text"
-                ref="editorTitleInput"
-                value="{editorTitle}"
-                disabled="editorReadOnly"
-              />
-            </div>
-
-            <div class="field">
-              <label>Category</label>
-              <input type="text" value="{editorSubCategory}" disabled />
-            </div>
 
             <div class="field" if="showTokenValueField">
               <label for="editor-token-value">Value</label>
@@ -385,16 +439,11 @@ data:
                 disabled="editorReadOnly"
               />
             </div>
-
-            <div class="preview-panel">
-              <div class="preview-label">Preview</div>
-              <div class="preview-host" ref="previewHost"></div>
-            </div>
           </div>
         </div>
       </div>
 
-      <div class="empty-card" if="catalogLoading">Loading add-menu catalog…</div>
+      <div class="empty-card" if="tokensLoading">Loading DESIGN.md files…</div>
 
       <div class="analysis-section" if="showAnalysisSection">
         <h2>Validation</h2>

@@ -1,6 +1,6 @@
 # 269 - Design-system settings edit DESIGN.md
 
-**Status: [Design]**
+**Status: [Implemented]**
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -224,3 +224,51 @@ are devOnly, like the current ones. The `plugin.yaml` action list is updated to 
   hand-written documents.
 - Dropping title editing removes a feature. Accepted: a title that diverges from its token name is confusing, and it
   can't survive regeneration anyway.
+
+## Implementation Results
+
+**Files**
+
+- `lib/design-md-edit.ts` — `readDesignMdFiles`, `applyDesignMdEdit` (one file's content), `applyDesignMdEdits`
+  (project; writes files).
+- `lib/pages/settings/design-token-draft.ts` — the page model: tree rows, draft, save payload, previews. Pure and
+  browser-safe (it imports only types from `design-md-edit.ts`, which uses `fs`).
+- `lib/settings-actions.ts` — `loadDesignSystemTokens` (query), `saveDesignSystemTokens` (action). `plugin.yaml` and
+  `tools.ts` updated.
+- `pages/settings/page.ts` + `page.jay-html` — tree (file → token type → token), file instructions textarea, preview
+  above the fields, `Save (n)` button, new header copy.
+- Deleted: `patch-add-menu-item.ts` (+ test), `loadDesignSystemAddMenuCatalog`, `saveDesignSystemAddMenuCatalog`,
+  `dumpAddMenuCatalogYaml`.
+- `aiditor-settings-guide.md` — DSV as the "save to the source, then regenerate" example.
+
+**Tests:** DSV 350/350 (22 files). New: `test/design-md-edit.test.ts` (13, fixtures in `test/fixtures/settings-edit/`,
+full-text `toEqual`) and `test/pages/settings/design-token-draft.test.ts` (8).
+
+### Deviations
+
+1. **Splice instead of `setIn` + `String(doc)`.** The `yaml` Document API locates the scalar (`doc.getIn(path, true)`),
+   and the write replaces only that node's source range (`node.range[0..1]`). That makes "only the edited line changes"
+   true by construction, which resolves the ⚠️ round-trip question in Prior Art: re-serializing the whole document can
+   still reformat untouched lines. `setIn` + `String(doc)` is used only to **add** a typography field the token doesn't
+   declare yet (a numeric value is written as a number).
+2. **Quoting keeps the original style:** single/double-quoted stays so; a plain scalar is re-quoted by `yaml.stringify`
+   only when needed (`#8` → `"#8"`). A number stays a number when the input is numeric (Q3); otherwise it becomes a
+   string (`0` → `2px`).
+3. **`DesignToken` additions:** `previewHtml` for read-only kinds (built server-side with the existing
+   breakpoint/animation/component builders, so the preview still shows), and read-only `lineHeight` / `letterSpacing`
+   in `typography` so the typography preview matches the catalog. Animation and component `value` is a one-line
+   summary (`duration: 300ms; easing: ease`).
+4. **Save validates before writing:** `applyDesignMdEdits` applies every edit in memory first and only accepts paths
+   that `findAllDesignMdFiles` returns. An unknown token or a foreign path writes nothing.
+5. **`categoryName`** in `generate-add-menu.ts` is exported and used for the file label.
+6. **`.prettierignore`** excludes `test/fixtures/settings-edit/**/*.md`: prettier reformats YAML frontmatter in
+   markdown, which would break the byte-exact fixtures.
+7. **Preview timing:** the preview host lives inside `if="showTokenEditor"`, which the runtime creates lazily
+   (`mkUpdateCondition`, `runtime/lib/element.ts:530`), and `exec$` on a ref without an element resolves to nothing
+   (`node-reference.ts:208`). The preview write is deferred with `queueMicrotask` so it runs after the update has
+   created the element.
+
+### Not done
+
+- **Live check on onsko** (Implementation Plan step 5) — needs the onsko project; not available in this environment.
+  The byte-exact behavior is covered by the commented fixture (`input.DESIGN.md` → `expected-*.DESIGN.md`).

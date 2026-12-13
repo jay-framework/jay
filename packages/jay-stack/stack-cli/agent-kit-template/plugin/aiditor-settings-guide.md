@@ -225,6 +225,8 @@ The embedded settings route should:
 3. **Save user edits to the source, not to `agent-kit/`** — e.g. tokens back into `DESIGN.md`, options into `config/<plugin>.yaml`. Then regenerate the derived files (call the same function the `agentkit` handler uses). `agent-kit/**` is overwritten on every `jay-stack agent-kit`, so edits saved there are lost ([the overwrite rule](setup-guide.md#file-ownership--the-overwrite-rule)).
 4. **Never collect API keys or OAuth secrets** in settings forms — credentials belong in `setup` → `config/`.
 
+**Example — `@jay-framework/design-system-validator`:** the settings page loads tokens and instructions from every `DESIGN.md` (`loadDesignSystemTokens`). Save (`saveDesignSystemTokens`) writes only the edited scalars into the `DESIGN.md` frontmatter (comments and key order kept) or replaces the markdown body, then calls `generateDesignSystemAgentKit` — the `agentkit` handler — to rebuild `agent-kit/aiditor/add-menu/design-system.generated.yaml`. See `lib/design-md-edit.ts`.
+
 ### Notify AIditor when Add Menu catalog changes
 
 After saving the source and regenerating add-menu YAML from it:
