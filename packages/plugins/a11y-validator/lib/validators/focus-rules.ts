@@ -27,15 +27,16 @@ import {
     staticAttribute,
     tagOf,
 } from '../dom.js';
+import { checkCaretHidden } from './caret-rules.js';
 
 /**
- * DL#244 — keyboard focus, inert and dialogs. Five warnings; each is suppressible per page with
+ * DL#244 — keyboard focus, inert and dialogs. Five warnings (plus DL#271 `caret-hidden`); each is suppressible per page with
  * `a11y: { allow-<rule-id>: true }` in `<script type="application/jay-validations">`.
  */
 
 export const FOCUS_GUIDE = '\nSee: agent-kit/designer/focus-and-dialogs.md';
 
-type Report = (rule: string, finding: Omit<JayHtmlValidationFinding, 'severity'>) => void;
+export type Report = (rule: string, finding: Omit<JayHtmlValidationFinding, 'severity'>) => void;
 
 export function checkFocusAndDialogs(ctx: JayHtmlValidationContext): JayHtmlValidationFinding[] {
     const findings: JayHtmlValidationFinding[] = [];
@@ -55,6 +56,7 @@ export function checkFocusAndDialogs(ctx: JayHtmlValidationContext): JayHtmlVali
     const rules = flattenAll(collectCssSources(ctx));
     checkOutlineWithoutFocusVisible(rules, report);
     checkOutlineNoneUnconditional(rules, report);
+    checkCaretHidden(rules, elements, report);
     return findings;
 }
 
