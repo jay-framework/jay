@@ -133,6 +133,31 @@ Hide the ring only for pointer focus, never for keyboard focus:
 
 The ring needs **at least 3:1 contrast** against the colour next to it (WCAG 1.4.11). The validator cannot check this — check it yourself, also in dark mode.
 
+## Text caret
+
+The blinking insertion caret shows that a text field has focus and where typing goes. When a design removes the focus ring, the caret is often the **only** focus indicator left.
+
+- Leave `caret-color` as `auto` (it follows the text colour, which text contrast already covers). A custom caret colour needs **at least 3:1** against the field background (WCAG 1.4.11).
+- Never hide it with a transparent colour (`caret-color: transparent`, `#0000`, `rgb(0 0 0 / 0)`, `color-mix(…, transparent 100%)`). Fake selects, OTP boxes and comboboxes usually do this — give them a visible `:focus-visible` ring instead.
+- Leave blinking to the browser. `caret-animation: manual` (stop blinking) is fine; a custom `@keyframes` blink must sit inside `@media (prefers-reduced-motion: no-preference)` and stay at 3 flashes per second or fewer. People who turned blinking off in their OS cannot opt out of an author blink — CSS cannot read that setting.
+- `caret-shape` (`block`, `underscore`) is experimental: if you use it, check that the text under a block caret stays readable.
+
+```css
+/* ❌ the user cannot see where they type */
+.otp input {
+  caret-color: transparent;
+}
+
+/* ✅ a custom colour with enough contrast, and a visible ring */
+.otp input {
+  caret-color: #1a56db;
+}
+.otp input:focus-visible {
+  outline: 2px solid #1a56db;
+  outline-offset: 2px;
+}
+```
+
 ## Warnings
 
 ### `custom-modal`
@@ -157,6 +182,10 @@ A `:focus` rule removes the outline (`outline: none | 0`, `outline-style: none`)
 
 For a deliberate skip target (a `tabindex="-1"` heading that should take focus on load), suppress the rule for that page with `a11y: { allow-autofocus-outside-dialog: true }` in `<script type="application/jay-validations">`. Better: move focus from code with a ref (`refs.heading.exec$((el) => el.focus())`), which needs no suppression.
 
+### `caret-hidden`
+
+A fully transparent caret colour: `caret-color` or the `caret` shorthand set to `transparent`, a hex colour with zero alpha (`#0000`, `#ffffff00`), or a colour function with alpha `0` / `0%` (`rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`), or a `color-mix()` that is all `transparent`. A `var(--x)` counts when any definition of `--x` in the page CSS is transparent (one theme is enough). Selectors that never show a caret (`button`, `select`, `a`, `img`, `option`, `input[type=checkbox|radio|range|…]`) are skipped; an inline `style` fires only on a text field or an element that contains one. Fix: remove it. If the widget draws its own caret (a code editor), keep a visible `:focus-visible` ring and suppress with `a11y: { allow-caret-hidden: true }`.
+
 ### `body-style-overflow` (reported by `jay-stack validate` on `page.ts`)
 
 `document.body.style.overflow` (also `overflowX` / `overflowY`, `style['overflow']`, `style.setProperty('overflow' | 'overflow-x' | 'overflow-y', …)`), on `body` or `documentElement`, in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-dom: allow` on the same line.
@@ -167,3 +196,4 @@ The scan is a line-level text match. It does **not** detect `Object.assign(docum
 
 - Selectors wrapped in `:where()` / `:is()` are not unwrapped: `:where(button):focus { outline: none }` is not matched against `button:focus-visible`, and `:is(button) { outline: none }` is not seen as an unconditional removal. Write the plain selector.
 - A `border` or `border-color` in the `:focus` rule counts as a replacement indicator even when it is the same as the resting border, so it changes nothing on screen. The check does not compare with the non-focus styles. Make the focus border differ visibly (colour and width), or use a `:focus-visible` outline.
+- `caret-hidden` resolves `var()` only from custom properties declared in the page CSS; a variable set from JS or in a component's own CSS is not seen. A partly transparent caret (`color-mix(in srgb, red 10%, transparent)`) is not reported — it is visible, just faint; caret contrast is checked by the design-system validator when `require-contrast-aa` is on.

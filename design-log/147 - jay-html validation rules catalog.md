@@ -79,12 +79,15 @@ Package: `@jay-framework/a11y-validator` (monorepo, dev dependency)
 | Multiple controls in `<label>` | warning  | `<label>`                           | 1.3.1 | More than one labelable control nested in one label (DL#166)                          |
 | Orphan `label[for]`            | warning  | `<label>`                           | 1.3.1 | `for` points to an `id` that does not exist in the file (DL#166)                      |
 | Adjacent duplicate text        | warning  | any                                 | —     | Adjacent siblings with identical visible text (screen readers announce twice)         |
+| Hidden text caret              | warning  | caret-capable CSS, inline           | 2.4.7 | Fully transparent `caret-color` / `caret` (any colour form, page `var()`) (DL#271)    |
 
 The form label rule skips `type="hidden"`, `type="submit"`, `type="button"`, and `type="reset"` inputs. Labelable inputs include `checkbox` and `radio` (DL#166). Empty `aria-label` / unresolved `aria-labelledby` do not count as an accessible name.
 
 The nested interactive rule (DL#167) treats `<a href>`, `<button>`, `[role="button"]`, and `[role="link"]` as containers, and reports one error per focusable descendant — `<a href>`, `<button>`, non-hidden `<input>`, `<select>`, `<textarea>`, `<summary>`, `tabindex >= 0`, or a widget role.
 
 The aria-hidden rule (DL#267) exempts `inert`, a static `hidden`, a static `disabled` (including a `<fieldset disabled>` outside its first `<legend>`) and a negative `tabindex`. Jay conditions such as `hidden="!isOpen"` do not exempt.
+
+The hidden-caret rule (DL#271) runs with the DL#244 focus rules and is suppressed with `a11y: { allow-caret-hidden: true }`. It skips selectors that never show a caret (`button`, `select`, `a`, non-text `input[type]`) and inline styles on elements with no text field inside. Caret contrast and caret animation are design-system-validator rules (DL#272).
 
 ### design-system-validator / design-system
 
