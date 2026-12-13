@@ -34,6 +34,7 @@ const RULE_MESSAGES: Record<string, RegExp> = {
     'outline-none-unconditional':
         /removes (focus outlines everywhere|the focus outline\. Move the style)/,
     'autofocus-outside-dialog': /^autofocus outside a dialog moves focus/,
+    'caret-hidden': / hides the text caret\.$/,
 };
 
 async function findingsFor(
@@ -651,5 +652,275 @@ describe('DL#244 review round 3 follow-ups (R4.1)', () => {
             const ctx = cssContext(`button:focus{outline:${outline}}`);
             expect(await findingsFor(ctx, 'outline-without-focus-visible')).toHaveLength(1);
         }
+    });
+});
+
+/** DL#271 — caret-hidden: a fully transparent caret colour (Revision 2 rules R1–R4). */
+describe('DL#271 caret-hidden', () => {
+    const SUGGESTION =
+        'The caret shows where typing goes and is often the only focus indicator in a text field. ' +
+        'Remove it, or keep a visible :focus-visible ring if the widget draws its own caret. ' +
+        'Suppress with a11y: { allow-caret-hidden: true }.\nSee: agent-kit/designer/focus-and-dialogs.md';
+
+    function cssFinding(declaration: string, line = 1): JayHtmlValidationFinding {
+        return {
+            severity: 'warning',
+            message: `[css line ${line}] ${declaration} hides the text caret.`,
+            suggestion: SUGGESTION,
+        };
+    }
+
+    function inlineFinding(tag: string, style: string): JayHtmlValidationFinding {
+        return {
+            severity: 'warning',
+            message: `<${tag} style="${style}"> hides the text caret.`,
+            suggestion: SUGGESTION,
+            element: `<${tag}>`,
+            attribute: 'style',
+        };
+    }
+
+    async function caretFindings(ctx: JayHtmlValidationContext) {
+        return findingsFor(ctx, 'caret-hidden');
+    }
+
+    describe('R1: fully transparent in every colour form', () => {
+        it.each([
+            'transparent',
+            'TRANSPARENT',
+            '#0000',
+            '#ffffff00',
+            'rgba(0, 0, 0, 0)',
+            'rgba(0,0,0,0.0)',
+            'rgb(0 0 0 / 0)',
+            'rgb(0 0 0 / 0%)',
+            'hsla(0, 0%, 0%, 0)',
+            'hsl(0 0% 0% / 0)',
+            'hwb(0 0% 0% / 0)',
+            'lab(0 0 0 / 0)',
+            'lch(0 0 0 / 0)',
+            'oklab(0 0 0 / 0)',
+            'oklch(0 0 0 / 0%)',
+            'color(srgb 0 0 0 / 0)',
+            'color(display-p3 1 1 1 / 0%)',
+            'color-mix(in srgb, red, transparent 100%)',
+            'color-mix(in srgb, red 0%, transparent)',
+            'color-mix(in oklch, transparent, transparent)',
+        ])('fires on caret-color: %s', async (value) => {
+            const found = await caretFindings(cssContext(`input{caret-color:${value}}`));
+            expect(found).toEqual([cssFinding(`input { caret-color: ${value} }`)]);
+        });
+
+        it.each([
+            'red',
+            'auto',
+            'currentColor',
+            'inherit',
+            '#000',
+            '#0001',
+            '#00000001',
+            'rgba(0, 0, 0, 1)',
+            'rgb(0 0 0 / 0.5)',
+            'hsl(0 0% 0% / 10%)',
+            'oklch(0 0 0 / 0.1)',
+            'color(srgb 0 0 0 / 1)',
+            'color-mix(in srgb, red 50%, transparent)',
+            'color-mix(in srgb, red, transparent)',
+            'var(--never-defined)',
+            'not-a-colour(0 / 0)',
+        ])('does not fire on caret-color: %s', async (value) => {
+            expect(await caretFindings(cssContext(`input{caret-color:${value}}`))).toEqual([]);
+        });
+
+        it.each(['transparent manual', 'manual transparent', 'rgb(0 0 0 / 0) block manual'])(
+            'fires on the caret shorthand: caret: %s',
+            async (value) => {
+                const found = await caretFindings(cssContext(`input{caret:${value}}`));
+                expect(found).toEqual([cssFinding(`input { caret: ${value} }`)]);
+            },
+        );
+
+        it.each(['manual', 'auto block', 'red manual'])(
+            'does not fire on caret: %s',
+            async (value) => {
+                expect(await caretFindings(cssContext(`input{caret:${value}}`))).toEqual([]);
+            },
+        );
+
+        it('fires on transparent !important (postcss keeps !important out of the value)', async () => {
+            const found = await caretFindings(
+                cssContext('input{caret-color:transparent !important}'),
+            );
+            expect(found).toEqual([cssFinding('input { caret-color: transparent }')]);
+        });
+
+        it('the last caret colour in a rule wins', async () => {
+            expect(
+                await caretFindings(cssContext('input{caret-color:transparent;caret-color:red}')),
+            ).toEqual([]);
+            expect(
+                await caretFindings(cssContext('input{caret-color:red;caret-color:transparent}')),
+            ).toEqual([cssFinding('input { caret-color: transparent }')]);
+        });
+
+        it('a later caret shorthand without a colour resets the colour to auto', async () => {
+            expect(
+                await caretFindings(cssContext('input{caret-color:transparent;caret:manual}')),
+            ).toEqual([]);
+        });
+
+        it('reports the source line', async () => {
+            const found = await caretFindings(
+                cssContext('.a{color:red}\ninput{caret-color:transparent}'),
+            );
+            expect(found).toEqual([cssFinding('input { caret-color: transparent }', 2)]);
+        });
+
+        it('sees nested rules and rules inside @media', async () => {
+            const found = await caretFindings(
+                cssContext(
+                    '.form{ & input{caret-color:transparent} } @media (min-width: 1px){textarea{caret-color:transparent}}',
+                ),
+            );
+            expect(found).toEqual([
+                cssFinding('.form input { caret-color: transparent }'),
+                cssFinding('textarea { caret-color: transparent }'),
+            ]);
+        });
+    });
+
+    describe('R2: var() resolved from the page CSS', () => {
+        it('fires when the variable is transparent', async () => {
+            const found = await caretFindings(
+                cssContext(':root{--caret:transparent} input{caret-color:var(--caret)}'),
+            );
+            expect(found).toEqual([
+                cssFinding('input { caret-color: var(--caret) (= transparent) }'),
+            ]);
+        });
+
+        it('fires when one theme makes the variable transparent', async () => {
+            const found = await caretFindings(
+                cssContext(
+                    ':root{--caret:#111} .dark{--caret:rgb(0 0 0 / 0)} input{caret-color:var(--caret)}',
+                ),
+            );
+            expect(found).toEqual([
+                cssFinding('input { caret-color: var(--caret) (= rgb(0 0 0 / 0)) }'),
+            ]);
+        });
+
+        it('uses the fallback only when the variable is never defined', async () => {
+            expect(
+                await caretFindings(cssContext('input{caret-color:var(--missing, transparent)}')),
+            ).toEqual([
+                cssFinding('input { caret-color: var(--missing, transparent) (= transparent) }'),
+            ]);
+            expect(
+                await caretFindings(
+                    cssContext(':root{--c:red} input{caret-color:var(--c, transparent)}'),
+                ),
+            ).toEqual([]);
+        });
+
+        it('follows a variable that points to another variable', async () => {
+            const found = await caretFindings(
+                cssContext(':root{--a:var(--b);--b:transparent} input{caret-color:var(--a)}'),
+            );
+            expect(found).toEqual([cssFinding('input { caret-color: var(--a) (= transparent) }')]);
+        });
+
+        it('stops on a variable cycle without a finding', async () => {
+            expect(
+                await caretFindings(
+                    cssContext(':root{--a:var(--b);--b:var(--a)} input{caret-color:var(--a)}'),
+                ),
+            ).toEqual([]);
+        });
+
+        it('resolves a variable inside the caret shorthand', async () => {
+            const found = await caretFindings(
+                cssContext(':root{--c:transparent} input{caret:var(--c) manual}'),
+            );
+            expect(found).toEqual([cssFinding('input { caret: var(--c) manual (= transparent) }')]);
+        });
+    });
+
+    describe('R3: only selectors that can reach a caret', () => {
+        it.each([
+            'body',
+            '*',
+            'input',
+            'textarea',
+            '[contenteditable]',
+            'input[type=text]',
+            '.otp input',
+            '.field',
+        ])('fires on %s', async (selector) => {
+            const found = await caretFindings(cssContext(`${selector}{caret-color:transparent}`));
+            expect(found).toEqual([cssFinding(`${selector} { caret-color: transparent }`)]);
+        });
+
+        it.each([
+            'button',
+            'button.primary',
+            '.toolbar button',
+            'select',
+            'img',
+            'a',
+            'option',
+            'input[type=checkbox]',
+            'input[type="radio"]',
+            'input[type=range]',
+            'input[type=submit]',
+            'input[type=hidden]',
+        ])('does not fire on %s', async (selector) => {
+            expect(await caretFindings(cssContext(`${selector}{caret-color:transparent}`))).toEqual(
+                [],
+            );
+        });
+
+        it('reports each caret-capable selector of a list', async () => {
+            const found = await caretFindings(
+                cssContext('button, input, .x { caret-color: transparent }'),
+            );
+            expect(found).toEqual([
+                cssFinding('input { caret-color: transparent }'),
+                cssFinding('.x { caret-color: transparent }'),
+            ]);
+        });
+    });
+
+    describe('R4: inline style only where a caret can show', () => {
+        it.each([
+            ['<input style="caret-color: transparent">', 'input'],
+            ['<input type="email" style="caret-color: transparent">', 'input'],
+            ['<input type="{kind}" style="caret-color: transparent">', 'input'],
+            ['<textarea style="caret-color: transparent"></textarea>', 'textarea'],
+            ['<div contenteditable style="caret-color: transparent">x</div>', 'div'],
+            ['<div style="caret-color: transparent"><label>A <input></label></div>', 'div'],
+        ])('fires on %s', async (html, tag) => {
+            const found = await caretFindings(makeContext(html));
+            expect(found).toEqual([inlineFinding(tag, 'caret-color: transparent')]);
+        });
+
+        it.each([
+            '<div style="caret-color: transparent">x</div>',
+            '<button style="caret-color: transparent">Go</button>',
+            '<input type="checkbox" style="caret-color: transparent">',
+            '<div contenteditable="false" style="caret-color: transparent">x</div>',
+            '<input style="{inputStyle}">',
+            '<input style="caret-color: red">',
+        ])('does not fire on %s', async (html) => {
+            expect(await caretFindings(makeContext(html))).toEqual([]);
+        });
+    });
+
+    it('is suppressed with a11y: { allow-caret-hidden: true }', async () => {
+        const ctx: JayHtmlValidationContext = {
+            ...cssContext('input{caret-color:transparent}'),
+            validationOverrides: { a11y: { 'allow-caret-hidden': true } },
+        };
+        expect(await caretFindings(ctx)).toEqual([]);
     });
 });

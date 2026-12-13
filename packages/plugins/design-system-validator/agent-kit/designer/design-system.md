@@ -262,3 +262,16 @@ state changes. All reduced-motion rules and fixes are in [reduced-motion.md](red
   on background "#f8fafc"
   Suggestion: Darken text color or lighten background
 ```
+
+**Low caret contrast** (same `require-contrast-aa` rule, text fields only):
+
+```
+⚠ Caret contrast 1.5:1 below 3:1 (WCAG 1.4.11) for caret-color "#d0d0d0" on background "#ffffff"
+  Suggestion: Use a caret colour with at least 3:1 against the field background, or leave caret-color as auto.
+```
+
+A custom `caret-color` on `input` (text-like types), `textarea` or `[contenteditable]` needs 3:1
+against the field background. The caret colour and the background are taken from the field or its
+nearest ancestor. Not checked: `auto` / `currentColor` / a caret equal to the text colour (text
+contrast covers it), a transparent caret (a11y-validator `caret-hidden`), colours other than hex,
+`rgb()` and `hsl()`, translucent backgrounds and background images.

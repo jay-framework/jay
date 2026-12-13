@@ -79,12 +79,15 @@ Package: `@jay-framework/a11y-validator` (monorepo, dev dependency)
 | Multiple controls in `<label>` | warning  | `<label>`                           | 1.3.1 | More than one labelable control nested in one label (DL#166)                          |
 | Orphan `label[for]`            | warning  | `<label>`                           | 1.3.1 | `for` points to an `id` that does not exist in the file (DL#166)                      |
 | Adjacent duplicate text        | warning  | any                                 | —     | Adjacent siblings with identical visible text (screen readers announce twice)         |
+| Hidden text caret              | warning  | caret-capable CSS, inline           | 2.4.7 | Fully transparent `caret-color` / `caret` (any colour form, page `var()`) (DL#271)    |
 
 The form label rule skips `type="hidden"`, `type="submit"`, `type="button"`, and `type="reset"` inputs. Labelable inputs include `checkbox` and `radio` (DL#166). Empty `aria-label` / unresolved `aria-labelledby` do not count as an accessible name.
 
 The nested interactive rule (DL#167) treats `<a href>`, `<button>`, `[role="button"]`, and `[role="link"]` as containers, and reports one error per focusable descendant — `<a href>`, `<button>`, non-hidden `<input>`, `<select>`, `<textarea>`, `<summary>`, `tabindex >= 0`, or a widget role.
 
 The aria-hidden rule (DL#267) exempts `inert`, a static `hidden`, a static `disabled` (including a `<fieldset disabled>` outside its first `<legend>`) and a negative `tabindex`. Jay conditions such as `hidden="!isOpen"` do not exempt.
+
+The hidden-caret rule (DL#271) runs with the DL#244 focus rules and is suppressed with `a11y: { allow-caret-hidden: true }`. It skips selectors that never show a caret (`button`, `select`, `a`, non-text `input[type]`) and inline styles on elements with no text field inside. Caret contrast and caret animation are design-system-validator rules (DL#272).
 
 ### design-system-validator / design-system
 
@@ -101,6 +104,8 @@ itself — DL#188). Applies to page files only (`/pages/`); component files inhe
 | font-fallbacks         | warning  | `@font-face`             | Web font loaded via URL without a metric-matched local fallback (causes CLS)                                                                                                                                                                                                              | `allow-font-no-fallback`                                        |
 | undefined-vars         | warning  | CSS `var()`              | `var(--name)` reference never defined as a custom property                                                                                                                                                                                                                                | `allow-undefined-vars` (or inline `/* design-system: allow */`) |
 | design-viewport-height | warning  | top-level container      | Unbounded viewport-height units (`vh`/`svh`/`lvh`/`dvh`/`vmax`) on `<html>`/`<body>`/`<main>` or a direct child — distorts Googlebot's ~12,000px tall render (Search Console screenshots / mobile usability). In-flow + unbounded only; media-scoped and out-of-flow are ignored (DL#188) | `allow-viewport-height`                                         |
+| caret-contrast         | warning  | text fields              | Custom `caret-color` below 3:1 against the field background (WCAG 1.4.11); runs inside design-contrast, needs `require-contrast-aa` (DL#272)                                                                                                                                              | `/* design-system: allow */`                                    |
+| caret-animation        | warning  | `@keyframes`             | Ungated `animation` running keyframes that change `caret-color` (WCAG 2.3.1); part of the reduced-motion validator (DL#272)                                                                                                                                                               | `allow-caret-animation`                                         |
 
 Design-system suppression keys live under the `design-system:` namespace in
 `<script type="application/jay-validations">`. See DL#176.

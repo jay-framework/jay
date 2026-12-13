@@ -1,0 +1,11 @@
+@keyframes caret-blink {
+  50% {
+    caret-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .terminal input {
+    caret-animation: manual;
+    animation: caret-blink 1s step-end infinite;
+  }
+}
