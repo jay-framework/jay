@@ -192,3 +192,37 @@ Or scoped package confirm: `yarn workspace @jay-framework/ui-kit confirm`
 ## References
 
 - jay **#132** (ui-kit primitives), jay-aiditor **#19**, jay **#87** (setup)
+
+## Follow-up: package-owned agent-kit files are always rewritten (2026-12-13)
+
+**Problem:** AIditor reported `catalog-item-excluded-from-add-dock` for most ui-kit and wix-stores items. The package
+templates have `interaction.mode: stage-place`, but onsko's `agent-kit/aiditor/add-menu/ui-kit.yaml` (Jun 25) and
+`wix-stores.yaml` (Jun 18) were first-run copies. The agentkit handlers skip when the output exists unless `--force`, so
+no upgrade ever refreshed them. The `aiditor-galleries` catalog (Dec 8) was stale the same way, missing the gallery prompt
+fix (aiditor DL #77).
+
+**Decision (yoav):** always write the file. Files an `agentkit` handler copies from the package (add-menu catalog, skills,
+thumbnails, settings contribution) are package-owned, so they're rewritten on every `jay-stack agent-kit`, the same as the
+framework and plugin role guides (`run-agent-kit.ts` already overwrites those). Skip-if-exists stays only for **user-owned**
+setup files (config, credentials), and `setup-guide.md` now draws that line.
+
+**Changed (this repo):** `ui-kit/lib/agentkit.ts` (catalog + skills), `ui-kit/lib/add-menu/copy-aiditor-thumbnails.ts`,
+`design-system-validator/lib/aiditor/write-settings-contribution.ts` (the `force` param is gone), tests, and
+`agent-kit-template/plugin/aiditor-settings-guide.md` / `setup-guide.md`. The same change lands in wix (`wix-stores`,
+`wix-media`) and aiditor (catalog plugins' `setup.ts`, `aiditor-add-menu.md`).
+
+**Rule (yoav, 2026-12-13):** **`agentkit` always overwrites, `setup` never does.** `agentkit` output (`agent-kit/**`,
+add-menu thumbnails) is package-owned or derived, so it's never hand-edited. User edits go to a user-owned source
+(`DESIGN.md`, `config/*.yaml`) and the handler derives from it. `setup` output (`config/**`, credentials) is user-owned:
+created once, re-created only with `--force`. `setup` never writes under `agent-kit/`. Documented canonically in
+`agent-kit-template/plugin/setup-guide.md` ("File Ownership — the Overwrite Rule"), linked from `INSTRUCTIONS.md`,
+`add-menu-guide.md` and `aiditor-settings-guide.md`. The settings guide previously told settings pages to write
+`add-menu/<plugin>.generated.yaml`; it now says to write the source and regenerate.
+
+**Known violations, to fix next:**
+
+- aiditor `setupAiditor` copies `aiditor-add-menu.md` into `agent-kit/plugin/` (setup writing under `agent-kit/`). Move it
+  to an `agentkit` handler.
+- design-system-validator settings page "Save" (`saveDesignSystemAddMenuCatalog`) writes edited items into
+  `design-system.generated.yaml`, which `generateDesignSystemAgentKit` overwrites from `DESIGN.md`. Edits are
+  lost. It should update `DESIGN.md`, then regenerate.

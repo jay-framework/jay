@@ -40,13 +40,16 @@ describe('writeAiditorSettingsContribution', () => {
         expect(parsed.route).toEqual('/design-system/settings');
     });
 
-    it('skips when output already exists unless forced', () => {
+    it('rewrites a stale existing contribution', () => {
+        const outputPath = path.join(tempDir, AIDITOR_SETTINGS_OUTPUT_REL);
+        fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+        fs.writeFileSync(outputPath, 'label: Stale\n', 'utf-8');
+
         expect(writeAiditorSettingsContribution(tempDir, templatePath)).toEqual(
             AIDITOR_SETTINGS_OUTPUT_REL,
         );
-        expect(writeAiditorSettingsContribution(tempDir, templatePath)).toBeNull();
-        expect(writeAiditorSettingsContribution(tempDir, templatePath, true)).toEqual(
-            AIDITOR_SETTINGS_OUTPUT_REL,
+        expect(fs.readFileSync(outputPath, 'utf-8')).toEqual(
+            'label: Design themes\nroute: /design-system/settings\n',
         );
     });
 

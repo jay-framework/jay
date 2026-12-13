@@ -5,104 +5,324 @@ data:
     statusMessage: string
     statusTone: string
     showStatusMessage: boolean
-    catalogLoading: boolean
-    showNoCatalog: boolean
-    addMenuListRows:
-      - rowKey: string
-        itemId: string
-        title: string
-        subCategory: string
-        rowClass: string
-    showAddMenuEditor: boolean
-    editorTitle: string
-    editorSubCategory: string
-    editorTokenValue: string
-    editorFontSize: string
-    editorFontWeight: string
-    editorFontFamily: string
-    showTypographyFields: boolean
-    showTokenValueField: boolean
-    editorReadOnly: boolean
-    editorReadOnlyReason: string
-    unsavedChangeCount: number
-    saveButtonLabel: string
+    tokensLoading: boolean
+    showNoDesignMd: boolean
+    showBoard: boolean
+    searchQuery: string
+    dirtyLabel: string
+    dirtyClass: string
     saveDisabled: boolean
     discardDisabled: boolean
+    validationToggleLabel: string
+    fileRows:
+      - rowKey: string
+        path: string
+        meta: string
+        rowClass: string
+    typeRows:
+      - rowKey: string
+        label: string
+        icon: string
+        count: string
+        rowClass: string
+    overviewName: string
+    overviewDescription: string
+    overviewInstructions: string
+    overviewInstructionsClass: string
+    showMoreLabel: string
+    showFileError: boolean
+    fileError: string
+    boardSummary: string
+    showNoMatches: boolean
+    boardSections:
+      - rowKey: string
+        label: string
+        count: string
+        isColor: boolean
+        isTypography: boolean
+        isSpacing: boolean
+        isRounded: boolean
+        isMotion: boolean
+        isComponent: boolean
+        isBreakpoint: boolean
+        isJayExtension: boolean
+        groups:
+          - rowKey: string
+            name: string
+            showName: boolean
+            cards:
+              - rowKey: string
+                name: string
+                meta: string
+                dirty: boolean
+                cardClass: string
+                swatch: string
+                fontFamily: string
+                fontSize: string
+                fontWeight: string
+                lineHeight: string
+                letterSpacing: string
+                barWidth: string
+                radius: string
+                compBackground: string
+                compColor: string
+                compRadius: string
+                compPadding: string
+                compLabel: string
+    showInspector: boolean
+    showInspectorEmpty: boolean
+    inspectorBreadcrumb: string
+    inspectorHeading: string
+    inspectorKeyName: string
+    inspectorGroupName: string
+    inspectorShowGroup: boolean
+    inspectorIsScalar: boolean
+    inspectorValue: string
+    inspectorResolvedNote: string
+    inspectorPickerColor: string
+    inspectorShowPicker: boolean
+    inspectorShowLink: boolean
+    linkOptions:
+      - rowKey: string
+        label: string
+    fieldRows:
+      - rowKey: string
+        field: string
+        value: string
+        resolved: string
+    addFieldOptions:
+      - rowKey: string
+        label: string
+    inspectorYaml: string
+    inspectorReadOnly: boolean
+    inspectorReadOnlyReason: string
+    inspectorActionsDisabled: boolean
+    previewIsColor: boolean
+    previewIsTypography: boolean
+    previewIsSpacing: boolean
+    previewIsRounded: boolean
+    previewIsMotion: boolean
+    previewIsComponent: boolean
+    previewIsBreakpoint: boolean
+    previewSwatch: string
+    previewFontFamily: string
+    previewFontSize: string
+    previewFontWeight: string
+    previewLineHeight: string
+    previewLetterSpacing: string
+    previewBarWidth: string
+    previewRadius: string
+    previewCompBackground: string
+    previewCompColor: string
+    previewCompRadius: string
+    previewCompPadding: string
+    previewCompLabel: string
+    previewMeta: string
+    contrastOnLight: string
+    contrastOnDark: string
+    contrastOnLightClass: string
+    contrastOnDarkClass: string
     showAnalysisSection: boolean
     showReport: boolean
     reportSummary: string
     reportBody: string
+    showImportPanel: boolean
+    importTargetRows:
+      - rowKey: string
+        label: string
+        meta: string
+        rowClass: string
+    importSourceTabs:
+      - rowKey: string
+        label: string
+        rowClass: string
+        disabled: boolean
+    showImportSources: boolean
+    showParentSource: boolean
+    parentSourceLabel: string
+    showSeedList: boolean
+    seedRows:
+      - rowKey: string
+        label: string
+        meta: string
+        rowClass: string
+    showLibrary: boolean
+    libraryQuery: string
+    libraryRows:
+      - rowKey: string
+        label: string
+        meta: string
+        rowClass: string
+    libraryStatus: string
+    libraryPrevDisabled: boolean
+    libraryNextDisabled: boolean
+    showUpload: boolean
+    showReview: boolean
+    reviewLoading: boolean
+    reviewSourceLabel: string
+    reviewSourceUrl: string
+    showReviewSourceUrl: boolean
+    reviewTitle: string
+    reviewCounts: string
+    reviewRemoved: string
+    showReviewRemoved: boolean
+    reviewInstructions: string
+    reviewError: string
+    showReviewError: boolean
+    importBlockedNote: string
+    showImportBlockedNote: boolean
+    writeDesignMdLabel: string
+    writeDesignMdDisabled: boolean
     </script>
     <style>
+      /* DL#273: the Design tokens board (artifact layout). */
       .ds-settings {
+        --ink: #16181d;
+        --muted: #5e6470;
+        --line: #e4e3de;
+        --field: #d6d5cf;
+        --paper: #f4f3f0;
+        --accent: #2f54eb;
+        --dirty: #c98a0b;
+        --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        height: 100vh;
+        overflow: hidden;
         display: flex;
         flex-direction: column;
-        height: 100vh;
-        max-height: 100vh;
         margin: 0;
-        padding: 16px 20px;
+        background: var(--paper);
+        color: var(--ink);
+        font: 13px Inter, system-ui, sans-serif;
+      }
+      .ds-settings * {
         box-sizing: border-box;
-        font-family: system-ui, sans-serif;
-        color: #162d3d;
-        background: #fff;
-      }
-      .ds-settings h1 {
-        margin: 0;
-        font-size: 18px;
-        font-weight: 600;
-      }
-      .ds-settings h2 {
-        margin: 0 0 8px;
-        font-size: 14px;
-        font-weight: 600;
-      }
-      .ds-settings .header {
-        flex-shrink: 0;
-      }
-      .ds-settings .header p {
-        margin: 4px 0 0;
-        font-size: 12px;
-        color: #5a6f82;
-        line-height: 1.45;
-      }
-      .ds-settings code {
-        font-size: 11px;
-        background: #f4f7f9;
-        padding: 1px 4px;
-        border-radius: 4px;
-      }
-      .ds-settings .toolbar {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-top: 12px;
-        align-items: center;
       }
       .ds-settings button {
-        padding: 7px 12px;
-        border: 1px solid #c5d0d8;
-        border-radius: 6px;
-        background: #fff;
-        font-size: 13px;
         cursor: pointer;
+        font: 500 13px Inter, system-ui, sans-serif;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--field);
+        background: #fff;
+        color: var(--ink);
+      }
+      .ds-settings button:hover {
+        background: #f4f3f0;
       }
       .ds-settings button:disabled {
         opacity: 0.45;
-        cursor: not-allowed;
+        cursor: default;
       }
       .ds-settings button.primary {
-        background: #116dff;
-        border-color: #116dff;
+        background: var(--accent);
+        border-color: var(--accent);
         color: #fff;
+      }
+      .ds-settings button.danger {
+        color: #b42318;
+      }
+      .ds-settings button.small {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+      .ds-settings .fld,
+      .ds-settings input[type='text'],
+      .ds-settings input[type='search'],
+      .ds-settings select,
+      .ds-settings textarea {
+        width: 100%;
+        border: 1px solid var(--field);
+        border-radius: 8px;
+        padding: 0 10px;
+        font: 13px Inter, system-ui, sans-serif;
+        background: #fff;
+        color: var(--ink);
+      }
+      .ds-settings input[type='text'],
+      .ds-settings input[type='search'],
+      .ds-settings select {
+        height: 34px;
+      }
+      .ds-settings textarea {
+        padding: 10px;
+        line-height: 1.5;
+        resize: vertical;
+      }
+      .ds-settings :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .ds-settings code,
+      .ds-settings .mono {
+        font-family: var(--mono);
+      }
+      .ds-settings .topbar {
+        flex-shrink: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 14px;
+        padding: 12px 20px;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+      }
+      .ds-settings .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .ds-settings .brand-dots {
+        width: 22px;
+        height: 22px;
+        position: relative;
+      }
+      .ds-settings .brand-dots span {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+      .ds-settings .spacer {
+        flex-grow: 1;
+      }
+      .ds-settings input[type='search'].search {
+        width: 240px;
+      }
+      .ds-settings .dirty-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        background: #eef1ee;
+        color: var(--muted);
+      }
+      .ds-settings .dirty-badge.unsaved {
+        background: #fdf3dc;
+        color: #8a5a00;
+      }
+      .ds-settings .dirty-badge.unsaved::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--dirty);
       }
       .ds-settings .operation-status {
         flex-shrink: 0;
-        margin-top: 10px;
-        padding: 10px 12px;
+        margin: 10px 20px 0;
+        padding: 9px 12px;
         border-radius: 8px;
-        border: 1px solid #d8e0e6;
+        border: 1px solid var(--line);
         font-size: 13px;
         white-space: pre-wrap;
+        background: #fff;
       }
       .ds-settings .operation-status.success {
         background: #edf8f0;
@@ -116,100 +336,466 @@ data:
         background: #fff1f0;
         border-color: #f5b5b0;
       }
-      .ds-settings .operation-status.info {
-        background: #f4f7f9;
-        border-color: #d8e0e6;
-      }
-      .ds-settings .workspace {
+      .ds-settings .layout {
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-        gap: 16px;
-        margin-top: 14px;
+        grid-template-columns: 244px minmax(0, 1fr) 320px;
       }
-      .ds-settings .catalog-panel,
-      .ds-settings .editor-panel {
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
-        border: 1px solid #d8e0e6;
-        border-radius: 10px;
-        background: #fafbfc;
+      .ds-settings .rail {
+        overflow-y: auto;
+        padding: 16px 14px;
+        border-right: 1px solid var(--line);
+        background: #f8f7f4;
       }
-      .ds-settings .panel-head {
-        flex-shrink: 0;
-        padding: 10px 12px;
-        border-bottom: 1px solid #e8edf1;
-        font-size: 13px;
+      .ds-settings .rail-label {
+        margin: 6px 6px 8px;
+        font-size: 11px;
         font-weight: 600;
-        color: #3d4f5f;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
       }
-      .ds-settings .catalog-list {
+      .ds-settings .file-row,
+      .ds-settings .type-row {
+        display: flex;
+        width: 100%;
+        height: auto;
+        text-align: left;
+        border-radius: 8px;
+        margin-bottom: 6px;
+      }
+      .ds-settings .file-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 8px 10px;
+      }
+      .ds-settings .file-row .mono {
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .ds-settings .file-row .meta,
+      .ds-settings .card .meta {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .ds-settings .type-row {
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        border-color: transparent;
+        background: transparent;
+      }
+      .ds-settings .type-row .icon {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        background: #ecebe6;
+        font-size: 11px;
+      }
+      .ds-settings .type-row .count {
+        margin-left: auto;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .ds-settings .file-row.selected,
+      .ds-settings .type-row.selected {
+        border-color: var(--accent);
+        background: #e9eefc;
+      }
+      .ds-settings .board {
+        position: relative;
+        overflow-y: auto;
+        padding: 20px 28px 40px;
+      }
+      .ds-settings .section-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 26px 0 12px;
+      }
+      .ds-settings .section-head h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .ds-settings .section-head .count {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .ds-settings .section-head .rule {
         flex: 1;
-        min-height: 0;
-        overflow: auto;
-        padding: 6px;
+        height: 1px;
+        background: #e0dfd9;
       }
-      .ds-settings .catalog-item {
+      .ds-settings .pill {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--field);
+        color: var(--muted);
+      }
+      .ds-settings .panel {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .ds-settings .overview-fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-bottom: 12px;
+      }
+      .ds-settings label.field {
+        display: block;
+      }
+      .ds-settings label.field > span {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #3b3f48;
+      }
+      .ds-settings .instructions {
+        height: 110px;
+      }
+      .ds-settings .instructions.expanded {
+        height: 340px;
+      }
+      .ds-settings .overview-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .ds-settings .board-summary {
+        margin-top: 26px;
+        color: var(--muted);
+      }
+      .ds-settings .group-name {
+        margin: 14px 0 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #3b3f48;
+      }
+      .ds-settings .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 12px;
+      }
+      .ds-settings .cards.rows {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .ds-settings .cards.wide {
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      }
+      .ds-settings .card {
         display: block;
         width: 100%;
+        height: auto;
+        padding: 0;
         text-align: left;
-        padding: 8px 10px;
-        margin: 0 0 4px;
-        border: 1px solid transparent;
-        border-radius: 8px;
-        background: transparent;
-        cursor: pointer;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
       }
-      .ds-settings .catalog-item:hover {
-        background: #eef3f8;
+      .ds-settings .card.selected {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px rgba(47, 84, 235, 0.25);
       }
-      .ds-settings .catalog-item--selected {
-        background: #e8f1ff;
-        border-color: #b8d4ff;
-      }
-      .ds-settings .catalog-item-title {
+      .ds-settings .card-body {
         display: block;
-        font-size: 13px;
-        font-weight: 500;
-        color: #162d3d;
+        padding: 9px 11px 11px;
       }
-      .ds-settings .catalog-item-meta {
+      .ds-settings .card-name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+      .ds-settings .card .meta {
         display: block;
         margin-top: 2px;
-        font-size: 11px;
-        color: #6b7f92;
+        font-family: var(--mono);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
-      .ds-settings .editor-body {
+      .ds-settings .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--dirty);
+      }
+      .ds-settings .swatch {
+        display: block;
+        height: 76px;
+        border-bottom: 1px solid var(--line);
+      }
+      .ds-settings .row-card {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 18px;
+      }
+      .ds-settings .row-card .row-label {
+        width: 200px;
+        flex-shrink: 0;
+      }
+      .ds-settings .specimen {
+        flex: 1;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 16px;
+      }
+      .ds-settings .bar-track {
+        flex: 1;
+        height: 14px;
+      }
+      .ds-settings .bar {
+        display: block;
+        height: 14px;
+        min-width: 3px;
+        max-width: 100%;
+        border-radius: 4px;
+        background: #4a67e8;
+      }
+      .ds-settings .bp-track {
+        flex: 1;
+        height: 30px;
+        border-radius: 6px;
+        background: #ecebe6;
+        overflow: hidden;
+      }
+      .ds-settings .bp-track .bar {
+        height: 30px;
+        background: #3a7f7a;
+      }
+      .ds-settings .radius-tile {
+        display: block;
+        width: 56px;
+        height: 56px;
+        margin: 14px auto 6px;
+        border: 2px solid #4a67e8;
+        background: #eef1fd;
+      }
+      .ds-settings .comp-stage {
+        display: grid;
+        place-items: center;
+        height: 110px;
+        background: #f6f4ef;
+        border-bottom: 1px solid var(--line);
+      }
+      .ds-settings .comp-sample {
+        display: inline-block;
+        max-width: 90%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .ds-settings .inspector {
+        overflow-y: auto;
+        padding: 18px;
+        background: #fff;
+        border-left: 1px solid var(--line);
+      }
+      .ds-settings .breadcrumb {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .ds-settings .inspector h3 {
+        margin: 4px 0 14px;
+        font: 600 16px var(--mono);
+        word-break: break-all;
+      }
+      .ds-settings .preview-box {
+        padding: 16px;
+        border: 1px dashed var(--field);
+        border-radius: 12px;
+        background: #faf9f6;
+        margin-bottom: 16px;
+      }
+      .ds-settings .preview-swatch {
+        height: 70px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+      }
+      .ds-settings .contrast-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .ds-settings .contrast {
+        flex: 1;
+        padding: 6px 8px;
+        border-radius: 6px;
+        font: 11px var(--mono);
+        border: 1px solid var(--line);
+      }
+      .ds-settings .contrast.on-light {
+        background: #fff;
+      }
+      .ds-settings .contrast.on-dark {
+        background: #1b1a19;
+        color: #fff;
+      }
+      .ds-settings .contrast .aa {
+        font: 600 14px Inter, system-ui, sans-serif;
+        margin-right: 6px;
+      }
+      .ds-settings .contrast.fail {
+        opacity: 0.85;
+      }
+      .ds-settings .preview-specimen {
+        font-size: 22px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ds-settings .preview-meta {
+        margin-top: 8px;
+        font: 11.5px var(--mono);
+        color: var(--muted);
+      }
+      .ds-settings .inspector-field {
+        display: block;
+        margin-bottom: 12px;
+      }
+      .ds-settings .inspector-field > span {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #3b3f48;
+      }
+      .ds-settings .value-row {
+        display: flex;
+        gap: 8px;
+      }
+      .ds-settings .value-row input[type='color'] {
+        width: 44px;
+        height: 34px;
+        padding: 2px;
+        border: 1px solid var(--field);
+        border-radius: 8px;
+        background: #fff;
+        flex-shrink: 0;
+      }
+      .ds-settings .value-row select {
+        width: 130px;
+        flex-shrink: 0;
+      }
+      .ds-settings .resolved-note {
+        margin-top: 4px;
+        font: 11.5px var(--mono);
+        color: var(--muted);
+      }
+      .ds-settings .field-row {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr) 28px;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .ds-settings .field-row .field-key {
+        font: 12px var(--mono);
+        color: #3b3f48;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ds-settings .field-row button {
+        height: 28px;
+        padding: 0;
+      }
+      .ds-settings .field-resolved {
+        grid-column: 2 / 3;
+        margin-top: -4px;
+        font: 11px var(--mono);
+        color: var(--muted);
+      }
+      .ds-settings .yaml {
+        margin: 0 0 14px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: #1b1a19;
+        color: #f4f3f0;
+        font: 12px/1.5 var(--mono);
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .ds-settings .actions {
+        display: flex;
+        gap: 8px;
+      }
+      .ds-settings .empty-card {
+        padding: 16px;
+        color: var(--muted);
+      }
+      .ds-settings .main-full {
         flex: 1;
         min-height: 0;
-        overflow: auto;
-        padding: 12px;
+        overflow-y: auto;
+        padding: 20px 28px;
+      }
+      .ds-settings .overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        background: rgba(22, 24, 29, 0.35);
+      }
+      .ds-settings .overlay-card {
+        width: min(720px, 92vw);
+        max-height: 88vh;
+        overflow-y: auto;
         display: flex;
         flex-direction: column;
         gap: 12px;
+        padding: 18px 20px;
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
       }
-      .ds-settings .field {
+      .ds-settings .editor-heading-row {
         display: flex;
-        flex-direction: column;
-        gap: 4px;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .ds-settings .editor-heading {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .ds-settings .editor-subheading {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .ds-settings .toolbar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
       }
       .ds-settings .field label {
+        display: block;
+        margin-bottom: 5px;
         font-size: 12px;
-        font-weight: 500;
-        color: #3d4f5f;
+        font-weight: 600;
       }
-      .ds-settings .field input {
-        padding: 7px 9px;
-        border: 1px solid #c5d0d8;
-        border-radius: 6px;
-        font-size: 13px;
-        font-family: inherit;
-      }
-      .ds-settings .field input:disabled {
-        background: #f0f3f6;
-        color: #6b7f92;
+      .ds-settings h2.view-title {
+        margin: 0 0 6px;
+        font-size: 20px;
       }
       .ds-settings .read-only-note {
         padding: 8px 10px;
@@ -220,36 +806,39 @@ data:
         color: #6b5a2e;
         line-height: 1.45;
       }
-      .ds-settings .preview-panel {
         flex-shrink: 0;
-        border-top: 1px solid #e8edf1;
         padding: 12px;
+        border: 1px solid #e8edf1;
+        border-radius: 8px;
         background: #fff;
       }
-      .ds-settings .preview-label {
         font-size: 12px;
         font-weight: 600;
         color: #3d4f5f;
         margin-bottom: 8px;
       }
-      .ds-settings .preview-host {
         min-height: 72px;
         padding: 12px;
         border: 1px dashed #c5d0d8;
         border-radius: 8px;
         background: #f8fafc;
       }
-      .ds-settings .empty-card {
-        padding: 16px;
-        font-size: 13px;
-        color: #5a6f82;
-        line-height: 1.5;
-      }
       .ds-settings .analysis-section {
-        flex-shrink: 0;
-        margin-top: 12px;
-        padding-top: 12px;
-        border-top: 1px solid #e8edf1;
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        margin-top: 14px;
+      }
+      .ds-settings .analysis-section .report-wrap {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .ds-settings .analysis-section .report-panel {
+        flex: 1;
+        max-height: none;
       }
       .ds-settings .report-panel {
         margin-top: 10px;
@@ -269,134 +858,423 @@ data:
         margin-bottom: 6px;
         color: #3d4f5f;
       }
+      .ds-settings .import-section-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #3d4f5f;
+        margin-bottom: 4px;
+      }
+      .ds-settings .import-list {
+        max-height: 220px;
+        overflow: auto;
+        border: 1px solid #e8edf1;
+        border-radius: 8px;
+        background: #fff;
+        padding: 4px;
+      }
+      .ds-settings .import-row {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        width: 100%;
+        text-align: left;
+        padding: 6px 8px;
+        margin: 0 0 2px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .ds-settings .import-row:hover {
+        background: #eef3f8;
+      }
+      .ds-settings .import-row--selected {
+        background: #e8f1ff;
+        border-color: #b8d4ff;
+      }
+      .ds-settings .import-row-label {
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .ds-settings .import-row-meta {
+        font-size: 11px;
+        color: #6b7f92;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ds-settings .import-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .ds-settings .import-tab--active {
+        background: #116dff;
+        border-color: #116dff;
+        color: #fff;
+      }
+      .ds-settings .library-search {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .ds-settings .library-search input {
+        flex: 1;
+        padding: 6px 9px;
+        border: 1px solid #c5d0d8;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      .ds-settings .library-pager {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        font-size: 11px;
+        color: #6b7f92;
+      }
+      .ds-settings .review-card {
+        padding: 10px 12px;
+        border: 1px solid #d8e0e6;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 12px;
+        line-height: 1.5;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .ds-settings .review-title {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .ds-settings .review-meta {
+        color: #6b7f92;
+      }
+      .ds-settings .review-instructions {
+        max-height: 140px;
+        overflow: auto;
+        padding: 6px 8px;
+        background: #f8fafc;
+        border-radius: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        white-space: pre-wrap;
+      }
+      .ds-settings .error-note {
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: #fff1f0;
+        border: 1px solid #f5b5b0;
+        font-size: 12px;
+        color: #8a2a22;
+      }
+
     </style>
   </head>
   <body>
     <div class="ds-settings">
-      <div class="header">
-        <h1>Design themes</h1>
-        <p>
-          Edit add-menu items below. Changes preview live — click <strong>Save and sync</strong> to
-          write <code>agent-kit/aiditor/add-menu/design-system.generated.yaml</code> and refresh the
-          Add Menu. Regenerating from <code>DESIGN.md</code> overwrites manual edits.
-        </p>
-        <div class="toolbar">
-          <button
-            type="button"
-            class="primary"
-            ref="saveCatalogBtn"
-            disabled="saveDisabled"
-          >
-            {saveButtonLabel}
-          </button>
-          <button type="button" ref="discardCatalogBtn" disabled="discardDisabled">
-            Discard changes
-          </button>
-          <button type="button" ref="regenerateCatalogBtn">Regenerate from DESIGN.md</button>
-          <button type="button" ref="toggleAnalysisBtn">Validation tools</button>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dots" aria-hidden="true"
+            ><span style="left: 0; top: 0; background: #e2552d"></span
+            ><span style="left: 10px; top: 0; background: #2f54eb"></span
+            ><span style="left: 5px; top: 10px; background: #1f6f6b"></span
+          ></span>
+          Design tokens
         </div>
-      </div>
+        <div class="spacer"></div>
+        <input
+          class="search"
+          type="search"
+          placeholder="Search tokens"
+          aria-label="Search tokens"
+          ref="searchInput"
+          value="{searchQuery}"
+        />
+        <span class="{dirtyClass}">{dirtyLabel}</span>
+        <button type="button" ref="discardTokensBtn" disabled="discardDisabled">Discard</button>
+        <button type="button" class="primary" ref="saveTokensBtn" disabled="saveDisabled">
+          Save to DESIGN.md
+        </button>
+        <button type="button" ref="newDesignMdBtn">New / replace…</button>
+        <button type="button" ref="toggleAnalysisBtn">{validationToggleLabel}</button>
+      </header>
 
       <div class="operation-status {statusTone}" if="showStatusMessage">{statusMessage}</div>
 
-      <div class="workspace" if="!catalogLoading">
-        <div class="catalog-panel">
-          <div class="panel-head">Add Menu items</div>
-          <div class="empty-card" if="showNoCatalog">
-            No add-menu catalog found. Run <strong>Regenerate from DESIGN.md</strong> or
-            <code>yarn agent-kit</code> after adding <code>DESIGN.md</code>.
-          </div>
-          <div class="catalog-list" ref="catalogList" if="!showNoCatalog">
-            <button
-              type="button"
-              class="{rowClass}"
-              forEach="addMenuListRows"
-              trackBy="rowKey"
-              data-catalog-item="{itemId}"
-            >
-              <span class="catalog-item-title">{title}</span>
-              <span class="catalog-item-meta">{subCategory}</span>
-            </button>
-          </div>
-        </div>
+      <div class="main-full" if="tokensLoading"><div class="empty-card">Loading DESIGN.md files…</div></div>
 
-        <div class="editor-panel">
-          <div class="panel-head">Editor</div>
-          <div class="empty-card" if="!showAddMenuEditor">
-            Select an add-menu item to edit and preview.
-          </div>
-          <div class="editor-body" if="showAddMenuEditor">
-            <div class="read-only-note" if="editorReadOnly">{editorReadOnlyReason}</div>
-
-            <div class="field">
-              <label for="editor-title">Title</label>
-              <input
-                id="editor-title"
-                type="text"
-                ref="editorTitleInput"
-                value="{editorTitle}"
-                disabled="editorReadOnly"
-              />
-            </div>
-
-            <div class="field">
-              <label>Category</label>
-              <input type="text" value="{editorSubCategory}" disabled />
-            </div>
-
-            <div class="field" if="showTokenValueField">
-              <label for="editor-token-value">Value</label>
-              <input
-                id="editor-token-value"
-                type="text"
-                ref="editorTokenValueInput"
-                value="{editorTokenValue}"
-                disabled="editorReadOnly"
-              />
-            </div>
-
-            <div class="field" if="showTypographyFields">
-              <label for="editor-font-family">Font family</label>
-              <input
-                id="editor-font-family"
-                type="text"
-                ref="editorFontFamilyInput"
-                value="{editorFontFamily}"
-                disabled="editorReadOnly"
-              />
-            </div>
-            <div class="field" if="showTypographyFields">
-              <label for="editor-font-size">Font size</label>
-              <input
-                id="editor-font-size"
-                type="text"
-                ref="editorFontSizeInput"
-                value="{editorFontSize}"
-                disabled="editorReadOnly"
-              />
-            </div>
-            <div class="field" if="showTypographyFields">
-              <label for="editor-font-weight">Font weight</label>
-              <input
-                id="editor-font-weight"
-                type="text"
-                ref="editorFontWeightInput"
-                value="{editorFontWeight}"
-                disabled="editorReadOnly"
-              />
-            </div>
-
-            <div class="preview-panel">
-              <div class="preview-label">Preview</div>
-              <div class="preview-host" ref="previewHost"></div>
-            </div>
-          </div>
+      <div class="main-full" if="showNoDesignMd">
+        <div class="panel">
+          <p style="margin: 0 0 12px">
+            No <code>DESIGN.md</code> yet. Start from a seed, the designmd.app library or a file you
+            upload.
+          </p>
+          <button type="button" class="primary" ref="emptyCreateDesignMdBtn">Create DESIGN.md</button>
         </div>
       </div>
 
-      <div class="empty-card" if="catalogLoading">Loading add-menu catalog…</div>
+      <div class="layout" if="showBoard">
+        <aside class="rail">
+          <div class="rail-label">Files</div>
+          <div ref="fileList">
+            <button type="button" class="{rowClass}" forEach="fileRows" trackBy="rowKey" data-file="{rowKey}">
+              <span class="mono">{path}</span>
+              <span class="meta">{meta}</span>
+            </button>
+          </div>
+          <div class="rail-label" style="margin-top: 18px">Token types</div>
+          <div ref="typeList">
+            <button type="button" class="{rowClass}" forEach="typeRows" trackBy="rowKey" data-type="{rowKey}">
+              <span class="icon" aria-hidden="true">{icon}</span>
+              <span>{label}</span>
+              <span class="count">{count}</span>
+            </button>
+          </div>
+        </aside>
 
-      <div class="analysis-section" if="showAnalysisSection">
+        <main class="board" ref="board">
+          <div class="section-head" ref="overviewAnchor" style="margin-top: 0">
+            <h2>Overview</h2>
+            <span class="rule"></span>
+            <button type="button" class="small" ref="replaceDesignMdBtn">Replace…</button>
+          </div>
+          <div class="panel">
+            <div class="read-only-note" if="showFileError">{fileError}</div>
+            <div class="overview-fields">
+              <label class="field" style="flex: 1 1 200px">
+                <span>name</span>
+                <input type="text" ref="metaNameInput" value="{overviewName}" />
+              </label>
+              <label class="field" style="flex: 2 1 320px">
+                <span>description</span>
+                <input type="text" placeholder="Optional" ref="metaDescriptionInput" value="{overviewDescription}" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Brand &amp; style overview (instructions)</span>
+              <textarea class="{overviewInstructionsClass}" ref="instructionsInput" value="{overviewInstructions}"></textarea>
+            </label>
+            <div class="overview-actions">
+              <button type="button" class="small" ref="showMoreBtn">{showMoreLabel}</button>
+            </div>
+          </div>
+
+          <div class="board-summary">{boardSummary}</div>
+          <div class="empty-card" if="showNoMatches">No tokens match the search.</div>
+
+          <section forEach="boardSections" trackBy="rowKey">
+            <div class="section-head" ref="sectionAnchor">
+              <h2>{label}</h2>
+              <span class="count">{count}</span>
+              <span class="pill" if="isJayExtension">Jay extension</span>
+              <span class="rule"></span>
+            </div>
+            <div forEach="groups" trackBy="rowKey">
+              <div class="group-name" if="showName">{name}</div>
+
+              <div class="cards" if="$parent.isColor">
+                <button type="button" class="{cardClass}" forEach="cards" trackBy="rowKey" data-card="{rowKey}">
+                  <span class="swatch" style="background: {swatch}"></span>
+                  <span class="card-body">
+                    <span class="card-name">{name}<span class="dot" if="dirty"></span></span>
+                    <span class="meta">{meta}</span>
+                  </span>
+                </button>
+              </div>
+
+              <div class="cards rows" if="$parent.isTypography">
+                <button type="button" class="{cardClass}" forEach="cards" trackBy="rowKey" data-card="{rowKey}">
+                  <span class="row-card">
+                    <span class="row-label">
+                      <span class="card-name">{name}<span class="dot" if="dirty"></span></span>
+                      <span class="meta">{meta}</span>
+                    </span>
+                    <span
+                      class="specimen"
+                      style="font-family: {fontFamily}; font-size: {fontSize}; font-weight: {fontWeight}; line-height: {lineHeight}; letter-spacing: {letterSpacing}"
+                      >Quick brown fox jumps</span
+                    >
+                  </span>
+                </button>
+              </div>
+
+              <div class="cards rows" if="$parent.isSpacing">
+                <button type="button" class="{cardClass}" forEach="cards" trackBy="rowKey" data-card="{rowKey}">
+                  <span class="row-card">
+                    <span class="row-label"><span class="card-name">{name}<span class="dot" if="dirty"></span></span></span>
+                    <span class="bar-track"><span class="bar" style="width: {barWidth}"></span></span>
+                    <span class="meta">{meta}</span>
+                  </span>
+                </button>
+              </div>
+
+              <div class="cards" if="$parent.isRounded">
+                <button type="button" class="{cardClass}" forEach="cards" trackBy="rowKey" data-card="{rowKey}">
+                  <span class="radius-tile" style="border-radius: {radius}"></span>
+                  <span class="card-body">
+                    <span class="card-name">{name}<span class="dot" if="dirty"></span></span>
+                    <span class="meta">{meta}</span>
+                  </span>
+                </button>
+              </div>
+
+              <div class="cards wide" if="$parent.isMotion">
+                <button type="button" class="{cardClass}" forEach="cards" trackBy="rowKey" data-card="{rowKey}">
+                  <span class="card-body">
+                    <span class="card-name">{name}<span class="dot" if="dirty"></span></span>
+                    <span class="meta">{meta}</span>
+                  </span>
+                </button>
+              </div>
+
+              <div class="cards wide" if="$parent.isComponent">
+                <button type="button" class="{cardClass}" forEach="cards" trackBy="rowKey" data-card="{rowKey}">
+                  <span class="comp-stage">
+                    <span
+                      class="comp-sample"
+                      style="background: {compBackground}; color: {compColor}; border-radius: {compRadius}; padding: {compPadding}; font-family: {fontFamily}; font-size: {fontSize}; font-weight: {fontWeight}"
+                      >{compLabel}</span
+                    >
+                  </span>
+                  <span class="card-body">
+                    <span class="card-name">{name}<span class="dot" if="dirty"></span></span>
+                    <span class="meta">{meta}</span>
+                  </span>
+                </button>
+              </div>
+
+              <div class="cards rows" if="$parent.isBreakpoint">
+                <button type="button" class="{cardClass}" forEach="cards" trackBy="rowKey" data-card="{rowKey}">
+                  <span class="row-card">
+                    <span class="row-label"><span class="card-name">{name}<span class="dot" if="dirty"></span></span></span>
+                    <span class="bp-track"><span class="bar" style="width: {barWidth}"></span></span>
+                    <span class="meta">{meta}</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <aside class="inspector">
+          <div class="empty-card" if="showInspectorEmpty">
+            Select a token on the board to preview and edit it.
+          </div>
+          <div if="showInspector">
+            <div class="breadcrumb">{inspectorBreadcrumb}</div>
+            <h3>{inspectorHeading}</h3>
+
+            <div class="preview-box">
+              <div if="previewIsColor">
+                <div class="preview-swatch" style="background: {previewSwatch}"></div>
+                <div class="contrast-row">
+                  <span class="{contrastOnLightClass} on-light"
+                    ><span class="aa" style="color: {previewSwatch}">Aa</span>{contrastOnLight}</span
+                  >
+                  <span class="{contrastOnDarkClass} on-dark"
+                    ><span class="aa" style="color: {previewSwatch}">Aa</span>{contrastOnDark}</span
+                  >
+                </div>
+              </div>
+              <div
+                class="preview-specimen"
+                if="previewIsTypography"
+                style="font-family: {previewFontFamily}; font-size: {previewFontSize}; font-weight: {previewFontWeight}; line-height: {previewLineHeight}; letter-spacing: {previewLetterSpacing}"
+              >
+                Quick brown fox jumps
+              </div>
+              <div class="bar-track" if="previewIsSpacing"><span class="bar" style="width: {previewBarWidth}"></span></div>
+              <span class="radius-tile" if="previewIsRounded" style="border-radius: {previewRadius}"></span>
+              <div class="bp-track" if="previewIsBreakpoint"><span class="bar" style="width: {previewBarWidth}"></span></div>
+              <div class="comp-stage" if="previewIsComponent" style="border-radius: 8px">
+                <span
+                  class="comp-sample"
+                  style="background: {previewCompBackground}; color: {previewCompColor}; border-radius: {previewCompRadius}; padding: {previewCompPadding}; font-family: {previewFontFamily}; font-size: {previewFontSize}; font-weight: {previewFontWeight}"
+                  >{previewCompLabel}</span
+                >
+              </div>
+              <div class="preview-meta">{previewMeta}</div>
+            </div>
+
+            <div class="read-only-note" if="inspectorReadOnly">{inspectorReadOnlyReason}</div>
+
+            <label class="inspector-field">
+              <span>Name</span>
+              <input type="text" ref="inspectorNameInput" value="{inspectorKeyName}" disabled="inspectorReadOnly" />
+            </label>
+            <label class="inspector-field" if="inspectorShowGroup">
+              <span>Group</span>
+              <input
+                type="text"
+                placeholder="(none)"
+                ref="inspectorGroupInput"
+                value="{inspectorGroupName}"
+                disabled="inspectorReadOnly"
+              />
+            </label>
+
+            <div class="inspector-field" if="inspectorIsScalar">
+              <span>Value</span>
+              <div class="value-row">
+                <input
+                  type="color"
+                  aria-label="Pick a color"
+                  if="inspectorShowPicker"
+                  ref="colorPicker"
+                  value="{inspectorPickerColor}"
+                />
+                <input
+                  type="text"
+                  aria-label="Value"
+                  ref="inspectorValueInput"
+                  value="{inspectorValue}"
+                  disabled="inspectorReadOnly"
+                />
+                <select aria-label="Link token" ref="linkSelect" if="inspectorShowLink">
+                  <option forEach="linkOptions" trackBy="rowKey" value="{rowKey}">{label}</option>
+                </select>
+              </div>
+              <div class="resolved-note">{inspectorResolvedNote}</div>
+            </div>
+
+            <div class="inspector-field" if="!inspectorIsScalar">
+              <span>Fields</span>
+              <div ref="fieldList">
+                <div class="field-row" forEach="fieldRows" trackBy="rowKey">
+                  <span class="field-key">{field}</span>
+                  <input
+                    type="text"
+                    aria-label="{field}"
+                    data-field="{field}"
+                    value="{value}"
+                    disabled="$parent.inspectorReadOnly"
+                  />
+                  <button type="button" aria-label="Remove {field}" data-remove-field="{field}" disabled="$parent.inspectorReadOnly">×</button>
+                  <span class="field-resolved">{resolved}</span>
+                </div>
+              </div>
+              <select aria-label="Add field" ref="addFieldSelect" disabled="inspectorReadOnly">
+                <option forEach="addFieldOptions" trackBy="rowKey" value="{rowKey}">{label}</option>
+              </select>
+            </div>
+
+            <div class="inspector-field">
+              <span>In DESIGN.md</span>
+              <pre class="yaml">{inspectorYaml}</pre>
+            </div>
+            <div class="actions">
+              <button type="button" ref="duplicateBtn" disabled="inspectorActionsDisabled">Duplicate</button>
+              <button type="button" class="danger" ref="deleteBtn" disabled="inspectorActionsDisabled">Delete</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="main-full" if="showAnalysisSection">
+<div class="analysis-section">
         <h2>Validation</h2>
         <p style="font-size: 12px; color: #5a6f82; margin: 0 0 8px;">
           Runs design-tokens, design-components, design-structure, and design-contrast validators.
@@ -405,10 +1283,140 @@ data:
           <button type="button" class="primary" ref="runAnalysisBtn">Run analysis</button>
           <button type="button" ref="sendToAgentBtn">Send to agent</button>
         </div>
-        <div if="showReport">
+        <div class="report-wrap" if="showReport">
           <div class="report-summary">{reportSummary}</div>
           <div class="report-panel">{reportBody}</div>
         </div>
+      </div>
+      </div>
+
+      <div class="overlay" if="showImportPanel">
+<div class="overlay-card">
+            <div class="editor-heading-row">
+              <div>
+                <div class="editor-heading">New or replace DESIGN.md</div>
+                <div class="editor-subheading">
+                  The nearest DESIGN.md applies to the pages at and below its folder.
+                </div>
+              </div>
+              <button type="button" class="small" ref="cancelImportBtn">Cancel</button>
+            </div>
+
+            <div>
+              <div class="import-section-label">1. Location</div>
+              <div class="import-list" ref="importTargetList">
+                <button
+                  type="button"
+                  class="{rowClass}"
+                  forEach="importTargetRows"
+                  trackBy="rowKey"
+                  data-import-target="{rowKey}"
+                >
+                  <span class="import-row-label">{label}</span>
+                  <span class="import-row-meta">{meta}</span>
+                </button>
+              </div>
+            </div>
+
+            <div if="showImportSources">
+              <div class="import-section-label">2. Start from</div>
+              <div class="import-tabs" ref="importSourceTabList">
+                <button
+                  type="button"
+                  class="{rowClass}"
+                  forEach="importSourceTabs"
+                  trackBy="rowKey"
+                  data-import-source="{rowKey}"
+                  disabled="disabled"
+                >
+                  {label}
+                </button>
+              </div>
+            </div>
+
+            <div if="showParentSource">
+              <div class="review-meta">{parentSourceLabel}</div>
+              <button type="button" class="small" ref="useParentSourceBtn">Reload</button>
+            </div>
+
+            <div class="import-list" ref="seedList" if="showSeedList">
+              <button
+                type="button"
+                class="{rowClass}"
+                forEach="seedRows"
+                trackBy="rowKey"
+                data-seed="{rowKey}"
+              >
+                <span class="import-row-label">{label}</span>
+                <span class="import-row-meta">{meta}</span>
+              </button>
+            </div>
+
+            <div if="showLibrary">
+              <div class="library-search">
+                <input
+                  type="search"
+                  placeholder="Search designmd.app (e.g. glassmorphism, retro, dark)"
+                  ref="libraryQueryInput"
+                  value="{libraryQuery}"
+                />
+                <button type="button" ref="librarySearchBtn">Search</button>
+              </div>
+              <div class="import-list" ref="libraryList">
+                <button
+                  type="button"
+                  class="{rowClass}"
+                  forEach="libraryRows"
+                  trackBy="rowKey"
+                  data-library-style="{rowKey}"
+                >
+                  <span class="import-row-label">{label}</span>
+                  <span class="import-row-meta">{meta}</span>
+                </button>
+              </div>
+              <div class="library-pager">
+                <button type="button" class="small" ref="libraryPrevBtn" disabled="libraryPrevDisabled">
+                  Prev
+                </button>
+                <button type="button" class="small" ref="libraryNextBtn" disabled="libraryNextDisabled">
+                  Next
+                </button>
+                <span>{libraryStatus}</span>
+              </div>
+            </div>
+
+            <div class="field" if="showUpload">
+              <label for="design-md-upload">DESIGN.md file</label>
+              <input id="design-md-upload" type="file" accept=".md,text/markdown" ref="uploadInput" />
+            </div>
+
+            <div class="review-card" if="showReview">
+              <div class="import-section-label">3. Review</div>
+              <div class="review-meta" if="reviewLoading">Loading…</div>
+              <div class="review-title">{reviewTitle}</div>
+              <div class="review-meta">
+                {reviewSourceLabel}
+                <a href="{reviewSourceUrl}" target="_blank" rel="noopener" if="showReviewSourceUrl">source</a>
+              </div>
+              <div>{reviewCounts}</div>
+              <div class="read-only-note" if="showReviewRemoved">{reviewRemoved}</div>
+              <div class="error-note" if="showReviewError">{reviewError}</div>
+              <div class="review-instructions">{reviewInstructions}</div>
+            </div>
+
+            <div class="read-only-note" if="showImportBlockedNote">{importBlockedNote}</div>
+
+            <div class="toolbar" style="margin-top: 0;">
+              <button
+                type="button"
+                class="primary"
+                ref="writeDesignMdBtn"
+                disabled="writeDesignMdDisabled"
+              >
+                {writeDesignMdLabel}
+              </button>
+            </div>
+          </div>
       </div>
     </div>
   </body>

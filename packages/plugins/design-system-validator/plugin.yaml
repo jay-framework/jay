@@ -10,9 +10,17 @@ actions:
     devOnly: true
   - name: runDesignSystemAnalysis
     devOnly: true
-  - name: loadDesignSystemAddMenuCatalog
+  # DL#269: the settings page edits DESIGN.md (tokens + instructions), then regenerates the catalog.
+  - name: loadDesignSystemTokens
     devOnly: true
-  - name: saveDesignSystemAddMenuCatalog
+  - name: saveDesignSystemTokens
+    devOnly: true
+  # DL#270: create / replace a DESIGN.md from the parent file, an upload, a bundled seed or designmd.app.
+  - name: searchDesignMdLibrary
+    devOnly: true
+  - name: resolveDesignMdSource
+    devOnly: true
+  - name: writeDesignMdFile
     devOnly: true
   - name: regenerateDesignSystemAddMenu
     devOnly: true
@@ -24,7 +32,7 @@ routes:
   - path: /design-system/settings
     jayHtml: ./dist/pages/settings/page.jay-html
     component: designSystemSettingsPage
-    description: Design system project settings — token overview, analysis report, add-menu regeneration
+    description: Design system project settings — edit DESIGN.md tokens and instructions, analysis report, add-menu regeneration
     devOnly: true
 
 validators:
@@ -84,6 +92,10 @@ projectValidators:
   - name: plugin-themes
     handler: validatePluginThemes
     description: "DL#238: local plugins' styles — DS-THEME-MISSING, DS-THEME-FILE-MISSING, DS-THEME-ROOT-SPECIFICITY, DS-TOKEN-NO-FALLBACK"
+
+  - name: design-md-refs
+    handler: validateDesignMdRefs
+    description: 'DL#273: {path.to.token} references in DESIGN.md must resolve — DS-REF-BROKEN (unknown, cyclic or group targets), DS-DESIGN-MD-INVALID (frontmatter is not valid YAML)'
 
   - name: reduced-motion-js
     handler: validateReducedMotionJs

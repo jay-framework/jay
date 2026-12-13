@@ -3200,6 +3200,7 @@ __metadata:
     typescript: "npm:^5.3.3"
     vite: "npm:^6.4.4"
     vitest: "npm:^4.1.11"
+    yaml: "npm:^2.3.4"
   peerDependencies:
     "@jay-framework/compiler-jay-html": "workspace:^"
     "@jay-framework/compiler-shared": "workspace:^"

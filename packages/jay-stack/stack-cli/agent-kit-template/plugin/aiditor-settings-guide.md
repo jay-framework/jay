@@ -2,7 +2,7 @@
 
 **Audience:** Plugin authors and AI agents adding a **Project settings** tab to a Jay Stack plugin.
 
-**Related guides:** [setup-guide.md](setup-guide.md) (agent-kit handler), [plugin-routes.md](plugin-routes.md) (`devOnly` routes), [add-menu-guide.md](add-menu-guide.md) (Add Menu — orthogonal surface). After `jay-stack setup aiditor`, see also `agent-kit/plugin/aiditor-add-menu.md` for AIditor runtime behavior (iframe, postMessage).
+**Related guides:** [setup-guide.md](setup-guide.md) (agent-kit handler), [plugin-routes.md](plugin-routes.md) (`devOnly` routes), [add-menu-guide.md](add-menu-guide.md) (Add Menu — orthogonal surface). With the aiditor plugin installed, see also `agent-kit/plugin/aiditor-add-menu.md` (copied by `jay-stack agent-kit`) for AIditor runtime behavior (iframe, postMessage).
 
 ---
 
@@ -119,7 +119,7 @@ export async function generateMyAgentKit(
 ): Promise<PluginAgentKitResult> {
   const created: string[] = [];
 
-  const settingsPath = materializeMyPluginAiditorSettings(ctx.projectRoot, ctx.force);
+  const settingsPath = materializeMyPluginAiditorSettings(ctx.projectRoot);
   if (settingsPath) created.push(settingsPath);
 
   // ... add-menu, references, etc.
@@ -133,11 +133,11 @@ export async function generateMyAgentKit(
 
 ### Static copy vs generated YAML
 
-| Case                              | Pattern                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Fixed label + route               | Copy `settings.template.yaml` → `settings/<plugin>.yaml`                                               |
-| Label/route depends on live data  | Build YAML object in handler; write with `yaml.stringify`                                              |
-| Add Menu rebuild from settings UI | Write `add-menu/<plugin>.generated.yaml` only — never overwrite hand-authored `add-menu/<plugin>.yaml` |
+| Case                              | Pattern                                                                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fixed label + route               | Copy `settings.template.yaml` → `settings/<plugin>.yaml`                                                                                          |
+| Label/route depends on live data  | Build YAML object in handler; write with `yaml.stringify`                                                                                         |
+| Add Menu changes from settings UI | Write the **source** (e.g. `DESIGN.md`, `config/<plugin>.yaml`), then regenerate the catalog from it — never write user edits into `agent-kit/**` |
 
 ---
 
@@ -176,29 +176,23 @@ export function resolvePackagedAgentKitPath(
   return null;
 }
 
+// Package-owned copy: always rewrite, so package upgrades reach the project.
 export function writeAiditorSettingsContribution(
   projectRoot: string,
   templatePath: string,
-  force = false,
-): string | null {
+): string {
   const outputPath = path.join(projectRoot, AIDITOR_SETTINGS_OUTPUT_REL);
-  if (fs.existsSync(outputPath) && !force) {
-    return null;
-  }
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.copyFileSync(templatePath, outputPath);
   return AIDITOR_SETTINGS_OUTPUT_REL;
 }
 
-export function materializeMyPluginAiditorSettings(
-  projectRoot: string,
-  force = false,
-): string | null {
+export function materializeMyPluginAiditorSettings(projectRoot: string): string | null {
   const templatePath = resolvePackagedAgentKitPath(SETTINGS_TEMPLATE_REL);
   if (!templatePath) {
     return null;
   }
-  return writeAiditorSettingsContribution(projectRoot, templatePath, force);
+  return writeAiditorSettingsContribution(projectRoot, templatePath);
 }
 ```
 
@@ -213,6 +207,7 @@ export function materializeMyPluginAiditorSettings(
 | Missing `devOnly: true`                                                 | `settings-route-dev-only` warning; route may appear in page pickers                                     |
 | Template present but no `agentkit` handler                              | `settings-missing-agentkit-handler` warning                                                             |
 | `agent-kit/` not in `package.json` `files`                              | Template missing after `yarn add`                                                                       |
+| Skipping the copy when the project file exists                          | Package upgrades never reach the project; stale settings until `--force`                                |
 
 **Reference implementations:**
 
@@ -227,12 +222,14 @@ The embedded settings route should:
 
 1. **About / onboarding** — what the plugin does, which `config/` files matter, links to agent-kit docs.
 2. **Run backend work** via plugin **actions** (`makeJayAction`) or **`jay-stack run <plugin>/<command>`** — not `child_process` shell.
-3. **Write project-owned generated files only** — e.g. `agent-kit/aiditor/add-menu/<plugin>.generated.yaml`, reference data under `agent-kit/references/`.
+3. **Save user edits to the source, not to `agent-kit/`** — e.g. tokens back into `DESIGN.md`, options into `config/<plugin>.yaml`. Then regenerate the derived files (call the same function the `agentkit` handler uses). `agent-kit/**` is overwritten on every `jay-stack agent-kit`, so edits saved there are lost ([the overwrite rule](setup-guide.md#file-ownership--the-overwrite-rule)).
 4. **Never collect API keys or OAuth secrets** in settings forms — credentials belong in `setup` → `config/`.
+
+**Example — `@jay-framework/design-system-validator`:** the settings page loads tokens and instructions from every `DESIGN.md` (`loadDesignSystemTokens`). Save (`saveDesignSystemTokens`) writes only the edited scalars into the `DESIGN.md` frontmatter (comments and key order kept) or replaces the markdown body, then calls `generateDesignSystemAgentKit` — the `agentkit` handler — to rebuild `agent-kit/aiditor/add-menu/design-system.generated.yaml`. See `lib/design-md-edit.ts`.
 
 ### Notify AIditor when Add Menu catalog changes
 
-After regenerating add-menu YAML from settings:
+After saving the source and regenerating add-menu YAML from it:
 
 ```typescript
 window.parent.postMessage({ type: 'aiditor:addMenuCatalogChanged' }, window.location.origin);
@@ -251,7 +248,7 @@ window.parent.postMessage(
 );
 ```
 
-Full iframe and discovery behavior: `agent-kit/plugin/aiditor-add-menu.md` (installed by `jay-stack setup aiditor`).
+Full iframe and discovery behavior: `agent-kit/plugin/aiditor-add-menu.md` (copied by `jay-stack agent-kit` from the aiditor package).
 
 ---
 
@@ -280,7 +277,7 @@ jay-stack validate-plugin /path/to/my-plugin     # or from package root
 
 In AIditor: open **Project settings** — tab label matches `label`; iframe loads `route` with `?_jay_embed=true`. If `requires` is set, tab stays blocked until dependency `setup` reports `configured`.
 
-**Dogfood fixture:** `jay-stack setup aiditor` on a starter project with the plugin-settings-fixture local plugin (see aiditor package examples).
+**Dogfood fixture:** `jay-stack agent-kit` on a starter project with the plugin-settings-fixture local plugin (see aiditor package examples).
 
 ---
 

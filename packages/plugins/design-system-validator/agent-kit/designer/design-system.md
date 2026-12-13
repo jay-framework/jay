@@ -83,6 +83,31 @@ rules:
 
 Values use `{path.to.token}` references — e.g., `{colors.primary}` resolves to `"#2563eb"`.
 
+- **References work in every section** (colors, typography fields, spacing, rounded, motion, components) and may
+  chain (`link: '{colors.brand.hover}'`, `hover: '{colors.brand.primary}'`). Quote them in YAML — a bare `{` starts
+  a map. A reference must point to a single value; only components may reference a whole typography token
+  (`typography: '{typography.body-md}'`). Unknown, cyclic or group targets are reported as `DS-REF-BROKEN`
+  (`design-md-refs` validator).
+- **Groups:** `colors`, `typography`, `spacing` and `rounded` may group tokens one level deep; a grouped token's
+  path includes the group:
+
+```yaml
+colors:
+  surface:
+    base: '#f9f5f2'
+    raised: '#ffffff'
+  brand:
+    primary: '#e2552d'
+components:
+  button-primary:
+    backgroundColor: '{colors.brand.primary}'
+```
+
+- **Motion:** the spec's `motion` section (`duration`, `delay`, `timingFunction`) is read like `animations`
+  (`duration`, `easing`).
+- Edit tokens in the AIditor **Design themes** settings page or directly in `DESIGN.md`; after renaming or deleting a
+  token, run validation — broken references and CSS that no longer matches a token are reported.
+
 ## Using Tokens in CSS
 
 Use the token values directly in your `<style>` blocks:

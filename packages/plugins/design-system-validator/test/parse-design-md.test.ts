@@ -76,3 +76,69 @@ describe('parseDesignMd', () => {
         expect(tokens.spacing).toEqual({});
     });
 });
+
+/** DL#273: spec groups (one level and deeper), references in every section, `motion`. */
+describe('parseDesignMd — groups and references', () => {
+    const grouped = fs.readFileSync(path.join(__dirname, 'fixtures/grouped/DESIGN.md'), 'utf-8');
+
+    it('flattens groups to dot paths and records each token group', () => {
+        const tokens = parseDesignMd(grouped)!;
+        expect(Object.keys(tokens.colors)).toEqual([
+            'surface.base',
+            'surface.raised',
+            'brand.primary',
+            'brand.hover',
+            'text',
+            'link',
+            'loop-a',
+            'loop-b',
+            'missing',
+            'whole-group',
+        ]);
+        expect(Object.keys(tokens.typography)).toEqual(['heading.h1', 'body']);
+        expect(tokens.spacing).toEqual({ md: '16px', 'scale.lg': '24px' });
+        expect(tokens.groups).toEqual({
+            'colors.surface.base': 'surface',
+            'colors.surface.raised': 'surface',
+            'colors.brand.primary': 'brand',
+            'colors.brand.hover': 'brand',
+            'typography.heading.h1': 'heading',
+            'spacing.scale.lg': 'scale',
+        });
+    });
+
+    it('resolves references in every section, following chains', () => {
+        const tokens = parseDesignMd(grouped)!;
+        expect(tokens.colors['brand.hover']).toEqual('#e2552d');
+        expect(tokens.colors.link).toEqual('#e2552d');
+        expect(tokens.typography.body).toEqual({ fontFamily: 'Inter', fontSize: '16px' });
+        expect(tokens.rounded.card).toEqual('12px');
+        expect(tokens.components.button).toEqual({
+            backgroundColor: '#e2552d',
+            typography: '{typography.body}',
+        });
+        expect(tokens.rawComponents.button.backgroundColor).toEqual('{colors.brand.primary}');
+    });
+
+    it('records unknown, cyclic and group references and leaves them as written', () => {
+        const tokens = parseDesignMd(grouped)!;
+        expect(tokens.colors.missing).toEqual('{colors.nope}');
+        expect(tokens.refProblems).toEqual([
+            // Reported with the reference written at that token, not the chain link that closed the loop.
+            { path: 'colors.loop-a', ref: '{colors.loop-b}', reason: 'cycle' },
+            { path: 'colors.loop-b', ref: '{colors.loop-a}', reason: 'cycle' },
+            { path: 'colors.missing', ref: '{colors.nope}', reason: 'unknown' },
+            { path: 'colors.whole-group', ref: '{colors.surface}', reason: 'group' },
+        ]);
+    });
+
+    it('reads the spec motion section (timingFunction as easing) and description', () => {
+        const tokens = parseDesignMd(grouped)!;
+        expect(tokens.animations.quick).toEqual({
+            duration: '100ms',
+            easing: 'cubic-bezier(0.2, 0, 0, 1)',
+            delay: '20ms',
+        });
+        expect(tokens.description).toEqual('Grouped tokens with references.');
+    });
+});
