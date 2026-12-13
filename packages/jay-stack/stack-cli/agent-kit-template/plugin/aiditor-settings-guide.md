@@ -2,7 +2,7 @@
 
 **Audience:** Plugin authors and AI agents adding a **Project settings** tab to a Jay Stack plugin.
 
-**Related guides:** [setup-guide.md](setup-guide.md) (agent-kit handler), [plugin-routes.md](plugin-routes.md) (`devOnly` routes), [add-menu-guide.md](add-menu-guide.md) (Add Menu — orthogonal surface). After `jay-stack setup aiditor`, see also `agent-kit/plugin/aiditor-add-menu.md` for AIditor runtime behavior (iframe, postMessage).
+**Related guides:** [setup-guide.md](setup-guide.md) (agent-kit handler), [plugin-routes.md](plugin-routes.md) (`devOnly` routes), [add-menu-guide.md](add-menu-guide.md) (Add Menu — orthogonal surface). With the aiditor plugin installed, see also `agent-kit/plugin/aiditor-add-menu.md` (copied by `jay-stack agent-kit`) for AIditor runtime behavior (iframe, postMessage).
 
 ---
 
@@ -246,7 +246,7 @@ window.parent.postMessage(
 );
 ```
 
-Full iframe and discovery behavior: `agent-kit/plugin/aiditor-add-menu.md` (installed by `jay-stack setup aiditor`).
+Full iframe and discovery behavior: `agent-kit/plugin/aiditor-add-menu.md` (copied by `jay-stack agent-kit` from the aiditor package).
 
 ---
 
@@ -275,7 +275,7 @@ jay-stack validate-plugin /path/to/my-plugin     # or from package root
 
 In AIditor: open **Project settings** — tab label matches `label`; iframe loads `route` with `?_jay_embed=true`. If `requires` is set, tab stays blocked until dependency `setup` reports `configured`.
 
-**Dogfood fixture:** `jay-stack setup aiditor` on a starter project with the plugin-settings-fixture local plugin (see aiditor package examples).
+**Dogfood fixture:** `jay-stack agent-kit` on a starter project with the plugin-settings-fixture local plugin (see aiditor package examples).
 
 ---
 

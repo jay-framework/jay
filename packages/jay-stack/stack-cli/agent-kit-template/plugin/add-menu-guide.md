@@ -113,4 +113,4 @@ Add Menu and **Project settings** are both materialized by the `agentkit` handle
 
 ## Full reference
 
-See `agent-kit/plugin/aiditor-add-menu.md` (installed by `jay-stack setup aiditor`) for the full Add Menu contributor guide including validation rules, browse packing, and surface-specific behavior.
+See `agent-kit/plugin/aiditor-add-menu.md` (installed by `jay-stack agent-kit` from the aiditor package) for the full Add Menu contributor guide including validation rules, browse packing, and surface-specific behavior.
