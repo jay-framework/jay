@@ -1,4 +1,4 @@
-# 271 - Design tokens board layout
+# 273 - Design tokens board layout
 
 **Status: [Implemented]** — adapts the DSV settings page (DL#269/#270) to the "Design tokens board" artifact
 (`/Users/yoav/work/jay/temp/design-tokens/Main.dc.html`, 1440×900).

@@ -77,7 +77,7 @@ describe('parseDesignMd', () => {
     });
 });
 
-/** DL#271: spec groups (one level and deeper), references in every section, `motion`. */
+/** DL#273: spec groups (one level and deeper), references in every section, `motion`. */
 describe('parseDesignMd — groups and references', () => {
     const grouped = fs.readFileSync(path.join(__dirname, 'fixtures/grouped/DESIGN.md'), 'utf-8');
 

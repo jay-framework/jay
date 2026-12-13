@@ -11,7 +11,7 @@ const REASON: Record<DesignRefProblem['reason'], string> = {
 };
 
 /**
- * DL#271: `{path.to.token}` references in every DESIGN.md must resolve (spec linter `broken-ref`).
+ * DL#273: `{path.to.token}` references in every DESIGN.md must resolve (spec linter `broken-ref`).
  * Runs once per project so a broken reference is reported once, against its DESIGN.md — not on every
  * page that uses it. A frontmatter that doesn't parse is reported too (the editor and catalog skip it).
  */

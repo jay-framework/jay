@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import path from 'path';
 import { validateDesignMdRefs } from '../../lib/tools';
 
-/** DL#271 — broken `{refs}` and unparseable frontmatter, once per DESIGN.md. */
+/** DL#273 — broken `{refs}` and unparseable frontmatter, once per DESIGN.md. */
 const projectRoot = path.resolve(__dirname, '../fixtures/design-md-refs');
 
 describe('design-md-refs project validator', () => {

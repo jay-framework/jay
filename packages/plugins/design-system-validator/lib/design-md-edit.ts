@@ -1,5 +1,5 @@
 /**
- * DL#269 / DL#271: read and edit design tokens, metadata and instructions in DESIGN.md files.
+ * DL#269 / DL#273: read and edit design tokens, metadata and instructions in DESIGN.md files.
  *
  * The settings page edits DESIGN.md (the source), never the generated add-menu catalog.
  * - Value edits splice only the edited scalar's source range (located with the `yaml` Document API),

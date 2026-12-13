@@ -175,7 +175,7 @@ data:
     writeDesignMdDisabled: boolean
     </script>
     <style>
-      /* DL#271: the Design tokens board (artifact layout). */
+      /* DL#273: the Design tokens board (artifact layout). */
       .ds-settings {
         --ink: #16181d;
         --muted: #5e6470;

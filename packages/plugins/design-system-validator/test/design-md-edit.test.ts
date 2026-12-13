@@ -382,7 +382,7 @@ describe('review fixes', () => {
             ['color', 'base', true, false],
             ['color', 'primary', true, false],
             ['color', 'primary-alias', false, true],
-            // `brand: { 500: …, 600: … }` is a one-level group (DL#271).
+            // `brand: { 500: …, 600: … }` is a one-level group (DL#273).
             ['color', 'brand.500', true, false],
             ['color', 'brand.600', true, false],
             ['typography', 'body', true, false],
@@ -417,7 +417,7 @@ describe('review fixes', () => {
     });
 });
 
-/** DL#271: groups, every kind editable, metadata, rename / move / duplicate / delete. */
+/** DL#273: groups, every kind editable, metadata, rename / move / duplicate / delete. */
 describe('board edits', () => {
     const board = () => fixture('board.DESIGN.md');
 

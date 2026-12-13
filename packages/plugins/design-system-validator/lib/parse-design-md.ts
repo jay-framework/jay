@@ -27,7 +27,7 @@ export interface DesignRules {
     'require-contrast-aa'?: boolean;
 }
 
-/** A `{path.to.token}` reference that can't be resolved (DL#271). `path` is where it is used. */
+/** A `{path.to.token}` reference that can't be resolved (DL#273). `path` is where it is used. */
 export interface DesignRefProblem {
     path: string;
     ref: string;
@@ -36,7 +36,7 @@ export interface DesignRefProblem {
 
 /**
  * Parsed DESIGN.md tokens. Groups (spec: optional nested YAML maps in colors / typography / rounded /
- * spacing) are flattened to dot-path names (`surface.base`); every `{ref}` is resolved (DL#271).
+ * spacing) are flattened to dot-path names (`surface.base`); every `{ref}` is resolved (DL#273).
  */
 export interface DesignTokens {
     name?: string;
@@ -278,7 +278,7 @@ export function findDesignMd(filePath: string, projectRoot: string): FoundDesign
 }
 
 /**
- * Resolve `{refs}` in a value against a parsed frontmatter tree (DL#271) — for showing the resolved
+ * Resolve `{refs}` in a value against a parsed frontmatter tree (DL#273) — for showing the resolved
  * value next to a raw reference. Unresolvable references stay as written.
  */
 export function makeDesignValueResolver(

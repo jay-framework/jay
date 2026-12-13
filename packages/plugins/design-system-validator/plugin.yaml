@@ -95,7 +95,7 @@ projectValidators:
 
   - name: design-md-refs
     handler: validateDesignMdRefs
-    description: 'DL#271: {path.to.token} references in DESIGN.md must resolve — DS-REF-BROKEN (unknown, cyclic or group targets), DS-DESIGN-MD-INVALID (frontmatter is not valid YAML)'
+    description: 'DL#273: {path.to.token} references in DESIGN.md must resolve — DS-REF-BROKEN (unknown, cyclic or group targets), DS-DESIGN-MD-INVALID (frontmatter is not valid YAML)'
 
   - name: reduced-motion-js
     handler: validateReducedMotionJs

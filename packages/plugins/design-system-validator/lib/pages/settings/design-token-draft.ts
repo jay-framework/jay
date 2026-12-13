@@ -1,5 +1,5 @@
 /**
- * DL#269 / DL#271: the Design tokens board model — files rail, token-type rail, board sections and
+ * DL#269 / DL#273: the Design tokens board model — files rail, token-type rail, board sections and
  * cards, inspector, the unsaved draft, and the save payload. Pure and browser-safe: it imports only
  * types from design-md-edit.ts (which uses `fs`).
  */

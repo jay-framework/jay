@@ -292,7 +292,7 @@ function settingsPageConstructor(
     }
 
     createEffect(() => {
-        // DL#271 Q6: the Add Menu catalog is regenerated when the page opens (and on every save),
+        // DL#273 Q6: the Add Menu catalog is regenerated when the page opens (and on every save),
         // so DESIGN.md edits made outside this page show up without a Regenerate button.
         void regenerateDesignSystemAddMenu({})
             .then(() => notifyAddMenuChanged())
@@ -477,7 +477,7 @@ function settingsPageConstructor(
     refs.deleteBtn.onclick(() => {
         const token = selectedToken();
         if (!token) return;
-        // No reference check: validation reports broken uses after the delete (DL#271 Q2).
+        // No reference check: validation reports broken uses after the delete (DL#273 Q2).
         void save(
             {
                 designMdPath: token.designMdPath,
