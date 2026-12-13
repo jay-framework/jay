@@ -113,7 +113,7 @@ export function buildTreeRows(
         rows.push({
             rowKey: fileKey,
             label: file.designMdPath,
-            meta: file.label,
+            meta: file.error ? 'invalid YAML' : file.label,
             chevron: fileOpen ? '▾' : '▸',
             dirtyMark: fileDraft ? '●' : '',
             rowClass: rowClass(
@@ -246,6 +246,33 @@ export function unsavedCount(draft: Draft): number {
         count += entry.tokens.size + (entry.instructions !== undefined ? 1 : 0);
     }
     return count;
+}
+
+/**
+ * The part of `current` that differs from `sent` — edits made after a save snapshot was taken, so a
+ * reload after the save keeps them instead of clearing the whole draft.
+ */
+export function draftChangedSince(sent: Draft, current: Draft): Draft {
+    const kept: Draft = new Map();
+    for (const [designMdPath, entry] of current) {
+        const before = sent.get(designMdPath);
+        const tokens = new Map(
+            [...entry.tokens].filter(
+                ([key, edit]) => JSON.stringify(before?.tokens.get(key)) !== JSON.stringify(edit),
+            ),
+        );
+        const instructions =
+            entry.instructions !== undefined && entry.instructions !== before?.instructions
+                ? entry.instructions
+                : undefined;
+        if (tokens.size > 0 || instructions !== undefined) {
+            kept.set(designMdPath, {
+                tokens,
+                ...(instructions !== undefined ? { instructions } : {}),
+            });
+        }
+    }
+    return kept;
 }
 
 /** The `saveDesignSystemTokens` payload: changed entries only. */

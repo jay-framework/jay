@@ -60,10 +60,18 @@ export async function generateDesignSystemAgentKit(
 
     const allItems: AddMenuItem[] = [];
     const seen = new Set<string>();
+    const skipped: string[] = [];
 
     for (const filePath of designMdFiles) {
         const content = fs.readFileSync(filePath, 'utf-8');
-        const tokens = parseDesignMd(content);
+        let tokens: ReturnType<typeof parseDesignMd>;
+        try {
+            tokens = parseDesignMd(content);
+        } catch {
+            // One malformed DESIGN.md must not take down the whole catalog; report it instead.
+            skipped.push(path.relative(ctx.projectRoot, filePath));
+            continue;
+        }
         if (!tokens) continue;
 
         const category = categoryName(filePath, ctx.projectRoot, tokens);
@@ -89,7 +97,7 @@ export async function generateDesignSystemAgentKit(
     if (allItems.length === 0) {
         return {
             agentKitCreated: settingsGenerated ? [settingsGenerated] : [],
-            message: 'DESIGN.md found but no tokens defined',
+            message: `DESIGN.md found but no tokens defined${skippedNote(skipped)}`,
         };
     }
 
@@ -102,6 +110,10 @@ export async function generateDesignSystemAgentKit(
 
     return {
         agentKitCreated,
-        message: `Generated ${allItems.length} add-menu items from ${designMdFiles.length} DESIGN.md file(s)`,
+        message: `Generated ${allItems.length} add-menu items from ${designMdFiles.length} DESIGN.md file(s)${skippedNote(skipped)}`,
     };
+}
+
+function skippedNote(skipped: string[]): string {
+    return skipped.length > 0 ? ` (skipped, invalid frontmatter: ${skipped.join(', ')})` : '';
 }

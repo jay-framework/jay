@@ -272,3 +272,31 @@ full-text `toEqual`) and `test/pages/settings/design-token-draft.test.ts` (8).
 
 - **Live check on onsko** (Implementation Plan step 5) — needs the onsko project; not available in this environment.
   The byte-exact behavior is covered by the commented fixture (`input.DESIGN.md` → `expected-*.DESIGN.md`).
+
+### PR #251 review fixes
+
+A code review of the implementation found that a token save could corrupt `DESIGN.md` (reproduced against the PR code):
+a long plain font stack was folded at 80 columns by `stringify` (the file no longer parsed), and a comma value spliced
+into a `{ … }` map became an extra key. Fixes:
+
+1. **Splice text** (`scalarSource`): plain values use `stringify(value, { lineWidth: 0 })` and fall back to a
+   double-quoted scalar when the text would span lines or sits in a flow map and contains `,[]{}`. Block scalars are
+   written double-quoted.
+2. **Verify before writing** (`verifyEditedFrontmatter`): the edited frontmatter must parse with both readers (`yaml`
+   and js-yaml via `parseDesignMd`), and every edited path must read back the edited value; otherwise it throws and
+   nothing is written.
+3. **One broken file doesn't break the page:** `readDesignMdFile` returns `{ tokens: [], error }` for invalid
+   frontmatter (tree meta "invalid YAML"; the file editor says why and points to Replace…; its instructions stay
+   editable). `generateDesignSystemAgentKit` skips such files and reports them in its message.
+4. **Only plain values are editable:** aliases, nested maps and `{ref}`/non-map typography tokens are read-only with a
+   `readOnlyReason`, so they can't fail a save.
+5. **Edits typed during a save survive:** the reload after Save keeps draft entries that changed after the snapshot
+   (`draftChangedSince`) instead of clearing the whole draft.
+6. **Written-but-not-regenerated reads as saved:** `saveDesignSystemTokens` catches a regeneration failure after the
+   files are written and returns a warning (`regenerated: false`) instead of throwing "Save failed".
+
+Tests: DSV 383/383. 7 new (fixtures `shapes.DESIGN.md`, `invalid.DESIGN.md`, `expected-font-stack.DESIGN.md`,
+`expected-flow-comma.DESIGN.md`). 6 of them fail on the pre-fix code. Fix 6 (the action) has no unit test; the
+generator's skip path that triggers it is tested. Deferred from the review: duplicate frontmatter split in
+`instructionsOf`, unbounded designmd.app response read, `url(...)` allowed by `safeCssValue`, repeated tree walks,
+the `queueMicrotask` preview write.

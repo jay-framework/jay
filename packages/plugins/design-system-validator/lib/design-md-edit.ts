@@ -44,6 +44,8 @@ export interface DesignToken {
     value?: string;
     typography?: TypographyValues;
     editable: boolean;
+    /** Why an otherwise-editable kind is read-only (e.g. a nested map, an alias or a `{ref}` string). */
+    readOnlyReason?: string;
     /** Preview for read-only kinds (editable kinds are previewed from the draft on the client). */
     previewHtml?: string;
 }
@@ -54,6 +56,8 @@ export interface DesignMdFile {
     /** Markdown body after the closing `---` (the whole file when there is no frontmatter). */
     instructions: string;
     tokens: DesignToken[];
+    /** Set when the frontmatter can't be parsed; the file then has no tokens (its instructions stay editable). */
+    error?: string;
 }
 
 export interface TokenEdit {
@@ -155,17 +159,30 @@ function readOnlyPreviews(content: string, label: string): Map<string, string> {
     return previews;
 }
 
+/** Why a color/spacing/rounded/typography node can't be edited by a scalar splice, or '' when it can. */
+function editableShapeProblem(kind: DesignTokenKind, node: unknown): string {
+    if (kind === 'typography') {
+        if (!isMap(node))
+            return 'This typography token is not a map of fields (e.g. a `{ref}` or an alias).';
+        const nonScalar = node.items.some((pair) => !isScalar(pair.value));
+        return nonScalar ? 'This typography token has a field that is not a plain value.' : '';
+    }
+    return isScalar(node) ? '' : 'This token is not a plain value (e.g. a nested map or an alias).';
+}
+
 function readTokens(designMdPath: string, frontmatter: string, previews: Map<string, string>) {
     const doc = parseDocument(frontmatter);
     const tokens: DesignToken[] = [];
     const kinds = Object.keys(KIND_SECTIONS) as DesignTokenKind[];
     for (const kind of kinds) {
         for (const [name, node] of mapEntries(doc, KIND_SECTIONS[kind])) {
+            const shapeProblem = EDITABLE_KINDS.has(kind) ? editableShapeProblem(kind, node) : '';
             const token: DesignToken = {
                 designMdPath,
                 kind,
                 name,
-                editable: EDITABLE_KINDS.has(kind),
+                editable: EDITABLE_KINDS.has(kind) && !shapeProblem,
+                ...(shapeProblem ? { readOnlyReason: shapeProblem } : {}),
             };
             if (kind === 'typography' || kind === 'animation' || kind === 'component') {
                 const fields: Record<string, string> = {};
@@ -193,6 +210,12 @@ export function readDesignMdFile(projectRoot: string, absolutePath: string): Des
     const content = fs.readFileSync(absolutePath, 'utf-8');
     const designMdPath = path.relative(projectRoot, absolutePath);
     const split = splitDesignMd(content);
+    const problem = frontmatterProblem(split.frontmatter);
+    if (problem) {
+        // A broken file must not break the page: show it without tokens so it can be fixed or replaced.
+        const label = categoryName(absolutePath, projectRoot, {});
+        return { designMdPath, label, instructions: split.body, tokens: [], error: problem };
+    }
     const parsed = parseDesignMd(content);
     const label = categoryName(absolutePath, projectRoot, parsed ?? {});
     const tokens =
@@ -206,6 +229,19 @@ export function readDesignMdFiles(projectRoot: string): DesignMdFile[] {
     return findAllDesignMdFiles(projectRoot).map((file) => readDesignMdFile(projectRoot, file));
 }
 
+/** A parse error message for the frontmatter (both the `yaml` and the js-yaml reader), or '' when it is valid. */
+function frontmatterProblem(frontmatter: string | null): string {
+    if (frontmatter === null) return '';
+    const doc = parseDocument(frontmatter);
+    if (doc.errors.length > 0) return doc.errors[0]!.message.split('\n')[0]!;
+    try {
+        parseDesignMd(`---\n${frontmatter}\n---\n`);
+    } catch (error) {
+        return error instanceof Error ? error.message.split('\n')[0]! : String(error);
+    }
+    return '';
+}
+
 // ── Write ───────────────────────────────────────────────────────────────
 
 interface Splice {
@@ -215,7 +251,7 @@ interface Splice {
 }
 
 /** Source text for a new scalar value, keeping the original node's style where possible (DL#269 Q3). */
-function scalarSource(original: Scalar, value: string): string {
+function scalarSource(original: Scalar, value: string, inFlow: boolean): string {
     if (
         typeof original.value === 'number' &&
         value.trim() !== '' &&
@@ -223,10 +259,16 @@ function scalarSource(original: Scalar, value: string): string {
     ) {
         return value.trim();
     }
-    if (original.type === 'QUOTE_SINGLE') return `'${value.replace(/'/g, "''")}'`;
-    if (original.type === 'QUOTE_DOUBLE') return JSON.stringify(value);
-    // Plain: yaml quotes it only when needed (`#fff` → "#fff", `400` → "400").
-    return stringify(value).trimEnd();
+    if (original.type === 'QUOTE_SINGLE' && !value.includes('\n')) {
+        return `'${value.replace(/'/g, "''")}'`;
+    }
+    if (original.type !== 'PLAIN') return JSON.stringify(value);
+    // Plain: yaml quotes it only when needed (`#fff` → "#fff", `400` → "400"). A splice must stay on
+    // one line (no folding — `lineWidth: 0`), and inside `{ … }` / `[ … ]` flow indicators would
+    // split the value into extra keys — use a double-quoted scalar in both cases.
+    const plain = stringify(value, { lineWidth: 0 }).trimEnd();
+    if (plain.includes('\n') || (inFlow && /[,[\]{}]/.test(plain))) return JSON.stringify(value);
+    return plain;
 }
 
 function tokenPaths(edit: TokenEdit): Array<{ path: string[]; value: string }> {
@@ -260,7 +302,9 @@ export function applyTokenEdits(
         for (const { path: keyPath, value } of tokenPaths(edit)) {
             const node = doc.getIn(keyPath, true);
             if (isScalar(node) && node.range) {
-                const text = scalarSource(node, value);
+                const parent = doc.getIn(keyPath.slice(0, -1), true);
+                const inFlow = isMap(parent) && parent.flow === true;
+                const text = scalarSource(node, value, inFlow);
                 splices.push({ start: node.range[0], end: node.range[1], text });
             } else if (node === undefined) {
                 // A typography field the token doesn't declare yet.
@@ -275,15 +319,43 @@ export function applyTokenEdits(
     for (const splice of splices.sort((a, b) => b.start - a.start)) {
         result = result.slice(0, splice.start) + splice.text + result.slice(splice.end);
     }
-    if (additions.length === 0) return result;
-
-    // Adding a key can't be a splice; re-serialize (comments are kept by the Document API).
-    const added = parseDocument(result);
-    for (const { path: keyPath, value } of additions) {
-        const numeric = value.trim() !== '' && Number.isFinite(Number(value));
-        added.setIn(keyPath, numeric ? Number(value) : value);
+    if (additions.length > 0) {
+        // Adding a key can't be a splice; re-serialize (comments are kept by the Document API).
+        const added = parseDocument(result);
+        for (const { path: keyPath, value } of additions) {
+            const numeric = value.trim() !== '' && Number.isFinite(Number(value));
+            added.setIn(keyPath, numeric ? Number(value) : value);
+        }
+        result = String(added).replace(/\n$/, frontmatter.endsWith('\n') ? '\n' : '');
     }
-    return String(added).replace(/\n$/, frontmatter.endsWith('\n') ? '\n' : '');
+    verifyEditedFrontmatter(result, edits, designMdPath);
+    return result;
+}
+
+/**
+ * Never write a frontmatter that doesn't parse, or that reads back different values than the edits:
+ * both readers (`yaml` here, js-yaml in parseDesignMd) must accept it, and every edited path must
+ * hold the edited value. Throws, so the caller writes nothing.
+ */
+function verifyEditedFrontmatter(frontmatter: string, edits: TokenEdit[], designMdPath: string) {
+    const problem = frontmatterProblem(frontmatter);
+    if (problem)
+        throw new Error(`Edit would make ${designMdPath} invalid (${problem}); nothing was saved`);
+    const doc = parseDocument(frontmatter);
+    for (const edit of edits) {
+        for (const { path: keyPath, value } of tokenPaths(edit)) {
+            const actual = doc.getIn(keyPath);
+            const same =
+                typeof actual === 'number'
+                    ? actual === Number(value)
+                    : String(actual) === value || String(actual) === value.trim();
+            if (!same) {
+                throw new Error(
+                    `Edit of ${keyPath.join('.')} in ${designMdPath} would read back as ${JSON.stringify(actual)}; nothing was saved`,
+                );
+            }
+        }
+    }
 }
 
 /** Apply one file's edits to its content. */

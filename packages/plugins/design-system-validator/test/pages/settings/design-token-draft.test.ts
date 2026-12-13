@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import type { DesignMdFile, DesignToken } from '../../../lib/design-md-edit.js';
 import {
     buildTreeRows,
+    draftChangedSince,
     draftedToken,
     draftToEdits,
     fileRowKey,
@@ -164,5 +165,24 @@ describe('draft', () => {
             fontSize: '16px',
             fontWeight: '400',
         });
+    });
+});
+
+describe('draftChangedSince', () => {
+    it('keeps only edits made after the save snapshot', () => {
+        const loaded = files();
+        const sent = setTokenField(new Map(), loaded[0]!.tokens[0]!, 'value', '#fafafa');
+        // Typed while the save was in flight: a new token, and a further change to the sent one.
+        let current = setTokenField(sent, loaded[1]!.tokens[0]!, 'value', '#be1');
+        current = setTokenField(current, loaded[0]!.tokens[1]!, 'value', '#111');
+
+        expect(draftToEdits(draftChangedSince(sent, current))).toEqual([
+            { designMdPath: 'DESIGN.md', tokens: [{ kind: 'color', name: 'text', value: '#111' }] },
+            {
+                designMdPath: 'src/pages/shop/DESIGN.md',
+                tokens: [{ kind: 'color', name: 'sale', value: '#be1' }],
+            },
+        ]);
+        expect(unsavedCount(draftChangedSince(sent, sent))).toEqual(0);
     });
 });

@@ -36,6 +36,7 @@ import {
     buildTreeRows,
     draftedInstructions,
     draftedToken,
+    draftChangedSince,
     draftToEdits,
     fileRowKey,
     findFile,
@@ -319,7 +320,9 @@ function settingsPageConstructor(
             return {
                 mode: 'file' as const,
                 heading: file.label,
-                subheading: `${file.designMdPath} — instructions (markdown after the frontmatter)`,
+                subheading: file.error
+                    ? `${file.designMdPath} — the frontmatter is not valid YAML (${file.error}), so its tokens are not shown. Fix the file, or use Replace…`
+                    : `${file.designMdPath} — instructions (markdown after the frontmatter)`,
                 instructions: draftedInstructions(draft(), file),
             };
         }
@@ -331,7 +334,9 @@ function settingsPageConstructor(
                 token,
                 readOnlyReason: token.editable
                     ? ''
-                    : `${kindLabel(token.kind)} are read-only here — edit ${file.designMdPath} directly, then Regenerate.`,
+                    : token.readOnlyReason
+                      ? `${token.readOnlyReason} Edit ${file.designMdPath} directly, then Regenerate.`
+                      : `${kindLabel(token.kind)} are read-only here — edit ${file.designMdPath} directly, then Regenerate.`,
             };
         }
         return { mode: 'none' as const };
@@ -382,14 +387,18 @@ function settingsPageConstructor(
         if (!stillThere) selectFirst(loaded);
     }
 
-    async function loadTokens(initial: boolean) {
+    /**
+     * `keepDraft`: draft entries to carry over the reload — edits typed while a save was in flight
+     * (anything not in the snapshot that was sent). Otherwise the draft is cleared.
+     */
+    async function loadTokens(initial: boolean, keepDraft?: Draft) {
         setTokensLoading(true);
         try {
             const result = await loadDesignSystemTokens({});
             setFiles(result.files);
             setTargets(result.targets);
             setSeeds(result.seeds);
-            setDraft(new Map());
+            setDraft(keepDraft ?? new Map());
             if (initial) selectFirst(result.files);
             else keepSelection(result.files);
         } catch (error) {
@@ -453,10 +462,11 @@ function settingsPageConstructor(
         if (edits.length === 0) return;
         setSaving(true);
         showStatus('Saving DESIGN.md and regenerating the Add Menu…', 'info');
+        const sent = draft();
         try {
             const result = await saveDesignSystemTokens({ edits });
-            await loadTokens(false);
-            showStatus(result.message, 'success');
+            await loadTokens(false, draftChangedSince(sent, draft()));
+            showStatus(result.message, result.regenerated ? 'success' : 'warning');
             notifyAddMenuChanged();
         } catch (error) {
             showStatus(error instanceof Error ? error.message : 'Save failed.', 'error');

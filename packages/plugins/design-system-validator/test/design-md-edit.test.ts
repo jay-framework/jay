@@ -254,3 +254,95 @@ describe('applyDesignMdEdits', () => {
         );
     });
 });
+
+/** PR #251 review: splices that corrupted DESIGN.md, broken files and non-plain tokens. */
+describe('review fixes', () => {
+    const shapes = () => fixture('shapes.DESIGN.md');
+    const FONT_STACK =
+        'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif';
+
+    function frontmatterOf(content: string): any {
+        return yaml.load(content.split('\n---\n')[0]!.replace(/^---\n/, ''));
+    }
+
+    it('keeps a long plain value on one line (no folding at 80 columns)', () => {
+        const result = applyDesignMdEdit(
+            shapes(),
+            edit({
+                tokens: [
+                    { kind: 'typography', name: 'body', typography: { fontFamily: FONT_STACK } },
+                ],
+            }),
+        );
+        expect(result).toEqual(fixture('expected-font-stack.DESIGN.md'));
+        expect(frontmatterOf(result).typography.body).toEqual({
+            fontFamily: FONT_STACK,
+            fontSize: '16px',
+        });
+    });
+
+    it('double-quotes a value with a comma inside a { … } map', () => {
+        const result = applyDesignMdEdit(
+            shapes(),
+            edit({
+                tokens: [
+                    {
+                        kind: 'typography',
+                        name: 'inline',
+                        typography: { fontFamily: 'Inter, sans-serif' },
+                    },
+                ],
+            }),
+        );
+        expect(result).toEqual(fixture('expected-flow-comma.DESIGN.md'));
+        expect(frontmatterOf(result).typography.inline).toEqual({
+            fontFamily: 'Inter, sans-serif',
+            fontSize: '16px',
+        });
+    });
+
+    it('marks aliases, nested maps and {ref} typography as read-only, with a reason', () => {
+        const projectRoot = makeProject({ shapes: shapes() });
+        const file = readDesignMdFiles(projectRoot).find(
+            (entry) => entry.designMdPath === 'src/pages/shapes/DESIGN.md',
+        )!;
+        expect(
+            file.tokens
+                .filter((token) => token.kind === 'color' || token.kind === 'typography')
+                .map((token) => [token.kind, token.name, token.editable, !!token.readOnlyReason]),
+        ).toEqual([
+            ['color', 'base', true, false],
+            ['color', 'primary', true, false],
+            ['color', 'primary-alias', false, true],
+            ['color', 'brand', false, true],
+            ['typography', 'body', true, false],
+            ['typography', 'inline', true, false],
+            ['typography', 'ref', false, true],
+        ]);
+    });
+
+    it('loads the other files when one DESIGN.md has invalid YAML; the broken one has no tokens', () => {
+        const projectRoot = makeProject({ broken: fixture('invalid.DESIGN.md') });
+        const files = readDesignMdFiles(projectRoot);
+        expect(
+            files.map((file) => [file.designMdPath, file.tokens.length > 0, !!file.error]),
+        ).toEqual([
+            ['DESIGN.md', true, false],
+            ['src/pages/broken/DESIGN.md', false, true],
+        ]);
+        const broken = files[1]!;
+        expect(broken.instructions).toEqual(
+            '\n# Broken\n\nThe frontmatter above has an unterminated quote.\n',
+        );
+    });
+
+    it('still saves instructions of a file whose frontmatter is invalid', () => {
+        const projectRoot = makeProject({ broken: fixture('invalid.DESIGN.md') });
+        applyDesignMdEdits(projectRoot, [
+            edit({ designMdPath: 'src/pages/broken/DESIGN.md', instructions: '\n# Fixed later\n' }),
+        ]);
+        expect(
+            fs.readFileSync(path.join(projectRoot, 'src/pages/broken/DESIGN.md'), 'utf-8'),
+        ).toEqual(fixture('invalid.DESIGN.md').split('\n---\n')[0] + '\n---\n\n# Fixed later\n');
+    });
+});

@@ -113,16 +113,29 @@ export const saveDesignSystemTokens = makeJayAction(
     'designSystem.saveDesignSystemTokens',
 ).withHandler(async (input: { edits: DesignMdEdit[] }) => {
     const projectRoot = process.cwd();
+    // Throws (writing nothing) when an edit is invalid — the client then keeps its draft.
     const files = applyDesignMdEdits(projectRoot, input.edits);
-    await generateDesignSystemAgentKit(agentKitContext(projectRoot));
+    const saved = files.length > 0 ? `Saved ${files.join(', ')}` : 'No changes to save';
+    // DESIGN.md is written at this point: a failed regeneration must not read as a failed save.
+    let regenerated: { message?: string };
+    try {
+        regenerated = await generateDesignSystemAgentKit(agentKitContext(projectRoot));
+    } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        return {
+            files,
+            itemCount: countAddMenuItems(projectRoot),
+            regenerated: false,
+            message: `${saved}, but regenerating the Add Menu failed: ${reason}`,
+        };
+    }
     const itemCount = countAddMenuItems(projectRoot);
+    const skipped = regenerated.message?.match(/\(skipped, [^)]*\)/)?.[0];
     return {
         files,
         itemCount,
-        message:
-            files.length > 0
-                ? `Saved ${files.join(', ')}; Add Menu has ${itemCount} items.`
-                : `No changes to save; Add Menu has ${itemCount} items.`,
+        regenerated: !skipped,
+        message: `${saved}; Add Menu has ${itemCount} items${skipped ? ` ${skipped}` : ''}.`,
     };
 });
 
