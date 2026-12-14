@@ -203,3 +203,20 @@ rounded.pill`), and the button reads "Replace DESIGN.md".
 `DESIGN.md` already exists (so it can still be replaced); new files go under `src/pages/**`. The empty-state "Create
 DESIGN.md" opens on `src/pages`. `writeDesignMd(projectRoot, '', …)` without an existing root file throws "Not a
 DESIGN.md location". Tests updated.
+
+## Follow-up: route labels, no designmd.app, 8 seeds that ship in dist (2026-12-14)
+
+**yoav (dialog feedback):**
+
+1. **Locations read as routes**, not source paths: `src/pages` → `/`, `src/pages/auth/callback` → `/auth/callback`,
+   `src/pages/shop/[slug]` → `/shop/[slug]` (`routeOf` / `routeOfDesignMd` in `design-md-import.ts`). The parent tab
+   ("Copy of /shop"), the parent note and the write button ("Create DESIGN.md for /auth") use routes too. An existing
+   project-root file is "Project root".
+2. **designmd.app is dropped.** Removed: `design-md-library.ts` (+ test), the `searchDesignMdLibrary` action, the
+   `library` source type, the tab, the search UI and the review "source" link. The fetch / size-cap / third-party
+   concerns from the PR #251 review go away with it.
+3. **The seed list was empty in synced projects.** Seeds lived at the package root (`design-md-seeds/`, in npm
+   `files`), but project syncs copy `dist/`, `plugin.yaml` and `agent-kit/` only. The build now copies them to
+   `dist/design-md-seeds/`, which the walk-up lookup finds first from the bundles. `files` no longer lists the root
+   folder. **Eight seeds** now: bold, dark, editorial, nature, neutral, playful, tech (uses spec color groups + `motion`)
+   and warm. The test checks each is valid, has a description, and all its `{refs}` resolve.

@@ -5,7 +5,7 @@
 
 import type { DesignMdSummary, DesignMdTarget } from '../../design-md-sources.js';
 
-export type ImportSourceType = 'parent' | 'seed' | 'library' | 'upload';
+export type ImportSourceType = 'parent' | 'seed' | 'upload';
 
 export type ImportListRow = {
     rowKey: string;
@@ -21,8 +21,24 @@ export type ImportTab = {
     disabled: boolean;
 };
 
+/**
+ * A DESIGN.md location as the route it applies to: `src/pages` → `/`, `src/pages/shop/[slug]` →
+ * `/shop/[slug]`. The project root (only listed when it already has a DESIGN.md) is "Project root".
+ */
+export function routeOf(dir: string): string {
+    if (dir === '' || dir === '.') return 'Project root';
+    const route = dir.replace(/^src\/pages\/?/, '');
+    return route === dir ? dir : `/${route}`;
+}
+
+/** The route of a DESIGN.md file path (`src/pages/shop/DESIGN.md` → `/shop`). */
+export function routeOfDesignMd(designMdPath: string): string {
+    const dir = designMdPath.replace(/\/?DESIGN\.md$/, '');
+    return routeOf(dir);
+}
+
 export function targetLabel(target: DesignMdTarget): string {
-    return target.dir === '' ? 'Project root' : `${target.dir}/`;
+    return routeOf(target.dir);
 }
 
 function listRowClass(selected: boolean): string {
@@ -48,9 +64,8 @@ export function sourceTabs(
     active: ImportSourceType,
 ): ImportTab[] {
     const tabs: Array<[ImportSourceType, string]> = [
-        ['parent', target?.parent ? `Copy of ${target.parent}` : 'Copy of parent'],
+        ['parent', target?.parent ? `Copy of ${routeOfDesignMd(target.parent)}` : 'Copy of parent'],
         ['seed', 'Seeds'],
-        ['library', 'designmd.app'],
         ['upload', 'Upload'],
     ];
     return tabs.map(([type, label]) => ({

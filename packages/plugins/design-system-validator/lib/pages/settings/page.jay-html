@@ -146,22 +146,10 @@ data:
         label: string
         meta: string
         rowClass: string
-    showLibrary: boolean
-    libraryQuery: string
-    libraryRows:
-      - rowKey: string
-        label: string
-        meta: string
-        rowClass: string
-    libraryStatus: string
-    libraryPrevDisabled: boolean
-    libraryNextDisabled: boolean
     showUpload: boolean
     showReview: boolean
     reviewLoading: boolean
     reviewSourceLabel: string
-    reviewSourceUrl: string
-    showReviewSourceUrl: boolean
     reviewTitle: string
     reviewCounts: string
     reviewRemoved: string
@@ -914,26 +902,6 @@ data:
         border-color: #116dff;
         color: #fff;
       }
-      .ds-settings .library-search {
-        display: flex;
-        gap: 6px;
-        margin-bottom: 6px;
-      }
-      .ds-settings .library-search input {
-        flex: 1;
-        padding: 6px 9px;
-        border: 1px solid #c5d0d8;
-        border-radius: 6px;
-        font-size: 13px;
-      }
-      .ds-settings .library-pager {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 6px;
-        font-size: 11px;
-        color: #6b7f92;
-      }
       .ds-settings .review-card {
         padding: 10px 12px;
         border: 1px solid #d8e0e6;
@@ -1009,8 +977,7 @@ data:
       <div class="main-full" if="showNoDesignMd">
         <div class="panel">
           <p style="margin: 0 0 12px">
-            No <code>DESIGN.md</code> yet. Start from a seed, the designmd.app library or a file you
-            upload.
+            No <code>DESIGN.md</code> yet. Start from a seed or a file you upload.
           </p>
           <button type="button" class="primary" ref="emptyCreateDesignMdBtn">Create DESIGN.md</button>
         </div>
@@ -1352,39 +1319,6 @@ data:
               </button>
             </div>
 
-            <div if="showLibrary">
-              <div class="library-search">
-                <input
-                  type="search"
-                  placeholder="Search designmd.app (e.g. glassmorphism, retro, dark)"
-                  ref="libraryQueryInput"
-                  value="{libraryQuery}"
-                />
-                <button type="button" ref="librarySearchBtn">Search</button>
-              </div>
-              <div class="import-list" ref="libraryList">
-                <button
-                  type="button"
-                  class="{rowClass}"
-                  forEach="libraryRows"
-                  trackBy="rowKey"
-                  data-library-style="{rowKey}"
-                >
-                  <span class="import-row-label">{label}</span>
-                  <span class="import-row-meta">{meta}</span>
-                </button>
-              </div>
-              <div class="library-pager">
-                <button type="button" class="small" ref="libraryPrevBtn" disabled="libraryPrevDisabled">
-                  Prev
-                </button>
-                <button type="button" class="small" ref="libraryNextBtn" disabled="libraryNextDisabled">
-                  Next
-                </button>
-                <span>{libraryStatus}</span>
-              </div>
-            </div>
-
             <div class="field" if="showUpload">
               <label for="design-md-upload">DESIGN.md file</label>
               <input id="design-md-upload" type="file" accept=".md,text/markdown" ref="uploadInput" />
@@ -1396,7 +1330,6 @@ data:
               <div class="review-title">{reviewTitle}</div>
               <div class="review-meta">
                 {reviewSourceLabel}
-                <a href="{reviewSourceUrl}" target="_blank" rel="noopener" if="showReviewSourceUrl">source</a>
               </div>
               <div>{reviewCounts}</div>
               <div class="read-only-note" if="showReviewRemoved">{reviewRemoved}</div>

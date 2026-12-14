@@ -13,18 +13,18 @@ import {
     runDesignSystemAnalysisAction,
     resolveDesignMdSource,
     saveDesignSystemTokens,
-    searchDesignMdLibrary,
     writeDesignMdFile,
     type DesignMdSource,
 } from '../../settings-actions.js';
 import { buildDesignAnalysisAgentPrompt } from '../../build-analysis-prompt.js';
 import type { DesignAnalysisResult } from '../../run-design-analysis.js';
 import type { DesignMdSeed, DesignMdTarget } from '../../design-md-sources.js';
-import type { LibraryPage } from '../../design-md-library.js';
 import {
     defaultSource,
     itemRows,
     reviewView,
+    routeOf,
+    routeOfDesignMd,
     sourceTabs,
     targetRows,
     type ImportSourceType,
@@ -148,18 +148,10 @@ const EMPTY_IMPORT = {
     parentSourceLabel: '',
     showSeedList: false,
     seedRows: [],
-    showLibrary: false,
-    libraryQuery: '',
-    libraryRows: [],
-    libraryStatus: '',
-    libraryPrevDisabled: true,
-    libraryNextDisabled: true,
     showUpload: false,
     showReview: false,
     reviewLoading: false,
     reviewSourceLabel: '',
-    reviewSourceUrl: '',
-    showReviewSourceUrl: false,
     reviewTitle: '',
     reviewCounts: '',
     reviewRemoved: '',
@@ -239,10 +231,6 @@ function settingsPageConstructor(
     const [importDir, setImportDir] = createSignal<string | null>(null);
     const [importSource, setImportSource] = createSignal<ImportSourceType>('seed');
     const [selectedSourceKey, setSelectedSourceKey] = createSignal<string | null>(null);
-    const [libraryQuery, setLibraryQuery] = createSignal('');
-    const [libraryResult, setLibraryResult] = createSignal<LibraryPage | null>(null);
-    const [libraryError, setLibraryError] = createSignal('');
-    const [libraryLoading, setLibraryLoading] = createSignal(false);
     type Resolved = Awaited<ReturnType<typeof resolveDesignMdSource>>;
     const [resolved, setResolved] = createSignal<Resolved | null>(null);
     const [resolving, setResolving] = createSignal(false);
@@ -511,21 +499,6 @@ function settingsPageConstructor(
         }
     }
 
-    async function loadLibrary(page: number) {
-        setLibraryLoading(true);
-        setLibraryError('');
-        try {
-            setLibraryResult(await searchDesignMdLibrary({ query: libraryQuery(), page }));
-        } catch (error) {
-            setLibraryResult(null);
-            setLibraryError(
-                error instanceof Error ? error.message : 'designmd.app is unavailable.',
-            );
-        } finally {
-            setLibraryLoading(false);
-        }
-    }
-
     // Event handlers set `importDir` and act on it in the same tick, before the `importTarget`
     // memo recomputes — so they pass the target explicitly.
     function selectSource(type: ImportSourceType, target = importTarget()) {
@@ -533,7 +506,6 @@ function settingsPageConstructor(
         setImportSource(type);
         clearReview();
         if (type === 'parent') void resolveSource({ type: 'parent' }, 'parent');
-        if (type === 'library' && !libraryResult() && !libraryLoading()) void loadLibrary(1);
     }
 
     function selectTarget(dir: string) {
@@ -542,7 +514,7 @@ function settingsPageConstructor(
         const previous = lastSource;
         const previousKey = selectedSourceKey();
         setImportDir(dir);
-        // Keep the chosen seed/library/upload and re-check it against the new location;
+        // Keep the chosen seed/upload and re-check it against the new location;
         // otherwise start from the location's default (the parent, DL#270 Q3).
         if (previous && previous.type !== 'parent') {
             void resolveSource(previous, previousKey);
@@ -588,20 +560,6 @@ function settingsPageConstructor(
         if (id) void resolveSource({ type: 'seed', id }, id);
     });
 
-    refs.libraryQueryInput.oninput(({ event }) => {
-        setLibraryQuery((event.target as HTMLInputElement).value);
-    });
-    refs.libraryQueryInput.onkeydown(({ event }) => {
-        if ((event as KeyboardEvent).key === 'Enter') void loadLibrary(1);
-    });
-    refs.librarySearchBtn.onclick(() => void loadLibrary(1));
-    refs.libraryPrevBtn.onclick(() => void loadLibrary((libraryResult()?.page ?? 2) - 1));
-    refs.libraryNextBtn.onclick(() => void loadLibrary((libraryResult()?.page ?? 0) + 1));
-    refs.libraryList.onclick(({ event }) => {
-        const slug = dataFrom(event, 'data-library-style');
-        if (slug) void resolveSource({ type: 'library', slug }, slug);
-    });
-
     refs.uploadInput.onchange(async ({ event }) => {
         const input = event.target as HTMLInputElement;
         const file = input.files?.[0];
@@ -643,17 +601,9 @@ function settingsPageConstructor(
     function importView() {
         const target = importTarget();
         const source = importSource();
-        const library = libraryResult();
         const result = resolved();
         const review = result ? reviewView(result.summary, result.sourceLabel) : null;
         const blocked = importBlockedNote();
-        const libraryStatus = libraryLoading()
-            ? 'Loading…'
-            : libraryError()
-              ? libraryError()
-              : library
-                ? `${library.total} style(s) · page ${library.page} of ${Math.max(1, library.totalPages)}`
-                : '';
         const showReview = !!target && (resolving() || !!result || !!resolveError());
         return {
             showImportPanel: importOpen(),
@@ -661,7 +611,9 @@ function settingsPageConstructor(
             importSourceTabs: sourceTabs(target, source),
             showImportSources: !!target,
             showParentSource: !!target && source === 'parent',
-            parentSourceLabel: target?.parent ? `Copy ${target.parent} as the starting point.` : '',
+            parentSourceLabel: target?.parent
+                ? `Copy the DESIGN.md of ${routeOfDesignMd(target.parent)} as the starting point.`
+                : '',
             showSeedList: !!target && source === 'seed',
             seedRows: itemRows(
                 seeds().map((seed) => ({
@@ -671,26 +623,10 @@ function settingsPageConstructor(
                 })),
                 selectedSourceKey(),
             ),
-            showLibrary: !!target && source === 'library',
-            libraryQuery: libraryQuery(),
-            libraryRows: itemRows(
-                (library?.styles ?? []).map((style) => ({
-                    key: style.slug,
-                    title: style.title,
-                    description: style.description,
-                    meta: style.type,
-                })),
-                selectedSourceKey(),
-            ),
-            libraryStatus,
-            libraryPrevDisabled: libraryLoading() || !library || library.page <= 1,
-            libraryNextDisabled: libraryLoading() || !library || library.page >= library.totalPages,
             showUpload: !!target && source === 'upload',
             showReview,
             reviewLoading: resolving(),
             reviewSourceLabel: result?.sourceLabel ?? '',
-            reviewSourceUrl: result?.sourceUrl ?? '',
-            showReviewSourceUrl: !!result?.sourceUrl,
             reviewTitle: review?.title ?? '',
             reviewCounts: review?.counts ?? '',
             reviewRemoved: review?.removed ?? '',
@@ -701,7 +637,7 @@ function settingsPageConstructor(
             importBlockedNote: blocked,
             showImportBlockedNote: importOpen() && !!blocked,
             writeDesignMdLabel: target
-                ? `${target.exists ? 'Replace' : 'Create'} ${target.designMdPath}`
+                ? `${target.exists ? 'Replace' : 'Create'} DESIGN.md for ${routeOf(target.dir)}`
                 : 'Choose a location',
             writeDesignMdDisabled: !target || !review?.ok || resolving() || writing() || !!blocked,
         };

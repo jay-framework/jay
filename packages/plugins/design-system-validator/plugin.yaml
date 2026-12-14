@@ -15,9 +15,7 @@ actions:
     devOnly: true
   - name: saveDesignSystemTokens
     devOnly: true
-  # DL#270: create / replace a DESIGN.md from the parent file, an upload, a bundled seed or designmd.app.
-  - name: searchDesignMdLibrary
-    devOnly: true
+  # DL#270: create / replace a DESIGN.md from the parent file, a bundled seed or an upload.
   - name: resolveDesignMdSource
     devOnly: true
   - name: writeDesignMdFile

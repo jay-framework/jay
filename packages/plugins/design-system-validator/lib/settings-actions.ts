@@ -7,11 +7,6 @@ import { ADD_MENU_GENERATED_REL, generateDesignSystemAgentKit } from './generate
 import { readAddMenuCatalog } from './add-menu-catalog-io.js';
 import { applyDesignMdEdits, readDesignMdFiles, type DesignMdEdit } from './design-md-edit.js';
 import {
-    fetchDesignMdLibraryStyle,
-    searchDesignMdLibrary as searchLibrary,
-    type LibraryPage,
-} from './design-md-library.js';
-import {
     listDesignMdSeeds,
     listDesignMdTargets,
     readCurrentDesignMd,
@@ -159,13 +154,7 @@ export const regenerateDesignSystemAddMenu = makeJayQuery(
 export type DesignMdSource =
     | { type: 'parent' }
     | { type: 'seed'; id: string }
-    | { type: 'library'; slug: string }
     | { type: 'upload'; fileName: string; content: string };
-
-export const searchDesignMdLibrary = makeJayQuery('designSystem.searchDesignMdLibrary').withHandler(
-    async (input: { query: string; page?: number }): Promise<LibraryPage> =>
-        searchLibrary(input.query ?? '', input.page ?? 1),
-);
 
 /** Load a source's content and summarize it against the file it would replace (the review step). */
 export const resolveDesignMdSource = makeJayAction(
@@ -175,7 +164,6 @@ export const resolveDesignMdSource = makeJayAction(
     const { source } = input;
     let content: string;
     let sourceLabel: string;
-    let sourceUrl = '';
     switch (source.type) {
         case 'parent': {
             const parent = readParentDesignMd(projectRoot, input.dir);
@@ -187,20 +175,13 @@ export const resolveDesignMdSource = makeJayAction(
             content = readDesignMdSeed(source.id);
             sourceLabel = `Seed: ${source.id}`;
             break;
-        case 'library': {
-            const style = await fetchDesignMdLibraryStyle(source.slug);
-            content = style.content;
-            sourceLabel = `designmd.app: ${style.title}`;
-            sourceUrl = style.sourceUrl;
-            break;
-        }
         case 'upload':
             content = source.content;
             sourceLabel = `Upload: ${source.fileName}`;
             break;
     }
     const current = readCurrentDesignMd(projectRoot, input.dir);
-    return { content, sourceLabel, sourceUrl, summary: summarizeDesignMdContent(content, current) };
+    return { content, sourceLabel, summary: summarizeDesignMdContent(content, current) };
 });
 
 /** Create or replace the DESIGN.md in `dir`, then regenerate the catalog (like Save). */
