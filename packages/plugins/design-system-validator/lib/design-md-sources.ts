@@ -1,6 +1,6 @@
 /**
  * DL#270: create or replace a DESIGN.md from a source — the nearest parent file, an upload,
- * a bundled seed, or the designmd.app library.
+ * or a bundled seed.
  */
 
 import * as fs from 'node:fs';

@@ -11,6 +11,7 @@ import {
     summarizeDesignMdContent,
     writeDesignMd,
 } from '../lib/design-md-sources.js';
+import { parseDesignMd } from '../lib/parse-design-md.js';
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'design-md-sources');
 const ROOT_DESIGN_MD = fs.readFileSync(path.join(FIXTURES, 'root.DESIGN.md'), 'utf-8');
@@ -185,14 +186,22 @@ describe('bundled seeds', () => {
         expect(seeds.map((seed) => [seed.id, seed.title])).toEqual([
             ['bold', 'Bold'],
             ['dark', 'Dark'],
+            ['editorial', 'Editorial'],
+            ['nature', 'Nature'],
             ['neutral', 'Neutral'],
+            ['playful', 'Playful'],
+            ['tech', 'Tech'],
             ['warm', 'Warm'],
         ]);
         for (const seed of seeds) {
-            expect([seed.id, summarizeDesignMdContent(readDesignMdSeed(seed.id)).ok]).toEqual([
+            const content = readDesignMdSeed(seed.id);
+            // Valid, with a description, and every `{ref}` resolves (DL#273).
+            expect([
                 seed.id,
-                true,
-            ]);
+                summarizeDesignMdContent(content).ok,
+                !!seed.description,
+                parseDesignMd(content)!.refProblems,
+            ]).toEqual([seed.id, true, true, []]);
         }
     });
 

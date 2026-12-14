@@ -19,8 +19,7 @@
   "files": [
     "dist",
     "plugin.yaml",
-    "agent-kit",
-    "design-md-seeds"
+    "agent-kit"
   ],
   "typesVersions": {
     "*": {
@@ -41,7 +40,7 @@
   "scripts": {
     "build": "npm run clean && npm run definitions && npm run build:copy-assets && npm run build:copy-actions && npm run build:client && npm run build:server && npm run build:types && npm run validate",
     "definitions": "jay-cli definitions lib/pages/settings",
-    "build:copy-assets": "mkdir -p dist/pages/settings && cp lib/pages/settings/page.jay-html dist/pages/settings/ && cp lib/pages/settings/page.jay-html.d.ts dist/pages/settings/ 2>/dev/null || true",
+    "build:copy-assets": "mkdir -p dist/pages/settings dist/design-md-seeds && cp design-md-seeds/*.md dist/design-md-seeds/ && cp lib/pages/settings/page.jay-html dist/pages/settings/ && cp lib/pages/settings/page.jay-html.d.ts dist/pages/settings/ 2>/dev/null || true",
     "build:copy-actions": "mkdir -p dist/actions && cp lib/actions/*.jay-action dist/actions/",
     "build:client": "vite build",
     "validate": "jay-stack-cli validate-plugin",

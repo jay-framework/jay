@@ -105,13 +105,6 @@ export interface SeedRowOfPageViewState {
     rowClass: string;
 }
 
-export interface LibraryRowOfPageViewState {
-    rowKey: string;
-    label: string;
-    meta: string;
-    rowClass: string;
-}
-
 export interface PageViewState {
     statusMessage: string;
     statusTone: string;
@@ -194,18 +187,10 @@ export interface PageViewState {
     parentSourceLabel: string;
     showSeedList: boolean;
     seedRows: Array<SeedRowOfPageViewState>;
-    showLibrary: boolean;
-    libraryQuery: string;
-    libraryRows: Array<LibraryRowOfPageViewState>;
-    libraryStatus: string;
-    libraryPrevDisabled: boolean;
-    libraryNextDisabled: boolean;
     showUpload: boolean;
     showReview: boolean;
     reviewLoading: boolean;
     reviewSourceLabel: string;
-    reviewSourceUrl: string;
-    showReviewSourceUrl: boolean;
     reviewTitle: string;
     reviewCounts: string;
     reviewRemoved: string;
@@ -251,11 +236,6 @@ export interface PageElementRefs {
     importSourceTabList: HTMLElementProxy<PageViewState, HTMLDivElement>;
     useParentSourceBtn: HTMLElementProxy<PageViewState, HTMLButtonElement>;
     seedList: HTMLElementProxy<PageViewState, HTMLDivElement>;
-    libraryQueryInput: HTMLElementProxy<PageViewState, HTMLInputElement>;
-    librarySearchBtn: HTMLElementProxy<PageViewState, HTMLButtonElement>;
-    libraryList: HTMLElementProxy<PageViewState, HTMLDivElement>;
-    libraryPrevBtn: HTMLElementProxy<PageViewState, HTMLButtonElement>;
-    libraryNextBtn: HTMLElementProxy<PageViewState, HTMLButtonElement>;
     uploadInput: HTMLElementProxy<PageViewState, HTMLInputElement>;
     writeDesignMdBtn: HTMLElementProxy<PageViewState, HTMLButtonElement>;
     boardSections: {
