@@ -149,7 +149,7 @@ The project follows a rigorous design log methodology for all significant featur
 3. **Prior Art / Adjacent Mechanisms section**: before designing, enumerate the existing framework mechanisms in the same area (coordinate system, ConstructContext, existing runtime primitives, related DLs) and state whether each solves or constrains the problem. This is the author's job up front — do not rely on review to surface what already exists.
 4. **Minimize new surface (null hypothesis first)**: for every proposed new mechanism (API, type, syntax, runtime facility), first state why an _existing_ primitive does not already suffice. Prefer subtraction. The simpler model is often also the more correct one — reach for new surface only after the null hypothesis fails.
 5. **Trace it through the real runtime code**: for any design touching the runtime data/update path, walk one concrete change through the actual functions with file:line citations _before_ declaring the design sound. Do not reason about runtime behavior abstractly — update gates, reference checks, and lifecycle order are where designs break.
-   - **Tag load-bearing claims ✅ verified / ⚠️ assumed**: for each claim the design rests on (a file:line, "no new runtime", "primitive X suffices", a CSS/DOM behavior), cite the file:line you actually read or the executed check; unverified claims are what review attacks first (DL#196).
+   - **Tag load-bearing claims** per item 16: for each claim the design rests on (a file:line, "no new runtime", "primitive X suffices", a CSS/DOM behavior), cite the file:line you actually read or the executed check; unverified claims are what review attacks first (DL#196).
 6. **Be specific**: Include file paths, type signatures, validation rules
 7. **Show examples**: Use checkmark/cross for good/bad patterns, include realistic code
 8. **Explain why**: Don't just describe what, explain rationale and trade-offs
@@ -160,6 +160,8 @@ The project follows a rigorous design log methodology for all significant featur
 13. **Define verification criteria**: how do we know the implementation solves the original problem
 14. **Scope pre-mortem**: before the Implementation Plan, list what this will _not_ handle and decide each gap (defer / own DL). A multi-subsystem design is a program — decompose it; a long tail of follow-ups patching foreseeable gaps means the surface was under-specified (DL#196 → #198/#200–#205).
 15. **Boundary / multi-target changes need fixtures + a live example up front**: crossings (component boundary, or element/hydrate/server/sandbox targets) render wrong _silently_ — invisible to types and validation — so plan cross-target fixtures and a running example from the start, not a late phase (DL#195).
+16. **Tag claims**: mark checkable claims ✅ verified (with file:line / command / test), ⚠️ assumed, or ♻️ inherited (cite source DL §). Inherited claims count as assumed until re-verified in current code. Code and proto comments are claims, not evidence.
+17. **Reversals**: when a DL reverses an earlier decision, append `↩️ Reversed by DL#N: <reason>` to the original DL and its index line. For high-stakes decisions, rejected alternatives may state "Revisit if: <observation>".
 
 ### When Implementing
 
@@ -171,6 +173,9 @@ The project follows a rigorous design log methodology for all significant featur
 6. **Run tests**: Include test results (X/Y passing) in implementation notes
 7. **After Implementation** add a summary of deviations from original design
 8. **A new mini-design gets its own DL**: don't embed speculative design (own options/status) in an Implementation Results appendix — split and link it (DL#196).
+9. **Resolve assumptions first**: before each phase, verify its ⚠️/♻️ claims against the code or by running them.
+10. **Claims falsified**: list in Implementation Results every claim (this DL or earlier) found wrong, and how. Write "none" if none.
+11. **Corrections travel**: on finding a wrong claim in any DL: append a ⚠️ Correction block (never edit in place), add a ⚠️ pointer in every DL that depends on it (grep design-log/), name the correction in the index line, and fix code/comments repeating it.
 
 ### When Answering Questions
 
