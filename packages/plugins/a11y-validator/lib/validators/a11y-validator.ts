@@ -695,7 +695,7 @@ function isDynamicSubtree(el: any): boolean {
 function collectVisibleText(node: any): string {
     if (node.nodeType === 3) return node.textContent ?? '';
     if (node.nodeType !== 1) return '';
-    if (node.getAttribute?.('aria-hidden') === 'true') return '';
+    if (isAriaHiddenTrue(node)) return '';
     let text = '';
     for (const child of node.childNodes ?? []) {
         text += collectVisibleText(child);
@@ -704,7 +704,7 @@ function collectVisibleText(node: any): string {
 }
 
 function getVisibleText(el: any): string {
-    if (el.getAttribute?.('aria-hidden') === 'true') return '';
+    if (isAriaHiddenTrue(el)) return '';
     return collectVisibleText(el).trim().replace(/\s+/g, ' ');
 }
 

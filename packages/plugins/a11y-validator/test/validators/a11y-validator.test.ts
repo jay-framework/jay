@@ -671,6 +671,42 @@ describe('a11y-validator', () => {
             expect(dup).toBeUndefined();
         });
 
+        it('passes when one duplicate has aria-hidden="TRUE" (DL#267 follow-up)', async () => {
+            const ctx = makeContext(`
+                <div>
+                    <h1>Welcome</h1>
+                    <h1 aria-hidden="TRUE">Welcome</h1>
+                </div>
+            `);
+            const findings = await validate(ctx);
+            const dup = findings.find((f) => f.message.includes('identical text'));
+            expect(dup).toBeUndefined();
+        });
+
+        it('passes when the only duplicate text is inside aria-hidden=" true " (DL#267 follow-up)', async () => {
+            const ctx = makeContext(`
+                <div class="wrap">
+                    <div class="a"><span aria-hidden=" true ">Size</span></div>
+                    <div class="b"><span aria-hidden=" true ">Size</span></div>
+                </div>
+            `);
+            const findings = await validate(ctx);
+            const dup = findings.find((f) => f.message.includes('identical text'));
+            expect(dup).toBeUndefined();
+        });
+
+        it('still flags when one duplicate has aria-hidden="false" (DL#267 follow-up)', async () => {
+            const ctx = makeContext(`
+                <div>
+                    <h1>Welcome</h1>
+                    <h1 aria-hidden="false">Welcome</h1>
+                </div>
+            `);
+            const findings = await validate(ctx);
+            const dup = findings.find((f) => f.message.includes('identical text'));
+            expect(dup).toBeDefined();
+        });
+
         it('passes when adjacent elements have different text', async () => {
             const ctx = makeContext(`
                 <div>
