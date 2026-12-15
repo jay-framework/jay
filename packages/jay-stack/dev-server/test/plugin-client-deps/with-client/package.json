@@ -1,0 +1,7 @@
+{
+  "name": "@test/with-client",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/index.client.js"
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * DL#263 V6 — dev extension hooks (`DevServerService.addMiddleware` / `addUpgradeHandler`), the
+ * DL#274 V6 — dev extension hooks (`DevServerService.addMiddleware` / `addUpgradeHandler`), the
  * pre-Vite request checks that precede them, and the outside-base guard.
  *
  * Host-check expectations are never hand-written: each row is compared with the answer of a bare
@@ -188,7 +188,7 @@ function acceptingUpgradeHandler(calls: string[]) {
     };
 }
 
-describe('dev extension hooks (DL#263)', () => {
+describe('dev extension hooks (DL#274)', () => {
     let server: JayTestServer;
 
     beforeAll(async () => {
@@ -434,7 +434,7 @@ describe('dev extension hooks (DL#263)', () => {
     });
 });
 
-describe('dev extension hooks without a shared httpServer (DL#263)', () => {
+describe('dev extension hooks without a shared httpServer (DL#274)', () => {
     it('addUpgradeHandler throws and addMiddleware still works', async () => {
         const server = await startJayServer({ withHttpServer: false });
         try {
@@ -454,7 +454,7 @@ describe('dev extension hooks without a shared httpServer (DL#263)', () => {
     });
 });
 
-describe('dev host check matches Vite (DL#263)', () => {
+describe('dev host check matches Vite (DL#274)', () => {
     const hostRows: Array<string | null> = [
         'localhost:5173',
         '127.0.0.1:5173',

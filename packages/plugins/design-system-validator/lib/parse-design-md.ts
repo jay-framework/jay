@@ -16,7 +16,9 @@ export interface ComponentSpec {
 
 export interface AnimationPreset {
     duration?: string;
+    /** `easing` (Jay `animations`) or the spec's `timingFunction` (`motion`). */
     easing?: string;
+    delay?: string;
 }
 
 export interface DesignRules {
@@ -25,8 +27,20 @@ export interface DesignRules {
     'require-contrast-aa'?: boolean;
 }
 
+/** A `{path.to.token}` reference that can't be resolved (DL#273). `path` is where it is used. */
+export interface DesignRefProblem {
+    path: string;
+    ref: string;
+    reason: 'unknown' | 'cycle' | 'group';
+}
+
+/**
+ * Parsed DESIGN.md tokens. Groups (spec: optional nested YAML maps in colors / typography / rounded /
+ * spacing) are flattened to dot-path names (`surface.base`); every `{ref}` is resolved (DL#273).
+ */
 export interface DesignTokens {
     name?: string;
+    description?: string;
     colors: Record<string, string>;
     typography: Record<string, TypographyToken>;
     spacing: Record<string, string>;
@@ -36,17 +50,27 @@ export interface DesignTokens {
     components: Record<string, ComponentSpec>;
     rawComponents: Record<string, ComponentSpec>;
     rules: DesignRules;
+    /** Group of each grouped token, keyed `<section>.<flat name>` (e.g. `colors.surface.base` → `surface`). */
+    groups: Record<string, string>;
+    refProblems: DesignRefProblem[];
+}
+
+type RawValue = string | number | boolean | null | RawMap | RawValue[];
+interface RawMap {
+    [key: string]: RawValue;
 }
 
 interface RawDesignMd {
     name?: string;
-    colors?: Record<string, string>;
-    typography?: Record<string, TypographyToken>;
-    spacing?: Record<string, string | number>;
-    rounded?: Record<string, string | number>;
-    breakpoints?: Record<string, string | number>;
-    animations?: Record<string, AnimationPreset>;
-    components?: Record<string, ComponentSpec>;
+    description?: string;
+    colors?: RawMap;
+    typography?: RawMap;
+    spacing?: RawMap;
+    rounded?: RawMap;
+    breakpoints?: RawMap;
+    animations?: Record<string, RawMap>;
+    motion?: Record<string, RawMap>;
+    components?: Record<string, RawMap>;
     rules?: DesignRules;
 }
 
@@ -55,42 +79,82 @@ function extractFrontmatter(content: string): string | null {
     return match ? match[1] : null;
 }
 
-function resolveReferences(tokens: RawDesignMd): void {
-    const resolve = (value: string): string => {
-        return value.replace(/\{([^}]+)\}/g, (_, refPath: string) => {
-            const parts = refPath.split('.');
-            let current: any = tokens;
-            for (const part of parts) {
-                if (current == null || typeof current !== 'object') return `{${refPath}}`;
-                current = current[part];
-            }
-            if (typeof current === 'string') return resolve(current);
-            if (typeof current === 'number') return String(current);
-            return `{${refPath}}`;
-        });
-    };
+function isMap(value: unknown): value is RawMap {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-    if (tokens.components) {
-        for (const [name, spec] of Object.entries(tokens.components)) {
-            for (const [prop, value] of Object.entries(spec)) {
-                if (typeof value === 'string' && value.includes('{')) {
-                    tokens.components[name][prop] = resolve(value);
-                }
+const REF = /\{([^}]+)\}/g;
+
+/**
+ * Resolves `{a.b.c}` references against the raw frontmatter tree, following chains. Unknown paths,
+ * cycles and (outside components) group/composite targets stay as written and are recorded.
+ */
+function makeResolver(root: RawMap, problems: DesignRefProblem[]) {
+    const lookup = (refPath: string): RawValue | undefined => {
+        let current: RawValue | undefined = root;
+        for (const part of refPath.split('.')) {
+            if (!isMap(current)) return undefined;
+            current = current[part];
+        }
+        return current;
+    };
+    /** `written` is the reference as it appears at `usedAt` (problems report it, not a chain link). */
+    const resolve = (
+        value: string,
+        usedAt: string,
+        allowComposite: boolean,
+        stack: string[] = [],
+        written?: string,
+    ): string =>
+        value.replace(REF, (whole, refPath: string) => {
+            const reported = written ?? whole;
+            if (stack.includes(refPath)) {
+                problems.push({ path: usedAt, ref: reported, reason: 'cycle' });
+                return whole;
+            }
+            const target = lookup(refPath);
+            if (target === undefined || target === null) {
+                problems.push({ path: usedAt, ref: reported, reason: 'unknown' });
+                return whole;
+            }
+            if (typeof target === 'string') {
+                return resolve(target, usedAt, allowComposite, [...stack, refPath], reported);
+            }
+            if (typeof target === 'number' || typeof target === 'boolean') return String(target);
+            // A group or composite token (e.g. `{typography.body}`): only components may use it (spec).
+            if (!allowComposite) problems.push({ path: usedAt, ref: reported, reason: 'group' });
+            return whole;
+        });
+    return resolve;
+}
+
+/** Flatten one section's groups into dot-path names. `isLeaf` decides what counts as a token. */
+function flattenSection(
+    section: RawMap | undefined,
+    sectionName: string,
+    isLeaf: (value: RawValue) => boolean,
+    groups: Record<string, string>,
+): Array<[string, RawValue]> {
+    const out: Array<[string, RawValue]> = [];
+    const walk = (map: RawMap, prefix: string, group: string | undefined) => {
+        for (const [key, value] of Object.entries(map)) {
+            const name = prefix ? `${prefix}.${key}` : key;
+            if (isMap(value) && !isLeaf(value)) {
+                walk(value, name, group ?? key);
+            } else {
+                out.push([name, value]);
+                if (group) groups[`${sectionName}.${name}`] = group;
             }
         }
-    }
+    };
+    if (section && isMap(section)) walk(section, '', undefined);
+    return out;
 }
 
-function normalizeStringValues(
-    map: Record<string, string | number> | undefined,
-): Record<string, string> {
-    if (!map) return {};
-    const result: Record<string, string> = {};
-    for (const [key, value] of Object.entries(map)) {
-        result[key] = String(value);
-    }
-    return result;
-}
+const isScalarLeaf = (value: RawValue) => !isMap(value);
+/** A typography token is a map of scalar fields; a map holding maps is a group. */
+const isTypographyLeaf = (value: RawValue) =>
+    !isMap(value) || Object.values(value).every((field) => !isMap(field));
 
 export function parseDesignMd(content: string): DesignTokens | null {
     const frontmatter = extractFrontmatter(content);
@@ -99,26 +163,91 @@ export function parseDesignMd(content: string): DesignTokens | null {
     const raw = yaml.load(frontmatter) as RawDesignMd;
     if (!raw || typeof raw !== 'object') return null;
 
-    const rawComponents: Record<string, ComponentSpec> = {};
-    if (raw.components) {
-        for (const [name, spec] of Object.entries(raw.components)) {
-            rawComponents[name] = { ...spec };
+    const groups: Record<string, string> = {};
+    const refProblems: DesignRefProblem[] = [];
+    const resolve = makeResolver(raw as RawMap, refProblems);
+
+    const scalars = (sectionName: keyof RawDesignMd, grouped: boolean): Record<string, string> => {
+        const section = raw[sectionName] as RawMap | undefined;
+        const entries = grouped
+            ? flattenSection(section, sectionName, isScalarLeaf, groups)
+            : Object.entries(isMap(section) ? section : {});
+        const result: Record<string, string> = {};
+        for (const [name, value] of entries) {
+            if (isMap(value) || Array.isArray(value) || value === null) continue;
+            result[name] = resolve(String(value), `${sectionName}.${name}`, false);
+        }
+        return result;
+    };
+
+    const typography: Record<string, TypographyToken> = {};
+    for (const [name, value] of flattenSection(
+        raw.typography,
+        'typography',
+        isTypographyLeaf,
+        groups,
+    )) {
+        if (!isMap(value)) continue;
+        const token: Record<string, string | number> = {};
+        for (const [field, fieldValue] of Object.entries(value)) {
+            if (typeof fieldValue === 'string') {
+                token[field] = resolve(fieldValue, `typography.${name}.${field}`, false);
+            } else if (typeof fieldValue === 'number') {
+                token[field] = fieldValue;
+            }
+        }
+        typography[name] = token as TypographyToken;
+    }
+
+    // Jay `animations` (duration/easing) and the spec's `motion` (duration/delay/timingFunction).
+    const animations: Record<string, AnimationPreset> = {};
+    for (const sectionName of ['animations', 'motion'] as const) {
+        const section = raw[sectionName];
+        if (!isMap(section)) continue;
+        for (const [name, preset] of Object.entries(section)) {
+            if (!isMap(preset)) continue;
+            const field = (key: string) =>
+                preset[key] == null
+                    ? undefined
+                    : resolve(String(preset[key]), `${sectionName}.${name}.${key}`, false);
+            const easing = field('easing') ?? field('timingFunction');
+            animations[name] = {
+                ...(field('duration') !== undefined ? { duration: field('duration') } : {}),
+                ...(easing !== undefined ? { easing } : {}),
+                ...(field('delay') !== undefined ? { delay: field('delay') } : {}),
+            };
         }
     }
 
-    resolveReferences(raw);
+    const rawComponents: Record<string, ComponentSpec> = {};
+    const components: Record<string, ComponentSpec> = {};
+    if (isMap(raw.components)) {
+        for (const [name, spec] of Object.entries(raw.components)) {
+            if (!isMap(spec)) continue;
+            rawComponents[name] = {};
+            components[name] = {};
+            for (const [prop, value] of Object.entries(spec)) {
+                if (value == null || isMap(value)) continue;
+                rawComponents[name][prop] = String(value);
+                components[name][prop] = resolve(String(value), `components.${name}.${prop}`, true);
+            }
+        }
+    }
 
     return {
         name: raw.name,
-        colors: raw.colors || {},
-        typography: raw.typography || {},
-        spacing: normalizeStringValues(raw.spacing),
-        rounded: normalizeStringValues(raw.rounded),
-        breakpoints: normalizeStringValues(raw.breakpoints),
-        animations: raw.animations || {},
-        components: raw.components || {},
+        ...(raw.description !== undefined ? { description: String(raw.description) } : {}),
+        colors: scalars('colors', true),
+        typography,
+        spacing: scalars('spacing', true),
+        rounded: scalars('rounded', true),
+        breakpoints: scalars('breakpoints', false),
+        animations,
+        components,
         rawComponents,
         rules: raw.rules || {},
+        groups,
+        refProblems,
     };
 }
 
@@ -146,4 +275,15 @@ export function findDesignMd(filePath: string, projectRoot: string): FoundDesign
     }
 
     return null;
+}
+
+/**
+ * Resolve `{refs}` in a value against a parsed frontmatter tree (DL#273) — for showing the resolved
+ * value next to a raw reference. Unresolvable references stay as written.
+ */
+export function makeDesignValueResolver(
+    root: object,
+): (value: string, allowComposite?: boolean) => string {
+    const resolve = makeResolver(root as RawMap, []);
+    return (value, allowComposite = false) => resolve(value, '', allowComposite);
 }

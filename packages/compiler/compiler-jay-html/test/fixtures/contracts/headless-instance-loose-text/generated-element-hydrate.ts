@@ -23,9 +23,7 @@ export interface HeadlessInstanceLooseTextViewState {
     pageTitle: string;
 }
 
-export interface HeadlessInstanceLooseTextElementRefs {
-    ar0: ProductCardRefs;
-}
+export interface HeadlessInstanceLooseTextElementRefs {}
 
 export type HeadlessInstanceLooseTextSlowViewState = {};
 export type HeadlessInstanceLooseTextFastViewState = HeadlessInstanceLooseTextViewState;
@@ -90,7 +88,13 @@ export function hydrate(
     rootElement: Element,
     options?: RenderElementOptions,
 ): HeadlessInstanceLooseTextElementPreRender {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refProductCardAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        ['productCardAr0'],
+        [],
+    );
     const render = (viewState: HeadlessInstanceLooseTextViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -99,7 +103,7 @@ export function hydrate(
                     _HeadlessProductCard0,
                     (vs: HeadlessInstanceLooseTextViewState) => ({ productId: 'prod-hero' }),
                     'S1/0',
-                    refAr0(),
+                    refProductCardAr0(),
                 ),
             ]),
         ) as HeadlessInstanceLooseTextElement;

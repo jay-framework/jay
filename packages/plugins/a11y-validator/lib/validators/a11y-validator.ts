@@ -8,6 +8,17 @@ import { checkFocusAndDialogs } from './focus-rules.js';
 import { checkFormRules, placeholderAsLabelFinding } from './form-rules.js';
 import { checkFormCssRules } from './form-css-rules.js';
 import { checkSwipeGestures } from './swipe-rules.js';
+import {
+    elementChildren,
+    hasAttribute,
+    isComponentTag,
+    isFormControl,
+    isKeyboardReachable,
+    isStaticallyDisabled,
+    isStaticallyHidden,
+    staticAttribute,
+    tagOf,
+} from '../dom.js';
 
 const A11Y_GUIDE = '\nSee: agent-kit/designer/a11y-patterns.md';
 
@@ -322,6 +333,11 @@ export const validate: JayHtmlValidatorFn = (ctx) => {
     // --- Rule: interactive elements must not be nested ---
     checkNestedInteractive(ctx.body, findings);
 
+    // --- Rule: aria-hidden must not hide a keyboard-reachable element (DL#267) ---
+    if (!isSuppressed(ctx, 'allow-aria-hidden-focusable')) {
+        checkAriaHiddenFocusable(ctx.body, findings);
+    }
+
     // --- Head metadata checks ---
     if (ctx.head) {
         const viewport = ctx.head.meta.find((m) => m.name?.toLowerCase() === 'viewport');
@@ -562,6 +578,61 @@ function isFocusable(el: any): boolean {
         if (!isNaN(val) && val >= 0) return true;
     }
     return false;
+}
+
+function isAriaHiddenTrue(el: any): boolean {
+    return (staticAttribute(el, 'aria-hidden') ?? '').trim().toLowerCase() === 'true';
+}
+
+/**
+ * DL#267 — a keyboard-reachable element inside `aria-hidden="true"` (WCAG 4.1.2; axe
+ * aria-hidden-focus, ACT 6cfa84). One pass carrying down from the ancestors: the outermost
+ * `aria-hidden="true"` element, whether an `inert` (any value) or static `hidden` ancestor takes the
+ * subtree out of the tab order, and whether a static `<fieldset disabled>` disables its form controls
+ * (except inside its first `<legend>`). Component tags are transparent: their attributes are props.
+ */
+function checkAriaHiddenFocusable(root: any, findings: JayHtmlValidationFinding[]): void {
+    function walk(el: any, hiddenRoot: any, exempt: boolean, controlsDisabled: boolean): void {
+        const isComponent = isComponentTag(el);
+        const outermost = hiddenRoot ?? (!isComponent && isAriaHiddenTrue(el) ? el : undefined);
+        const isExempt =
+            exempt || (!isComponent && (hasAttribute(el, 'inert') || isStaticallyHidden(el)));
+
+        if (
+            outermost &&
+            !isExempt &&
+            !isComponent &&
+            isKeyboardReachable(el) &&
+            !(controlsDisabled && isFormControl(el))
+        ) {
+            const tag = tagOf(el);
+            pushFinding(findings, {
+                severity: 'error',
+                message:
+                    outermost === el
+                        ? `Focusable <${tag}> has aria-hidden="true" (WCAG 4.1.2)`
+                        : `Focusable <${tag}> is inside aria-hidden="true" <${tagOf(outermost)}> (WCAG 4.1.2)`,
+                suggestion:
+                    'aria-hidden hides the element from screen readers but not from the keyboard. ' +
+                    'Remove aria-hidden, move it to the decorative child, or use inert to hide the whole region. ' +
+                    'Suppress with a11y: { allow-aria-hidden-focusable: true }.',
+                element: `<${tag}>`,
+                attribute: 'aria-hidden',
+            });
+        }
+
+        const children = elementChildren(el);
+        const disablesControls = tagOf(el) === 'fieldset' && isStaticallyDisabled(el);
+        const firstLegend = disablesControls
+            ? children.find((child) => tagOf(child) === 'legend')
+            : undefined;
+        for (const child of children) {
+            const childControlsDisabled =
+                child === firstLegend ? controlsDisabled : controlsDisabled || disablesControls;
+            walk(child, outermost, isExempt, childControlsDisabled);
+        }
+    }
+    walk(root, undefined, false, false);
 }
 
 function checkNestedInteractive(root: any, findings: JayHtmlValidationFinding[]): void {

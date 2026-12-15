@@ -137,6 +137,11 @@ export interface ServerError5xx {
     /** Human-facing heading rendered on the error page (Design Log #218). */
     title?: string;
     details?: Record<string, unknown>;
+    /**
+     * The exception behind an unhandled-error outcome (Design Log #265). The server logs it and
+     * never sends it to the client; the page shows the default message.
+     */
+    cause?: unknown;
 }
 
 export interface ClientError4xx {

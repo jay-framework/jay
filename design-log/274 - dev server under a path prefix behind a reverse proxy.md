@@ -1,4 +1,4 @@
-# 263 - Dev server under a path prefix behind a reverse proxy
+# 274 - Dev server under a path prefix behind a reverse proxy
 
 **Status:** [Implemented] — approved and implemented (see Implementation Results). Dev server only; production serving is untouched.
 
@@ -177,7 +177,7 @@ sequenceDiagram
 2. `injectDevBaseScript` (beside `injectActionSeedScript`, both `send` sites, which also cover error pages); `withoutDevBase` in `renderDevErrorPage`; `getPageBase()` + `resolveBaseUrl()` in `action-caller.ts`; freeze fetch and page-reload listener in `generate-client-script.ts`; `polled-action-results.ts` comment.
 3. Greps re-run before merge: no new client-side `/_jay/` or `location.pathname` hits beyond the ones listed in the Scope pre-mortem.
 4. V7 e2e (Playwright) passes.
-5. `agent-kit-template/devops/configuration.md` gains "Running the dev server under a path prefix (DL#263)" with the hook rules. `stack-cli` CHANGELOG entry under Unreleased.
+5. `agent-kit-template/devops/configuration.md` gains "Running the dev server under a path prefix (DL#274)" with the hook rules. `stack-cli` CHANGELOG entry under Unreleased.
 
 **Deviations.**
 
@@ -202,3 +202,5 @@ sequenceDiagram
 - Gate: `yarn confirm` green (5302 tests passed repo-wide; build, type check, format). The first run caught `String.replaceAll` in the V8 test (lib target below es2021); replaced with `split/join`.
 
 **Agent feedback loop (answered).** Validation: none — the base is runtime configuration, not project source, so there is nothing for `jay-stack validate` to inspect. Agent-kit: the `devops/configuration.md` section above (what is and is not rewritten under a base; hook ordering, "end the response or call `next()`", upgrade prefix rules, `Origin` is the handler's job).
+
+**Renumbered (2026-12-15 merge of `main`).** `main` took #263 (component mount reactivity) through #273, so this log is now **#274**. References this branch added were changed to #274. An earlier merge had wrongly renamed `main`'s DL#251 references (deleted-and-recreated page) to #263 in four files; those are back to DL#251.

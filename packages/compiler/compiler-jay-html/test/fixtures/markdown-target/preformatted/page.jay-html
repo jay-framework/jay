@@ -1,0 +1,29 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    sample: string
+    name: string
+    count: number
+    </script>
+</head>
+<body>
+<main>
+    <pre><code class="language-ts">export interface Item &#123;
+    name: string;
+
+    count: number;
+&#125;</code></pre>
+    <pre>
+first line
+    indented</pre>
+    <pre class="language-yaml">{sample}</pre>
+    <pre>name: {name}
+    count:  {count}</pre>
+    <pre><span>a</span> <span>b</span>
+<b>{name}</b></pre>
+    <p>a &#123; b &#125; c, use <code>&#123;title&#125;</code> to bind</p>
+    <p>&lbrace;x&rbrace; &amp; {name}</p>
+</main>
+</body>
+</html>

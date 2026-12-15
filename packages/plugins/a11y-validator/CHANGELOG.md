@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.26.8 (2026-12-06)
+
 - **Swipe and touch gesture warnings (DL#248).** `SWIPE-SNAP-OVERSCROLL` (horizontal scroll-snap
   without `overscroll-behavior-x: contain | none` under the same selector), `SWIPE-SNAP-BLOCKED` (snap with `touch-action: none`/`pan-y`, or
   overflow `visible`/`clip` on both axes) and `SWIPE-CAROUSEL-KEYBOARD` (swipe region with no keyboard

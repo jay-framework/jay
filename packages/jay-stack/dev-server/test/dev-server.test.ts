@@ -477,6 +477,11 @@ function clearScriptForTest(script: string) {
             )
             .replace(cmd, '')
             .replace(/\/\/\#.*/, '// source-map')
+            // Pre-bundled runtime packages (DL#266): `.vite/deps/@jay-framework_<name>.js?v=…`
+            .replace(
+                /from "[^"]*?\.vite\/deps\/@jay-framework_([a-z-]+)\.js[^"]*"/g,
+                'from "@jay-framework/$1"',
+            )
             .replace(
                 /from "(\/@fs\/.*?stack-client-runtime.*?)"/g,
                 'from "@jay-framework/stack-client-runtime"',
@@ -577,10 +582,10 @@ async function makeRequest(
 }
 
 /**
- * DL#263 V2 (characterization — Vite's transformIndexHtml is already base-aware; guards against
+ * DL#274 V2 (characterization — Vite's transformIndexHtml is already base-aware; guards against
  * regressions): under base `/x/`, a page references only base-prefixed Vite URLs, and they load.
  */
-describe('dev server page under a dev base (DL#263)', () => {
+describe('dev server page under a dev base (DL#274)', () => {
     function scriptSources(html: string): string[] {
         return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/g)].map((match) => match[1]);
     }

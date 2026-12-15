@@ -45,7 +45,7 @@ export interface StartDevServerOptions {
     logLevel?: LogLevel;
 }
 
-/** A running dev server (DL#263: returned so tests can address and stop it). */
+/** A running dev server (DL#274: returned so tests can address and stop it). */
 export interface RunningDevServer {
     port: number;
     /** The dev base the server answers under, e.g. `/` or `/x/`. */
@@ -157,7 +157,7 @@ export async function startDevServer(
 
     const listening = new Promise<void>((resolve) => httpServer.listen(devServerPort, resolve));
     void listening.then(() => {
-        // Every jay URL is served under the dev base (DL#263).
+        // Every jay URL is served under the dev base (DL#274).
         const origin = `http://localhost:${devServerPort}${baseWithSlash}`;
         log.important(`🚀 Jay Stack dev server started successfully!`);
         log.important(`📱 Dev Server: ${origin}`);

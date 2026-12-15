@@ -6,9 +6,9 @@ import {
     adoptElement,
     childCompHydrate,
     // @ts-ignore
-} from '/@fs{{ROOT}}/packages/runtime/runtime/dist/index.js';
+} from '/node_modules/.vite/deps/@jay-framework_runtime.js';
 // @ts-ignore
-import { makeHeadlessInstanceComponent } from '/@fs{{ROOT}}/packages/jay-stack/stack-client-runtime/dist/index.js';
+import { makeHeadlessInstanceComponent } from '/node_modules/.vite/deps/@jay-framework_stack-client-runtime.js';
 // @ts-ignore
 import { header } from '/header/header';
 function _headlessHeader0HydrateRender(options) {
@@ -29,7 +29,7 @@ const _HeadlessHeader0 = makeHeadlessInstanceComponent(
     'S0/0/header:AR0',
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refHeaderAr0]] = ReferencesManager.for(options, [], [], ['headerAr0'], []);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -37,7 +37,7 @@ export function hydrate(rootElement, options) {
                     _HeadlessHeader0,
                     (vs) => ({ logoUrl: '/logo.png' }),
                     'S1/0',
-                    refAr0(),
+                    refHeaderAr0(),
                 ),
             ]),
         );

@@ -65,13 +65,60 @@ describe('dev server error pages (DL#218)', () => {
             await devServer.viteServer.close();
         }
     });
+
+    // DL#265 — a JSON client gets a JSON body, never the designed page.
+    it('answers Accept: application/json with a JSON error body', async () => {
+        const httpServer = http.createServer();
+        const devServer = await mkDevServer(optionsForDir('./error-pages', httpServer));
+        try {
+            const { status, body, headers } = await invoke(
+                devServer.errorPageHandler(404),
+                '/this-page-does-not-exist',
+                'application/json',
+            );
+            expect(status).toBe(404);
+            expect(headers).toEqual({
+                'Content-Type': 'application/json; charset=utf-8',
+                Vary: 'Accept',
+            });
+            expect(JSON.parse(body)).toEqual({
+                error: {
+                    status: 404,
+                    code: '',
+                    title: 'Page Not Found',
+                    message: 'The page you are looking for could not be found.',
+                    url: '/this-page-does-not-exist',
+                    details: {},
+                },
+            });
+        } finally {
+            await devServer.viteServer.close();
+        }
+    });
+
+    it('keeps the designed page for a browser Accept header', async () => {
+        const httpServer = http.createServer();
+        const devServer = await mkDevServer(optionsForDir('./error-pages', httpServer));
+        try {
+            const { status, body } = await invoke(
+                devServer.errorPageHandler(404),
+                '/this-page-does-not-exist',
+                'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            );
+            expect(status).toBe(404);
+            expect(body).toMatch(/404 — Page Not Found/);
+        } finally {
+            await devServer.viteServer.close();
+        }
+    });
 });
 
 /** Drive an Express handler with a mock req/res, capturing the final status and body. */
 function invoke(
     handler: (req: Request, res: Response, next: () => void) => unknown,
     urlPath: string,
-): Promise<{ status: number; body: string }> {
+    accept?: string,
+): Promise<{ status: number; body: string; headers: Record<string, string> }> {
     return new Promise((resolve, reject) => {
         const req = {
             method: 'GET',
@@ -79,19 +126,25 @@ function invoke(
             url: urlPath,
             path: urlPath,
             params: {},
-            headers: { host: 'localhost' },
+            headers: { host: 'localhost', ...(accept && { accept }) },
         } as unknown as Request;
 
         let statusCode = 200;
-        const finish = (body: string) => resolve({ status: statusCode, body });
+        const headers: Record<string, string> = {};
+        const finish = (body: string) => resolve({ status: statusCode, body, headers });
         const res = {
+            req,
             statusCode,
             status: (code: number) => {
                 statusCode = code;
                 return res;
             },
             type: () => res,
-            set: () => res,
+            set: (fields: Record<string, string> | string, value?: string) => {
+                if (typeof fields === 'string') headers[fields] = value!;
+                else Object.assign(headers, fields);
+                return res;
+            },
             setHeader: () => res,
             getHeader: () => undefined,
             send: (data: string) => {

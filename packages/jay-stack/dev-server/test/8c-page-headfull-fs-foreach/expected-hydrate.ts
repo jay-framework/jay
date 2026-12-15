@@ -10,9 +10,9 @@ import {
     hydrateForEach,
     adoptDynamicElement,
     // @ts-ignore
-} from '/@fs{{ROOT}}/packages/runtime/runtime/dist/index.js';
+} from '/node_modules/.vite/deps/@jay-framework_runtime.js';
 // @ts-ignore
-import { makeHeadlessInstanceComponent } from '/@fs{{ROOT}}/packages/jay-stack/stack-client-runtime/dist/index.js';
+import { makeHeadlessInstanceComponent } from '/node_modules/.vite/deps/@jay-framework_stack-client-runtime.js';
 // @ts-ignore
 import { header } from '/header/header';
 function _headlessHeader0HydrateRender(options) {
@@ -48,7 +48,13 @@ const _HeadlessHeader1 = makeHeadlessInstanceComponent(_headlessHeader1Render, h
     [...dataIds, 'header:AR0'].toString(),
 );
 export function hydrate(rootElement, options) {
-    const [itemsRefManager, [refAr0]] = ReferencesManager.for(options, [], [], [], ['ar0']);
+    const [itemsRefManager, [refHeaderAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        [],
+        ['headerAr0'],
+    );
     const [refManager, [refAddButton, refRemoveButton]] = ReferencesManager.for(
         options,
         ['addButton', 'removeButton'],
@@ -73,7 +79,7 @@ export function hydrate(rootElement, options) {
                             _HeadlessHeader0Adopt,
                             (vs12) => ({ itemId: vs12._id }),
                             'S2/0',
-                            refAr0(),
+                            refHeaderAr0(),
                         ),
                     ],
                     (vs1) => {
@@ -83,7 +89,7 @@ export function hydrate(rootElement, options) {
                                 childComp(
                                     _HeadlessHeader1,
                                     (vs12) => ({ itemId: vs12._id }),
-                                    refAr0(),
+                                    refHeaderAr0(),
                                 ),
                             ]),
                         ]);

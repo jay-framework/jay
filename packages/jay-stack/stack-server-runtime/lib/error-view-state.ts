@@ -103,3 +103,49 @@ export function buildErrorViewState(info: ErrorInfo, slowViewState: object = {})
     vs.__jay = { params: {}, url: { path: info.url }, error };
     return vs;
 }
+
+export const JSON_CONTENT_TYPE = 'application/json; charset=utf-8';
+
+/** The JSON error body (DL#265): the same fields and defaults as the `error` ViewState. */
+export interface ErrorJsonBody {
+    error: {
+        status: number;
+        code: string;
+        title: string;
+        message: string;
+        url: string;
+        /** The `RenderResult.details` record as-is (not the template's `[{ key, value }]` list). */
+        details: Record<string, unknown>;
+    };
+}
+
+export function errorJsonBody(info: ErrorInfo): ErrorJsonBody {
+    return {
+        error: {
+            status: info.status,
+            code: info.code ?? '',
+            title: info.title ?? defaultErrorTitle(info.status),
+            message: info.message ?? defaultErrorMessage(info.status),
+            url: info.url,
+            details: info.details ?? {},
+        },
+    };
+}
+
+/** A JSON error response for a client whose `Accept` prefers JSON (DL#265). */
+export function errorJsonResponse(info: ErrorInfo, headers: Record<string, string> = {}): Response {
+    return new Response(JSON.stringify(errorJsonBody(info)), {
+        status: info.status,
+        headers: { ...headers, 'Content-Type': JSON_CONTENT_TYPE, Vary: 'Accept' },
+    });
+}
+
+/**
+ * Log text for the exception behind an unhandled-error outcome (`ServerError5xx.cause`, DL#265):
+ * its stack, else its message, else its string form. Exceptions go to logs only — never to the
+ * error page or JSON body.
+ */
+export function describeErrorCause(cause: unknown): string {
+    if (cause instanceof Error) return cause.stack || cause.message;
+    return String(cause);
+}

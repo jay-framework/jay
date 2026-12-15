@@ -29,11 +29,7 @@ export interface PageWithHeadlessInForeachViewState {
     products: Array<ProductOfPageWithHeadlessInForeachViewState>;
 }
 
-export interface PageWithHeadlessInForeachElementRefs {
-    products: {
-        ar0: ProductCardRepeatedRefs;
-    };
-}
+export interface PageWithHeadlessInForeachElementRefs {}
 
 export type PageWithHeadlessInForeachSlowViewState = {};
 export type PageWithHeadlessInForeachFastViewState = PageWithHeadlessInForeachViewState;
@@ -97,7 +93,13 @@ const _HeadlessProductCard0 = makeHeadlessInstanceComponent(
 );
 
 export function render(options?: RenderElementOptions): PageWithHeadlessInForeachElementPreRender {
-    const [productsRefManager, [refAr0]] = ReferencesManager.for(options, [], [], [], ['ar0']);
+    const [productsRefManager, [refProductCardAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        [],
+        ['productCardAr0'],
+    );
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         products: productsRefManager,
     });
@@ -114,7 +116,7 @@ export function render(options?: RenderElementOptions): PageWithHeadlessInForeac
                                 (vs1: ProductOfPageWithHeadlessInForeachViewState) => ({
                                     productId: vs1._id,
                                 }),
-                                refAr0(),
+                                refProductCardAr0(),
                             ),
                         ]);
                     },

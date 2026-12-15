@@ -5,9 +5,9 @@ import {
     adoptElement,
     childCompHydrate,
     // @ts-ignore
-} from '/@fs{{ROOT}}/packages/runtime/runtime/dist/index.js';
+} from '/node_modules/.vite/deps/@jay-framework_runtime.js';
 // @ts-ignore
-import { makeHeadlessInstanceComponent } from '/@fs{{ROOT}}/packages/jay-stack/stack-client-runtime/dist/index.js';
+import { makeHeadlessInstanceComponent } from '/node_modules/.vite/deps/@jay-framework_stack-client-runtime.js';
 // @ts-ignore
 import { widget } from '/widget';
 function _headlessWidget0HydrateRender(options) {
@@ -43,18 +43,28 @@ const _HeadlessWidget1 = makeHeadlessInstanceComponent(
     'S0/0/2/widget:AR1',
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refAr0, refAr1]] = ReferencesManager.for(
+    const [refManager, [refWidgetAr0, refWidgetAr1]] = ReferencesManager.for(
         options,
         [],
         [],
-        ['ar0', 'ar1'],
+        ['widgetAr0', 'widgetAr1'],
         [],
     );
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
-                childCompHydrate(_HeadlessWidget0, (vs) => ({ itemId: '1' }), 'S1/0', refAr0()),
-                childCompHydrate(_HeadlessWidget1, (vs) => ({ itemId: '3' }), 'S2/0', refAr1()),
+                childCompHydrate(
+                    _HeadlessWidget0,
+                    (vs) => ({ itemId: '1' }),
+                    'S1/0',
+                    refWidgetAr0(),
+                ),
+                childCompHydrate(
+                    _HeadlessWidget1,
+                    (vs) => ({ itemId: '3' }),
+                    'S2/0',
+                    refWidgetAr1(),
+                ),
             ]),
         );
     return [refManager.getPublicAPI(), render];

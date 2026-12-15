@@ -36,6 +36,10 @@ import {
     resolveErrorPageToken,
     type ErrorInfo,
     prefersMarkdown,
+    prefersJson,
+    describeErrorCause,
+    errorJsonBody,
+    JSON_CONTENT_TYPE,
     stripMarkdownSuffix,
     markdownUrlFor,
     pageLinkHeader,
@@ -92,6 +96,8 @@ import { getLogger, getDevLogger, type RequestTiming } from '@jay-framework/logg
 import { FreezeStore } from './freeze';
 import { DevServerService, DEV_SERVER_SERVICE } from './dev-server-service';
 import { registerService } from '@jay-framework/stack-server-runtime';
+import { logPageReloads } from './hot-reload-log';
+import { pluginClientDeps } from './plugin-client-deps';
 
 /**
  * Percent-encode `[`/`]` in the path of asset URLs (`href`/`src`) in served HTML.
@@ -494,15 +500,30 @@ export interface DevServer {
  * the same pattern as `_watchLinkedFiles`.
  */
 let _renderDevErrorPage: (res: Response, info: ErrorInfo) => Promise<void> = async (res, info) => {
-    if (!res.headersSent)
-        res.status(info.status)
-            .type('text/plain')
-            .send(info.message || info.title || 'Error');
+    if (res.headersSent || sendJsonError(res, info)) return;
+    res.status(info.status)
+        .type('text/plain')
+        .send(info.message || info.title || 'Error');
 };
 
-/** The built-in error response: plain text, or a markdown fallback when markdown was negotiated. */
+/**
+ * The JSON error body when `Accept` prefers JSON (DL#265) — sent before markdown and the designed
+ * error page. Returns whether it responded.
+ */
+function sendJsonError(res: Response, info: ErrorInfo): boolean {
+    if (!prefersJson(res.req?.headers.accept)) return false;
+    res.status(info.status)
+        .set({ 'Content-Type': JSON_CONTENT_TYPE, Vary: 'Accept' })
+        .send(JSON.stringify(errorJsonBody(info)));
+    return true;
+}
+
+/**
+ * The built-in error response: JSON when negotiated, a markdown fallback when markdown was
+ * negotiated, else plain text.
+ */
 function sendFallbackError(res: Response, info: ErrorInfo, options: DevServerOptions): void {
-    if (res.headersSent) return;
+    if (res.headersSent || sendJsonError(res, info)) return;
     if (wantsMarkdown(res, options)) {
         res.status(info.status)
             .set({ 'Content-Type': MARKDOWN_CONTENT_TYPE, Vary: 'Accept' })
@@ -517,6 +538,7 @@ function sendFallbackError(res: Response, info: ErrorInfo, options: DevServerOpt
         return;
     }
     res.status(info.status)
+        .set('Vary', 'Accept')
         .type('text/plain')
         .send(info.message || info.title || 'Error');
 }
@@ -538,6 +560,7 @@ async function renderDevErrorPage(
     info: ErrorInfo,
 ): Promise<void> {
     const plainText = () => sendFallbackError(res, info, options);
+    if (!res.headersSent && sendJsonError(res, info)) return;
 
     try {
         const token = resolveErrorPageToken(errorRoutes.keys(), info.status);
@@ -611,6 +634,11 @@ async function handleOtherResponseCodes(
     }
     // DL#218 — a component/plugin returned an error outcome: render the matching error page
     // (exact → family → plain text). `title`/`code`/`details` flow through to the page.
+    // DL#265 — an unhandled exception is logged, never sent to the client.
+    if (renderedResult.kind === 'ServerError' && renderedResult.cause !== undefined)
+        getLogger().error(
+            `[DevServer] Unhandled error rendering ${url}: ${describeErrorCause(renderedResult.cause)}`,
+        );
     await _renderDevErrorPage(res, {
         status: renderedResult.status,
         url,
@@ -795,11 +823,8 @@ function mkRoute(
             getLogger().error(e.stack);
             // DL#218 — uncaught exception: render the 5xx error page (stack stays in the dev log).
             const errUrl = (req.originalUrl || req.url || '/').split('?')[0];
-            await _renderDevErrorPage(res, {
-                status: 500,
-                url: errUrl,
-                message: e.message,
-            });
+            // DL#265 — the exception is logged above, never sent to the client.
+            await _renderDevErrorPage(res, { status: 500, url: errUrl });
             timing?.end();
         }
     };
@@ -1294,6 +1319,10 @@ async function sendResponse(
     // the matched `lines` live in (the agent edits this file).
     const sourceFile = path.relative(options.projectRootFolder!, sourceJayHtmlPath);
 
+    // DL#265 — every error response varies on Accept (JSON clients get a JSON body); with markdown
+    // on, setMarkdownTwinHeaders below sets it.
+    if (statusCode >= 400 && options.markdown === false) res.setHeader('Vary', 'Accept');
+
     // DL#257 — the markdown twin: same ViewState and head tags, the markdown element instead.
     if (options.markdown !== false) {
         const markdownUrl = statusCode < 400 ? devMarkdownUrl(url, options) : undefined;
@@ -1693,7 +1722,15 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     // Set up graceful shutdown handlers
     setupGracefulShutdown(lifecycleManager);
 
-    // Dev extension hooks (DL#263): the upgrade dispatcher is prepended before Vite attaches HMR.
+    // Pre-bundle every plugin's client entry at startup — including dev-only plugins — so no page
+    // visit makes Vite re-optimize and full-reload the browser (DL#266).
+    const scannedPlugins = await scanPlugins({
+        projectRoot: projectRootFolder,
+        includeDevDeps: true,
+        discoverTransitive: true,
+    });
+
+    // Dev extension hooks (DL#274): the upgrade dispatcher is prepended before Vite attaches HMR.
     const devExtensions = new DevExtensions(publicBaseUrlPath!, options.httpServer);
 
     const vite = await createViteServer({
@@ -1705,7 +1742,11 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         logLevel: viteLogLevel,
         httpServer: options.httpServer,
         allowedHosts: options.allowedHosts,
+        optimizeDepsInclude: pluginClientDeps(scannedPlugins),
     });
+
+    // Log every page reload sent to the browser, with its cause
+    logPageReloads(vite);
 
     // Set the Vite server and initialize services
     lifecycleManager.setViteServer(vite);
@@ -1902,6 +1943,7 @@ function setupServiceHotReload(
                 vite.ws.send({
                     type: 'full-reload',
                     path: '*',
+                    triggeredBy: initFilePath,
                 });
             } catch (error) {
                 getLogger().error(`[Services] Failed to reload services: ${error}`);
@@ -1930,7 +1972,7 @@ function injectActionSeedScript(html: string): string {
 }
 
 /**
- * Injects the dev base into a page's <head> as `window.__jay.base` (DL#263), without the trailing
+ * Injects the dev base into a page's <head> as `window.__jay.base` (DL#274), without the trailing
  * slash (`/x/` → `"/x"`), so client code prefixes `/_jay/*` requests. No-op for base `/`.
  */
 function injectDevBaseScript(html: string, base: string | undefined): string {
@@ -1941,7 +1983,7 @@ function injectDevBaseScript(html: string, base: string | undefined): string {
 }
 
 /**
- * The browser URL of an error page with the dev base removed (DL#263), matching the base-less
+ * The browser URL of an error page with the dev base removed (DL#274), matching the base-less
  * URLs page renders pass to `transformIndexHtml` — otherwise html-proxy URLs double the base.
  */
 function withoutDevBase(url: string, base: string | undefined): string {
@@ -1982,7 +2024,7 @@ function setupActionRouter(
 function setupFreezeEndpoint(vite: ViteDevServer, freezeStore: FreezeStore): void {
     vite.middlewares.use((req: any, res: any, next: any) => {
         if (
-            // `req.url` is base-stripped by Vite (DL#263); the unprefixed path never gets here under a base.
+            // `req.url` is base-stripped by Vite (DL#274); the unprefixed path never gets here under a base.
             req.method === 'POST' &&
             req.url === '/_jay/freeze'
         ) {
@@ -2053,12 +2095,17 @@ function getRoutePrefix(jayHtmlPath: string, pagesRootFolder: string): string {
  * Send a targeted page reload via Vite custom HMR event.
  * Only pages whose pathname starts with the route prefix will reload.
  */
-function sendPageReload(vite: ViteDevServer, jayHtmlPath: string, pagesRootFolder: string): void {
+function sendPageReload(
+    vite: ViteDevServer,
+    jayHtmlPath: string,
+    pagesRootFolder: string,
+    triggeredBy: string,
+): void {
     const routePrefix = getRoutePrefix(jayHtmlPath, pagesRootFolder);
     vite.ws.send({
         type: 'custom',
         event: 'jay:page-reload',
-        data: { routePrefix },
+        data: { routePrefix, triggeredBy },
     });
 }
 
@@ -2155,11 +2202,11 @@ function setupSlowRenderCacheInvalidation(
                             vite.ws.send({
                                 type: 'custom',
                                 event: 'jay:page-reload',
-                                data: { routePrefix },
+                                data: { routePrefix, triggeredBy: changedPath },
                             });
                         }
                     } else {
-                        vite.ws.send({ type: 'full-reload' });
+                        vite.ws.send({ type: 'full-reload', triggeredBy: changedPath });
                     }
                 })
                 .catch(logInvalidationFailure);
@@ -2175,7 +2222,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
                     );
-                    sendPageReload(vite, changedPath, pagesRootFolder);
+                    sendPageReload(vite, changedPath, pagesRootFolder, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2198,7 +2245,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
                     );
-                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2215,7 +2262,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
                     );
-                    sendPageReload(vite, jayHtmlPath, pagesRootFolder);
+                    sendPageReload(vite, jayHtmlPath, pagesRootFolder, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;

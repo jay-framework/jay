@@ -21,7 +21,7 @@ import {
     RenderFragment,
     WithValidations,
 } from '@jay-framework/compiler-shared';
-import { HTMLElement, NodeType, parse } from 'node-html-parser';
+import { HTMLElement, NodeType } from 'node-html-parser';
 import Node from 'node-html-parser/dist/nodes/node';
 import {
     parseCondition,
@@ -42,13 +42,17 @@ import {
 import { Indent } from './indent';
 import { assignCoordinates } from './assign-coordinates';
 import {
+    decodedGrammarInput,
     decodeHtmlEntities,
     escapeForGrammar,
     extractHeadlessCoordinate,
     filterContentNodes,
     findHtmlContentBindings,
+    isIgnorableWhitespace,
+    isPreformatted,
     isValidationError,
     parseTextBinding,
+    restoreBraceSentinels,
     resolveHeadlessImport,
     validateAsyncAccessor,
     validateForEachAccessor,
@@ -197,9 +201,8 @@ function hasMain(body: HTMLElement): boolean {
 
 function renderMarkdownNode(node: Node, context: MarkdownContext): RenderFragment {
     if (node.nodeType === NodeType.TEXT_NODE) {
-        if (!context.selected || (node.innerText || '').trim() === '')
-            return RenderFragment.empty();
-        return renderMarkdownText(node.innerText, context);
+        if (!context.selected || isIgnorableWhitespace(node)) return RenderFragment.empty();
+        return renderMarkdownText(node, context);
     }
     if (node.nodeType === NodeType.ELEMENT_NODE) {
         return renderMarkdownElement(node as HTMLElement, context);
@@ -207,13 +210,20 @@ function renderMarkdownNode(node: Node, context: MarkdownContext): RenderFragmen
     return RenderFragment.empty();
 }
 
-function renderMarkdownText(text: string, context: MarkdownContext): RenderFragment {
+/**
+ * Markdown is text, not HTML: static parts are decoded (DL#262: `&#123;` → `{`, protected from
+ * the grammar like in the element target), and whitespace inside `<pre>` is kept.
+ */
+function renderMarkdownText(node: Node, context: MarkdownContext): RenderFragment {
+    const text = node.innerText || '';
+    const options = { preserveWhitespace: isPreformatted(node) };
     const [fragment, isDynamic] = parseServerTemplateExpression(
-        escapeForGrammar(text),
+        decodedGrammarInput(text, options),
         context.variables,
-        () => parseTextBinding(text, context.variables).validations,
+        () => parseTextBinding(text, context.variables, options).validations,
     );
-    if (isDynamic) return line(context.indent, `md.text(${fragment.rendered});`);
+    if (isDynamic)
+        return line(context.indent, `md.text(${restoreBraceSentinels(fragment).rendered});`);
     return line(context.indent, `md.text(${JSON.stringify(decodeHtmlEntities(text))});`);
 }
 
@@ -316,27 +326,11 @@ function renderMarkdownElementContent(
             );
     } else {
         // Unfiltered: whitespace between inline siblings separates words in markdown.
-        parts.push(renderMarkdownChildren(markdownChildNodes(element, tag), childContext));
+        parts.push(renderMarkdownChildren(element.childNodes, childContext));
     }
 
     if (selected) parts.push(line(context.indent, `md.close();`));
     return merge(parts);
-}
-
-/**
- * The element's children. `<pre>` is a raw-text element for the jay-html parser (its content is one
- * text node); re-parse it so `<pre><code class="language-x">` reaches the markdown as elements.
- */
-function markdownChildNodes(element: HTMLElement, tag: string): Node[] {
-    if (
-        tag === 'pre' &&
-        element.childNodes.length === 1 &&
-        element.childNodes[0].nodeType === NodeType.TEXT_NODE &&
-        element.childNodes[0].rawText.includes('<')
-    ) {
-        return parse(element.childNodes[0].rawText, { comment: false }).childNodes;
-    }
-    return element.childNodes;
 }
 
 function renderOpen(element: HTMLElement, tag: string, context: MarkdownContext): RenderFragment {
@@ -370,7 +364,7 @@ function renderMarkdownChildren(childNodes: Node[], context: MarkdownContext): R
     const handledAsync = new Set<string>();
     const contentNodes = childNodes.filter((n) => n.nodeType !== NodeType.COMMENT_NODE);
     contentNodes.forEach((child, i) => {
-        if (child.nodeType === NodeType.TEXT_NODE && (child.innerText || '').trim() === '') {
+        if (isIgnorableWhitespace(child)) {
             // Whitespace between two inline siblings separates words; elsewhere it adds nothing.
             if (
                 context.selected &&

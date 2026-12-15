@@ -21,9 +21,7 @@ export interface HeadlessInstanceLooseTextViewState {
     pageTitle: string;
 }
 
-export interface HeadlessInstanceLooseTextElementRefs {
-    ar0: ProductCardRefs;
-}
+export interface HeadlessInstanceLooseTextElementRefs {}
 
 export type HeadlessInstanceLooseTextSlowViewState = {};
 export type HeadlessInstanceLooseTextFastViewState = HeadlessInstanceLooseTextViewState;
@@ -86,7 +84,13 @@ const _HeadlessProductCard0 = makeHeadlessInstanceComponent(
 );
 
 export function render(options?: RenderElementOptions): HeadlessInstanceLooseTextElementPreRender {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refProductCardAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        ['productCardAr0'],
+        [],
+    );
     const render = (viewState: HeadlessInstanceLooseTextViewState) =>
         ConstructContext.withRootContext(viewState, refManager, () =>
             e('div', {}, [
@@ -94,7 +98,7 @@ export function render(options?: RenderElementOptions): HeadlessInstanceLooseTex
                 childComp(
                     _HeadlessProductCard0,
                     (vs: HeadlessInstanceLooseTextViewState) => ({ productId: 'prod-hero' }),
-                    refAr0(),
+                    refProductCardAr0(),
                 ),
             ]),
         ) as HeadlessInstanceLooseTextElement;

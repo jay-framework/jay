@@ -110,20 +110,35 @@ function mkMounts(
     componentContext: ComponentContext,
     element: JayElement<any, any>,
 ): [MountFunc, MountFunc] {
-    const [mounted, setMounted] = componentContext.mountedSignal;
-
-    componentContext.reactive.createReaction(() => {
-        if (mounted) element.mount();
-        else element.unmount();
-    });
+    const [, setMounted] = componentContext.mountedSignal;
+    // Plain boolean, not mounted(): reading a signal here would subscribe whatever reaction is running when mount()/unmount() is called.
+    // The element was already mounted at construction by withRootContext.
+    let isMounted = true;
 
     const mount = () => {
-        componentContext.reactive.enable();
-        componentContext.reactive.batchReactions(() => setMounted(true));
+        if (isMounted) return;
+        isMounted = true;
+        try {
+            componentContext.reactive.enable();
+            componentContext.reactive.batchReactions(() => setMounted(true));
+            element.mount();
+        } catch (error) {
+            // Roll back to a consistent unmounted state, so a later mount() retries cleanly.
+            componentContext.reactive.batchReactions(() => setMounted(false));
+            componentContext.reactive.disable();
+            isMounted = false;
+            throw error;
+        }
     };
     const unmount = () => {
-        componentContext.reactive.batchReactions(() => setMounted(false));
-        componentContext.reactive.disable();
+        if (!isMounted) return;
+        isMounted = false;
+        try {
+            componentContext.reactive.batchReactions(() => setMounted(false));
+            element.unmount();
+        } finally {
+            componentContext.reactive.disable();
+        }
     };
     return [mount, unmount];
 }

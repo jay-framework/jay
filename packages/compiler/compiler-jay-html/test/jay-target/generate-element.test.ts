@@ -648,6 +648,24 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        // DL#268 — a ref-less region nested in a ref-less region: the inner region's auto ref is a component
+        // ref of the outer region, NOT a free ref (no FreeRefManager for the outer region).
+        it('generate element file with a region nested inside a region (DL#268)', async () => {
+            const folder = 'contracts/page-with-nested-region';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#268 — ref-less regions of different contracts both get the `AR0` placeholder; their page refs are
+        // contract-qualified (`galleryAr0`, `cardAr0`) so the card's FreeRefManager is declared, not dropped.
+        it('generate element file with ref-less regions of different contracts (DL#268)', async () => {
+            const folder = 'contracts/page-with-auto-ref-regions';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toEqual([]);
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         it('generate element file with headless component instance inside forEach', async () => {
             const folder = 'contracts/page-with-headless-in-foreach';
             const elementFile = await readFileAndGenerateElementFile(folder);
@@ -715,6 +733,22 @@ describe('generate jay-html element', () => {
         // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
         it('for text binding forms (DL#244)', async () => {
             const folder = 'basics/text-binding-forms';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#262 — `<pre>` children are elements, and whitespace inside `<pre>` is content.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
+        // DL#262 — `&#123;` / `&#125;` are literal braces, not a binding.
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
             const file = await readFileAndGenerateElementFile(folder);
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureElementFile(folder));

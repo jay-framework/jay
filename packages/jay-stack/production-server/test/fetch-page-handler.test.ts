@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { CacheEntry, MatchResult } from '../lib';
 import type { ArtifactStore } from '../lib';
 import type { InstanceRenderer, RefreshStart } from '../lib';
@@ -12,18 +12,22 @@ vi.mock('../lib/serve/page-parts', () => ({
     }),
 }));
 
+const fast = vi.hoisted(() => ({ outcome: undefined as object | undefined }));
+
 vi.mock('@jay-framework/stack-server-runtime', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@jay-framework/stack-server-runtime')>()),
-    renderFastChangingData: async () => ({
-        kind: 'PhaseOutput',
-        rendered: {},
-        carryForward: {},
-        responseHeaders: { 'Cache-Control': 'public, max-age=3600', ETag: '"abc"' },
-    }),
+    renderFastChangingData: async () =>
+        fast.outcome ?? {
+            kind: 'PhaseOutput',
+            rendered: {},
+            carryForward: {},
+            responseHeaders: { 'Cache-Control': 'public, max-age=3600', ETag: '"abc"' },
+        },
     getClientInitData: () => ({}),
 }));
 
 import { fetchPageRequest } from '../lib';
+import { getLogger, setLogger, resetLogger } from '@jay-framework/logger';
 
 // DL#226 — fetchPageRequest serves fresh / stale / expired data and refreshes through the renderer.
 
@@ -359,5 +363,92 @@ describe('fetchPageRequest markdown (DL#257)', () => {
         expect(res.headers['vary']).toBeUndefined();
         expect(res.headers['link']).toEqual('</sitemap.xml>; rel="sitemap"');
         expect(renderedName(res.body)).toEqual('slow-name');
+    });
+});
+
+describe('fetchPageRequest error outcome as JSON (DL#265)', () => {
+    afterEach(() => {
+        fast.outcome = undefined;
+    });
+
+    it('logs an unhandled exception and keeps it out of the HTML and JSON bodies', async () => {
+        const logged: string[] = [];
+        const logger = { ...getLogger(), error: (msg: string) => logged.push(msg) };
+        setLogger(logger);
+        try {
+            fast.outcome = {
+                kind: 'ServerError',
+                status: 500,
+                cause: new Error('db password=secret'),
+            };
+            const serveAs = (errorFormat: 'html' | 'json') =>
+                fetchPageRequest(
+                    match,
+                    manifest,
+                    new URL('http://localhost/products/a'),
+                    storeWith(entry('slow-name', 0)),
+                    '/',
+                    {},
+                    undefined,
+                    { errorFormat },
+                );
+
+            const html = await serveAs('html');
+            expect(html.status).toEqual(500);
+            expect(await html.text()).toEqual('Error');
+
+            const json = await serveAs('json');
+            expect(json.status).toEqual(500);
+            expect(await json.json()).toEqual({
+                error: {
+                    status: 500,
+                    code: '',
+                    title: 'Internal Server Error',
+                    message: 'Something went wrong on our end.',
+                    url: '/products/a',
+                    details: {},
+                },
+            });
+
+            expect(logged.length).toEqual(2);
+            expect(logged[0]).toMatch(
+                /^\[Server\] Unhandled error rendering \/products\/a: Error: db password=secret/,
+            );
+        } finally {
+            resetLogger();
+        }
+    });
+
+    it('answers a component ClientError with JSON when errorFormat is json', async () => {
+        fast.outcome = {
+            kind: 'ClientError',
+            status: 403,
+            message: 'Admins only',
+            code: 'NOT_ADMIN',
+            details: { role: 'guest' },
+        };
+        const response = await fetchPageRequest(
+            match,
+            manifest,
+            new URL('http://localhost/products/a'),
+            storeWith(entry('slow-name', 0)),
+            '/',
+            {},
+            undefined,
+            { format: 'html', errorFormat: 'json' },
+        );
+
+        expect(response.status).toEqual(403);
+        expect(response.headers.get('content-type')).toEqual('application/json; charset=utf-8');
+        expect(await response.json()).toEqual({
+            error: {
+                status: 403,
+                code: 'NOT_ADMIN',
+                title: 'Forbidden',
+                message: 'Admins only',
+                url: '/products/a',
+                details: { role: 'guest' },
+            },
+        });
     });
 });

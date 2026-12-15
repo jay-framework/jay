@@ -1,0 +1,40 @@
+name: Page
+tags:
+  - tag: slowSample
+    type: data
+    dataType: string
+    phase: slow
+    description: A code sample with braces, written into the pre-rendered jay-html by the slow render
+  - tag: fastSample
+    type: data
+    dataType: string
+    phase: fast
+  - tag: label
+    type: data
+    dataType: string
+    phase: fast+interactive
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive
+  - tag: shown
+    type: variant
+    dataType: boolean
+    phase: fast+interactive
+    description: False at SSR, so the conditional pre is first created on the client
+  - tag: items
+    type: sub-contract
+    repeated: true
+    trackBy: _id
+    phase: fast+interactive
+    description: Items are created on the client as the steps change
+    tags:
+      - tag: _id
+        type: data
+        dataType: string
+      - tag: name
+        type: data
+        dataType: string
+  - tag: step
+    type: interactive
+    elementType: HTMLButtonElement

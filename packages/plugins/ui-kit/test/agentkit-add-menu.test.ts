@@ -95,7 +95,9 @@ describe('generateUiKitAgentKit add-menu catalog (Design Log #142 U3)', () => {
         expect(stickyContent).toEqual(expect.stringMatching(/animation-timeline:\s*scroll\(\)/));
     });
 
-    it('skips rewrite when output exists and force is false', async () => {
+    // Package-owned copies are always rewritten: a skip-if-exists copy never picked up package upgrades
+    // (a June ui-kit.yaml without `interaction` kept items out of the + Add dock).
+    it('rewrites stale catalog and skills without force', async () => {
         const addMenuDir = join(projectRoot, 'agent-kit/aiditor/add-menu');
         mkdirSync(addMenuDir, { recursive: true });
         writeFileSync(join(addMenuDir, 'ui-kit.yaml'), 'items: []\n');
@@ -106,26 +108,6 @@ describe('generateUiKitAgentKit add-menu catalog (Design Log #142 U3)', () => {
         writeFileSync(join(skillDir, 'sticky-header-scroll.md'), '# stale\n');
 
         const result = await generateUiKitAgentKit(makeCtx(projectRoot));
-
-        expect(result.agentKitCreated).not.toContain(ADD_MENU_OUTPUT_REL);
-
-        const written = loadYaml(readFileSync(join(addMenuDir, 'ui-kit.yaml'), 'utf-8'));
-        expect(written).toEqual({ items: [] });
-        expect(readFileSync(join(skillDir, 'spring-button-hover.md'), 'utf-8')).toBe('# stale\n');
-        expect(readFileSync(join(skillDir, 'sticky-header-scroll.md'), 'utf-8')).toBe('# stale\n');
-    });
-
-    it('rewrites output when force is true', async () => {
-        const addMenuDir = join(projectRoot, 'agent-kit/aiditor/add-menu');
-        mkdirSync(addMenuDir, { recursive: true });
-        writeFileSync(join(addMenuDir, 'ui-kit.yaml'), 'items: []\n');
-
-        const skillDir = join(projectRoot, 'agent-kit/aiditor/skills/ui-kit');
-        mkdirSync(skillDir, { recursive: true });
-        writeFileSync(join(skillDir, 'spring-button-hover.md'), '# stale\n');
-        writeFileSync(join(skillDir, 'sticky-header-scroll.md'), '# stale\n');
-
-        const result = await generateUiKitAgentKit(makeCtx(projectRoot, { force: true }));
 
         expect(result.agentKitCreated).toEqual(
             expect.arrayContaining([

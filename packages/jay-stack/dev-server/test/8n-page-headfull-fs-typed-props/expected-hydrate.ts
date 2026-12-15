@@ -10,9 +10,9 @@ import {
     STATIC,
     classNames as cx,
     // @ts-ignore
-} from '/@fs{{ROOT}}/packages/runtime/runtime/dist/index.js';
+} from '/@fs./node_modules/.vite/deps/@jay-framework_runtime.js';
 // @ts-ignore
-import { makePassthroughHeadlessInstanceComponent } from '/@fs{{ROOT}}/packages/jay-stack/stack-client-runtime/dist/index.js';
+import { makePassthroughHeadlessInstanceComponent } from '/@fs./node_modules/.vite/deps/@jay-framework_stack-client-runtime.js';
 // @ts-ignore
 import { Status } from './components/badge/badge.jay-contract';
 export var CurrentStatus = /* @__PURE__ */ ((CurrentStatus2) => {
@@ -116,11 +116,11 @@ const _HeadlessBadge1 = makePassthroughHeadlessInstanceComponent(
     'S0/0/badge:AR1',
 );
 export function hydrate(rootElement, options) {
-    const [refManager, [refCycleButton, refAr0, refAr1]] = ReferencesManager.for(
+    const [refManager, [refCycleButton, refBadgeAr0, refBadgeAr1]] = ReferencesManager.for(
         options,
         ['cycleButton'],
         [],
-        ['ar0', 'ar1'],
+        ['badgeAr0', 'badgeAr1'],
         [],
     );
     const render = (viewState) =>
@@ -135,7 +135,7 @@ export function hydrate(rootElement, options) {
                         featured: true,
                     }),
                     'S1/0',
-                    refAr0(),
+                    refBadgeAr0(),
                 ),
                 childCompHydrate(
                     _HeadlessBadge1,
@@ -146,7 +146,7 @@ export function hydrate(rootElement, options) {
                         featured: false,
                     }),
                     'S2/0',
-                    refAr1(),
+                    refBadgeAr1(),
                 ),
                 adoptElement('S0/0/1', {}, [], refCycleButton()),
             ]),

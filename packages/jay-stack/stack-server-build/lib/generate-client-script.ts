@@ -159,8 +159,9 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
 
 /**
  * Dev-only: subscribe to jay:page-reload and reload when route prefix matches.
- * The server sends a base-less `routePrefix`; under a dev base (`window.__jay.base`, DL#263) the
+ * The server sends a base-less `routePrefix`; under a dev base (`window.__jay.base`, DL#274) the
  * base is stripped from the browser pathname before comparing.
+ * Logs every page reload (Jay's and Vite's own full-reload) with its cause to the browser console.
  */
 export function buildPageReloadHmrScript(): string {
     return `
@@ -172,8 +173,12 @@ export function buildPageReloadHmrScript(): string {
           const pathname = base && (raw === base || raw.startsWith(base + '/')) ? (raw.slice(base.length) || '/') : raw;
           const matches = prefix === '/' ? pathname === '/' : (pathname === prefix || pathname.startsWith(prefix + '/'));
           if (matches) {
+            console.info('[jay] page reload', data);
             window.location.reload();
           }
+        });
+        import.meta.hot.on('vite:beforeFullReload', (payload) => {
+          console.info('[jay] vite full-reload', payload);
         });
       }`;
 }

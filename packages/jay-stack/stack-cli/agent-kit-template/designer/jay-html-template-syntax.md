@@ -74,6 +74,35 @@ Use `{expression}` to bind contract data:
 <!-- interpolated in attr values -->
 ```
 
+### Literal braces
+
+`{` always starts a binding in text. For a literal brace write `&#123;` and `&#125;` (or `&lbrace;` / `&rbrace;`):
+
+```html
+<p>Bind with <code>&#123;title&#125;</code> — renders: Bind with {title}</p>
+```
+
+Attribute values do not support literal braces yet.
+
+### Code blocks (`<pre>`)
+
+Inside `<pre>`, whitespace is content: indentation, newlines and blank lines render exactly as written. As in HTML, one newline right after `<pre>` is dropped. Bindings still work inside `<pre>`, so escape the code's own braces, and its `<` / `&` as in any HTML:
+
+```html
+<pre><code class="language-ts">export interface Item &#123;
+    name: string;
+&#125;</code></pre>
+```
+
+For a long or brace-heavy sample, bind it instead. A bound value is never parsed as a template, so it needs no escaping:
+
+```html
+<pre class="language-ts">{codeSample}</pre>
+```
+
+- ✅ Put the language on `<code class="language-x">` or on `<pre>`: the page's markdown twin uses it for its fenced code block.
+- ❌ Do not imitate a code block with `<div>`s, `white-space: pre`, `&nbsp;` runs or braces from CSS `::before`: the markdown twin cannot see CSS.
+
 ## Boolean Attributes
 
 HTML boolean attributes (`disabled`, `checked`, `hidden`, `readonly`) can be bound to contract data:
@@ -260,6 +289,7 @@ Invalid expressions produce a visible `[INVALID: expression]` marker in the page
 | `unexpected operator "^="`     | Using `^=` with an older framework version                           | Update framework or use `===` instead                                                               |
 | `Unknown enum value "X"`       | Comparing against a value not in the enum                            | Check the contract for valid enum values                                                            |
 | `the data field [X] not found` | Referencing a field not in the contract                              | Check the contract tags for available fields                                                        |
+| `Expected "." or "}"` in code  | A code sample's own `{` / `}` read as a binding                      | Write `&#123;` / `&#125;` — see [Literal braces](#literal-braces)                                   |
 | `… reach it with $parent.X`    | The field lives in the enclosing scope (outer item / page)           | Prefix it: `{$parent.X}` — see [Reaching the enclosing scope](#reaching-the-enclosing-scope-parent) |
 
 ## Loops (forEach / trackBy)

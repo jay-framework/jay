@@ -12,29 +12,36 @@ import {
     MARKDOWN_CONTENT_TYPE,
     fallbackNotFoundMarkdown,
     frontmatterFromHeadTags,
+    errorJsonResponse,
     type DiscoveryLinks,
 } from '@jay-framework/stack-server-runtime';
 import type { HeadTag } from '@jay-framework/fullstack-component';
 import { asyncSwapScript, renderMarkdownBody } from '@jay-framework/ssr-runtime';
-import { siteServesMarkdown } from './markdown';
 import { buildImportMap } from './import-map';
 import { getLogger } from '@jay-framework/logger';
 
-/**
- * Render a designed error page for a 4xx/5xx outcome (DL#218). Resolves the page by status
- * (exact → family) from `manifest.errorPages`; when none matches — or when rendering throws —
- * falls back to the built-in plain-text response. The response always carries `info.status`.
- *
- * Error pages are a pass-through: no fast render runs; the framework injects the `error` ViewState
- * (`buildErrorViewState`). Interactivity (hydration) still works via the compiled client bundle.
- */
+/** Which representation of an error to send: negotiated from `Accept` (DL#257, DL#265). */
+export type ErrorFormat = 'html' | 'markdown' | 'json';
+
 export interface ErrorPageOptions {
-    /** `markdown` → the error page's markdown element, else a markdown fallback (DL#257). */
-    format?: 'html' | 'markdown';
+    /**
+     * `markdown` → the error page's markdown element, else a markdown fallback (DL#257).
+     * `json` → a JSON error body, never the designed page (DL#265).
+     */
+    format?: ErrorFormat;
     /** Discovery files the site serves, linked from the markdown fallback (DL#257). */
     discovery?: DiscoveryLinks;
 }
 
+/**
+ * Render a designed error page for a 4xx/5xx outcome (DL#218). Resolves the page by status
+ * (exact → family) from `manifest.errorPages`; when none matches — or when rendering throws —
+ * falls back to the built-in plain-text response. A JSON-negotiated request gets a JSON body
+ * (DL#265). The response always carries `info.status`.
+ *
+ * Error pages are a pass-through: no fast render runs; the framework injects the `error` ViewState
+ * (`buildErrorViewState`). Interactivity (hydration) still works via the compiled client bundle.
+ */
 export async function renderErrorPage(
     manifest: RouteManifest,
     artifacts: ArtifactStore,
@@ -42,6 +49,7 @@ export async function renderErrorPage(
     info: ErrorInfo,
     options: ErrorPageOptions = {},
 ): Promise<Response> {
+    if (options.format === 'json') return errorJsonResponse(info);
     const markdown = options.format === 'markdown';
     const plainText = () =>
         markdown
@@ -51,7 +59,7 @@ export async function renderErrorPage(
               })
             : new Response(info.message || info.title || 'Error', {
                   status: info.status,
-                  headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                  headers: { 'Content-Type': 'text/plain; charset=utf-8', Vary: 'Accept' },
               });
 
     const errorPages = manifest.errorPages;
@@ -225,7 +233,8 @@ ${headParts}
         status: info.status,
         headers: {
             'Content-Type': 'text/html; charset=utf-8',
-            ...(siteServesMarkdown(manifest) && { Vary: 'Accept' }),
+            // Every error response varies on Accept: JSON clients get a JSON body (DL#265).
+            Vary: 'Accept',
         },
     });
 }

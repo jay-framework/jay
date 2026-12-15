@@ -31,6 +31,16 @@ const MIME_TYPES: Record<string, string> = {
 export const API_CATALOG_CONTENT_TYPE =
     'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
 
+/**
+ * Content-Type for a static file served at `pathname`. Single source of truth for the
+ * production static MIME table, exported via `@jay-framework/production-server/serve` so
+ * deployment adapters (e.g. wix-deploy) serve the same types without copying the table.
+ */
+export function staticContentType(pathname: string): string {
+    if (pathname === '/.well-known/api-catalog') return API_CATALOG_CONTENT_TYPE;
+    return MIME_TYPES[path.extname(pathname)] || 'application/octet-stream';
+}
+
 export async function fetchStaticFile(
     pathname: string,
     frontendDir: string,
@@ -43,11 +53,7 @@ export async function fetchStaticFile(
 
         try {
             const content = await fs.readFile(candidate);
-            const ext = path.extname(candidate);
-            const contentType =
-                pathname === '/.well-known/api-catalog'
-                    ? API_CATALOG_CONTENT_TYPE
-                    : MIME_TYPES[ext] || 'application/octet-stream';
+            const contentType = staticContentType(pathname);
 
             const isHashed = /[-][a-zA-Z0-9_-]{6,}\./.test(path.basename(candidate));
             const cacheControl = isHashed

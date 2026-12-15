@@ -1,6 +1,6 @@
 {
   "name": "@jay-framework/design-system-validator",
-  "version": "0.26.8",
+  "version": "0.26.11",
   "type": "module",
   "description": "Design system validation plugin for Jay Framework — validates jay-html CSS against DESIGN.md tokens",
   "license": "Apache-2.0",
@@ -40,7 +40,7 @@
   "scripts": {
     "build": "npm run clean && npm run definitions && npm run build:copy-assets && npm run build:copy-actions && npm run build:client && npm run build:server && npm run build:types && npm run validate",
     "definitions": "jay-cli definitions lib/pages/settings",
-    "build:copy-assets": "mkdir -p dist/pages/settings && cp lib/pages/settings/page.jay-html dist/pages/settings/ && cp lib/pages/settings/page.jay-html.d.ts dist/pages/settings/ 2>/dev/null || true",
+    "build:copy-assets": "mkdir -p dist/pages/settings dist/design-md-seeds && cp design-md-seeds/*.md dist/design-md-seeds/ && cp lib/pages/settings/page.jay-html dist/pages/settings/ && cp lib/pages/settings/page.jay-html.d.ts dist/pages/settings/ 2>/dev/null || true",
     "build:copy-actions": "mkdir -p dist/actions && cp lib/actions/*.jay-action dist/actions/",
     "build:client": "vite build",
     "validate": "jay-stack-cli validate-plugin",
@@ -63,7 +63,9 @@
     "js-yaml": "^4.1.0",
     "postcss": "^8.5.6",
     "postcss-nested": "^6.2.0",
-    "postcss-selector-parser": "^7.1.0"
+    "postcss-selector-parser": "^7.1.0",
+    "postcss-value-parser": "^4.2.0",
+    "yaml": "^2.3.4"
   },
   "peerDependencies": {
     "@jay-framework/compiler-jay-html": "workspace:^",

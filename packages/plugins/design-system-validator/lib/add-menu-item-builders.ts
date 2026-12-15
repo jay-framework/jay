@@ -15,6 +15,27 @@ export function esc(s: string): string {
         .replace(/"/g, '&quot;');
 }
 
+/**
+ * A CSS declaration value from DESIGN.md, or '' when it could break out of its declaration or rule
+ * (`;` `{` `}` `<` `>` `\\`, newlines). DESIGN.md files can come from uploads or a public library
+ * (DL#270), so values are untrusted. The result still goes through `esc` in attributes.
+ */
+export function safeCssValue(value: string | number | undefined | null): string {
+    if (value == null) return '';
+    const text = String(value).trim();
+    return /[;{}<>\\\n\r]/.test(text) ? '' : text;
+}
+
+function cssDecl(property: string, value: string | number | undefined | null): string | null {
+    if (!/^-?[a-zA-Z][a-zA-Z-]*$/.test(property)) return null;
+    const safe = safeCssValue(value);
+    return safe ? `${property}:${safe}` : null;
+}
+
+function styleAttr(declarations: Array<string | null>): string {
+    return esc(declarations.filter((decl): decl is string => !!decl).join(';'));
+}
+
 function scopedFragment(innerHtml: string, scopedCss: string = ''): string {
     const styleBlock = `<style>@scope { ${scopedCss} }</style>`;
     return `<div>${styleBlock}${innerHtml}</div>`;
@@ -68,7 +89,7 @@ export function buildColorItem(name: string, value: string, category: string): A
         presentation: {
             type: 'html-fragment',
             html: scopedFragment(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-family:sans-serif;height:100%;">
-  <div style="width:40px;height:40px;border-radius:6px;background:${esc(value)};border:1px solid rgba(0,0,0,0.1);"></div>
+  <div style="width:40px;height:40px;border-radius:6px;background:${esc(safeCssValue(value))};border:1px solid rgba(0,0,0,0.1);"></div>
   <div style="font-size:10px;color:#888;font-family:monospace;">${esc(value)}</div>
 </div>`),
         },
@@ -93,7 +114,7 @@ export function buildSpacingItem(name: string, value: string, category: string):
             html: scopedFragment(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-family:sans-serif;height:100%;">
   <div style="display:flex;align-items:center;gap:0;">
     <div style="width:16px;height:24px;background:#cbd5e1;border-radius:2px 0 0 2px;"></div>
-    <div style="width:${esc(value)};height:24px;background:repeating-linear-gradient(45deg,#e0f2fe,#e0f2fe 2px,#bae6fd 2px,#bae6fd 4px);"></div>
+    <div style="width:${esc(safeCssValue(value))};height:24px;background:repeating-linear-gradient(45deg,#e0f2fe,#e0f2fe 2px,#bae6fd 2px,#bae6fd 4px);"></div>
     <div style="width:16px;height:24px;background:#cbd5e1;border-radius:0 2px 2px 0;"></div>
   </div>
   <div style="font-size:10px;color:#888;font-family:monospace;">${esc(value)}</div>
@@ -118,7 +139,7 @@ export function buildRoundedItem(name: string, value: string, category: string):
         presentation: {
             type: 'html-fragment',
             html: scopedFragment(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-family:sans-serif;height:100%;">
-  <div style="width:40px;height:40px;border-radius:${esc(value)};background:#e2e8f0;border:1.5px solid #94a3b8;"></div>
+  <div style="width:40px;height:40px;border-radius:${esc(safeCssValue(value))};background:#e2e8f0;border:1.5px solid #94a3b8;"></div>
   <div style="font-size:10px;color:#888;font-family:monospace;">${esc(value)}</div>
 </div>`),
         },
@@ -146,16 +167,14 @@ export function buildTypographyItem(
     if (typography.letterSpacing) parts.push(`letter-spacing ${typography.letterSpacing}`);
     const desc = parts.join(', ');
 
-    const styles: string[] = [];
-    if (typography.fontFamily) styles.push(`font-family:${typography.fontFamily},sans-serif`);
-    if (typography.fontSize) styles.push(`font-size:${typography.fontSize}`);
-    if (typography.fontWeight != null) {
-        styles.push(`font-weight:${formatTypographyCssValue(typography.fontWeight)}`);
-    }
-    if (typography.lineHeight != null) {
-        styles.push(`line-height:${formatTypographyCssValue(typography.lineHeight)}`);
-    }
-    if (typography.letterSpacing) styles.push(`letter-spacing:${typography.letterSpacing}`);
+    const fontFamily = safeCssValue(typography.fontFamily);
+    const styles = styleAttr([
+        fontFamily ? `font-family:${fontFamily},sans-serif` : null,
+        cssDecl('font-size', typography.fontSize),
+        cssDecl('font-weight', typography.fontWeight),
+        cssDecl('line-height', typography.lineHeight),
+        cssDecl('letter-spacing', typography.letterSpacing),
+    ]);
 
     const isLargeFont = isLargeFontSize(typography.fontSize);
 
@@ -174,7 +193,7 @@ export function buildTypographyItem(
         presentation: {
             type: 'html-fragment',
             html: scopedFragment(`<div style="font-family:sans-serif;">
-  <div style="${styles.join(';')};margin:0;">The quick brown fox</div>
+  <div style="${styles};margin:0;">The quick brown fox</div>
   <div style="font-size:10px;color:#888;margin-top:6px;font-family:monospace;">${esc(name)}: ${esc(desc)}</div>
 </div>`),
         },
@@ -226,8 +245,8 @@ export function buildAnimationItems(tokens: DesignTokens, category: string): Add
         if (preset.duration) parts.push(preset.duration);
         if (preset.easing) parts.push(preset.easing);
         const desc = parts.join(', ');
-        const dur = preset.duration || '300ms';
-        const ease = preset.easing || 'ease';
+        const dur = safeCssValue(preset.duration) || '300ms';
+        const ease = safeCssValue(preset.easing) || 'ease';
 
         return {
             id: `design-system:animation-${name}`,
@@ -268,7 +287,7 @@ export function buildComponentItems(tokens: DesignTokens, category: string): Add
             })
             .join(', ');
 
-        const previewStyles: string[] = [];
+        const previewStyles: Array<string | null> = [];
         const propertyMapping: Record<string, string> = {
             backgroundColor: 'background-color',
             textColor: 'color',
@@ -279,10 +298,11 @@ export function buildComponentItems(tokens: DesignTokens, category: string): Add
         for (const [prop, value] of Object.entries(spec)) {
             if (prop === 'typography') continue;
             const cssProp = propertyMapping[prop] || prop;
-            previewStyles.push(`${cssProp}:${value}`);
+            previewStyles.push(cssDecl(cssProp, value));
         }
         if (!spec.padding) previewStyles.push('padding:8px 16px');
-        if (spec.borderColor) previewStyles.push('border:1.5px solid ' + spec.borderColor);
+        const borderColor = safeCssValue(spec.borderColor);
+        if (borderColor) previewStyles.push(`border:1.5px solid ${borderColor}`);
 
         return {
             id: `design-system:component-${name}`,
@@ -298,7 +318,7 @@ export function buildComponentItems(tokens: DesignTokens, category: string): Add
             presentation: {
                 type: 'html-fragment',
                 html: scopedFragment(`<div style="font-family:sans-serif;">
-  <div style="${previewStyles.join(';')};display:inline-block;font-size:13px;min-width:80px;text-align:center;">${esc(name)}</div>
+  <div style="${styleAttr(previewStyles)};display:inline-block;font-size:13px;min-width:80px;text-align:center;">${esc(name)}</div>
   <div style="font-size:10px;color:#888;margin-top:6px;font-family:monospace;">${esc(props)}</div>
 </div>`),
             },

@@ -3194,11 +3194,13 @@ __metadata:
     postcss: "npm:^8.5.6"
     postcss-nested: "npm:^6.2.0"
     postcss-selector-parser: "npm:^7.1.0"
+    postcss-value-parser: "npm:^4.2.0"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
     typescript: "npm:^5.3.3"
     vite: "npm:^6.4.4"
     vitest: "npm:^4.1.11"
+    yaml: "npm:^2.3.4"
   peerDependencies:
     "@jay-framework/compiler-jay-html": "workspace:^"
     "@jay-framework/compiler-shared": "workspace:^"

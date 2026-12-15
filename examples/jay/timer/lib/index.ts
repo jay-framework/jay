@@ -1,4 +1,4 @@
-// import 'jay-reactive/tracing'
+// import '@jay-framework/reactive/tracing'
 import { AppComponent } from './timer-screen';
 
 window.onload = function () {

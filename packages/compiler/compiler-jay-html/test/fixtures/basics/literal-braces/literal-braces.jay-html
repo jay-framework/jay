@@ -1,0 +1,13 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+    <div>
+        <p class="static">a &#123; b &#125; c</p>
+        <p class="inline-code">use <code>&#123;title&#125;</code> to bind</p>
+        <p class="named">&lbrace;x&rbrace; and {name}</p>
+        <p class="dollar">$&#123;x&#125; {name}</p>
+    </div>
+</body>
+</html>

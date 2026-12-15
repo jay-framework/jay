@@ -102,9 +102,11 @@ function stripTsExtensionsFromImports(code: string): string {
 const MONOREPO_ROOT = path.resolve(__dirname, '../../../..');
 const MONOREPO_ROOT_REGEX = new RegExp(MONOREPO_ROOT.replace(/[/\\]/g, '[/\\\\]'), 'g');
 
-/** Replace monorepo-absolute paths with a canonical placeholder */
+/** Replace monorepo-absolute paths with a canonical placeholder, and drop Vite's pre-bundle hash */
 function canonicalizePaths(code: string): string {
-    return code.replace(MONOREPO_ROOT_REGEX, '{{ROOT}}');
+    return code
+        .replace(MONOREPO_ROOT_REGEX, '{{ROOT}}')
+        .replace(/(\.vite\/deps\/[^'"?]+)\?v=[0-9a-f]+/g, '$1');
 }
 
 /** Read expected fixture file */
@@ -1069,6 +1071,34 @@ describe('hydration', () => {
                 const counts = await page.$$('#target .widget .count');
                 expect(await counts[0].textContent()).toContain('Count: 6');
                 expect(await counts[1].textContent()).toContain('Count: 9'); // second unchanged
+            },
+        });
+    });
+
+    describe('5h. Headless — region nested in a region, ref-less instances of several contracts (DL#268)', () => {
+        // A ref-less <jay:widget> (auto-ref AR0) precedes a ref-less <jay:shelf> (also AR0) that has a free ref
+        // and hosts a ref-less <jay:gallery> iterating `$parent.products`. Before DL#268 the page referenced an
+        // undeclared `refAr0FreeRefManager` and hydrate threw — nothing on the page was interactive.
+        testFixture('5h-page-headless-nested-region', {
+            hydrationChecks: async (page) => {
+                expect(await page.textContent('#target h1')).toEqual('Nested Region Test');
+                const names = await page.$$eval('#target .gallery figure', (els) =>
+                    els.map((el) => el.textContent),
+                );
+                expect(names).toEqual(['Soap', 'Cream', 'Serum']);
+                expect(await page.textContent('#target .gallery .index')).toEqual('0');
+            },
+            interactivityChecks: async (page) => {
+                await page.click('#target .gallery button');
+                await page.waitForFunction(
+                    () => document.querySelector('#target .gallery .index')?.textContent === '1',
+                    { timeout: 2000 },
+                );
+                await page.click('#target .widget button');
+                await page.waitForFunction(
+                    () => document.querySelector('#target .widget .value')?.textContent === '11',
+                    { timeout: 2000 },
+                );
             },
         });
     });

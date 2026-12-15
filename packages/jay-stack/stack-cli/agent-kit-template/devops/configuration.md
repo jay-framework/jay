@@ -121,7 +121,7 @@ Each key above maps to one env override in the tables below (e.g. `server.action
 | `allow-no-ard`         | `JAY_VALIDATIONS_ALLOW_NO_ARD`         | `on`/`off` | `off`   | Suppress the missing `/.well-known/ard.json` nudge |
 | `allow-no-error-pages` | `JAY_VALIDATIONS_ALLOW_NO_ERROR_PAGES` | `on`/`off` | `off`   | Suppress the missing 404/5xx error-pages nudge     |
 
-## Running the dev server under a path prefix (DL#263)
+## Running the dev server under a path prefix (DL#274)
 
 Set `JAY_DEV_SERVER_BASE=/x/` (or `devServer.base`) when another process reverse-proxies `/x/*`
 (HTTP **and** WebSocket) to this dev server unchanged. **Dev only** — `jay-stack serve` ignores it.

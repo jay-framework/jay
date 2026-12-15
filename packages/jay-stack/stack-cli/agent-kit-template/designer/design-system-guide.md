@@ -146,6 +146,54 @@ tags:
   - { tag: body, type: data, dataType: string }
 ```
 
+**No logic → no `.ts`.** The `Card` above has **no `.ts` and no `src=`**. When a component has no logic,
+the framework synthesizes a _passthrough_ component for it (`makePassthroughInstanceComponent`, DL#196).
+Write a `.ts` (and add `src=`) **only** when the component computes, fetches, or handles events — never
+just to move a value into the template.
+
+**Getting a per-page value into the element.** Pick the lightest option that works — the first two need
+**no props at all**:
+
+| The value is…                                     | Do this                                                                | Contract       |
+| ------------------------------------------------- | ---------------------------------------------------------------------- | -------------- |
+| fixed text for this page (`"About this piece"`)   | edit it in the page's flattened copy (`jay-content` / `override`)      | name only      |
+| page data (`title`, `images`, `stockLabel`)       | bind `{$parent.title}` in the page's flattened copy                    | name only      |
+| a scalar every instance must set, owned by source | a **prop** + a **data tag of the same name**, bound `{text}` in source | `props` + tags |
+
+`$parent` is the scope that contains the `<jay:X>` tag: the page, or the page `forEach` item. It works in
+text, attributes, `if` and `forEach`, stays live when the page's data changes, and carries arrays and
+objects, which props cannot. It is written in the **page-owned** flattened copy, never in the source
+template: the source has no parent scope. See
+[jay-html-components.md](jay-html-components.md#binding-page-data-inside-a-region-parent).
+
+```html
+<!-- ✅ no props: the template is static markup; the page binds its own data with $parent -->
+<jay:glitch-text ref="aboutGlitch">
+  <span class="glitch" data-text="{$parent.title}" override="data-text children"
+    >{$parent.title}</span
+  >
+</jay:glitch-text>
+```
+
+Use a **prop** when the binding belongs in the source template (so every page gets it from `sync`
+without marking `override`) and the value is a scalar. Declare a prop and a data tag with the same name —
+the passthrough copies the prop into the tag — give the prop a `default:` if pages may omit it, and set the
+tag's `phase:` (`slow` by default; `fast` for per-request data):
+
+```yaml
+# glitch-text.jay-contract — the source template binds {text}
+name: glitch-text
+props:
+  - { name: text, type: string, default: 'Hello' }
+tags:
+  - { tag: text, type: data, dataType: string }
+```
+
+```html
+<!-- page usage: no src=, the prop fills {text} (in attributes too: data-text="{text}") -->
+<jay:glitch-text ref="aboutGlitch" text="{title}"></jay:glitch-text>
+```
+
 **A pure presentational element can have an (almost) empty contract.** If the element binds no data and
 needs no code — static markup and styles only — the contract still has to exist (it names the element and is
 what the page's `contract=` import resolves), but it needs **nothing but a name**:

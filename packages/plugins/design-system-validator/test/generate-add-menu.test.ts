@@ -185,3 +185,20 @@ describe('generateDesignSystemAgentKit', () => {
         fs.rmSync(emptyDir, { recursive: true, force: true });
     });
 });
+
+describe('generateDesignSystemAgentKit with an invalid DESIGN.md', () => {
+    it('skips the broken file, reports it, and still writes the catalog', async () => {
+        const projectRoot = makeTempProject(BASIC_DESIGN_MD);
+        const broken = path.join(projectRoot, 'src', 'pages', 'broken', 'DESIGN.md');
+        fs.mkdirSync(path.dirname(broken), { recursive: true });
+        fs.writeFileSync(broken, "---\ncolors:\n  bg: '#fff\n---\n");
+
+        const result = await generateDesignSystemAgentKit(makeContext(projectRoot));
+
+        expect(result.message).toMatch(
+            /\(skipped, invalid frontmatter: src\/pages\/broken\/DESIGN\.md\)$/,
+        );
+        expect(readOutput(projectRoot).items.length).toBeGreaterThan(0);
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+});

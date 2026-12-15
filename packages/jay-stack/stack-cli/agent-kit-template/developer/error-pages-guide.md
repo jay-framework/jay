@@ -31,8 +31,10 @@ return clientError4xx(429, 'Rate limit exceeded');
 return serverError5xx(503, 'The inventory service is temporarily unavailable');
 ```
 
-An **uncaught exception** in a render phase becomes a 500 and renders the `5xx` page — the stack is
-logged, never shown.
+An **uncaught exception** in a render phase — or an unrecovered throw inside a `RenderPipeline` —
+becomes a 500 and renders the `5xx` page. The exception's message and stack are logged, never shown:
+the page (HTML or JSON) gets the default 500 message. To show users a specific message, return
+`serverError5xx(500, 'your message')` yourself.
 
 ## Enriching the error page
 
@@ -67,6 +69,27 @@ return serverError5xx(504, 'Upstream timed out', {
 Resolution is by status, most specific first: exact (`pages/504/`) → family (`pages/5xx/`) → built-in
 plain text. So `serverError5xx(503, …)` renders `pages/503/` if it exists, otherwise `pages/5xx/`.
 `notFound(…)` renders `pages/404/`, or `pages/4xx/` as a family fallback.
+
+## JSON clients
+
+A request whose `Accept` prefers `application/json` over `text/html` gets a JSON body instead of
+any error page — for route misses, error outcomes, uncaught 500s and the render-on-miss 503 alike.
+`*/*` does not count, so browsers keep getting the page. `details` stays a record here:
+
+```json
+{
+  "error": {
+    "status": 403,
+    "code": "NOT_ADMIN",
+    "title": "Forbidden",
+    "message": "Admins only",
+    "url": "/admin",
+    "details": { "role": "guest" }
+  }
+}
+```
+
+Every error response carries `Vary: Accept`.
 
 ## RenderPipeline
 

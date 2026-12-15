@@ -10,7 +10,6 @@ import {
     JayType,
     JayTypeAlias,
     JayUnknown,
-    isComponentType,
     FreeRefDecl,
     freeRefsAugmentedRefType,
     hoistFreeRefs,
@@ -26,7 +25,7 @@ import {
     RuntimeMode,
     WithValidations,
 } from '@jay-framework/compiler-shared';
-import { assignCoordinates } from './assign-coordinates';
+import { assignCoordinates, regionPageRef } from './assign-coordinates';
 import { generateAllPhaseViewStateTypes } from '../contract/phase-type-generator';
 import { ContractProp } from '../contract';
 import { HTMLElement, NodeType } from 'node-html-parser';
@@ -65,6 +64,7 @@ import { generateTypes, typeImports } from './jay-html-compile-types';
 import { Indent } from './indent';
 import {
     elementNameToJayType,
+    isComponentRef,
     optimizeRefs,
     ReferenceManagerTarget,
     RefNameGenerator,
@@ -80,6 +80,7 @@ import {
     buildContractRefMap,
     expandContractType,
     filterContentNodes,
+    isPreformatted,
     isBooleanMapping,
     isDirectiveAttribute,
     isValidationError,
@@ -147,8 +148,10 @@ function renderFunctionDeclaration(preRenderType: string): string {
     return `export declare function render(options?: RenderElementOptions): ${preRenderType}`;
 }
 
-function renderTextNode(variables: Variables, text: string, indent: Indent): RenderFragment {
-    return parseTextBinding(text, variables).map((_) => indent.firstLine + _);
+function renderTextNode(variables: Variables, node: Node, indent: Indent): RenderFragment {
+    return parseTextBinding(node.innerText, variables, {
+        preserveWhitespace: isPreformatted(node),
+    }).map((_) => indent.firstLine + _);
 }
 
 export function tryRenderHtmlContentChild(
@@ -1001,8 +1004,11 @@ ${indent.curr}return ${childElement.rendered}}, '${trackBy}'${dependsOnParent ? 
             }
         }
 
-        const refOriginalName =
-            htmlElement.attributes.ref || newContext.refNameGenerator.newAutoRefNameGenerator();
+        const { originalName: refOriginalName, autoRef: isAutoRef } = regionPageRef(
+            htmlElement.attributes.ref,
+            contractName,
+            () => newContext.refNameGenerator.newAutoRefNameGenerator(),
+        );
         const refRefName = camelCase(refOriginalName);
 
         // DL#198 — free refs: region-body element refs NOT declared by the region's contract. They are
@@ -1019,7 +1025,8 @@ ${indent.curr}return ${childElement.rendered}}, '${trackBy}'${dependsOnParent ? 
         const seenFreeRefNames = new Set<string>();
         const collectFreeRefs = (tree: RefsTree) => {
             for (const r of tree.refs) {
-                if (isComponentType(r.elementType)) continue;
+                // DL#268: also skips a nested region's ref (JayTypeAlias) — it is not a free ref.
+                if (isComponentRef(r)) continue;
                 if (contractRefNames.has(camelCase(r.ref))) continue;
                 if (seenFreeRefNames.has(r.ref)) continue;
                 seenFreeRefNames.add(r.ref);
@@ -1163,7 +1170,7 @@ ${componentDefCode}`;
             refOriginalName,
             refConstName,
             isRepeated,
-            !htmlElement.attributes.ref,
+            isAutoRef,
             newContext.variables.currentType,
             new JayTypeAlias(augmented.type),
             // DL#198 — declare free refs on the page-side region ref so renderReferenceManager emits the
@@ -1223,8 +1230,7 @@ ${componentDefCode}`;
 
     switch (node.nodeType) {
         case NodeType.TEXT_NODE:
-            let text = node.innerText;
-            return renderTextNode(variables, text, indent); //.map(_ => ident + _);
+            return renderTextNode(variables, node, indent);
         case NodeType.ELEMENT_NODE:
             let htmlElement = node as HTMLElement;
             // if (isForEach(htmlElement)) dynamicRef = true;

@@ -125,6 +125,21 @@ describe('generate jay-html element hydrate', () => {
             expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
         });
 
+        // DL#262 — whitespace text inside `<pre>` is kept by the server, so it takes a STATIC position.
+        it('for preformatted text (DL#262)', async () => {
+            const folder = 'basics/preformatted';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
+        it('for literal braces (DL#262)', async () => {
+            const folder = 'basics/literal-braces';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
+
         // DL#244 P2 — an async group is one STATIC among adoptDynamicElement children (main and forEach item).
         it('for async groups among dynamic children (DL#244)', async () => {
             const folder = 'async/async-among-dynamic';
@@ -499,6 +514,26 @@ describe('generate jay-html element hydrate', () => {
 
         it('for a collection of regions each carrying a free ref (DL#198 Case 1)', async () => {
             const folder = 'contracts/page-with-free-ref-collection';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#268 — nested region: the inner region's auto ref is not a free ref of the outer region.
+        it('for a region nested inside a region (DL#268)', async () => {
+            const folder = 'contracts/page-with-nested-region';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        // DL#268 — ref-less regions of different contracts get distinct, contract-qualified page refs.
+        it('for ref-less regions of different contracts (DL#268)', async () => {
+            const folder = 'contracts/page-with-auto-ref-regions';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
             expect(hydrateFile.validations).toEqual([]);
             expect(await prettify(hydrateFile.val)).toEqual(

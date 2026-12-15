@@ -2,6 +2,7 @@ import type { JayHtmlValidatorFn, JayHtmlValidationFinding } from '@jay-framewor
 import { findDesignMd } from '../parse-design-md.js';
 import { resolveCascade } from '../css-cascade.js';
 import { hexToRgbValues, relativeLuminance, contrastRatio } from '../token-matcher.js';
+import { checkCaretContrast } from './caret-contrast.js';
 
 function resolveColorValue(value: string): string | null {
     if (value.startsWith('#')) return value;
@@ -73,6 +74,8 @@ export const validateContrast: JayHtmlValidatorFn = (ctx) => {
             });
         }
     }
+
+    checkCaretContrast(cascade, findings);
 
     return findings;
 };

@@ -45,6 +45,22 @@ export function prefersMarkdown(accept: string | null | undefined): boolean {
 }
 
 /**
+ * Does the `Accept` header prefer JSON over HTML (DL#265)? Same rule as {@link prefersMarkdown}:
+ * only an explicit `application/json` counts (`*\/*` and `application/*` do not), and a tie goes
+ * to JSON. Used for error responses only — pages themselves have no JSON representation.
+ */
+export function prefersJson(accept: string | null | undefined): boolean {
+    if (!accept) return false;
+    const json = qualityOf(accept, (t) => t === 'application/json');
+    if (json <= 0) return false;
+    const html = Math.max(
+        qualityOf(accept, (t) => t === 'text/html'),
+        qualityOf(accept, (t) => t === 'application/xhtml+xml'),
+    );
+    return json >= html;
+}
+
+/**
  * `/x.md` → `/x`, `/index.md` → `/`, `/a/index.md` → `/a`; `undefined` when the path is no `.md`
  * twin URL.
  */

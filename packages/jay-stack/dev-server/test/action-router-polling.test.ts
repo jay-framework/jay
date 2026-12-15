@@ -236,10 +236,10 @@ describe('dev action router — deferral (DL#239)', () => {
 });
 
 /**
- * DL#263 V3 — under a dev base the action, deferred-result and freeze endpoints answer at the
+ * DL#274 V3 — under a dev base the action, deferred-result and freeze endpoints answer at the
  * prefixed path (Vite strips the base before jay's handlers), and not at the unprefixed one.
  */
-describe('dev action and freeze endpoints under a dev base (DL#263)', () => {
+describe('dev action and freeze endpoints under a dev base (DL#274)', () => {
     async function startUnderBase() {
         const app = express();
         const httpServer = http.createServer(app);

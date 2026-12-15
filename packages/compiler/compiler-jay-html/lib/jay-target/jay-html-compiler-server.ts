@@ -47,6 +47,10 @@ import {
     COORD_ATTR,
     extractHeadlessCoordinate,
     filterContentNodes,
+    decodedGrammarInput,
+    isIgnorableWhitespace,
+    isPreformatted,
+    restoreBraceSentinels,
     textCoordinate,
     isBooleanMapping,
     isDirectiveAttribute,
@@ -110,14 +114,9 @@ function renderServerNode(node: Node, context: ServerContext): RenderFragment {
         return w(context.indent, `'<style>${css}</style>'`);
     }
     if (node.nodeType === NodeType.TEXT_NODE) {
-        const text = node.innerText;
-        if (text.trim() === '') return RenderFragment.empty();
+        if (isIgnorableWhitespace(node)) return RenderFragment.empty();
         // Use template PEG rule to get raw accessor (no dt() wrapping)
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            context.variables,
-            elementParseForText(text, context.variables),
-        );
+        const [fragment, isDynamic] = parseServerText(node, context.variables);
         if (isDynamic) {
             const text = w(
                 context.indent,
@@ -210,9 +209,10 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
         const openTag = renderServerOpenTag(element, itemContext, null);
         // Static coordinate from jay-coordinate-base (same for every iteration)
         const itemCoord = element.getAttribute(COORD_ATTR);
+        const itemTagEnd = openTagEnd(element, false);
         const coordinateW = itemCoord
-            ? w(itemIndent, `' jay-coordinate="${itemCoord}">'`)
-            : w(itemIndent, `'>'`);
+            ? w(itemIndent, `' jay-coordinate="${itemCoord}"${itemTagEnd}'`)
+            : w(itemIndent, `'${itemTagEnd}'`);
 
         // Render children. DL#261: an html-content sole child is emitted raw (`htmlOf`), as in
         // renderServerElementContent — renderServerNode would escape it as text.
@@ -579,13 +579,8 @@ const voidElements = new Set([
  */
 function renderServerNodeAsString(node: Node, context: ServerContext): RenderFragment {
     if (node.nodeType === NodeType.TEXT_NODE) {
-        const text = node.innerText;
-        if (text.trim() === '') return RenderFragment.empty();
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            context.variables,
-            elementParseForText(text, context.variables),
-        );
+        if (isIgnorableWhitespace(node)) return RenderFragment.empty();
+        const [fragment, isDynamic] = parseServerText(node, context.variables);
         if (isDynamic) {
             return new RenderFragment(
                 `escapeHtml(String(${fragment.rendered}))`,
@@ -651,12 +646,7 @@ function renderServerElementAsString(
     // Determine coordinate
     let dynamicTextFragment: RenderFragment | null = null;
     if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
-        const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            variables,
-            elementParseForText(text, variables),
-        );
+        const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -675,7 +665,7 @@ function renderServerElementAsString(
     const coordinate = coordTemplate || (needsCoordinate ? overrideCoordinate || null : null);
 
     const isVoid = voidElements.has(element.rawTagName.toLowerCase());
-    const closeTag = isVoid ? ' />' : '>';
+    const closeTag = openTagEnd(element, isVoid);
     const stringParts: RenderFragment[] = [];
 
     // Opening tag
@@ -885,7 +875,7 @@ function renderServerElementContent(
             escapeForGrammar(dataJayDynamic),
             variables,
             // Mirrors the hydrate target's data-jay-dynamic parse, which does not decode entities
-            // (unlike elementParseForText for text nodes) — keep the two in sync.
+            // (unlike parseServerText for text nodes) — keep the two in sync.
             () => parseTextExpression(escapeForGrammar(dataJayDynamic), variables).validations,
         );
         if (isDynamic) {
@@ -901,11 +891,7 @@ function renderServerElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerTemplateExpression(
-            escapeForGrammar(text),
-            variables,
-            elementParseForText(text, variables),
-        );
+        const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -941,7 +927,7 @@ function renderServerElementContent(
     const coordTemplate = needsCoordinate ? element.getAttribute(COORD_ATTR) : null;
 
     const isVoid = voidElements.has(element.rawTagName.toLowerCase());
-    const closeTag = isVoid ? ' />' : '>';
+    const closeTag = openTagEnd(element, isVoid);
     const parts: RenderFragment[] = [];
 
     // Opening tag
@@ -1132,18 +1118,42 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
  */
 function soleHtmlContentFragment(childNodes: Node[], variables: Variables): RenderFragment | null {
     if (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE) return null;
-    const text = childNodes[0].innerText || '';
-    const [fragment, isDynamic] = parseServerTemplateExpression(
-        escapeForGrammar(text),
-        variables,
-        elementParseForText(text, variables),
-    );
+    const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
     return isDynamic ? fragment : null;
 }
 
-/** DL#253: the element target's parse of a text node (shared `parseTextBinding`), for validation parity. */
-function elementParseForText(text: string, variables: Variables): ElementParse {
-    return () => parseTextBinding(text, variables).validations;
+/**
+ * The end of an open tag, as JS literal text. DL#262: the browser drops one newline right after
+ * `<pre>`, so one is always written there; content that starts with a newline then keeps it.
+ */
+function openTagEnd(element: HTMLElement, isVoid: boolean): string {
+    if (isVoid) return ' />';
+    return element.tagName === 'PRE' ? '>\\n' : '>';
+}
+
+/**
+ * A text node's server render through the `template` rule, with the element target's parse for
+ * validation parity (DL#253). Inside `<pre>`, whitespace is kept (DL#262).
+ * - Static text is written as HTML, so it keeps its entities.
+ * - Dynamic text is written through `escapeHtml`, so its static parts are decoded first (DL#262),
+ *   or `a &amp; {x}` would be encoded twice.
+ */
+function parseServerText(node: Node, variables: Variables): [RenderFragment, boolean] {
+    const text = node.innerText || '';
+    const options = { preserveWhitespace: isPreformatted(node) };
+    const elementParse = () => parseTextBinding(text, variables, options).validations;
+    const html = parseServerTemplateExpression(
+        escapeForGrammar(text, options),
+        variables,
+        elementParse,
+    );
+    if (!html[1]) return html;
+    const [fragment] = parseServerTemplateExpression(
+        decodedGrammarInput(text, options),
+        variables,
+        elementParse,
+    );
+    return [restoreBraceSentinels(fragment), true];
 }
 
 /**

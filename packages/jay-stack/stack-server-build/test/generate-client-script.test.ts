@@ -44,10 +44,10 @@ describe('buildPageReloadHmrScript', () => {
 });
 
 /**
- * DL#263 V8 — executes the page-reload listener. The server sends a base-less `routePrefix`; under a
+ * DL#274 V8 — executes the page-reload listener. The server sends a base-less `routePrefix`; under a
  * dev base the browser pathname carries the base, which the listener must strip before comparing.
  */
-describe('buildPageReloadHmrScript reload decision (DL#263)', () => {
+describe('buildPageReloadHmrScript reload decision (DL#274)', () => {
     function reloadsFor(opts: { base?: string; pathname: string; routePrefix: string }): boolean {
         let onPageReload: (data: { routePrefix: string }) => void = () => {};
         const hotStub = {

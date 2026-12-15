@@ -1,0 +1,47 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+  <title>Preformatted</title>
+</head>
+<body>
+  <main>
+    <h1>Preformatted</h1>
+    <!-- DL#262: whitespace inside <pre> is content on every target; &#123; / &#125; are literal braces.
+         Press Step to cycle the ViewState (SSR = step 0). -->
+    <button ref="step">Step</button>
+
+    <h2>Static code</h2>
+    <pre class="p-static"><code class="language-ts">export interface Item &#123;
+    name: string;
+
+    count: number;
+&#125;</code></pre>
+
+    <h2>Leading newline (dropped, as by the browser)</h2>
+    <pre class="p-leading-newline">
+first line
+    indented</pre>
+
+    <h2>Bound code samples</h2>
+    <pre class="p-slow language-ts">{slowSample}</pre>
+    <pre class="p-fast language-yaml">{fastSample}</pre>
+
+    <h2>Static text and interactive bindings</h2>
+    <pre class="p-mixed">label: {label}
+    count:  {count}</pre>
+    <pre class="p-elements"><span>a</span> <span>b</span>
+<b>{label}</b></pre>
+
+    <h2>Created on the client</h2>
+    <pre class="p-conditional" if="shown">shown &#123;
+    {label}
+&#125;</pre>
+    <div class="p-items"><pre forEach="items" trackBy="_id">item &#123; {name} &#125;
+  of {$parent.label}</pre></div>
+
+    <h2>Literal braces outside pre</h2>
+    <p class="p-braces">a &#123; b &#125; c, use <code>&#123;title&#125;</code> to bind</p>
+    <p class="p-braces-dynamic">&lbrace;x&rbrace; &amp; {label}</p>
+  </main>
+</body>
+</html>

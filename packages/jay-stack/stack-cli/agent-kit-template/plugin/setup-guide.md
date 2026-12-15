@@ -14,6 +14,21 @@ jay-stack agent-kit          →  agentkit handler (after contract materializati
 
 Setup runs when a project configures the plugin. Agent-kit runs whenever the developer regenerates the agent kit — it can use live services to produce fresh data.
 
+## File Ownership — the Overwrite Rule
+
+Each hook owns different files, and that decides whether it may overwrite them:
+
+| Hook       | Writes                                                                                                      | Owned by                                     | On re-run                                               |
+| ---------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------- |
+| `agentkit` | `agent-kit/**` (add-menu catalogs, settings contributions, skills, references, guides), add-menu thumbnails | the package, or derived from project sources | **Always overwrite.** Never skip an existing file.      |
+| `setup`    | `config/**`, credentials                                                                                    | the user                                     | **Never overwrite.** Create once; `--force` re-creates. |
+
+Three consequences:
+
+1. **`agentkit` output is not editable.** Anything a user should change lives in a user-owned source (`DESIGN.md`, `config/*.yaml`, a CMS), and the `agentkit` handler derives its output from that source. A settings page or action that edits plugin data writes the **source**, then regenerates. Never write user edits into `agent-kit/**`: the next `jay-stack agent-kit` replaces them.
+2. **`agentkit` copies are never skipped.** A skip-if-exists copy keeps the first version forever, so package upgrades (e.g. a new `interaction` field on an add-menu item) never reach the project. `ctx.force` is not needed to refresh `agentkit` output.
+3. **`setup` never writes under `agent-kit/`.** Guides, catalogs and discovery data go in the `agentkit` handler, even when they're static copies.
+
 ## Declaring in plugin.yaml
 
 ```yaml
@@ -137,7 +152,7 @@ Setup handlers **must be idempotent** — re-running with the same answers must 
 
 **Rules:**
 
-1. Check if config already exists before creating it — skip if present (unless `ctx.force`)
+1. Check if config already exists before creating it — skip if present (unless `ctx.force`). This applies to `setup` output only; see [the overwrite rule](#file-ownership--the-overwrite-rule)
 2. Check if credentials are already valid before prompting — skip if configured
 3. Never append to files — write the complete content each time
 4. Use `ctx.force` to allow explicit re-creation when the user asks for it
@@ -195,7 +210,7 @@ export async function setupMyPlugin(ctx: PluginSetupContext): Promise<PluginSetu
 
 ## Writing an Agent-Kit Handler
 
-The agent-kit handler generates discovery data at agent-kit time: add-menu catalogs, `agent-kit/references/<plugin>/` files, skills, thumbnails. It can use live services (database queries, API calls) to produce dynamic content.
+The agent-kit handler generates discovery data at agent-kit time: add-menu catalogs, `agent-kit/references/<plugin>/` files, skills, thumbnails. It can use live services (database queries, API calls) to produce dynamic content. It **always overwrites** its output ([the overwrite rule](#file-ownership--the-overwrite-rule)): write every file unconditionally, including static copies from the package.
 
 ```typescript
 import type {
@@ -230,14 +245,14 @@ export async function generateMyAgentKit(
 
 ### PluginAgentKitContext
 
-| Field           | Type      | Description                                                     |
-| --------------- | --------- | --------------------------------------------------------------- |
-| `pluginName`    | `string`  | Plugin name from plugin.yaml                                    |
-| `projectRoot`   | `string`  | Absolute project root path                                      |
-| `referencesDir` | `string`  | Directory for reference data (`agent-kit/references/<plugin>/`) |
-| `services`      | `Map`     | Registered services                                             |
-| `initError`     | `Error?`  | Present if plugin init failed                                   |
-| `force`         | `boolean` | Whether `--force` flag was passed                               |
+| Field           | Type      | Description                                                      |
+| --------------- | --------- | ---------------------------------------------------------------- |
+| `pluginName`    | `string`  | Plugin name from plugin.yaml                                     |
+| `projectRoot`   | `string`  | Absolute project root path                                       |
+| `referencesDir` | `string`  | Directory for reference data (`agent-kit/references/<plugin>/`)  |
+| `services`      | `Map`     | Registered services                                              |
+| `initError`     | `Error?`  | Present if plugin init failed                                    |
+| `force`         | `boolean` | Whether `--force` was passed. Don't gate `agentkit` writes on it |
 
 ### PluginAgentKitResult
 
@@ -255,6 +270,8 @@ export async function generateMyAgentKit(
 | Validate credentials / API keys                                      | `setup`    | Part of initial project configuration                       |
 | Write AIditor add-menu from project-specific data (DESIGN.md tokens) | `agentkit` | Data comes from project files at agent-kit time             |
 | Materialize AIditor Project settings tab discovery                   | `agentkit` | Copy/generate `agent-kit/aiditor/settings/<plugin>.yaml`    |
+| Copy a contributor guide into `agent-kit/plugin/`                    | `agentkit` | Package-owned doc — `setup` never writes under `agent-kit/` |
+| Create `config/<plugin>.yaml` the user will edit                     | `setup`    | User-owned — created once, never overwritten                |
 
 ## AIditor Add-Menu Items
 

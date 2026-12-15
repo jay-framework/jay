@@ -22,9 +22,7 @@ export interface PageWithHeadlessInstanceViewState {
     pageTitle: string;
 }
 
-export interface PageWithHeadlessInstanceElementRefs {
-    ar0: ProductCardRefs;
-}
+export interface PageWithHeadlessInstanceElementRefs {}
 
 export type PageWithHeadlessInstanceSlowViewState = {};
 export type PageWithHeadlessInstanceFastViewState = PageWithHeadlessInstanceViewState;
@@ -89,7 +87,13 @@ export function hydrate(
     rootElement: Element,
     options?: RenderElementOptions,
 ): PageWithHeadlessInstanceElementPreRender {
-    const [refManager, [refAr0]] = ReferencesManager.for(options, [], [], ['ar0'], []);
+    const [refManager, [refProductCardAr0]] = ReferencesManager.for(
+        options,
+        [],
+        [],
+        ['productCardAr0'],
+        [],
+    );
     const render = (viewState: PageWithHeadlessInstanceViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -98,7 +102,7 @@ export function hydrate(
                     _HeadlessProductCard0,
                     (vs: PageWithHeadlessInstanceViewState) => ({ productId: 'prod-hero' }),
                     'S1/0',
-                    refAr0(),
+                    refProductCardAr0(),
                 ),
             ]),
         ) as PageWithHeadlessInstanceElement;

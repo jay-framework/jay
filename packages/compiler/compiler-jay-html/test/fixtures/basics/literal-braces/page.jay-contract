@@ -1,0 +1,6 @@
+name: LiteralBraces
+tags:
+  - tag: name
+    type: data
+    dataType: string
+    phase: fast+interactive

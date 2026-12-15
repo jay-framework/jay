@@ -6,6 +6,7 @@ import {
     resolvePageRequest,
     fetchPageRequest,
     renderErrorPage,
+    serviceUnavailableResponse,
     detectDiscoveryLinks,
     fetchActionRequest,
     isActionRequest,
@@ -108,7 +109,7 @@ export function createJayFetchHandler(
         }
 
         const manifest = await artifacts.readManifest();
-        const { resolved, pathname, format } = await resolvePageRequest(
+        const { resolved, pathname, format, errorFormat } = await resolvePageRequest(
             manifest,
             url.pathname,
             request.headers.get('accept'),
@@ -123,22 +124,20 @@ export function createJayFetchHandler(
             });
         }
         if (resolved.kind === 'unavailable') {
-            return new Response('Service Unavailable', {
-                status: 503,
-                headers: {
-                    'Retry-After': String(resolved.retryAfterSeconds),
-                    'Cache-Control': 'no-store',
-                },
-            });
+            return serviceUnavailableResponse(
+                url.pathname,
+                resolved.retryAfterSeconds,
+                errorFormat,
+            );
         }
         if (resolved.kind === 'notFound') {
-            // DL#218/#257 — the 404 error page (markdown when negotiated; plain-text fallback inside).
+            // DL#218/#257/#265 — the 404 page (markdown/JSON when negotiated, else plain text).
             return renderErrorPage(
                 manifest,
                 artifacts,
                 staticBaseUrl,
                 { status: 404, url: url.pathname },
-                { format, discovery },
+                { format: errorFormat, discovery },
             );
         }
 
@@ -155,6 +154,7 @@ export function createJayFetchHandler(
                 staleWaitMs: options.staleWaitMs,
                 freshnessHeader: options.freshnessHeader,
                 format,
+                errorFormat,
                 discovery,
             },
         );
