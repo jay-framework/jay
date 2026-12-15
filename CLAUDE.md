@@ -132,24 +132,23 @@ The project follows a rigorous design log methodology for all significant featur
 
 ### Before Making Changes
 
-1. **Check design logs first** — Before searching the codebase or guessing at how things work, read `./design-log/index.md` to find relevant design logs. The design logs explain the architecture, patterns, and rationale. Use them as your starting point for understanding any feature area, not blind code searching.
+1. **Check design logs first** — Before searching the codebase or guessing at how things work, read `./design-log/index.md`, then the related design logs. They explain the architecture, patterns, rationale, and constraints. Use them as your starting point for understanding any feature area, not blind code searching.
 2. **For new features**: Create design log first, get approval, then implement
-3. **Read related design logs** to understand context and constraints
-4. **Prioritize prevention over features** — For any new task, bug, or feature, evaluate solutions in this order:
+3. **Prioritize prevention over features** — For any new task, bug, or feature, evaluate solutions in this order:
    - **Validation first** (`jay-stack validate` via stack-cli) — Can the problem be caught at build/validation time? Add a validation rule that detects and reports the issue with a clear error message. Most bugs become non-issues if they're caught early.
    - **Agent-kit guide second** — Can the problem be prevented by better documentation? Update or create an agent-kit guide so AI agents (and humans) avoid the pattern that causes the issue.
    - **Framework feature last** — Only add framework code (compiler, runtime, new syntax) when validation and documentation cannot solve the problem. Framework features have the highest maintenance cost.
-5. **Name the shared cause before the second workaround** — if a change works around the same obstacle as a recent related DL, say so in Prior Art; two workarounds for one obstacle means redesign the obstacle (DL#195).
-6. **Serial-supersession tripwire** — if a DL supersedes part of its own predecessor twice in a short span, stop and write a root-cause retrospective DL before the next increment (DL#195).
+4. **Name the shared cause before the second workaround** — if a change works around the same obstacle as a recent related DL, say so in Prior Art; two workarounds for one obstacle means redesign the obstacle (DL#195).
+5. **Serial-supersession tripwire** — if a DL supersedes or reverses (Creating #17) part of its own predecessor twice in a short span, stop and write a root-cause retrospective DL before the next increment (DL#195).
+6. **Do not preserve backward compatibility** unless explicitly requested. This is an experimental framework — prefer clean APIs over backward-compatible shims.
 
 ### When Creating Design Logs
 
-1. **Structure**: Decisions for the Implementer (TL;DR) → Background → Problem → Prior Art / Adjacent Mechanisms → Questions and Answers → Design → Implementation Plan → Examples → Trade-offs
+1. **Structure**: Decisions for the Implementer (TL;DR) → Background → Problem → Prior Art / Adjacent Mechanisms → Questions and Answers → Design → Verification Criteria → Scope Pre-mortem → Implementation Plan → Examples → Trade-offs
 2. **Lead with a "Decisions for the Implementer" TL;DR**: at the very top, list the settled decisions and the non-obvious constraints (the things a dev would otherwise reconstruct by reading the whole Q&A thread). Thoroughness lives below; navigability lives on top.
 3. **Prior Art / Adjacent Mechanisms section**: before designing, enumerate the existing framework mechanisms in the same area (coordinate system, ConstructContext, existing runtime primitives, related DLs) and state whether each solves or constrains the problem. This is the author's job up front — do not rely on review to surface what already exists.
 4. **Minimize new surface (null hypothesis first)**: for every proposed new mechanism (API, type, syntax, runtime facility), first state why an _existing_ primitive does not already suffice. Prefer subtraction. The simpler model is often also the more correct one — reach for new surface only after the null hypothesis fails.
-5. **Trace it through the real runtime code**: for any design touching the runtime data/update path, walk one concrete change through the actual functions with file:line citations _before_ declaring the design sound. Do not reason about runtime behavior abstractly — update gates, reference checks, and lifecycle order are where designs break.
-   - **Tag load-bearing claims ✅ verified / ⚠️ assumed**: for each claim the design rests on (a file:line, "no new runtime", "primitive X suffices", a CSS/DOM behavior), cite the file:line you actually read or the executed check; unverified claims are what review attacks first (DL#196).
+5. **Trace it through the real runtime code**: for any design touching the runtime data/update path, walk one concrete change through the actual functions with file:line citations _before_ declaring the design sound. Do not reason about runtime behavior abstractly — update gates, reference checks, and lifecycle order are where designs break. Tag each step's claims per #16.
 6. **Be specific**: Include file paths, type signatures, validation rules
 7. **Show examples**: Use checkmark/cross for good/bad patterns, include realistic code
 8. **Explain why**: Don't just describe what, explain rationale and trade-offs
@@ -160,24 +159,26 @@ The project follows a rigorous design log methodology for all significant featur
 13. **Define verification criteria**: how do we know the implementation solves the original problem
 14. **Scope pre-mortem**: before the Implementation Plan, list what this will _not_ handle and decide each gap (defer / own DL). A multi-subsystem design is a program — decompose it; a long tail of follow-ups patching foreseeable gaps means the surface was under-specified (DL#196 → #198/#200–#205).
 15. **Boundary / multi-target changes need fixtures + a live example up front**: crossings (component boundary, or element/hydrate/server/sandbox targets) render wrong _silently_ — invisible to types and validation — so plan cross-target fixtures and a running example from the start, not a late phase (DL#195).
+16. **Tag claims**: mark every checkable claim, above all the load-bearing ones (a file:line, "no new runtime", "primitive X suffices", a CSS/DOM behavior), ✅ verified (with the file:line read / command / test run), ⚠️ assumed, or ♻️ inherited (cite source DL §). Inherited claims count as assumed until re-verified in current code. Code and proto comments are claims, not evidence. Unverified claims are what review attacks first (DL#196).
+17. **Reversals**: when a DL reverses a decision of an earlier DL, append `↩️ Reversed by DL#N: <reason>` to the original DL and its index line. (A reversal overturns one decision; `[Superseded by #N]` means the whole DL was replaced.) For high-stakes decisions, rejected alternatives may state "Revisit if: <observation>".
 
 ### When Implementing
 
 1. **Follow the implementation plan** phases from the design log
-2. **Write tests first** or update existing tests to match new behavior
-3. **Never rewrite the initial design sections** once implementation started — append-only from here.
-4. **Append** results, findings, bugs, and deviations as new sections (an "Implementation Results" section) as you go
-5. **Document deviations**: Explain why implementation differs from design
-6. **Run tests**: Include test results (X/Y passing) in implementation notes
-7. **After Implementation** add a summary of deviations from original design
-8. **A new mini-design gets its own DL**: don't embed speculative design (own options/status) in an Implementation Results appendix — split and link it (DL#196).
+2. **Never rewrite the initial design sections** once implementation started — append-only from here.
+3. **Resolve assumptions first**: before each phase, verify its ⚠️/♻️ claims against the code or by running them.
+4. **Then write tests** or update existing tests to match new behavior, before the implementation.
+5. **Implementation Results**: append results, findings, bugs, and deviations (with why the implementation differs from the design) as you go; after implementation, end with a summary of deviations.
+6. **Run tests**: Include test results (X/Y passing) in Implementation Results
+7. **Claims falsified**: list in Implementation Results every claim (this DL or earlier) found wrong, and how. Write "none" if none.
+8. **Corrections travel**: on finding a wrong claim in any DL: append a ⚠️ Correction block (never edit in place), add a ⚠️ pointer in every DL that depends on it (grep design-log/), append `⚠️ Corrected by DL#N` to its index line, and fix code/comments repeating it.
+9. **A new mini-design gets its own DL**: don't embed speculative design (own options/status) in an Implementation Results appendix — split and link it (DL#196).
 
 ### When Answering Questions
 
-1. **Reference design logs** by number when relevant (e.g., "See Design Log #50")
+1. **Reference design logs** by number when relevant (e.g., "See DL#50")
 2. **Use codebase terminology**: ViewState, Contract, JayContract, phase annotations
 3. **Show type signatures**: This is a TypeScript project with heavy type usage
-4. **Do not preserve backward compatibility** unless explicitly requested. This is an experimental framework — prefer clean APIs over backward-compatible shims
 
 ### On User Feedback
 
@@ -191,12 +192,9 @@ The project follows a rigorous design log methodology for all significant featur
 ### Design Log Index
 
 1. **Maintain `./design-log/index.md`**: Catalog important design logs by category in markdown tables
-2. **Before reading**: Check index.md first to find relevant design logs
-3. **After creating/updating**: Add new entries to appropriate category table
-4. **One line per entry, led by a status tag**: **[Design]** / **[Implemented]** / **[Rejected]** / **[Retrospective]** / **[Promoted]** / **[Superseded by #N]**. Keep descriptions to a single line — detail lives in the DL.
-5. **Cross-cutting logs** (spanning more than this repo — Wix services, AIditor, dev machines) are kept in a separate internal repository; this repo's `index.md` does not list them.
-
-IMPORTANT - YOU ARE NOT ALLOWED TO USE toContain ON CODE FILES.
+2. **After creating/updating**: Add new entries to appropriate category table
+3. **One line per entry, led by a status tag**: **[Design]** / **[Implemented]** / **[Parked]** / **[Rejected]** / **[Retrospective]** / **[Promoted]** / **[Superseded by #N]**. A partially implemented DL may qualify the tag with its phases (**[Implemented: A1–A3]**). After the tag, append any `↩️ Reversed by DL#N` (Creating #17) or `⚠️ Corrected by DL#N` (Implementing #8) markers. Keep descriptions to one short line — detail lives in the DL.
+4. **Cross-cutting logs** (spanning more than this repo — Wix services, AIditor, dev machines) are kept in a separate internal repository; this repo's `index.md` has no entries for them, only a pointer to that repository.
 
 ## Creating Jay Artifacts
 
@@ -211,9 +209,4 @@ Each role directory contains detailed guides on specific topics (routing, contra
 ### CODING STANDARD
 
 IMPORTANT - Do not use `require()` in ESM modules. Use static `import` at the top of the file. The codebase is ESM (`"type": "module"`) — `require` is not defined and will fail at runtime.
-IMPORTANT - YOU ARE NOT ALLOWED TO USE toContain ON CODE FILES.
-IMPORTANT - YOU ARE NOT ALLOWED TO USE toContain ON CODE FILES.
-IMPORTANT - YOU ARE NOT ALLOWED TO USE toContain ON CODE FILES.
-IMPORTANT - YOU ARE NOT ALLOWED TO USE toContain ON CODE FILES.
-IMPORTANT - YOU ARE NOT ALLOWED TO USE toContain ON CODE FILES.
 IMPORTANT - YOU ARE NOT ALLOWED TO USE toContain ON CODE FILES.
