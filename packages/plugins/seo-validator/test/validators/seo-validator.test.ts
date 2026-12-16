@@ -47,7 +47,7 @@ describe('seo-validator', () => {
     describe('img alt attribute', () => {
         it('flags img without alt', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" width="100" height="100" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" width="100" height="100" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([
@@ -61,7 +61,7 @@ describe('seo-validator', () => {
 
         it('passes img with alt', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="A photo" width="100" height="100" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="A photo" width="100" height="100" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -69,7 +69,7 @@ describe('seo-validator', () => {
 
         it('passes img with empty alt (decorative)', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="bg.jpg" alt="" width="100" height="100" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="bg.jpg" alt="" width="100" height="100" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -104,7 +104,7 @@ describe('seo-validator', () => {
 
         it('passes anchor containing img', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><a href="/"><img src="logo.png" alt="Home" width="50" height="50" loading="lazy" fetchpriority="high" /></a></div>',
+                '<div><h1>Title</h1><a href="/"><img src="logo.png" alt="Home" width="50" height="50" loading="eager" fetchpriority="high" /></a></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -156,7 +156,7 @@ describe('seo-validator', () => {
     describe('image dimensions (CLS)', () => {
         it('flags img without width/height', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([
@@ -171,7 +171,7 @@ describe('seo-validator', () => {
 
         it('passes img with width and height', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="800" height="600" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="800" height="600" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -179,7 +179,7 @@ describe('seo-validator', () => {
 
         it('passes img with inline style dimensions', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" style="width: 100%; height: auto;" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" style="width: 100%; height: auto;" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -187,7 +187,7 @@ describe('seo-validator', () => {
 
         it('passes img with srcset (responsive)', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" srcset="photo-400.jpg 400w, photo-800.jpg 800w" sizes="(max-width: 600px) 400px, 800px" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" srcset="photo-400.jpg 400w, photo-800.jpg 800w" sizes="(max-width: 600px) 400px, 800px" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -211,7 +211,7 @@ describe('seo-validator', () => {
 
         it('passes img with loading="lazy"', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="100" height="100" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="100" height="100" loading="lazy" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -229,7 +229,7 @@ describe('seo-validator', () => {
     describe('fetchpriority', () => {
         it('flags page with large images but no fetchpriority="high"', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="800" height="600" loading="lazy" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="800" height="600" loading="eager" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([
@@ -244,7 +244,7 @@ describe('seo-validator', () => {
 
         it('passes when an image has fetchpriority="high"', async () => {
             const ctx = makeContext(
-                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="100" height="100" loading="lazy" fetchpriority="high" /></div>',
+                '<div><h1>Title</h1><img src="photo.jpg" alt="photo" width="100" height="100" loading="eager" fetchpriority="high" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings).toEqual([]);
@@ -778,7 +778,7 @@ describe('seo-validator', () => {
 
         it('warns when page has large image without fetchpriority', async () => {
             const ctx = makeContext(
-                '<div><h1>Page</h1><img src="hero.jpg" alt="hero" width="800" height="600" loading="lazy" /></div>',
+                '<div><h1>Page</h1><img src="hero.jpg" alt="hero" width="800" height="600" loading="eager" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings.find((f) => f.message.includes('fetchpriority'))).toBeDefined();
@@ -786,10 +786,91 @@ describe('seo-validator', () => {
 
         it('warns when image has no dimensions (assumed large)', async () => {
             const ctx = makeContext(
-                '<div><h1>Page</h1><img src="photo.jpg" alt="photo" loading="lazy" /></div>',
+                '<div><h1>Page</h1><img src="photo.jpg" alt="photo" loading="eager" /></div>',
             );
             const findings = await validate(ctx);
             expect(findings.find((f) => f.message.includes('fetchpriority'))).toBeDefined();
+        });
+    });
+
+    describe('lazy images and LCP (DL#274)', () => {
+        const lazyHighTag =
+            '<img src="photo.jpg" alt="photo" width="800" height="600" loading="lazy" fetchpriority="high" />';
+
+        function lazyHighFinding(imgTag: string) {
+            return {
+                severity: 'warning',
+                message: `Image has both fetchpriority="high" and loading="lazy": ${imgTag}`,
+                suggestion:
+                    'Use fetchpriority="high" only on the above-the-fold LCP image, with loading="eager". ' +
+                    'Below-the-fold images keep loading="lazy" and no fetchpriority. ' +
+                    'If intentional, suppress with seo: { allow-lazy-fetchpriority: true } in <script type="application/jay-validations">. ' +
+                    'See agent-kit/designer/validation-guide.md',
+                element: imgTag,
+                attribute: 'fetchpriority',
+            };
+        }
+
+        it('does not warn about LCP when every large image is lazy', async () => {
+            const ctx = makeContext(
+                '<div><h1>Page</h1><img src="hero.jpg" alt="hero" width="800" height="600" loading="lazy" /></div>',
+            );
+            const findings = await validate(ctx);
+            expect(findings).toEqual([]);
+        });
+
+        it('does not warn about LCP for a lazy image with no dimensions', async () => {
+            const ctx = makeContext(
+                '<div><h1>Page</h1><img src="photo.jpg" alt="photo" srcset="photo-400.jpg 400w" sizes="400px" loading="lazy" /></div>',
+            );
+            const findings = await validate(ctx);
+            expect(findings).toEqual([]);
+        });
+
+        it('still warns about LCP for an eager large image without fetchpriority', async () => {
+            const ctx = makeContext(
+                '<div><h1>Page</h1><img src="hero.jpg" alt="hero" width="800" height="600" loading="eager" /></div>',
+            );
+            const findings = await validate(ctx);
+            expect(findings).toEqual([
+                expect.objectContaining({
+                    severity: 'warning',
+                    element: '<img>',
+                    attribute: 'fetchpriority',
+                    message:
+                        'No image has fetchpriority="high" — the LCP image should be prioritized',
+                }),
+            ]);
+        });
+
+        it('warns when one image has fetchpriority="high" and loading="lazy"', async () => {
+            const ctx = makeContext(`<div><h1>Page</h1>${lazyHighTag}</div>`);
+            const findings = await validate(ctx);
+            expect(findings).toEqual([
+                lazyHighFinding(
+                    '<img src="photo.jpg" alt="photo" width="800" height="600" loading="lazy" fetchpriority="high" >',
+                ),
+            ]);
+        });
+
+        it('suppresses the lazy + fetchpriority warning with allow-lazy-fetchpriority', async () => {
+            const ctx: JayHtmlValidationContext = {
+                ...makeContext(`<div><h1>Page</h1>${lazyHighTag}</div>`),
+                validationOverrides: { seo: { 'allow-lazy-fetchpriority': true } },
+            };
+            const findings = await validate(ctx);
+            expect(findings).toEqual([]);
+        });
+
+        it('passes the AIditor below-the-fold gallery (8 lazy 600x600 images)', async () => {
+            const items = Array.from(
+                { length: 8 },
+                (_, i) =>
+                    `<li><img src="/p/${i}.jpg" alt="Product ${i}" width="600" height="600" loading="lazy" /></li>`,
+            ).join('');
+            const ctx = makeContext(`<div><h1>Products</h1><ul>${items}</ul></div>`);
+            const findings = await validate(ctx);
+            expect(findings).toEqual([]);
         });
     });
 });

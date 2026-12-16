@@ -142,3 +142,8 @@ These are common accessibility/SEO concerns that can't be validated from jay-htm
 - **Color contrast** — requires computed styles, not available at template level
 - **Keyboard traps** — requires runtime interaction testing
 - **Focus management** — requires runtime behavior analysis
+
+## Addendum (DL#274)
+
+- **Missing fetchpriority** now ignores images with `loading="lazy"`: only non-lazy large images count as LCP candidates.
+- New SEO rule — **Lazy fetchpriority** | warning | `<img>` | `fetchpriority="high"` and `loading="lazy"` on the same image. Suppress with `seo: { allow-lazy-fetchpriority: true }`.

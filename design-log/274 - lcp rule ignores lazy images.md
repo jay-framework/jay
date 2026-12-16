@@ -1,6 +1,6 @@
 # 274 - LCP rule ignores lazy images
 
-**Status: [Design]** — 2026-12-15. Found in the AIditor retrospective of `req_mxp43z85_57c49c4f` (AIditor DL #82, Field report).
+**Status: [Design]** — 2026-12-15. **[Implemented]** 2026-12-16 (see Implementation Results). Found in the AIditor retrospective of `req_mxp43z85_57c49c4f` (AIditor DL #82, Field report).
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -88,3 +88,33 @@ The later missing-`loading` rule reuses `loading` instead of reading it again. S
 ## Trade-offs
 
 - Touching ~8 existing fixtures for TL;DR 3. Worth it: they currently model the contradiction as valid markup.
+
+## Implementation Results
+
+**Settled (open question in Design):** suppression key is `allow-lazy-fetchpriority`. ✅ `seo-validator.ts` already uses `allow-noindex`, `allow-css-import`, `allow-content-visibility-without-size` (`content-visibility.ts:8`), and every row of the DL#176 table is `allow-*`; `no-lcp-image` is the only exception.
+
+**Code** (`packages/plugins/seo-validator/lib/validators/seo-validator.ts`, `img` branch):
+
+- `loading` is read once at the top of the branch; `isLarge && !isLazy` sets `hasLargeImage`. The missing-`loading` rule reuses the same `loading`.
+- New warning when `fetchpriority="high"` and `loading="lazy"` share an `<img>`, unless `seo: { allow-lazy-fetchpriority: true }`.
+
+**Tests** (`test/validators/seo-validator.test.ts`), new `describe('lazy images and LCP (DL#274)')`: only-lazy large image → no LCP warning; lazy image without dimensions → none; eager large image without fetchpriority → LCP warning; lazy + high → the new warning (full `toEqual`); the same suppressed → none; Verification 4, the AIditor gallery (8 lazy 600×600 images) → no findings. 4 of the 6 failed before the code change (the eager and suppressed cases pass either way).
+
+Existing test inputs changed:
+
+- 9 inputs that paired `lazy` + `high` to silence other rules → `loading="eager"` (`:50, :64, :72, :107, :159, :174, :182, :190, :247`).
+- `:214` ("passes img with loading=\"lazy\"") → dropped `fetchpriority` instead, so it still tests a lazy image.
+- 3 inputs that expected the LCP warning on a _lazy_ large image → `loading="eager"` (`:232`, and the DL#170 block's "warns when page has large image without fetchpriority" / "warns when image has no dimensions").
+
+**Docs:** `agent-kit-template/designer/validation-guide.md` LCP section: one paragraph (lazy images are never the LCP candidate; never combine with `fetchpriority="high"`; the suppression key). DL#147 and DL#176 got an addendum each instead of an in-place table edit. `examples/jay-stack/design-system-demo/agent-kit/designer/validation-guide.md` left as is: already ~144 lines behind the template.
+
+**Test results:** seo-validator 113/113 ✅; design-system-validator 437/437 ✅; stack-cli `agent-kit-dev-only-pages` 4/4 ✅; `tsc --noEmit` clean.
+
+### Deviations
+
+1. The suggestion also names the suppression key and the guide: every suppressible warning must, per DL#176 Phase 4. The Design snippet left this out.
+2. Besides the fixtures from Implementation Plan 1, three more test inputs had to change (see the list above).
+
+### Claims falsified
+
+- Implementation Plan 1 / Trade-offs: "~8 fixtures" use the pair. Wrong: there were 10 (`:214`, `:247` not listed), plus 3 lazy-image inputs that asserted the old LCP behavior. Plan 1 said "at least", so the list was incomplete rather than wrong.
