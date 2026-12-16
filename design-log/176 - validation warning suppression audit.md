@@ -103,3 +103,7 @@ Add `jay-validations` support to the design-system validators for:
 ### Phase 4: Update suggestion messages
 
 Every warning that has `jay-validations` suppression should mention it in the suggestion, pointing at `agent-kit/designer/validation-guide.md`.
+
+## Addendum (DL#274)
+
+New intentional-suppression row: `Image has both fetchpriority="high" and loading="lazy"` | seo | `allow-lazy-fetchpriority` | Rare deliberate pairing; the warning message names the key, per Phase 4.

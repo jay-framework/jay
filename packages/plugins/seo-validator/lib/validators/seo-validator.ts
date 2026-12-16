@@ -57,14 +57,31 @@ export const validate: JayHtmlValidatorFn = (ctx) => {
             const hasExplicitSize = !isNaN(w) && !isNaN(h);
             const isLarge =
                 !hasExplicitSize || w >= LARGE_IMAGE_THRESHOLD || h >= LARGE_IMAGE_THRESHOLD;
-            if (isLarge) hasLargeImage = true;
+            // A lazy image is below the fold by the author's own markup — never the LCP candidate (DL#274).
+            const loading = el.getAttribute?.('loading');
+            const isLazy = loading === 'lazy';
+            if (isLarge && !isLazy) hasLargeImage = true;
 
-            if (el.getAttribute?.('fetchpriority') === 'high') {
-                hasFetchPriorityHigh = true;
-            }
+            const fetchPriorityHigh = el.getAttribute?.('fetchpriority') === 'high';
+            if (fetchPriorityHigh) hasFetchPriorityHigh = true;
 
             const alt = el.getAttribute?.('alt');
             const imgTag = el.outerHTML?.split('>')[0] + '>' || '<img>';
+
+            // --- Rule: fetchpriority="high" contradicts loading="lazy" (DL#274) ---
+            if (fetchPriorityHigh && isLazy && !isSuppressed(ctx, 'allow-lazy-fetchpriority')) {
+                findings.push({
+                    severity: 'warning',
+                    message: `Image has both fetchpriority="high" and loading="lazy": ${imgTag}`,
+                    suggestion:
+                        'Use fetchpriority="high" only on the above-the-fold LCP image, with loading="eager". ' +
+                        'Below-the-fold images keep loading="lazy" and no fetchpriority. ' +
+                        'If intentional, suppress with seo: { allow-lazy-fetchpriority: true } in <script type="application/jay-validations">. ' +
+                        'See agent-kit/designer/validation-guide.md',
+                    element: imgTag,
+                    attribute: 'fetchpriority',
+                });
+            }
 
             if (alt === undefined || alt === null) {
                 findings.push({
@@ -103,7 +120,6 @@ export const validate: JayHtmlValidatorFn = (ctx) => {
             }
 
             // --- Rule: img should have loading="lazy" ---
-            const loading = el.getAttribute?.('loading');
             if (!loading) {
                 findings.push({
                     severity: 'warning',

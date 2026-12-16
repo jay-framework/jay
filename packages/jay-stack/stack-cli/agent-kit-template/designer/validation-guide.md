@@ -85,6 +85,8 @@ Your page has `<h1>` and a component has `<h3>`, but the dynamic content (markdo
 
 Your page has no large images in the template. Small icons (under 200px) don't need fetchpriority. This warning only fires for large images.
 
+Images with `loading="lazy"` are never the LCP candidate, so a page whose large images are all lazy (e.g. a below-the-fold gallery) gets no fetchpriority warning. Never combine `fetchpriority="high"` with `loading="lazy"` on one `<img>` — the browser would defer the image it was told to fetch first, and the validator warns (suppress with `seo: { allow-lazy-fetchpriority: true }` only if intentional).
+
 ### Warnings on component files
 
 Components are fragments — they don't need `<h1>`, `<main>`, `<title>`, or `<meta>`. These page-level rules are skipped for files in `src/components/`. If you still see them, check the file path.
