@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`adjacent-duplicate-text` reads `aria-hidden` like `aria-hidden-focusable` (DL#267 follow-up).**
+  `aria-hidden="TRUE"` or `aria-hidden=" true "` now hides the element's text, so it no longer causes
+  a false "identical text" warning.
+
 ## 0.26.8 (2026-12-06)
 
 - **Swipe and touch gesture warnings (DL#248).** `SWIPE-SNAP-OVERSCROLL` (horizontal scroll-snap

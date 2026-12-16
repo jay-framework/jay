@@ -11,12 +11,12 @@ import { checkSwipeGestures } from './swipe-rules.js';
 import {
     elementChildren,
     hasAttribute,
+    isAriaHiddenTrue,
     isComponentTag,
     isFormControl,
     isKeyboardReachable,
     isStaticallyDisabled,
     isStaticallyHidden,
-    staticAttribute,
     tagOf,
 } from '../dom.js';
 
@@ -580,10 +580,6 @@ function isFocusable(el: any): boolean {
     return false;
 }
 
-function isAriaHiddenTrue(el: any): boolean {
-    return (staticAttribute(el, 'aria-hidden') ?? '').trim().toLowerCase() === 'true';
-}
-
 /**
  * DL#267 — a keyboard-reachable element inside `aria-hidden="true"` (WCAG 4.1.2; axe
  * aria-hidden-focus, ACT 6cfa84). One pass carrying down from the ancestors: the outermost
@@ -695,7 +691,7 @@ function isDynamicSubtree(el: any): boolean {
 function collectVisibleText(node: any): string {
     if (node.nodeType === 3) return node.textContent ?? '';
     if (node.nodeType !== 1) return '';
-    if (node.getAttribute?.('aria-hidden') === 'true') return '';
+    if (isAriaHiddenTrue(node)) return '';
     let text = '';
     for (const child of node.childNodes ?? []) {
         text += collectVisibleText(child);
@@ -704,7 +700,7 @@ function collectVisibleText(node: any): string {
 }
 
 function getVisibleText(el: any): string {
-    if (el.getAttribute?.('aria-hidden') === 'true') return '';
+    if (isAriaHiddenTrue(el)) return '';
     return collectVisibleText(el).trim().replace(/\s+/g, ' ');
 }
 
@@ -727,13 +723,7 @@ function checkDuplicateAdjacentText(
             const currentText = getVisibleText(current);
             const nextText = getVisibleText(next);
 
-            if (
-                currentText &&
-                nextText &&
-                currentText === nextText &&
-                current.getAttribute?.('aria-hidden') !== 'true' &&
-                next.getAttribute?.('aria-hidden') !== 'true'
-            ) {
+            if (currentText && nextText && currentText === nextText) {
                 const tag = next.rawTagName?.toLowerCase() || 'element';
                 pushFinding(findings, {
                     severity: 'warning',

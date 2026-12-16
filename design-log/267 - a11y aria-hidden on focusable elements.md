@@ -237,3 +237,56 @@ A scratch script ran `validate` on all **654** `.jay-html` files in the reposito
 3. **The walk starts at the root node itself**, not at its children, so `aria-hidden` on `<body>` (when the context body is the element) is honoured.
 4. **Tests filter by `attribute: 'aria-hidden'`** and compare that list with `toEqual`. Other rules (labels, button names) fire on some fixtures and are not under test here.
 5. **`elementChildren`** moved to `lib/dom.ts` with the other helpers (used by both rules).
+
+---
+
+## Follow-up: `getVisibleText` aria-hidden parsing
+
+Closes the Scope pre-mortem row "`getVisibleText` strict `=== 'true'`" (deferred as a separate small fix; see also Prior Art, `aria-hidden` check in `getVisibleText`).
+
+### Problem
+
+Two checks in `a11y-validator.ts` answer the same question, "is this element `aria-hidden="true"`?", in different ways:
+
+- `isAriaHiddenTrue` (`:583`, this DL) ✅ verified: `staticAttribute`, then `.trim().toLowerCase() === 'true'`.
+- `collectVisibleText` (`:698`) and `getVisibleText` (`:707`) ✅ verified: `getAttribute('aria-hidden') === 'true'`.
+
+So `aria-hidden="TRUE"` or `aria-hidden=" true "` is hidden for `aria-hidden-focusable`, but its text still counts for `adjacent-duplicate-text`, which then fires a false warning.
+
+### Decision
+
+`collectVisibleText` and `getVisibleText` call `isAriaHiddenTrue`. Nothing else changes.
+
+- Bound values (`aria-hidden="{x}"`) behave as before: not hidden (`staticAttribute` returns `undefined`; the old strict check never matched `{x}` either).
+- `getVisibleText` is used only by `checkDuplicateAdjacentText` (`:727-728`) ✅ verified, so only that rule is affected.
+- `isOutOfTabOrder` in `swipe-rules.ts` is out of scope here (naming only; left for the DL#167 follow-up).
+
+### Tests
+
+In `test/validators/a11y-validator.test.ts`, `duplicate adjacent text` (inline HTML, as the rest of the package):
+
+- `aria-hidden="TRUE"` on one of two identical siblings → no `identical text` finding (red before).
+- `aria-hidden=" true "` on a descendant holding the only duplicate text → no finding (red before).
+- `aria-hidden="false"` on one of two identical siblings → still flagged (green before and after).
+
+### Results
+
+- `lib/validators/a11y-validator.ts`: `collectVisibleText` (`:698`) and `getVisibleText` (`:707`) now call `isAriaHiddenTrue`.
+- Red phase: the two new "passes" tests failed (2 failed / 445 passed); the `aria-hidden="false"` test was green.
+- Green: **447/447** in `@jay-framework/a11y-validator` (444 before, 3 added). `tsc --noEmit` for the package: 0 errors. Prettier: clean.
+- No deviations from the decision above.
+
+### Review fixes (PR #255)
+
+1. **A third strict check was missed.** `checkDuplicateAdjacentText` also had `current/next.getAttribute?.('aria-hidden') !== 'true'` (was `:734-735`; listed in Prior Art as `:663-664`). After the fix it was dead: `getVisibleText` already returns `''` for a hidden element, and `currentText && nextText` stops the finding. Deleted, not converted.
+2. **One `aria-hidden` parser.** `isAriaHiddenTrue` moved to `lib/dom.ts` next to `staticAttribute`. `a11y-validator.ts` and `isOutOfTabOrder` in `swipe-rules.ts` (which had an identical inline copy) both import it. The shared cause of this follow-up was the copies of the check; with one helper, a fourth copy is the thing to avoid.
+
+### Claims falsified
+
+- This follow-up's Problem: "Two checks ... answer the same question". There were three call sites (see Review fix 1); the Prior Art row already cited all three.
+- This follow-up's Decision: "Nothing else changes". The dead check and the swipe-rules copy also changed (Review fixes 1–2); behaviour is unchanged.
+
+### Results (review fixes)
+
+- `yarn build` at the repo root: 72 packages built. `@jay-framework/a11y-validator`: **447/447** passing (no new tests: behaviour unchanged). `tsc --noEmit` for the package: 0 errors.
+- No deviations beyond Review fixes 1–2.

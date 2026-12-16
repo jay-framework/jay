@@ -10,6 +10,7 @@ import {
     allElements,
     elementChildren,
     hasAttribute,
+    isAriaHiddenTrue,
     isComponentTag,
     isKeyboardReachable,
     isStaticallyDisabled,
@@ -228,7 +229,7 @@ function isOutOfTabOrder(el: any): boolean {
     const tabindex = staticAttribute(el, 'tabindex');
     if (tabindex !== undefined && /^\s*-\d+\s*$/.test(tabindex)) return true;
     if (isStaticallyHidden(el)) return true;
-    return (staticAttribute(el, 'aria-hidden') ?? '').trim().toLowerCase() === 'true';
+    return isAriaHiddenTrue(el);
 }
 
 function isPrevNextControl(el: any): boolean {
