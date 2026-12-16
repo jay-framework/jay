@@ -275,3 +275,18 @@ In `test/validators/a11y-validator.test.ts`, `duplicate adjacent text` (inline H
 - Red phase: the two new "passes" tests failed (2 failed / 445 passed); the `aria-hidden="false"` test was green.
 - Green: **447/447** in `@jay-framework/a11y-validator` (444 before, 3 added). `tsc --noEmit` for the package: 0 errors. Prettier: clean.
 - No deviations from the decision above.
+
+### Review fixes (PR #255)
+
+1. **A third strict check was missed.** `checkDuplicateAdjacentText` also had `current/next.getAttribute?.('aria-hidden') !== 'true'` (was `:734-735`; listed in Prior Art as `:663-664`). After the fix it was dead: `getVisibleText` already returns `''` for a hidden element, and `currentText && nextText` stops the finding. Deleted, not converted.
+2. **One `aria-hidden` parser.** `isAriaHiddenTrue` moved to `lib/dom.ts` next to `staticAttribute`. `a11y-validator.ts` and `isOutOfTabOrder` in `swipe-rules.ts` (which had an identical inline copy) both import it. The shared cause of this follow-up was the copies of the check; with one helper, a fourth copy is the thing to avoid.
+
+### Claims falsified
+
+- This follow-up's Problem: "Two checks ... answer the same question". There were three call sites (see Review fix 1); the Prior Art row already cited all three.
+- This follow-up's Decision: "Nothing else changes". The dead check and the swipe-rules copy also changed (Review fixes 1–2); behaviour is unchanged.
+
+### Results (review fixes)
+
+- `yarn build` at the repo root: 72 packages built. `@jay-framework/a11y-validator`: **447/447** passing (no new tests: behaviour unchanged). `tsc --noEmit` for the package: 0 errors.
+- No deviations beyond Review fixes 1–2.

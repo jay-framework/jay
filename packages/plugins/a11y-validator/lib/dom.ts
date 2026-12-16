@@ -32,6 +32,11 @@ export function staticAttribute(el: any, name: string): string | undefined {
     return value.includes('{') ? undefined : value;
 }
 
+/** A static `aria-hidden` that is `true` (trimmed, case-insensitive); a binding (`{…}`) may be false and does not count. */
+export function isAriaHiddenTrue(el: any): boolean {
+    return (staticAttribute(el, 'aria-hidden') ?? '').trim().toLowerCase() === 'true';
+}
+
 export function isDynamicAttribute(el: any, name: string): boolean {
     return hasAttribute(el, name) && (el.getAttribute(name) ?? '').includes('{');
 }

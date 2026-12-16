@@ -11,12 +11,12 @@ import { checkSwipeGestures } from './swipe-rules.js';
 import {
     elementChildren,
     hasAttribute,
+    isAriaHiddenTrue,
     isComponentTag,
     isFormControl,
     isKeyboardReachable,
     isStaticallyDisabled,
     isStaticallyHidden,
-    staticAttribute,
     tagOf,
 } from '../dom.js';
 
@@ -580,10 +580,6 @@ function isFocusable(el: any): boolean {
     return false;
 }
 
-function isAriaHiddenTrue(el: any): boolean {
-    return (staticAttribute(el, 'aria-hidden') ?? '').trim().toLowerCase() === 'true';
-}
-
 /**
  * DL#267 — a keyboard-reachable element inside `aria-hidden="true"` (WCAG 4.1.2; axe
  * aria-hidden-focus, ACT 6cfa84). One pass carrying down from the ancestors: the outermost
@@ -727,13 +723,7 @@ function checkDuplicateAdjacentText(
             const currentText = getVisibleText(current);
             const nextText = getVisibleText(next);
 
-            if (
-                currentText &&
-                nextText &&
-                currentText === nextText &&
-                current.getAttribute?.('aria-hidden') !== 'true' &&
-                next.getAttribute?.('aria-hidden') !== 'true'
-            ) {
+            if (currentText && nextText && currentText === nextText) {
                 const tag = next.rawTagName?.toLowerCase() || 'element';
                 pushFinding(findings, {
                     severity: 'warning',
