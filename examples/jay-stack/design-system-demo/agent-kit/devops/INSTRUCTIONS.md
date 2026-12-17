@@ -20,18 +20,18 @@ Plugins may need credentials or configuration before they can run. The setup com
 
 ```bash
 # Default (non-interactive) — exits with structured output if input is needed
-jay-stack-cli setup
+jay-stack setup
 
 # Interactive — prompts for credentials via terminal
-jay-stack-cli setup --interactive
+jay-stack setup --interactive
 
 # With pre-provided answers (for automation)
-jay-stack-cli setup --answers answers.yaml
+jay-stack setup --answers answers.yaml
 ```
 
 ### Automated setup (CI / agents)
 
-When running `jay-stack-cli setup` without `--interactive`, plugins that need user input will exit with structured YAML output:
+When running `jay-stack setup` without `--interactive`, plugins that need user input will exit with structured YAML output:
 
 ```yaml
 setup-needs-answer:
@@ -49,7 +49,7 @@ api-key: 'IST.abc123...'
 ```
 
 ```bash
-jay-stack-cli setup --answers answers.yaml
+jay-stack setup --answers answers.yaml
 ```
 
 Repeat until all plugins report `configured`. The flow is iterative — each run may reveal the next question.
@@ -59,9 +59,9 @@ Repeat until all plugins report `configured`. The flow is iterative — each run
 Run setup **before** agent-kit and build:
 
 ```bash
-jay-stack-cli setup              # 1. Configure plugins
-jay-stack-cli agent-kit          # 2. Generate contracts and discovery data
-jay-stack-cli build              # 3. Production build
+jay-stack setup              # 1. Configure plugins
+jay-stack agent-kit          # 2. Generate contracts and discovery data
+jay-stack build              # 3. Production build
 ```
 
 ## Guides

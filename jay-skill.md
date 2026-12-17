@@ -12,7 +12,7 @@ Jay Stack is a full-stack framework. Plugins provide headless components (data +
 ### Step 1: Setup plugins
 
 ```bash
-yarn jay-stack-cli setup
+yarn jay-stack setup
 ```
 
 This configures plugins — creates config templates, validates credentials, connects to external services. Run this once when starting a new project or after adding a plugin.
@@ -20,7 +20,7 @@ This configures plugins — creates config templates, validates credentials, con
 ### Step 2: Generate the agent kit
 
 ```bash
-yarn jay-stack-cli agent-kit
+yarn jay-stack agent-kit
 ```
 
 This materializes contracts, generates reference data, and copies role guides into `agent-kit/`. Run this after setup, or any time you need fresh contract data.
@@ -71,24 +71,24 @@ Each folder has an `INSTRUCTIONS.md` that lists all available guides. Start ther
 
 ```bash
 # Development
-yarn jay-stack-cli dev                    # Start dev server
-yarn jay-stack-cli dev -v                 # Verbose mode
+yarn jay-stack dev                    # Start dev server
+yarn jay-stack dev -v                 # Verbose mode
 
 # Validation
-yarn jay-stack-cli validate               # Validate all jay-html, contracts, actions
+yarn jay-stack validate               # Validate all jay-html, contracts, actions
 
 # Discovery
-yarn jay-stack-cli agent-kit --list       # List available contracts
-yarn jay-stack-cli params <plugin>/<contract>  # Discover URL params for a contract
-yarn jay-stack-cli action <plugin>/<action> --input '{}'  # Run a plugin action
+yarn jay-stack agent-kit --list       # List available contracts
+yarn jay-stack params <plugin>/<contract>  # Discover URL params for a contract
+yarn jay-stack action <plugin>/<action> --input '{}'  # Run a plugin action
 
 # Plugin commands (admin/batch operations)
-yarn jay-stack-cli run --list             # List available plugin commands
-yarn jay-stack-cli run <plugin>/<command> # Run a plugin command
+yarn jay-stack run --list             # List available plugin commands
+yarn jay-stack run <plugin>/<command> # Run a plugin command
 
 # Production
-yarn jay-stack-cli build                  # Build production artifacts
-yarn jay-stack-cli serve                  # Start production server
+yarn jay-stack build                  # Build production artifacts
+yarn jay-stack serve                  # Start production server
 ```
 
 ## Project Structure

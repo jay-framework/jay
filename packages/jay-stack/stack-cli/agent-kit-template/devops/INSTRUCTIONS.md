@@ -20,18 +20,18 @@ Plugins may need credentials or configuration before they can run. The setup com
 
 ```bash
 # Default (non-interactive) — exits with structured output if input is needed
-jay-stack-cli setup
+jay-stack setup
 
 # Interactive — prompts for credentials via terminal
-jay-stack-cli setup --interactive
+jay-stack setup --interactive
 
 # With pre-provided answers (for automation)
-jay-stack-cli setup --answers answers.yaml
+jay-stack setup --answers answers.yaml
 ```
 
 ### Automated setup (CI / agents)
 
-When running `jay-stack-cli setup` without `--interactive`, plugins that need user input will exit with structured YAML output:
+When running `jay-stack setup` without `--interactive`, plugins that need user input will exit with structured YAML output:
 
 ```yaml
 setup-needs-answer:
@@ -51,21 +51,21 @@ apiKey: 'your-answer'
 ```
 
 ```bash
-jay-stack-cli setup --answers answers.yaml
+jay-stack setup --answers answers.yaml
 ```
 
 Repeat until all plugins report `configured`. The flow is iterative — each run may reveal the next question. The `key` is the stable join field between a question and its answer.
 
-> **Exception — Wix login is not answerable via a file.** The Wix plugins' credential setup shells out to the Wix CLI for a browser-based OAuth login (`npx @wix/cli login`). In non-interactive mode it reports `needs-config` ("requires interactive mode") rather than a `setup-needs-answer:` — there is no key you can put in `answers.yaml`. A human must run `jay-stack-cli setup --interactive` in a real terminal once; after that the app secret, client ID, and site ID are fetched/derived automatically. `wix-deploy` also needs a live Wix CLI session at deploy time (`jay-stack run wix-deploy/deploy`) — re-run `npx @wix/cli login` if it reports the session is missing.
+> **Exception — Wix login is not answerable via a file.** The Wix plugins' credential setup shells out to the Wix CLI for a browser-based OAuth login (`npx @wix/cli login`). In non-interactive mode it reports `needs-config` ("requires interactive mode") rather than a `setup-needs-answer:` — there is no key you can put in `answers.yaml`. A human must run `jay-stack setup --interactive` in a real terminal once; after that the app secret, client ID, and site ID are fetched/derived automatically. `wix-deploy` also needs a live Wix CLI session at deploy time (`jay-stack run wix-deploy/deploy`) — re-run `npx @wix/cli login` if it reports the session is missing.
 
 ### Setup order
 
 Run setup **before** agent-kit and build:
 
 ```bash
-jay-stack-cli setup              # 1. Configure plugins
-jay-stack-cli agent-kit          # 2. Generate contracts and discovery data
-jay-stack-cli build              # 3. Production build
+jay-stack setup              # 1. Configure plugins
+jay-stack agent-kit          # 2. Generate contracts and discovery data
+jay-stack build              # 3. Production build
 ```
 
 ## Running in cloud / remote environments
@@ -99,7 +99,7 @@ env override.
 
 ### 2. Binding and port
 
-`jay-stack-cli dev` takes **no** `--port` / `--host` flags. The Express server binds all interfaces, so
+`jay-stack dev` takes **no** `--port` / `--host` flags. The Express server binds all interfaces, so
 the container is reachable as-is; set the port in `.jay` (`devServer.portRange`, e.g. `[3000, 3000]` to
 pin it), or without editing `.jay` via the env override `JAY_DEV_SERVER_PORT_RANGE=3000,3000` (DL#240).
 

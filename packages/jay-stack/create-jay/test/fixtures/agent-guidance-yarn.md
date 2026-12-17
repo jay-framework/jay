@@ -10,7 +10,7 @@ Run `yarn setup` then `yarn agent-kit` to generate the agent kit.
 
 `yarn setup` configures each installed plugin. For agents/CI it is non-interactive: a plugin that needs
 a value exits with a structured `setup-needs-answer:` block (`plugin`/`key`/`type`/`message`/`choices`).
-Put each `<key>: "<value>"` into `answers.yaml` and re-run `jay-stack-cli setup --answers answers.yaml`;
+Put each `<key>: "<value>"` into `answers.yaml` and re-run `jay-stack setup --answers answers.yaml`;
 repeat until every plugin reports `configured`. See `agent-kit/devops/INSTRUCTIONS.md` for the full loop.
 
 **Wix plugins are the exception:** their login is a browser OAuth via the Wix CLI, so it can't be

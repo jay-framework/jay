@@ -9,8 +9,10 @@ The Jay Stack CLI provides a simple way to start both development and editor ser
 ## Installation
 
 ```bash
-npm install @jay-framework/stack-cli
+npm install @jay-framework/jay-stack-cli
 ```
+
+The command is also installed as `jay-stack-cli` (an alias); both names work.
 
 ## Usage
 

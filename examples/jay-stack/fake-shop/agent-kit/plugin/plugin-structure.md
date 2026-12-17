@@ -253,7 +253,7 @@ Actions and service providers are server-only. Components appear in **both** ent
     "build:server": "vite build --ssr",
     "build:copy-assets": "cp lib/*.jay-contract* dist/",
     "build:types": "tsup lib/index.ts lib/index.client.ts --dts-only --format esm",
-    "validate": "jay-stack-cli validate-plugin",
+    "validate": "jay-stack validate-plugin",
     "clean": "rimraf dist"
   }
 }

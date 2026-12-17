@@ -74,12 +74,12 @@ Init runs after all plugin inits, in dependency order.
 ```json
 {
   "scripts": {
-    "dev": "jay-stack-cli dev",
-    "validate": "jay-stack-cli validate",
+    "dev": "jay-stack dev",
+    "validate": "jay-stack validate",
     "definitions": "jay-cli definitions src",
     "build": "npm run definitions",
-    "setup": "jay-stack-cli setup",
-    "agent-kit": "jay-stack-cli agent-kit"
+    "setup": "jay-stack setup",
+    "agent-kit": "jay-stack agent-kit"
   }
 }
 ```

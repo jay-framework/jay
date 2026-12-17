@@ -65,13 +65,13 @@ npm create jay@latest -- --name my-site --plugins ""
 ```
 
 The scaffolder then, in order: creates `./<name>/`, installs dependencies, generates the agent-kit
-(`npx jay-stack-cli agent-kit`), and runs plugin setup (`npx jay-stack-cli setup`). A step that can't
+(`npx jay-stack agent-kit`), and runs plugin setup (`npx jay-stack setup`). A step that can't
 complete non-interactively (e.g. a plugin needing credentials) is skipped with a note and can be re-run
 later with `yarn setup`.
 
 ### Completing setup non-interactively (agents / CI)
 
-`jay-stack-cli setup` has three input modes:
+`jay-stack setup` has three input modes:
 
 - `--interactive` — prompts a human in the terminal.
 - `--answers <file>` — reads answers from a YAML file (for agents).
@@ -91,7 +91,7 @@ setup-needs-answer:
 ```
 
 **The loop for an agent:** run `yarn setup` → for each `setup-needs-answer:` block, add a line
-`<key>: "<value>"` to an `answers.yaml` → re-run `jay-stack-cli setup --answers answers.yaml`. Any value
+`<key>: "<value>"` to an `answers.yaml` → re-run `jay-stack setup --answers answers.yaml`. Any value
 still missing surfaces again as another `setup-needs-answer:`; repeat until none remain. The `key` is the
 stable join field between the question and your answer.
 

@@ -152,8 +152,8 @@ Jay Stack projects include an agent kit that gives AI coding agents full context
 
 2. Run setup and agent-kit in your project:
    ```bash
-   yarn jay-stack-cli setup
-   yarn jay-stack-cli agent-kit
+   yarn jay-stack setup
+   yarn jay-stack agent-kit
    ```
 
 The skill file teaches the agent how to discover contracts, read the four role guides (designer, developer, plugin, devops), and use the CLI. The agent kit provides the project-specific data.
