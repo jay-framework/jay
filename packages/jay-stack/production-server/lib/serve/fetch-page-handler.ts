@@ -9,6 +9,7 @@ import {
     serializeHeadTags,
     serializeScripts,
     headMetaToHeadTags,
+    resolveHtmlLang,
     getClientInitData,
     issueSeed,
     MARKDOWN_CONTENT_TYPE,
@@ -334,7 +335,7 @@ export async function fetchPageRequest(
                 .filter(Boolean)
                 .join('\n');
             write(`<!doctype html>
-<html lang="en">
+<html lang="${resolveHtmlLang(route.headMeta, fullViewState)}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

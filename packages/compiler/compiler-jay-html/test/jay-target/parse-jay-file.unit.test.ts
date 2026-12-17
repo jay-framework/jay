@@ -2429,6 +2429,43 @@ describe('compiler', () => {
             expect(result.val!.headMeta?.title).toBeUndefined();
             expect(result.val!.headMeta?.meta).toEqual([]);
         });
+
+        describe('html lang (DL#277)', () => {
+            const HEAD = '<head><script type="application/jay-data">data:</script></head>';
+
+            async function headMetaOf(htmlTag: string, head = HEAD) {
+                const result = await parseJayFile(
+                    `${htmlTag}${head}<body><div>content</div></body></html>`,
+                    'test',
+                    '.',
+                    {},
+                    defaultImportResolver,
+                    '',
+                );
+                return result.val?.headMeta;
+            }
+
+            it('should parse a static lang', async () => {
+                expect(await headMetaOf('<html lang="he">')).toEqual({
+                    lang: [{ kind: 'static', value: 'he' }],
+                    meta: [],
+                    links: [],
+                    styles: [],
+                });
+            });
+
+            it('should parse a bound lang into parts', async () => {
+                expect((await headMetaOf('<html lang="{locale}">'))?.lang).toEqual([
+                    { kind: 'binding', value: 'locale' },
+                ]);
+            });
+
+            it('should leave lang out when absent or blank', async () => {
+                expect((await headMetaOf('<html>'))?.lang).toBeUndefined();
+                expect((await headMetaOf('<html lang="">'))?.lang).toBeUndefined();
+                expect((await headMetaOf('<html lang="  ">'))?.lang).toBeUndefined();
+            });
+        });
     });
 
     describe('validation overrides parsing', () => {

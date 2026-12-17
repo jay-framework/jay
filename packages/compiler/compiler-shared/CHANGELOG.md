@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **New (DL#277):** `JayHtmlHeadMeta.lang`, kept by `servedHeadMeta`.
 - **Breaking (DL#261):** `JayHtmlString` / `isHtmlStringType` → `JayHtmlContent` (TS `HtmlContent`) /
   `isHtmlContentType`, plus `typeUsesHtmlContent`. New imports: `Import.htmlContent`, `htmlOfServer` and
   `markdownOfServer`.

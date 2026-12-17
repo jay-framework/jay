@@ -261,6 +261,33 @@ describe('fetchPageRequest head defaults (DL#260)', () => {
 });
 
 // DL#257 — the markdown twin is rendered from the same merged ViewState, with the same headers.
+describe('fetchPageRequest html lang (DL#277)', () => {
+    async function htmlTag(lang?: NonNullable<RouteEntry['headMeta']>['lang']) {
+        const r: RouteEntry = { ...route, headMeta: { lang, meta: [], links: [] } };
+        const response = await fetchPageRequest(
+            { ...match, route: r },
+            { ...manifest, routes: [r] },
+            new URL('http://localhost/products/a'),
+            storeWith(entry('fr', 0)),
+            '/',
+            {},
+        );
+        return /<html[^>]*>/.exec(await response.text())?.[0];
+    }
+
+    it('serves the template lang', async () => {
+        expect(await htmlTag([{ kind: 'static', value: 'he' }])).toEqual('<html lang="he">');
+    });
+
+    it('resolves a bound lang against the view state', async () => {
+        expect(await htmlTag([{ kind: 'binding', value: 'name' }])).toEqual('<html lang="fr">');
+    });
+
+    it('serves en when the template sets no lang', async () => {
+        expect(await htmlTag()).toEqual('<html lang="en">');
+    });
+});
+
 describe('fetchPageRequest markdown (DL#257)', () => {
     const mdRoute: RouteEntry = { ...route, markdownElementPath: 'route.markdown-element.js' };
     const mdManifest: RouteManifest = {

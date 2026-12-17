@@ -9,6 +9,8 @@ export interface JayHtmlValidationFinding {
 }
 
 export interface JayHtmlHeadMeta {
+    /** `lang` of the template's `<html>` element (DL#277). */
+    lang?: TemplatePart[];
     title?: TemplatePart[];
     meta: Array<{
         name?: string;
@@ -25,13 +27,13 @@ export interface JayHtmlHeadMeta {
 }
 
 /**
- * The head metadata a page serves: title, meta and links. `styles` exists only for validation,
+ * The head metadata a page serves: lang, title, meta and links. `styles` exists only for validation,
  * so it stays out of build artifacts and the server cache (DL #244).
  */
 export function servedHeadMeta(headMeta: JayHtmlHeadMeta | undefined): JayHtmlHeadMeta | undefined {
     if (!headMeta) return undefined;
-    const { title, meta, links } = headMeta;
-    return title ? { title, meta, links } : { meta, links };
+    const { lang, title, meta, links } = headMeta;
+    return { ...(lang && { lang }), ...(title && { title }), meta, links };
 }
 
 export interface JayHtmlValidationContext {

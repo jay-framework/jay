@@ -57,6 +57,12 @@ rendered. Move it inside <div>.` Move the text inside the root element.
 
 If a headless component also provides head tags via `phaseOutput({ headTags })`, the **template wins** — template head tags override component-provided ones. This lets you customize the head while components provide defaults.
 
+### Page language
+
+Set `lang` on the template's `<html>` to the language of the page content (`he`, `pt-BR`). Screen readers choose pronunciation from it (WCAG 3.1.1). It also takes a binding: `<html lang="{locale}">`. Without `lang`, or when the binding is empty, the page is served as `en`.
+
+### Canonical URLs
+
 Canonical URLs must be absolute (`https://...`). The `{binding}` syntax can be used for the dynamic part (e.g., slug).
 
 ## Data Binding
