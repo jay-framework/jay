@@ -160,6 +160,10 @@ routes:
     description: Dev-server admin UI
 ```
 
+For a dev-only page that lives in a **project** (`src/pages`) rather than a plugin, don't wrap it in
+a plugin: put `<meta name="jay-dev-only" />` in the page's `<head>` (see "Dev-Only Pages" in
+`designer/routing.md`). It feeds the same `devOnly` flag.
+
 ### What `devOnly` does (framework)
 
 | Concern                        | Behavior                                                             |
@@ -233,4 +237,4 @@ Settings tabs embed a plugin route by URL. The usual pattern:
 
 AIditor filters `devOnly` routes from the **Pages** dropdown but loads the settings iframe by explicit path — HTTP must remain available on the dev server.
 
-Full contributor steps: [aiditor-settings-guide.md](aiditor-settings-guide.md). Runtime iframe protocol: `agent-kit/plugin/aiditor-add-menu.md` (after `jay-stack setup aiditor`).
+Full contributor steps: [aiditor-settings-guide.md](aiditor-settings-guide.md). Runtime iframe protocol: `agent-kit/plugin/aiditor-add-menu.md` (copied by `jay-stack agent-kit` when the aiditor plugin is installed).

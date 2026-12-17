@@ -59,8 +59,9 @@ export const page = makeJayStackComponent<ProductPageContract>()
       { productId: product.id },
     );
   })
-  .withFastRender(async (props, db) => {
-    const price = await db.getPrice(props.carryForward.productId);
+  // carryForward (the slow phase's output) is the 2nd positional arg — services follow it.
+  .withFastRender(async (props, carryForward, db) => {
+    const price = await db.getPrice(carryForward.productId);
     return phaseOutput({ price, inStock: price > 0 }, {});
   });
 ```
@@ -75,15 +76,17 @@ export const page = makeJayStackComponent<ProductPageContract>()
   .withSlowlyRender(async (props, db) => {
     // ... slow render
   })
-  .withFastRender(async (props, db) => {
-    // ... fast render
+  // With a slow phase, carryForward is the 2nd arg — the service (db) follows it.
+  .withFastRender(async (props, carryForward, db) => {
+    // ... fast render (use db for queries, carryForward for the slow phase's output)
   })
-  .withInteractive(function ProductPage(props, refs) {
+  // carryForward is the 4th positional arg: (props, refs, fastViewState, carryForward, ...contexts).
+  .withInteractive(function ProductPage(props, refs, fastViewState, carryForward) {
     const [quantity, setQuantity] = createSignal(1);
 
     refs.addToCart.onClick(async () => {
       await addToCartAction({
-        productId: props.carryForward.productId,
+        productId: carryForward.productId,
         quantity: quantity(),
       });
     });
@@ -151,6 +154,33 @@ src/pages/products/[slug]/
 ```
 
 The jay-html template uses unprefixed bindings for page data and key-prefixed bindings for plugin data.
+
+## Page data and refs inside a `<jay:X>` region
+
+A region body binds the **region's** ViewState. Page data shown inside it is bound with `$parent.` by the
+designer (`{$parent.stockLabel}`, `forEach="$parent.images"`) — nothing to wire in `page.ts`: when the page's
+`render()` changes `stockLabel`, the region re-renders it.
+
+A ref placed inside a region body that the region's contract does not declare is a **free ref**, reached
+through the region ref:
+
+```typescript
+import type { PageElementRefs } from './page.jay-html';
+
+.withInteractive((props, refs: PageElementRefs) => {
+    const [stock, setStock] = createSignal(3);
+    // <button ref="restock"> sits inside <jay:product-gallery ref="gallery">
+    refs.gallery.restock.onclick(({ viewState }) => {
+        // viewState is the GALLERY's ViewState (as for any free ref) — use page signals for page state
+        setStock((s) => s + 1);
+    });
+    return { render: () => ({ stockLabel: `In Stock ${stock()}` }) };
+});
+```
+
+`refs.restock` does not exist in that case (TypeScript reports it), even if the page contract declares
+`restock` — the ref lives in the region. See
+[designer/jay-html-components.md](../designer/jay-html-components.md#page-refs-inside-a-region-free-refs).
 
 ## Note on `.withClientDefaults()`
 

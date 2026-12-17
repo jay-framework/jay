@@ -243,3 +243,7 @@ $ npx jay-stack-cli validate   # works (alias)
 **VC-6:** passed. The packed tarball lists both `bin` keys and includes `README.md`; installed in a scratch project outside the repo, `npx jay-stack --help` and `npx jay-stack-cli --help` both exit 0 and print `Usage: jay-stack [options] [command]`.
 
 **Claims falsified:** one, the round-1 "no skill files mention the CLI" (already recorded above). None new during implementation.
+
+### Follow-up: full example refresh
+
+The examples' agent-kit copies were then refreshed in full, as a separate change. Generated with the real generator, not edited by hand: after `yarn build`, `node ../../../packages/jay-stack/stack-cli/dist/index.js agent-kit` was run from each example folder. Result: design-system-demo 43 modified + 11 new, fake-shop 41 modified + 47 new, smoke-test 2 modified + 76 new (smoke-test had tracked only its index files; its role guides are now committed like the other two examples). No tracked file was removed. No network or credentials were needed. In fake-shop the command also wrote `public/aiditor-add-menu-thumbnails/*.svg`; those are not agent-kit copies and nothing references them, so they are not committed. The new files were checked for absolute local paths, secrets and personal names: none. `cli-bin-name.test.ts` still passes. No CHANGELOG entry: examples are not published packages.

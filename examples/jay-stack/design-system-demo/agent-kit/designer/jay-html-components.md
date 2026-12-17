@@ -101,7 +101,54 @@ Use `{path}` syntax to bind props to values from the page's ViewState. The bindi
 </div>
 ```
 
-Inside `<jay:...>`, bindings resolve to **that instance's** contract tags (not the parent).
+Inside `<jay:...>`, un-prefixed bindings resolve to **that instance's** contract tags. To bind the
+enclosing page (or page `forEach` item) data, use `$parent.` — see below.
+
+### Binding page data inside a region (`$parent`)
+
+A region body often needs data the **page** owns — e.g. a gallery region that owns navigation, showing the
+page's product images. Bind it with `$parent.` in text, attributes, `if`, and `forEach`:
+
+```html
+<jay:product-gallery ref="gallery">
+  <h2>{galleryTitle} of {$parent.productName}</h2>
+  <!-- gallery tag + page tag -->
+  <span>{$parent.stockLabel}</span>
+  <!-- page fast/interactive tag: stays live -->
+  <img forEach="$parent.images" trackBy="_id" src="{url}" alt="{alt}" />
+  <button ref="next">Next</button>
+  <!-- gallery ref -->
+</jay:product-gallery>
+```
+
+- `$parent` is the scope **containing** the `<jay:X>` tag: the page, or the page `forEach` item when the
+  region sits inside a page `forEach`.
+- Use it for collections and objects — props are scalar-only (`string`/`number`/`boolean`/enum), so a
+  page array like `images` cannot be passed as a prop.
+- A region body reaches **one** scope up: inside the region's own `forEach`, `$parent.$parent.x` reaches the
+  page, but climbing past the scope that contains `<jay:X>` is a validation error.
+- If you forget the prefix, validation says so: `the data field [stockLabel] not found in Jay data — it is
+defined in the enclosing scope; reach it with $parent.stockLabel`.
+
+### Page refs inside a region (free refs)
+
+Refs inside a region body belong to the region. A ref the region's contract does **not** declare is a
+**free ref**: the page reaches it through the region ref, not as a page ref:
+
+```html
+<jay:product-gallery ref="gallery">
+  <button ref="next">Next</button>
+  <!-- gallery contract ref → handled by the gallery -->
+  <button ref="restock">Restock</button>
+  <!-- free ref → page uses refs.gallery.restock -->
+</jay:product-gallery>
+```
+
+- In `page.ts`: `refs.gallery.restock.onclick(...)` — **not** `refs.restock`, even if the page contract
+  declares `restock`.
+- Its events carry the **region's** viewState (like any free ref); read page state from the page's own
+  signals.
+- See [developer/page-components.md](../developer/page-components.md) for typing.
 
 ### Choosing between patterns
 

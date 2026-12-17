@@ -46,12 +46,14 @@ There is no standalone "interactive" phase. Any tag with `type: interactive` (re
 | [design-system-guide.md](design-system-guide.md)           | Design-system elements — **create** (author template + contract, `jay-content` slots) and **use** (flatten with `template=`, drift, `override` facets, `sync`) |
 | [jay-html-styling.md](jay-html-styling.md)                 | Styling: inline, external, dynamic style bindings, class bindings                                                                                              |
 | [routing.md](routing.md)                                   | Directory-based routing: page structure, dynamic routes, route priority                                                                                        |
+| [error-pages-guide.md](error-pages-guide.md)               | Error pages: reserved `404`/`5xx` status folders, the `error` headless, bindings, exact→family resolution                                                      |
 | [navigation-patterns.md](navigation-patterns.md)           | Active menu/sidebar patterns using `jay.url.path`, `===`, and `^=` operators                                                                                   |
 | [contracts-and-plugins.md](contracts-and-plugins.md)       | Reading contracts, plugin.yaml, .jay-action files, and the materialized indexes                                                                                |
 | [Contract Authoring Guide](../contracts/GUIDE.md)          | Writing contracts: syntax, page/component/linked contracts, examples                                                                                           |
 | [script-tags.md](script-tags.md)                           | Script tag policy: use page.ts for behavior, jay-script="allow" for third-party scripts                                                                        |
 | [cli-commands.md](cli-commands.md)                         | CLI commands: setup, validate, sync, params, action, dev server                                                                                                |
 | [validation-guide.md](validation-guide.md)                 | Understanding validation output: static analysis, component warnings, how to act on findings                                                                   |
+| [markdown.md](markdown.md)                                 | Markdown twins of pages: `.md` URLs, which landmarks (`<main>`, `<article>`, `<aside>`) go in, `jay-markdown="include"\|"exclude"`                             |
 | `../references/<plugin>/`                                  | Pre-generated discovery data: product catalogs, collection schemas (from `jay-stack agent-kit`)                                                                |
 
 ## When to Use Shared Full-Stack Components
