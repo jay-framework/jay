@@ -48,7 +48,7 @@
 - ✅ `lib/index.ts:17` has `import './cli'`, and `cli.ts` ends with the final `program.parse(process.argv)`. Importing either one parses argv, so the constants live in `cli-name.ts`.
 - ✅ The 13 commands in `cli.ts` are: dev, build, serve, rebuild, cleanup, validate, sync, validate-plugin, setup, agent-kit, action, run, params (`grep -o ".command('[a-z-]*"`).
 - ✅ Doc-scan test precedent: `stack-cli/test/check-internal-links.test.ts`, `agent-kit-dev-only-pages.test.ts`.
-- ⚠️ npm creates one `.bin` link per key of an object `bin`. Still assumed: verifying it is the coordinator's VC-6 pack/install QA, not part of this implementation run.
+- ✅ npm creates one `.bin` link per key of an object `bin`. Verified in VC-6 QA on macOS: the packed tarball installed in a scratch project produced `node_modules/.bin/jay-stack` and `node_modules/.bin/jay-stack-cli`, both linking to `dist/index.js` (Windows not checked).
 - Non-invocation hits, unchanged:
   - `compiler-shared/lib/source-masking.ts:3` (a comment naming the package)
   - `scripts/sync-to-golf.cjs:72` and `scripts/sync-to-wix.cjs:70` (package-to-folder maps)
@@ -240,6 +240,6 @@ $ npx jay-stack-cli validate   # works (alias)
 
 **VC-3:** `git grep jay-stack-cli` now leaves only the Deferred list, the non-invocation hits and the alias sentences.
 
-**VC-6:** left for the coordinator's pack/install QA.
+**VC-6:** passed. The packed tarball lists both `bin` keys and includes `README.md`; installed in a scratch project outside the repo, `npx jay-stack --help` and `npx jay-stack-cli --help` both exit 0 and print `Usage: jay-stack [options] [command]`.
 
 **Claims falsified:** one, the round-1 "no skill files mention the CLI" (already recorded above). None new during implementation.
