@@ -191,8 +191,8 @@ Standard scripts for jay-stack projects:
 ```json
 {
   "scripts": {
-    "dev": "jay-stack-cli dev",
-    "validate": "jay-stack-cli validate",
+    "dev": "jay-stack dev",
+    "validate": "jay-stack validate",
     "definitions": "jay-cli definitions src",
     "build": "npm run definitions"
   }

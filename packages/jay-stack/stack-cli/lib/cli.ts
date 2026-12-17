@@ -17,11 +17,12 @@ import { runAction } from './run-action';
 import { runParams } from './run-params';
 import { runSetup } from './run-setup';
 import { runCommand } from './run-command';
+import { CLI_NAME } from './cli-name';
 
 const program = new Command();
 
 program
-    .name('jay-stack')
+    .name(CLI_NAME)
     .description('Jay Stack CLI - Development server and plugin validation')
     .version('0.9.0');
 

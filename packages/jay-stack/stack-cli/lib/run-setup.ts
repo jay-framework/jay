@@ -27,6 +27,7 @@ import {
     executePluginSetup,
 } from '@jay-framework/stack-server-build';
 import { describeInitAfterSetupFailure } from './init-after-setup-message';
+import { CLI_NAME } from './cli-name';
 import { loadConfig } from './config';
 import {
     createInteractivePrompt,
@@ -183,12 +184,12 @@ export async function runSetup(
                     }
                     logger.important('');
                     logger.important(chalk.gray('Provide the answer via file:'));
-                    logger.important(chalk.gray(`  jay-stack-cli setup --answers answers.yaml`));
+                    logger.important(chalk.gray(`  ${CLI_NAME} setup --answers answers.yaml`));
                     logger.important(chalk.gray(`  answers.yaml format:`));
                     logger.important(chalk.gray(`    ${error.key}: "your-answer"`));
                     logger.important('');
                     logger.important(chalk.gray('Or run interactively:'));
-                    logger.important(chalk.gray(`  jay-stack-cli setup --interactive`));
+                    logger.important(chalk.gray(`  ${CLI_NAME} setup --interactive`));
                 } else {
                     errors++;
                     logger.important(chalk.red(`   ❌ Setup failed: ${error.message}`));

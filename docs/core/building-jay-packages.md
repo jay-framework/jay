@@ -293,7 +293,7 @@ Update `package.json` with build scripts:
     "build:client": "vite build",
     "build:server": "vite build --ssr",
     "build:copy-contract": "cp lib/*.jay-contract* dist/",
-    "validate": "jay-stack-cli validate-plugin .",
+    "validate": "jay-stack validate-plugin .",
     "clean": "rimraf dist"
   }
 }
@@ -334,7 +334,7 @@ npm run validate
 or with verbose output:
 
 ```bash
-jay-stack-cli validate-plugin . --verbose
+jay-stack validate-plugin . --verbose
 ```
 
 The validator checks:
@@ -857,7 +857,7 @@ export { myComponent } from './my-component';
 Run validator with verbose output:
 
 ```bash
-jay-stack-cli validate-plugin . --verbose
+jay-stack validate-plugin . --verbose
 ```
 
 Common issues:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **New (DL#275):** the CLI is installed as `jay-stack` (matches the docs and `--help`); `jay-stack-cli`
+  remains an alias. Setup hints print `jay-stack`.
 - **Breaking (DL#261):** `HTML-STRING-TRUST` → `HTML-CONTENT-TRUST`, and `allow-html-string` →
   `allow-html-content`.
 - **New (DL#257):** pages are served as markdown too: `Accept: text/markdown`, or `/x.md` and `/index.md`.

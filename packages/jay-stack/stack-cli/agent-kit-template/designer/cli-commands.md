@@ -1,26 +1,26 @@
 # CLI Commands Reference
 
-## jay-stack-cli setup
+## jay-stack setup
 
 Run plugin setup. Plugins create configuration files, prompt for credentials, and validate services.
 
 ```bash
 # Run setup for all installed plugins (interactive — may prompt for input)
-jay-stack-cli setup
+jay-stack setup
 
 # Run setup for a specific plugin
-jay-stack-cli setup wix-stores
+jay-stack setup wix-stores
 
 # Re-run setup (e.g., after config change)
-jay-stack-cli setup --force
+jay-stack setup --force
 
 # Non-interactive mode (creates config templates without prompting)
-jay-stack-cli setup --no-interactive
+jay-stack setup --no-interactive
 ```
 
 Setup is **interactive by default** — plugins may prompt for API keys and credentials. Use `--no-interactive` in CI/scripts.
 
-Run this after installing new plugins, before `jay-stack-cli agent-kit`.
+Run this after installing new plugins, before `jay-stack agent-kit`.
 
 ## jay-stack agent-kit
 

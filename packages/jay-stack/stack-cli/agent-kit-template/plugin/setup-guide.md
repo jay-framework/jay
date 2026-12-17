@@ -101,7 +101,7 @@ export async function setupMyPlugin(ctx: PluginSetupContext): Promise<PluginSetu
     return {
       status: 'needs-config',
       configCreated: ['config/.my-plugin.yaml'],
-      message: 'Run `jay-stack-cli setup` interactively to enter your API key',
+      message: 'Run `jay-stack setup` interactively to enter your API key',
     };
   }
 
@@ -134,11 +134,11 @@ export async function setupMyPlugin(ctx: PluginSetupContext): Promise<PluginSetu
 
 Setup runs in three modes:
 
-| Mode                          | Command                                   | `ctx.interactive` | `ctx.prompt` behavior                                 |
-| ----------------------------- | ----------------------------------------- | ----------------- | ----------------------------------------------------- |
-| **Default** (agents, CI)      | `jay-stack-cli setup`                     | `false`           | Throws `SetupNeedsAnswerError` with structured output |
-| **Interactive** (humans)      | `jay-stack-cli setup --interactive`       | `true`            | Prompts via terminal                                  |
-| **Answers file** (automation) | `jay-stack-cli setup --answers file.yaml` | `false`           | Reads from file, throws if missing                    |
+| Mode                          | Command                               | `ctx.interactive` | `ctx.prompt` behavior                                 |
+| ----------------------------- | ------------------------------------- | ----------------- | ----------------------------------------------------- |
+| **Default** (agents, CI)      | `jay-stack setup`                     | `false`           | Throws `SetupNeedsAnswerError` with structured output |
+| **Interactive** (humans)      | `jay-stack setup --interactive`       | `true`            | Prompts via terminal                                  |
+| **Answers file** (automation) | `jay-stack setup --answers file.yaml` | `false`           | Reads from file, throws if missing                    |
 
 In default mode, when a prompt has no answer, the CLI exits with structured YAML telling the caller what's needed. Agents can then provide the answer via `--answers` and re-run.
 
