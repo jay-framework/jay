@@ -156,10 +156,10 @@
 - VC-3: After the change, the repo-wide `git grep jay-stack-cli` leaves only the Deferred list, the non-invocation hits and the alias sentences.
 - VC-4: create-jay tests pass with the updated `agent-guidance-*.md` fixtures.
 - VC-5: `yarn confirm` passes.
-- VC-6 (QA). Terminal transcripts go to `/Users/noamsi/projects/jay_workspaces/worker_turn_budget/qa-evidence/jay-cli-name/` (CLI only, no video).
+- VC-6 (QA). Terminal transcripts are kept as local QA evidence outside the repo (CLI only, no video).
   - Build stack-cli and run `npm pack`. Save `tar tzf` (README present).
   - Install in a scratch project outside the repo. Save `ls node_modules/.bin | grep jay-stack`, `npx jay-stack --help` and `npx jay-stack-cli --help`. Both must show `Usage: jay-stack`.
-  - Installs need the Wix VPN; on registry errors stop and ask.
+  - Installs need registry access; on registry errors stop and ask.
 
 ## Scope Pre-mortem
 

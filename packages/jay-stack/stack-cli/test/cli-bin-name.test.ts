@@ -46,7 +46,6 @@ describe('CLI bin name', () => {
         const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
         expect(Object.keys(pkg.bin ?? {}).sort()).toEqual(['jay-stack', 'jay-stack-cli']);
         expect(CLI_NAME).toBe('jay-stack');
-        expect(Object.keys(pkg.bin ?? {})).toEqual(expect.arrayContaining([CLI_NAME]));
     });
 
     it('KNOWN_SUBCOMMANDS matches the commands registered in cli.ts', () => {
