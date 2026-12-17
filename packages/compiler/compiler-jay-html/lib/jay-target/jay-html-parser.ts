@@ -1072,6 +1072,9 @@ function parseHeadMeta(root: HTMLElement): JayHtmlHeadMeta | undefined {
     const head = root.querySelector('head');
     if (!head) return undefined;
 
+    const langText = root.querySelector('html')?.getAttribute('lang')?.trim();
+    const lang = langText ? toParts(langText) : undefined;
+
     const titleEl = head.querySelector('title');
     const titleText = titleEl?.textContent?.trim();
     const title = titleText ? toParts(titleText) : undefined;
@@ -1108,7 +1111,7 @@ function parseHeadMeta(root: HTMLElement): JayHtmlHeadMeta | undefined {
         .map((el) => el.text.trim())
         .filter((text) => text !== '');
 
-    return { title, meta, links, styles };
+    return { ...(lang && { lang }), title, meta, links, styles };
 }
 
 function parseValidationOverrides(

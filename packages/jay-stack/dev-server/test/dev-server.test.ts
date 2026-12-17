@@ -276,6 +276,26 @@ target.appendChild(wrapped.element.dom);
         expect(proxyScript).toContain("import.meta.hot.on('jay:page-reload'");
     });
 
+    it('should serve the template html lang in SSR and frozen pages (DL#277)', async () => {
+        const httpServer = http.createServer();
+        const devServer = await mkDevServer(optionsForDir('./html-lang-page', httpServer));
+        try {
+            const entry = await devServer.freezeStore!.save('/', {});
+            const { handler } = devServer.routes[0];
+            const [ssrHtml] = await makeRequest(handler, '/');
+            const [frozenHtml] = await makeRequest(handler, `/?_jay_freeze=${entry.id}`);
+            const htmlTag = (html: string) => /<html[^>]*>/.exec(html)?.[0];
+
+            expect([htmlTag(ssrHtml), htmlTag(frozenHtml)]).toEqual([
+                '<html lang="he">',
+                '<html lang="he">',
+            ]);
+        } finally {
+            // Not awaited: close() can hang while Vite still pre-transforms the page's client script.
+            void devServer.viteServer.close();
+        }
+    });
+
     it('should not inject dev HMR in frozen fragment responses', async () => {
         const httpServer = http.createServer();
         const devServer = await mkDevServer(optionsForDir('./simple-page', httpServer));

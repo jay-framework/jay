@@ -4,6 +4,9 @@
 
 - **New (DL#275):** the CLI is installed as `jay-stack` (matches the docs and `--help`); `jay-stack-cli`
   remains an alias. Setup hints print `jay-stack`.
+- **Fix (DL#277):** the `lang` of a template's `<html>` is served. Dev, frozen, production and error pages
+  always said `<html lang="en">`, so `<html lang="he">` was lost. `lang="{binding}"` works as in `<title>`.
+  Pages without `lang` are still served as `en`. Rebuild a production site to pick it up.
 - **Breaking (DL#261):** `HTML-STRING-TRUST` → `HTML-CONTENT-TRUST`, and `allow-html-string` →
   `allow-html-content`.
 - **New (DL#257):** pages are served as markdown too: `Accept: text/markdown`, or `/x.md` and `/index.md`.

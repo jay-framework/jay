@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fix (DL#277):** `headMeta.lang` holds the `lang` of the template's `<html>`, parsed like `title`.
 - **Breaking (DL#261):** contract `dataType: html-string` is renamed to `html-content`, with no alias. An
   `html-string` contract or inline-data type fails to parse and the message names the rename. A value is
   `string | { html, markdown?, text? }`. The element, hydrate, server and slow-render targets render

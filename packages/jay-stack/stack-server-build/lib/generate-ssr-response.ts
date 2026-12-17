@@ -25,6 +25,7 @@ import type { DevServerPagePart } from './load-page-parts';
 import {
     mergeHeadTags,
     fillDefaultHeadTags,
+    resolveHtmlLang,
     serializeHeadTags,
     serializeScripts,
     type HeadDefaultsContext,
@@ -284,7 +285,7 @@ export async function generateSSRPageHtml(
     const bodyScriptsHtml = serializeScripts(scripts, 'body');
     const headExtras = [cssLink, headTagsHtml, headScriptsHtml].filter((_) => _).join('\n');
     return `<!doctype html>
-<html lang="en">
+<html lang="${resolveHtmlLang(cached.headMeta, viewState)}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -392,7 +393,7 @@ export async function generateFrozenPageHtml(
             : '';
 
     return `<!doctype html>
-<html lang="en">
+<html lang="${resolveHtmlLang(cached.headMeta, viewState)}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
