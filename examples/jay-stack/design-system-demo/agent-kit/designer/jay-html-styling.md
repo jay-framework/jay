@@ -19,12 +19,13 @@ Add `<style>` blocks in `<head>`:
 </head>
 ```
 
-## Styling a design-system region (`@scope` + `:scope`)
+## Styling a design-system region (`@scope`)
 
 CSS for a `<jay:X>` **design-system element** (a region with `template=` provenance) is not written as plain
-page rules — it lives in an `@scope (.<ref>)` block, and the component's own root rule must target `:scope`,
-not its block class (inside `@scope`, a class selector matches descendants of the scope root only). This has
-its own rules and is covered in full in
+page rules — it lives in an `@scope (.<ref>)` block keyed by the region's `ref`. Inside that block you write
+the component's **plain class rules** exactly as authored in the template (`.ds-card { … }`); the compiler
+synthesizes a `display:contents` scope-anchor so `.<ref>` has something to match — you never write it or use
+`:scope`. This has its own rules and is covered in full in
 [design-system-guide.md → The shape of a region's CSS](design-system-guide.md#the-shape-of-a-regions-css).
 The plain-`<style>` patterns on this page apply to ordinary page markup.
 
@@ -105,6 +106,11 @@ Mix static, dynamic, and conditional classes:
 - `{!condition ? class}` uses negation
 - Multiple bindings can be combined in one `class` attribute
 
+## Dark Mode
+
+A page with a dark theme needs `<meta name="color-scheme" content="light dark">` in `<head>` and `color-scheme` on `:root` and on each toggle selector (`[data-theme="dark"] { color-scheme: dark; }`), or native inputs and scrollbars stay light.
+With `@jay-framework/design-system-validator` installed, the `color-scheme` validator checks this; see that plugin's `dark-mode-patterns.md`.
+
 ## Viewport Height & Google Search Console
 
 Googlebot's Web Rendering Service does **not** render at a normal phone height. To capture lazy-loaded and
@@ -164,3 +170,26 @@ Choose the fix by what the container holds:
       allow-viewport-height: true
   </script>
   ```
+
+## content-visibility
+
+`content-visibility: auto` lets the browser skip rendering off-screen sections, which keeps long pages
+responsive. A skipped section has **no size** unless you give it one, so the scrollbar jumps and the
+layout shifts as sections render. Always pair it with `contain-intrinsic-size` in the same rule:
+
+```css
+/* warns */
+.card {
+  content-visibility: auto;
+}
+/* ok — `auto` remembers the real size once rendered; 320px is the first guess */
+.card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+```
+
+`jay-stack validate` (seo-validator) warns on `content-visibility: auto` without any
+`contain-intrinsic-*` property in the same rule. If the size is set in another rule for the same
+element, suppress with `seo: { allow-content-visibility-without-size: true }`. See also
+`../developer/responsiveness-guide.md`.

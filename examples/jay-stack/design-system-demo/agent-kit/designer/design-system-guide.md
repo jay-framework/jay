@@ -66,6 +66,44 @@ conditional.
 - **Non-content (make a new variant):** changing `class` or inline/scoped CSS, or adding net-new layout DOM
   (`<div>`/`<section>` wrappers, custom components) — a different look or structure.
 
+## Shareable design systems: build them in a local plugin
+
+If the design system may be reused by another site, **build shareable design-system resources in a
+local plugin by default** (`src/plugins/<name>/`, contracts + templates under `components/`) rather
+than in `src/components/`. A local plugin can later be shared through its own git repo with the
+`share` plugin (`jay-stack run share/publish`, see `developer/share-guide.md` when installed) or
+packaged as NPM.
+
+- Keep component CSS **inline in the template `<style>`** with prefixed tokens:
+  `.ds-card { background: var(--<plugin>-surface, #fff); }`. A `<link rel="stylesheet">` inside a
+  template does not travel with the region.
+- Put the plugin's **theme** — tokens, `@font-face`, font `@import url(https://…)` — in one plugin
+  stylesheet (`src/plugins/<plugin>/theme.css`) and declare it in `plugin.yaml` as
+  `styles: [theme.css]`. Declare tokens under **`:where(:root) { … }`** (specificity 0). Jay inlines the
+  stylesheet once, before the page CSS, into every page that imports a component of the plugin, and
+  previews of any component of the plugin load it. **Never hand-link it in a page.** `jay-stack validate`
+  warns on `DS-THEME-MISSING`, `DS-THEME-FILE-MISSING`, `DS-THEME-ROOT-SPECIFICITY`,
+  `DS-TOKEN-NO-FALLBACK`, `DS-THEME-HAND-LINKED`, `DS-THEME-NAME-CLASH` and `DS-THEME-VIA-CHILD`
+  (a plugin used only inside a headfull child — import one of its components on the page).
+- **Override the look per site or page by setting those variables in site CSS** — e.g.
+  `:root { --brand-ds-surface: #0f172a; }` in a page `<style>` or site stylesheet (beats the plugin's
+  `:where(:root)` in any order), or `.page-pricing { --brand-ds-surface: #fef3c7; }` on a page wrapper.
+- **Use variants (`as=`) before forking templates.**
+
+### Customizing a shared design system
+
+Pick the highest layer that solves the job; go lower only when necessary.
+
+| Layer | Name                                         | What changes                                                                                                                  | Upstream `share/pull`                                                                                              |
+| ----- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 1     | **Adjust brand (theme)**                     | The site or page sets `--<plugin>-*` custom properties on `:root`, over the plugin's `:where(:root)` theme                    | Updates shared components; the theme stays in the site                                                             |
+| 2     | **Use another variant**                      | A second `.jay-html` per contract, imported with `as=`                                                                        | New shared templates arrive on pull; pages keep their import choice                                                |
+| 3     | **Custom look for this site (project skin)** | A project-owned template under `src/components/` or `src/plugins/<site>-ds/`, using the shared contract / `.ts` when possible | Pull updates shared logic and contracts; re-check skins                                                            |
+| 4     | **Detach**                                   | A full copy in the site; references stop using `plugin="<shared>"` for it                                                     | No automatic sync — confirm first: "Updates from the shared design system will no longer apply to this component." |
+
+Do not use ad-hoc region CSS overrides on shared imports as the main customization path — prefer a
+variant or a project skin (see `REGION-OVERRIDE-NON-CONTENT`).
+
 ## Creating a design-system element
 
 Authoring a design-system element is just authoring a **component**: a `.jay-contract` (its data shape,
@@ -108,6 +146,54 @@ tags:
   - { tag: body, type: data, dataType: string }
 ```
 
+**No logic → no `.ts`.** The `Card` above has **no `.ts` and no `src=`**. When a component has no logic,
+the framework synthesizes a _passthrough_ component for it (`makePassthroughInstanceComponent`, DL#196).
+Write a `.ts` (and add `src=`) **only** when the component computes, fetches, or handles events — never
+just to move a value into the template.
+
+**Getting a per-page value into the element.** Pick the lightest option that works — the first two need
+**no props at all**:
+
+| The value is…                                     | Do this                                                                | Contract       |
+| ------------------------------------------------- | ---------------------------------------------------------------------- | -------------- |
+| fixed text for this page (`"About this piece"`)   | edit it in the page's flattened copy (`jay-content` / `override`)      | name only      |
+| page data (`title`, `images`, `stockLabel`)       | bind `{$parent.title}` in the page's flattened copy                    | name only      |
+| a scalar every instance must set, owned by source | a **prop** + a **data tag of the same name**, bound `{text}` in source | `props` + tags |
+
+`$parent` is the scope that contains the `<jay:X>` tag: the page, or the page `forEach` item. It works in
+text, attributes, `if` and `forEach`, stays live when the page's data changes, and carries arrays and
+objects, which props cannot. It is written in the **page-owned** flattened copy, never in the source
+template: the source has no parent scope. See
+[jay-html-components.md](jay-html-components.md#binding-page-data-inside-a-region-parent).
+
+```html
+<!-- ✅ no props: the template is static markup; the page binds its own data with $parent -->
+<jay:glitch-text ref="aboutGlitch">
+  <span class="glitch" data-text="{$parent.title}" override="data-text children"
+    >{$parent.title}</span
+  >
+</jay:glitch-text>
+```
+
+Use a **prop** when the binding belongs in the source template (so every page gets it from `sync`
+without marking `override`) and the value is a scalar. Declare a prop and a data tag with the same name —
+the passthrough copies the prop into the tag — give the prop a `default:` if pages may omit it, and set the
+tag's `phase:` (`slow` by default; `fast` for per-request data):
+
+```yaml
+# glitch-text.jay-contract — the source template binds {text}
+name: glitch-text
+props:
+  - { name: text, type: string, default: 'Hello' }
+tags:
+  - { tag: text, type: data, dataType: string }
+```
+
+```html
+<!-- page usage: no src=, the prop fills {text} (in attributes too: data-text="{text}") -->
+<jay:glitch-text ref="aboutGlitch" text="{title}"></jay:glitch-text>
+```
+
 **A pure presentational element can have an (almost) empty contract.** If the element binds no data and
 needs no code — static markup and styles only — the contract still has to exist (it names the element and is
 what the page's `contract=` import resolves), but it needs **nothing but a name**:
@@ -148,8 +234,8 @@ component's **own** tags, and an optional `<style>` of **plain component CSS**.
 ```
 
 > **Author plain CSS here, not `@scope`.** In the template you write ordinary class rules
-> (`.ds-card { … }`). When a page flattens the element, `sync` copies this CSS into the page and rewrites it
-> into the canonical `@scope (.<ref>)` / `:scope` form for you — that scoped shape is a _page-side_ concern
+> (`.ds-card { … }`). When a page flattens the element, `sync` copies these rules into the page verbatim and
+> wraps them in a canonical `@scope (.<ref>)` block for you — that scoped wrapper is a _page-side_ concern
 > (see [The shape of a region's CSS](#the-shape-of-a-regions-css)); you don't write it in the template.
 
 ### 4. Choose the right axis of variation
@@ -217,7 +303,7 @@ the page's `<style>`, `@scope`-wrapped by the region's `ref`:
 
 ```html
 <jay:card ref="promo" heading="{title}">
-  <div class="card promo">
+  <div class="card">
     <h3 class="card-heading">{heading}</h3>
     <p class="card-body">Default body</p>
   </div>
@@ -226,7 +312,7 @@ the page's `<style>`, `@scope`-wrapped by the region's `ref`:
 
 ```css
 @scope (.promo) {
-  :scope {
+  .card {
     border: 1px solid #ccc;
     padding: 16px;
   }
@@ -236,8 +322,9 @@ the page's `<style>`, `@scope`-wrapped by the region's `ref`:
 }
 ```
 
-Note two things sync did to the CSS — both required for the styles to actually apply. **Write region CSS in
-this shape yourself**; the rules are below in [The shape of a region's CSS](#the-shape-of-a-regions-css).
+The flattened body is the template body **verbatim** — no synthetic class on the root — and the CSS is the
+component's own plain rules wrapped in one `@scope (.<ref>)` block. **Write region CSS in this shape
+yourself**; the rules are below in [The shape of a region's CSS](#the-shape-of-a-regions-css).
 
 > A bare `<jay:X>` with **no** flattened body is a hard error at build time — flatten it with `jay-stack
 sync` (first-fill is just the no-edits case of sync; there is no separate `add` command).
@@ -249,11 +336,52 @@ The flattened body is yours. Rewrite text, change classes, add/remove children, 
 `heading` prop, not the page's. What you may change without prompting a "make a new variant" nudge is the
 [content vs. non-content](#what-counts-as-drift-worth-a-new-variant) distinction above.
 
+### 4. Two variants of one component on a page — `as=`
+
+A `<jay:X>` region tag is derived from the imported contract's name, so importing one contract twice would
+make **both** imports back the same `<jay:card>` tag — an ambiguous collision (`REGION-TAG-COLLISION`, a
+hard error). To flatten **two [design variants](#two-templates-vs-a-conditional--different-axes) of one
+contract** side by side (e.g. a default card and a feature card — same data shape, different design), give
+the second import its own region tag with `as=`:
+
+```html
+<head>
+  <!-- default card → <jay:card> -->
+  <script
+    type="application/jay-headless"
+    contract="./components/card/card.jay-contract"
+    template="./components/card/card.jay-html"
+  ></script>
+  <!-- feature card (same contract, different template) → <jay:feature-card> -->
+  <script
+    type="application/jay-headless"
+    contract="./components/card/card.jay-contract"
+    template="./components/card/card.feature.jay-html"
+    as="feature-card"
+  ></script>
+</head>
+
+<body>
+  <jay:card ref="starter" heading="Starter"></jay:card>
+  <jay:feature-card ref="pro" heading="Pro"></jay:feature-card>
+</body>
+```
+
+- `as=` must be a **kebab-case region tag** (`[a-z][a-z0-9-]*`), e.g. `as="feature-card"` → `<jay:feature-card>`.
+- Both imports share the same contract, so both regions bind the **same props/refs** — only the design
+  (template + CSS) differs. Each region flattens and drifts independently from its own `template=`.
+- `as=` composes at every nesting level: a template may alias the nested regions it uses (two
+  `<jay:button>`s as `<jay:main-cta>` / `<jay:secondary-cta>`), as long as the page carries a matching
+  aliased import for each.
+- Write a second variant only when the difference is [non-content](#what-counts-as-drift-worth-a-new-variant)
+  (class / CSS / structure). A difference that is just **runtime state** (same design, a branch) is a
+  conditional inside **one** element, not a second import.
+
 ## The shape of a region's CSS
 
-A region's CSS is the component's own CSS, copied into the page `<style>` and rewritten into a canonical
-form. `sync` produces this form and `validate` enforces it — but when you **hand-write or edit** a region's
-CSS, write it this way directly:
+A region's CSS is the component's own CSS, copied into the page `<style>` and wrapped in one `@scope` block.
+`sync` produces this form and `validate` enforces it — but when you **hand-write or edit** a region's CSS,
+write it this way directly:
 
 ### 1. Wrap the component's rules in `@scope (.<ref>)`
 
@@ -261,52 +389,47 @@ All of a region's rules live inside one `@scope` block keyed by the region's `re
 
 ```css
 @scope (.promo) {
-  /* …the card's rules… */
+  /* …the card's rules, as plain class selectors… */
 }
 ```
 
 This isolates the component's styles to that region — rules inside never leak out, and page rules outside
 never bleed in.
 
-### 2. The `ref` is a real class on the region root (scope-anchor)
+### 2. Write plain class selectors — the ref is _not_ a class on your markup
 
-A jay `ref` is not emitted to the DOM, so `@scope (.promo)` would have nothing to match. The region root
-therefore carries the ref **as an actual class** — `<div class="card promo">` above. Keep that class on the
-root when you edit markup; it is what anchors the scope. (validate's drift check ignores this synthetic
-class, so it never shows up as drift.)
+A jay `ref` is not emitted to the DOM, so `@scope (.promo)` would have nothing to match. The compiler
+therefore synthesizes a `<div class="promo" style="display: contents">` **scope-anchor wrapper** around the
+region body at build time (DL#206). It is layout-transparent (`display:contents` generates no box) and you
+**never write it, see it in source, or style it** — it exists only so `.promo` has a real element to root at.
 
-### 3. The component's own root rule targets `:scope`, not its block class
-
-This is the one that trips people up. **Inside `@scope (.<ref>) { … }`, a scoped selector matches
-_descendants_ of the scope root only — the scope root element itself is reachable solely through `:scope`.**
-So a rule for the region's own root element must be written as `:scope`, _not_ as the root's class:
+Because the wrapper is the scope root, your real roots are ordinary **descendants** of it. So every rule —
+including the component's own root element — is a **plain class selector**, exactly as authored in the
+template. Keep the template's classes on your markup unchanged; add **no** ref class:
 
 ```css
 @scope (.promo) {
-  :scope {
-    border: 1px solid #ccc;
-  } /* ✅ styles the region root (<div class="card promo">) */
   .card {
     border: 1px solid #ccc;
-  } /* ❌ never matches — .card IS the scope root, not a descendant */
+  } /* ✅ the region root — a plain class selector, matched as a descendant of the wrapper */
   .card-heading {
     color: black;
-  } /* ✅ descendant — plain class selector is correct */
+  } /* ✅ descendant — also a plain class selector */
 }
 ```
 
-Rule of thumb: the component's **root block class** → `:scope`; keep compounds and descendants on that
-class (`.card.active` → `:scope.active`, `.card .card-heading` → `:scope .card-heading`), and leave every
-**descendant/element** selector as its ordinary class.
+> **No `:scope` rewrite.** In the old model the root rule was rewritten to `:scope` and the ref was stamped
+> onto the root as a class. DL#206 removed both: page region CSS is now byte-for-byte the template's plain
+> rules, just wrapped in `@scope (.<ref>)`. `:scope` would now refer to the invisible wrapper — don't use it.
 
-### 4. Instances of the same component coalesce into one block
+### 3. Instances of the same component coalesce into one block
 
 When a page holds several regions flattened from the _same_ template, they share one `@scope` block with a
 selector list — never one duplicated block per `ref`:
 
 ```css
 @scope (.cardStarter, .cardPro) {
-  :scope {
+  .card {
     border: 1px solid #ccc;
   }
   .card-heading {
@@ -317,6 +440,21 @@ selector list — never one duplicated block per `ref`:
 
 Regions from _different_ templates stay in separate blocks. If you add a second instance by hand, fold its
 ref into the existing block's selector list rather than copying the block.
+
+### 4. A CSS-shipping region must have a `ref` (error)
+
+The `@scope (.<ref>)` anchor is derived from the region's `ref=`. A region whose `template=` ships CSS but
+whose `<jay:X>` tag has **no `ref`** has nothing to scope to — the materialiser cannot wrap the CSS and
+`jay-stack sync` silently drops it. `validate` catches this as a **hard error** (`REGION-CSS-NO-REF`, DL#209):
+
+```
+<jay:card> flattens template="./components/card/card.jay-html" which ships CSS, but the region has no ref=
+— so its CSS cannot be scoped and `jay-stack sync` will silently drop it.
+  → Add a ref= to the <jay:card> so sync can scope its CSS as an @scope (.<ref>) block and preserve it.
+```
+
+Fix it by adding a `ref` — there is no suppression, because the alternative (keeping the CSS unscoped) would
+leak the region's styles across the whole page.
 
 ## Drift: what `jay-stack validate` tells you
 
@@ -449,7 +587,8 @@ CSS reconciles the same way as markup — drift is overwritten, marked facets ar
   never rewritten.
 - A block that **diverges without any pragma** is unmarked CSS drift: `sync` overwrites it back to the
   canonical form, exactly as it re-flattens unmarked markup. (This is what lets `sync` _migrate_ a page to a
-  new canonical form — e.g. an older `.card { … }` root rule is rewritten to `:scope { … }`.)
+  new canonical form — e.g. an older `:scope { … }` / ref-on-root block is rewritten to the DL#206 form:
+  plain class rules wrapped in `@scope (.<ref>)`.)
 
 So after one `sync` a page's CSS is in canonical form, and a `validate`-clean page is one `sync` leaves
 unchanged. To keep a hand-edit through `sync`, mark it with a `jay:override` pragma.

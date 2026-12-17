@@ -81,6 +81,10 @@ Key fields:
 - `contracts[].description` — what the component does (helps you decide which to use)
 - `actions[].name` — action name (use with `jay-stack action <plugin>/<action>`)
 - `actions[].action` — path to `.jay-action` file with full metadata (description, input/output schemas)
+- `styles` — page-wide plugin stylesheets (tokens under `:where(:root)`, `@font-face`, font `@import`).
+  Jay inlines them once, before the page CSS, into every page that imports a component of the
+  plugin; the plugins index lists them as `styles` (project-relative) for preview hosts. Do not
+  `<link>` them in pages yourself.
 
 ## Reading .jay-contract Files
 
@@ -327,4 +331,18 @@ For repeated lists, add a **boolean variant** (e.g. `hasItems`, `hasCategories`)
 <div if="hasCategories" forEach="categories" trackBy="_id">...</div>
 ```
 
-Alternatively, expose a **number** data tag (`itemCount`) and use numeric comparison: `if="itemCount===0"`. See [jay-html-template-syntax.md](jay-html-template-syntax.md#expression-limits-important) and [contracts/examples/category-list.md](../contracts/examples/category-list.md).
+Alternatively, expose a **number** data tag (`itemCount`) and use numeric comparison: `if="itemCount===0"`. See [jay-html-template-syntax.md](jay-html-template-syntax.md#expression-limits-important) and [contracts/examples/category-list.md](https://github.com/jay-framework/jay/blob/main/packages/jay-stack/stack-cli/agent-kit-template/contracts/examples/category-list.md).
+
+### Plugin messages are defaults — write your own copy
+
+A plugin's `data` strings (`errorMessage`, `statusMessage`, …) are default text, usually English. When the project needs other wording or another language, branch on the plugin's **variants** (`hasError`, an outcome `enum`) and write the text in jay-html. Never detect an outcome by testing a message string, or by matching its text.
+
+```html
+<!-- ✅ The page owns the words -->
+<p if="form.submitFailure === NETWORK">Problème de connexion, réessayez.</p>
+
+<!-- ❌ On a localized page: shows the plugin's English text and uses it as the failure signal -->
+<p if="form.statusMessage">{form.statusMessage}</p>
+```
+
+If a plugin exposes an outcome only as a string, that is a gap in the plugin's contract: report it, don't work around it.
