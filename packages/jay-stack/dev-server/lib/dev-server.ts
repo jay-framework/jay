@@ -1878,9 +1878,9 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         options.pagesRootFolder,
         options.projectRootFolder,
         options.jayRollupConfig,
-        hooks,
         freezeStore,
         rescanAndMergeNewRoutes,
+        hooks,
     );
 
     // Register as a Jay service so plugin actions/components can inject it (DL#130)

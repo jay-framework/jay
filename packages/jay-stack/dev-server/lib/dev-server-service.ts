@@ -44,9 +44,9 @@ export class DevServerService {
         private pagesBase: string,
         private projectBase: string,
         private jayRollupConfig: JayRollupConfig,
-        private hooks: DevServerHooks,
         private _freezeStore?: FreezeStore,
         private rescanRoutes?: () => Promise<DevServerRoute[]>,
+        private hooks?: DevServerHooks,
     ) {}
 
     /**
@@ -54,7 +54,7 @@ export class DevServerService {
      * `req.url` is the raw URL (the base is not stripped yet). Returns an unregister function.
      */
     addMiddleware(handler: DevMiddleware): Unregister {
-        return this.hooks.addMiddleware(handler);
+        return this.requireHooks().addMiddleware(handler);
     }
 
     /**
@@ -62,7 +62,16 @@ export class DevServerService {
      * (longest prefix wins). Throws if the prefix would capture the HMR path. Returns an unregister function.
      */
     addUpgradeHandler(pathPrefix: string, handler: DevUpgradeHandler): Unregister {
-        return this.hooks.addUpgradeHandler(pathPrefix, handler);
+        return this.requireHooks().addUpgradeHandler(pathPrefix, handler);
+    }
+
+    private requireHooks(): DevServerHooks {
+        if (!this.hooks)
+            throw new Error(
+                '[DevServer] This DevServerService was constructed without dev server hooks; ' +
+                    'addMiddleware/addUpgradeHandler are only available on the service created by mkDevServer.',
+            );
+        return this.hooks;
     }
 
     private routeRegistrar?: DevServerRouteRegistrar;
