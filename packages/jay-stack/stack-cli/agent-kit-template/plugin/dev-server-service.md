@@ -88,6 +88,27 @@ await store.rename('abc123', 'in-stock state');
 await store.delete('abc123');
 ```
 
+## Middleware and Upgrade Hooks (dev only)
+
+Dev tools that put another server behind the dev server's port (a proxy, a tool UI with its own socket) register hooks on the service. There is no production counterpart.
+
+```typescript
+const unregister = devServer.addMiddleware((req, res, next) =>
+  req.url?.startsWith('/_target/') ? forward(req, res) : next(),
+);
+
+const unregisterSocket = devServer.addUpgradeHandler('/_target/', (req, socket, head) => {
+  forwardUpgrade(req, socket, head);
+});
+```
+
+- **Middlewares run first** — before Vite (base strip, transforms, `/@fs`, `/@vite/client`), jay's action/freeze routers and the page router, in registration order. `req.url` is the raw URL (base not stripped). A throw or `next(err)` answers 500.
+- **Upgrade handlers** get every upgrade whose path starts with the prefix; the longest matching prefix wins. Unclaimed upgrades go to Vite HMR as before. A throwing handler's socket is destroyed.
+- **A prefix that contains the HMR path is rejected** (the HMR path is the dev server base): base `/` accepts `/_x/` but rejects `/`; base `/_t/` rejects `/_t/` and `/`, accepts `/_t/x/`.
+- `addUpgradeHandler` needs the `httpServer` passed to `mkDevServer` (the CLI passes it).
+- Unregister stops new requests/upgrades; requests in flight and handed-off sockets are the handler's to finish.
+- Never reach into Vite (`devServer['vite'].middlewares.use(…)`): it is private and runs after Vite answered.
+
 ## Editor Protocol
 
 These APIs are also exposed via the editor protocol (Socket.IO) for design board applications:
