@@ -1,5 +1,5 @@
 /**
- * Page variants (DL#276): `page.<name>.jay-html` next to `page.jay-html`, served by the dev server
+ * Page variants (DL#278): `page.<name>.jay-html` next to `page.jay-html`, served by the dev server
  * with `?_jay_page_variant=<name>`. Same route, same page.ts, same page.jay-contract.
  */
 
@@ -28,7 +28,7 @@ interface RunningServer {
     pagesDir: string;
 }
 
-describe('page variants (DL#276)', () => {
+describe('page variants (DL#278)', () => {
     describe('serving', () => {
         let server: RunningServer;
         beforeAll(async () => {

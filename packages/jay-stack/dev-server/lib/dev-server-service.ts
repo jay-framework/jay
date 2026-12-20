@@ -35,7 +35,7 @@ export interface RouteInfo {
     /** Dev-server tooling route — consumers like AIditor may filter from page pickers. */
     devOnly?: boolean;
     /**
-     * Page variants beside `jayHtmlPath` (DL#276): `page.<name>.jay-html` files sharing this route's
+     * Page variants beside `jayHtmlPath` (DL#278): `page.<name>.jay-html` files sharing this route's
      * page.ts and contract. Preview one at `path?_jay_page_variant=<name>` (`PAGE_VARIANT_QUERY_PARAM`).
      * Omitted when there are none and for plugin routes.
      */
@@ -112,7 +112,7 @@ export class DevServerService {
 
     /**
      * List all page routes in the project (includes dev-only plugin routes). Page variants are read from
-     * disk on every call, so a variant written after startup is listed without a restart (DL#276).
+     * disk on every call, so a variant written after startup is listed without a restart (DL#278).
      */
     listRoutes(): RouteInfo[] {
         return this.routes.map((r) => {

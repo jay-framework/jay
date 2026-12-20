@@ -1,5 +1,5 @@
 /**
- * Page variants (DL#276): `page.<name>.jay-html` next to a project page's `page.jay-html`. A variant
+ * Page variants (DL#278): `page.<name>.jay-html` next to a project page's `page.jay-html`. A variant
  * shares the page folder's `page.ts`, `page.jay-contract` and route; the dev server serves it for
  * `?_jay_page_variant=<name>`. Production ignores variants (the route scanner matches
  * `page.jay-html` only).

@@ -651,7 +651,7 @@ function isInsideHead(element: HTMLElement): boolean {
     return false;
 }
 
-// DL#276 — page variants: `page.<name>.jay-html` beside a project page's `page.jay-html`, served by the
+// DL#278 — page variants: `page.<name>.jay-html` beside a project page's `page.jay-html`, served by the
 // dev server for `?_jay_page_variant=<name>`. The grammar matches the dev server's (dev-server/lib/page-variants.ts).
 const PAGE_VARIANT_FILE = /^page\.(.+)\.jay-html$/;
 const PAGE_VARIANT_NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -670,7 +670,7 @@ function jayDataContractOf(jayHtmlPath: string): string | undefined {
 }
 
 /**
- * DL#276 — `PAGE-VARIANT-NAME` (error), `PAGE-VARIANT-ORPHAN` (warning), `PAGE-VARIANT-CONTRACT` (error).
+ * DL#278 — `PAGE-VARIANT-NAME` (error), `PAGE-VARIANT-ORPHAN` (warning), `PAGE-VARIANT-CONTRACT` (error).
  * A variant shares the folder's page.ts, so it must bind the same page contract as page.jay-html.
  */
 export function checkPageVariants(
@@ -2286,7 +2286,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
         ? []
         : await findJayFiles(componentsDir).catch(() => [] as string[]);
     const jayHtmlFiles = [...pageJayHtmlFiles, ...componentJayHtmlFiles];
-    // DL#276 — page variants.
+    // DL#278 — page variants.
     const pageVariantFindings = checkPageVariants(pageJayHtmlFiles, projectRoot);
     errors.push(...pageVariantFindings.errors);
     warnings.push(...pageVariantFindings.warnings);

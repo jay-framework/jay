@@ -5,7 +5,7 @@
   <meta name="description" content="Static description for phases page" />
 </head>
 <body>
-  <!-- DL#276: page variant "b" of /phases — same page.ts and contract, different design.
+  <!-- DL#278: page variant "b" of /phases — same page.ts and contract, different design.
        Served by the dev server at /phases/?_jay_page_variant=b; production ignores it. -->
   <section class="phases-variant-b">
     <h2>{slowTitle}</h2>

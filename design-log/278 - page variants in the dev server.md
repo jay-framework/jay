@@ -1,4 +1,4 @@
-# 276 - page variants in the dev server
+# 278 - page variants in the dev server
 
 **Status: [Design]** — 2026-12-20. **[Implemented]** 2026-12-20 (see Implementation Results).
 
@@ -104,7 +104,7 @@ export interface RouteInfo {
   jayHtmlPath: string;
   compPath: string;
   devOnly?: boolean;
-  /** Page variants beside `jayHtmlPath` (DL#276). Omitted when there are none or the route is a plugin route. */
+  /** Page variants beside `jayHtmlPath` (DL#278). Omitted when there are none or the route is a plugin route. */
   pageVariants?: PageVariantInfo[];
 }
 ```

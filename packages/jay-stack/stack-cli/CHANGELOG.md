@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **New (DL#276):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
+- **New (DL#278):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
   the same route, `page.ts` and contract. `jay-stack dev` serves it at `?_jay_page_variant=<name>`;
   production ignores variants. `DevServerService.listRoutes()` reports `pageVariants`, and
   `PAGE_VARIANT_QUERY_PARAM` is exported from `@jay-framework/dev-server`. `jay-stack validate` adds

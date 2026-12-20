@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import path from 'path';
 import { validateJayFiles } from '../lib/validate';
 
-// DL#276 — page variants (`page.<name>.jay-html` beside `page.jay-html`). Three validate rules; every
+// DL#278 — page variants (`page.<name>.jay-html` beside `page.jay-html`). Three validate rules; every
 // message starts with its rule code. Tests assert on returned findings only.
 
 const fixture = path.resolve('./test/fixtures/validate/page-variants');
@@ -14,7 +14,7 @@ const pageVariantFindings = (list: Finding[]) =>
         .map((f) => ({ file: f.file, message: f.message }))
         .sort((a, b) => (a.file + a.message).localeCompare(b.file + b.message));
 
-describe('validate — page variants (DL#276)', () => {
+describe('validate — page variants (DL#278)', () => {
     async function validateFixture() {
         return validateJayFiles({ path: path.join(fixture, 'pages'), projectRoot: fixture });
     }

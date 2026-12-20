@@ -725,12 +725,12 @@ function registerAsyncDataHydrationTests(getServer: () => SmokeTestServer) {
 }
 
 // =========================================================================
-// DL#276 — page variants: /phases has page.b.jay-html beside page.jay-html, sharing page.ts and the
+// DL#278 — page variants: /phases has page.b.jay-html beside page.jay-html, sharing page.ts and the
 // contract. Dev mode serves it for ?_jay_page_variant=b through slow, fast and interactive phases.
 // =========================================================================
 
 function registerPageVariantTests(getServer: () => SmokeTestServer) {
-    describe('/phases?_jay_page_variant=b — page variant (DL#276)', () => {
+    describe('/phases?_jay_page_variant=b — page variant (DL#278)', () => {
         let browser: Browser;
         let page: Page;
         const warnings: string[] = [];
@@ -1445,7 +1445,7 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/rendered at request time/);
         });
 
-        it('/phases?_jay_page_variant=b — production ignores page variants (DL#276)', async () => {
+        it('/phases?_jay_page_variant=b — production ignores page variants (DL#278)', async () => {
             const { status, body } = await fetchPage(server.url, '/phases/?_jay_page_variant=b');
             expect(status).toBe(200);
             expect(body).toMatch(/<h1[^>]*>Phases Test<\/h1>/);

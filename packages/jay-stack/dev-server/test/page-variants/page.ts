@@ -8,7 +8,7 @@ import {
 import type { Props } from '@jay-framework/component';
 import type { PageContract, PageFastViewState, PageElementRefs } from './page.jay-html';
 
-// One page.ts shared by page.jay-html and page.b.jay-html (DL#276).
+// One page.ts shared by page.jay-html and page.b.jay-html (DL#278).
 export const page = makeJayStackComponent<PageContract>()
     .withProps<PageProps>()
     .withSlowlyRender(async () => phaseOutput({ title: 'Variant Title' }, {}))

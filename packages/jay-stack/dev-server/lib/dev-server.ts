@@ -705,7 +705,7 @@ function filterPluginsForPage(
     });
 }
 
-/** DL#276: 404 for an unknown page variant, naming the variants that exist. */
+/** DL#278: 404 for an unknown page variant, naming the variants that exist. */
 async function renderPageVariantNotFound(
     res: Response,
     route: JayRoute,
@@ -761,7 +761,7 @@ function mkRoute(
 
             const cookies = parseCookies(req.headers.cookie);
 
-            // DL#276: `?_jay_page_variant=<name>` serves page.<name>.jay-html with the same page.ts,
+            // DL#278: `?_jay_page_variant=<name>` serves page.<name>.jay-html with the same page.ts,
             // contract and route. The param is removed so page.ts sees the same props.query.
             let servedRoute: ServedRoute = route;
             const variantName = query[PAGE_VARIANT_QUERY_PARAM];
@@ -1614,7 +1614,7 @@ async function preRenderJayHtml(
     // It resolves slow text bindings and conditionals in the cached HTML file.
     // forEach unrolling was removed in DL#144.
     let contract: Contract | undefined;
-    // DL#276: a page variant shares the default page's contract (page.b.jay-html → page.jay-contract).
+    // DL#278: a page variant shares the default page's contract (page.b.jay-html → page.jay-contract).
     const contractPath = pageContractPathOf(route);
     try {
         const contractContent = await fs.readFile(contractPath, 'utf-8');
@@ -2201,7 +2201,7 @@ function setupSlowRenderCacheInvalidation(
         if (watchedFiles.has(removedPath)) vite.watcher.add(removedPath);
     }
 
-    /** A page's slow render cache, plus its page variants' (DL#276): they share page.ts and the contract. */
+    /** A page's slow render cache, plus its page variants' (DL#278): they share page.ts and the contract. */
     async function invalidatePageAndVariants(jayHtmlPath: string): Promise<void> {
         await cache.invalidate(jayHtmlPath);
         for (const variant of listPageVariants(jayHtmlPath, pagesRootFolder))
