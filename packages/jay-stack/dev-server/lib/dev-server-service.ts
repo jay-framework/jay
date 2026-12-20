@@ -14,6 +14,12 @@ import type { DevServerRoute } from './dev-server';
 import { getLogger } from '@jay-framework/logger';
 import { runLoadParams } from '@jay-framework/stack-server-runtime';
 import { loadPageParts } from '@jay-framework/stack-server-build';
+import type {
+    DevMiddleware,
+    DevServerHooks,
+    DevUpgradeHandler,
+    Unregister,
+} from './dev-server-hooks';
 
 /**
  * Service marker for DevServerService.
@@ -38,9 +44,26 @@ export class DevServerService {
         private pagesBase: string,
         private projectBase: string,
         private jayRollupConfig: JayRollupConfig,
+        private hooks: DevServerHooks,
         private _freezeStore?: FreezeStore,
         private rescanRoutes?: () => Promise<DevServerRoute[]>,
     ) {}
+
+    /**
+     * Dev only (DL#276). Runs before Vite's middlewares and every jay route; call `next()` to pass.
+     * `req.url` is the raw URL (the base is not stripped yet). Returns an unregister function.
+     */
+    addMiddleware(handler: DevMiddleware): Unregister {
+        return this.hooks.addMiddleware(handler);
+    }
+
+    /**
+     * Dev only (DL#276). Claims upgrades whose URL path starts with `pathPrefix`, ahead of Vite HMR
+     * (longest prefix wins). Throws if the prefix would capture the HMR path. Returns an unregister function.
+     */
+    addUpgradeHandler(pathPrefix: string, handler: DevUpgradeHandler): Unregister {
+        return this.hooks.addUpgradeHandler(pathPrefix, handler);
+    }
 
     private routeRegistrar?: DevServerRouteRegistrar;
 
