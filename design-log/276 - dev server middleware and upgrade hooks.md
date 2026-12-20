@@ -109,17 +109,17 @@ flowchart LR
 
 ## Verification Criteria
 
-- [ ] A middleware registered for `/_target/` receives `GET /_target/@vite/client`, `/_target/src/x.ts`, `/_target/@fs/<abs>`; Vite never answers them (fixture dev server, real `mkDevServer`).
-- [ ] Unclaimed requests still reach Vite and the page router; jay actions still work.
-- [ ] A `vite-hmr` upgrade on `/_x/` reaches the registered handler and the socket stays open (Vite did not close it); the host's own HMR socket on its base still connects on the same `httpServer`.
-- [ ] HMR overlap rule: base `/` + prefix `/_x/` or `/_x` is accepted; base `/` + prefix `/` throws; base `/_t/` + prefix `/_t/`, `/_t` or `/` throws; base `/_t/` + prefix `/_t/x/` is accepted.
-- [ ] An upgrade on an unclaimed path is not answered or destroyed by jay's listener (Vite handles it).
-- [ ] Overlapping prefixes `/_x/` and `/_x/ws/`: `/_x/ws/a` goes to the longer one regardless of registration order.
-- [ ] Unregister: new requests/upgrades no longer reach the handler; middlewares run in registration order.
-- [ ] A throwing middleware yields `next(err)` (error response, server stays up); a throwing upgrade handler logs and destroys the socket.
-- [ ] Under `devServer.base: /_target/`, a page's client action call posts to `/_target/_jay/actions/<name>` (and polls `/_target/_jay/…`), on **both** the SSR (default) and the client-only page paths, including a call made from a plugin `_clientInit` (project code, and the plugin-package fixture — or its recorded limit); freeze posts to `/_target/_jay/freeze`; with no base, URLs are unchanged.
-- [ ] Under a base, editing a page's jay-html reloads the open page at `/_target/<route>`; with no base, targeted reload works as today.
-- [ ] `yarn confirm` green.
+- [x] A middleware registered for `/_target/` receives `GET /_target/@vite/client`, `/_target/src/x.ts`, `/_target/@fs/<abs>`; Vite never answers them (fixture dev server, real `mkDevServer`).
+- [x] Unclaimed requests still reach Vite and the page router; jay actions still work.
+- [x] A `vite-hmr` upgrade on `/_x/` reaches the registered handler and the socket stays open (Vite did not close it); the host's own HMR socket on its base still connects on the same `httpServer`.
+- [x] HMR overlap rule: base `/` + prefix `/_x/` or `/_x` is accepted; base `/` + prefix `/` throws; base `/_t/` + prefix `/_t/`, `/_t` or `/` throws; base `/_t/` + prefix `/_t/x/` is accepted.
+- [x] An upgrade on an unclaimed path is not answered or destroyed by jay's listener (Vite handles it).
+- [x] Overlapping prefixes `/_x/` and `/_x/ws/`: `/_x/ws/a` goes to the longer one regardless of registration order.
+- [x] Unregister: new requests/upgrades no longer reach the handler; middlewares run in registration order.
+- [x] A throwing middleware (or one calling `next(err)`) is answered 500 by the dispatcher and logged, server stays up (see Implementation Results, Deviation 1); a throwing upgrade handler logs and destroys the socket.
+- [x] Under `devServer.base: /_target/`, a page's client action call posts to `/_target/_jay/actions/<name>` (and polls `/_target/_jay/…`), on **both** the SSR (default) and the client-only page paths, including a call made from a plugin `_clientInit` (project code, and the plugin-package fixture — or its recorded limit); freeze posts to `/_target/_jay/freeze`; with no base, URLs are unchanged.
+- [x] Under a base, editing a page's jay-html reloads the open page at `/_target/<route>`; with no base, targeted reload works as today.
+- [x] `yarn confirm` green.
 
 ## Scope Pre-mortem
 
@@ -164,7 +164,7 @@ const unregister = devServer.addMiddleware((req, res, next) =>
 **Code**
 
 - `dev-server/lib/dev-server-hooks.ts` (new): `createDevServerHooks` — one Connect dispatcher, one `upgrade` listener, overlap rule, longest-prefix claim, unregister by list edit.
-- `DevServerService.addMiddleware` / `addUpgradeHandler`; `hooks` is a required constructor parameter (single construction site). Types `DevMiddleware`, `DevUpgradeHandler`, `Unregister` exported from the package.
+- `DevServerService.addMiddleware` / `addUpgradeHandler`; `hooks` is an optional **last** constructor parameter (see Deviation 4). Types `DevMiddleware`, `DevUpgradeHandler`, `Unregister` exported from the package.
 - B1: `GenerateClientScriptOptions.baseUrlPath`; `buildScriptFragments` emits `actionBaseUrlImport` / `actionBaseUrlSetup` used by both generators; freeze URL `<base>_jay/freeze`.
 - B2: `joinBase` (module-private) at both senders; `setupSlowRenderCacheInvalidation` takes `publicBaseUrlPath` and precomputes joined prefixes in `fileToRoutes`.
 - Agent-kit: hooks section in `developer/dev-server-service.md` and `plugin/dev-server-service.md`. Validation: none (no authoring mistake to catch).
@@ -174,6 +174,7 @@ const unregister = devServer.addMiddleware((req, res, next) =>
 1. Middleware errors: a throw or `next(err)` is answered **500 by the dispatcher**, not passed to `next(err)`. Reason: in middleware mode Vite's error middleware logs and calls `next()` without the error (`errorMiddleware(server, allowNext=true)`, `dep-3O3b9SCF.js:17075-17080`), so a passed-on error became a 404 from the page router. Logged with `[DevServer] Dev middleware failed`.
 2. Freeze URL is built in `buildFreezeScript` (via `buildAutomationWrap`, which already receives the options), not in `buildScriptFragments` — the freeze script lives there.
 3. B2 test is an integration test (real dev server, spy on `vite.ws.send`, edit the page) rather than a `sendPageReload` unit test — `sendPageReload` is module-private; the integration test exercises the real sender. Red before the fix (`"/"` received, `"/_target"` expected), green after.
+4. (Code review round 1) `hooks` was first added as a required positional parameter in the middle of the exported `DevServerService` constructor, which would break any external `new DevServerService(...)` call. It is now an optional last parameter; a service built without it throws a descriptive error from `addMiddleware` / `addUpgradeHandler` (`test/dev-server-service-construct.test.ts`). `mkDevServer` always passes it.
 
 **Tests** (new): `dev-server-hooks.test.ts` 21/21, `page-reload-under-base.test.ts` 2/2, `action-base-url.test.ts` 5/5, `generate-client-script.test.ts` 18/18 (3 new cases). Red-first: B1 unit tests and B2 repro failed before the code; the B1 browser test failed on `/_target/` against the pre-change `stack-server-build` build and passed after rebuilding.
 
