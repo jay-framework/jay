@@ -183,3 +183,25 @@ const unregister = devServer.addMiddleware((req, res, next) =>
 - Decision 2 "a middleware's throw is caught and passed to `next(err)`" (and the Verification line "`next(err)` (error response)") — passing on yields a 404 in middleware mode; see Deviation 1.
 
 **Gate:** `yarn confirm` green (rebuild + type check + all package test suites + format).
+
+## Implementation Results — maintainer review fixes
+
+**Fixes**
+
+1. **Action base set before any import runs (B1).** The design placed `setActionCallerOptions` as "the first statement after the imports". ES imports run before the module body, so an action called while an imported module loads (the top level of a plugin `/client` bundle or a page part) still posted to the root. Red first: the plugin-package fixture's `bundle/client.js` now also calls `fixture.fromPluginModule` at module load; it posted `/_jay/actions/fixture.fromPluginModule` before the fix. Fix: `buildScriptFragments` returns `actionBaseUrlScript`, a separate `<script type="module">` that both generators place **before** the page script (it replaces `actionBaseUrlImport` / `actionBaseUrlSetup`). Non-async module scripts run in document order, each after its own imports, so the base is set before the page script's imports evaluate.
+2. **Middleware runner calls `next` at most once** (`runMiddlewares`, `dev-server-hooks.ts`). Before: a second `next()` ran the rest of the chain twice, and a throw after `next()` answered 500 while Vite or a jay router was already handling the request. Now: a second `next()` is ignored; a throw after `next()` is logged (`Dev middleware threw after next()`) and the response is left alone. A throw or `next(err)` before passing on still answers 500 (Deviation 1).
+3. **HMR-overlap error message** said "choose a prefix that does not contain it", which suggests a prefix under the HMR path is rejected. It now says the prefix must not be the HMR path or a parent of it, and gives a path under it as an example. Agent-kit guides (`developer/` and `plugin/` `dev-server-service.md`) use the same wording.
+
+**Deviation 5** — B1 setup is its own module script before the page script, not the first statement after the page script's imports (Fix 1).
+
+**Known gaps**
+
+- **Freeze under a base is not tested end to end.** Unit tests pin the generated URL `<base>_jay/freeze`; the server route (`setupFreezeEndpoint`, matching `req.url === '/_jay/freeze'`) relies on Vite's base middleware having stripped the base first — the same path that serves actions (✅ for actions, ⚠️ assumed for freeze).
+- **Reload scope for routes whose static prefix is `/`** (the root page, and top-level dynamic routes such as `[slug]`). This applies per route, not per file: a shared linked file (CSS, component jay-html) sends one `jay:page-reload` for each route that uses it, with that route's prefix. Without a base, prefix `/` matches only the pathname `/` (the client tests `pathname === prefix || startsWith(prefix + '/')`, and nothing starts with `//`). So an edit to `src/pages/[slug]/page.jay-html` never reloads `/foo` — this is on main today, not added here. With a base, `joinBase` gives `/_target`, which matches every page under the base: correct for `[slug]`, and a wider-than-needed reload for the root page. Not changed here; the no-base behaviour is the one to fix (own DL).
+
+**Tests:** `dev-server-hooks.test.ts` 23/23 (2 new cases; the overlap-rule cases now assert the full message), `action-base-url.test.ts` 5/5 (the plugin case now also checks the module-load call), `page-reload-under-base.test.ts` 2/2, `dev-server-service-construct.test.ts` 2/2, `generate-client-script.test.ts` 15/15.
+
+**Claims falsified**
+
+- Design §Base fixes / Decision 4 B1: "the first statement after the imports … precedes any action call made during init or hydration". This is true for init and hydration, but the placement was presented as covering every call, and it misses calls made while a module loads (Fix 1).
+- Implementation Results "`generate-client-script.test.ts` 18/18": the file has 15 tests, before and after this change.

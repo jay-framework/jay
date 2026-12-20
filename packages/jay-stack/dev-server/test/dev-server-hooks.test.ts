@@ -39,7 +39,7 @@ describe('createDevServerHooks', () => {
         ])('base %s rejects prefix %s', (hmrPath, prefix) => {
             const hooks = hooksFor(hmrPath);
             expect(() => hooks.addUpgradeHandler(prefix, () => {})).toThrow(
-                /overlaps the dev server's HMR path/,
+                `addUpgradeHandler: prefix "${prefix}" would capture the dev server's HMR path "${hmrPath}" — the prefix must not be the HMR path or a parent of it (a path under it, like "${hmrPath}x/", is fine)`,
             );
         });
     });
@@ -106,6 +106,33 @@ describe('createDevServerHooks', () => {
         expect(next).not.toHaveBeenCalled();
         expect(res.statusCode).toBe(500);
         expect(res.ended).toBe(true);
+    });
+
+    it('passes on once when a middleware calls next() twice', () => {
+        const connect = fakeConnect();
+        const hooks = createDevServerHooks({ middlewares: connect, hmrPath: '/' });
+        hooks.addMiddleware((_req, _res, next) => {
+            next();
+            next();
+        });
+        const next = vi.fn();
+        dispatchRequest(connect, next);
+        expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the response to the rest of the chain when a middleware throws after next()', () => {
+        const connect = fakeConnect();
+        const hooks = createDevServerHooks({ middlewares: connect, hmrPath: '/' });
+        hooks.addMiddleware((_req, _res, next) => {
+            next();
+            throw new Error('boom');
+        });
+        const next = vi.fn();
+        const res = fakeResponse();
+        dispatchRequest(connect, next, res);
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(res.statusCode).toBe(200);
+        expect(res.ended).toBe(false);
     });
 
     it('routes an upgrade to the longest matching prefix regardless of registration order', () => {

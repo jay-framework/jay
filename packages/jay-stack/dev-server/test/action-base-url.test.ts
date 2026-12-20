@@ -66,7 +66,7 @@ describe('client action URLs under a dev server base (DL#276 B1)', () => {
     );
 
     it(
-        'should post a prebuilt plugin package action from its _clientInit under the base',
+        'should post prebuilt plugin package actions, from module load and _clientInit, under the base',
         async () => {
             const projectDir = copyProjectWithPluginPackage();
             try {
@@ -74,12 +74,13 @@ describe('client action URLs under a dev server base (DL#276 B1)', () => {
                 const actionUrls = await actionRequestsOfPage(
                     browser,
                     server.origin + '/_target/',
-                    3,
+                    4,
                 );
                 expect(actionUrls).toEqual([
                     '/_target/_jay/actions/fixture.fromInit',
                     '/_target/_jay/actions/fixture.fromPage',
                     '/_target/_jay/actions/fixture.fromPlugin',
+                    '/_target/_jay/actions/fixture.fromPluginModule',
                 ]);
             } finally {
                 if (server) await stopServer(server);

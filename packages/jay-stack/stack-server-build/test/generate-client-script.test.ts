@@ -448,7 +448,7 @@ import { CartButton } from "/src/components/cart-button";
             createPluginInitInfo('wix-stores', '@wix/wix-stores/lib/init', 'init'),
         ];
 
-        it('should point the action caller at the base before client init runs', async () => {
+        it('should point the action caller at the base in a script before the page script', async () => {
             const html = await generateClientScript(
                 {},
                 {},
@@ -473,13 +473,15 @@ import { CartButton } from "/src/components/cart-button";
                       <body>
                         <div id="target"></div>
                         <script type="module">
-                          import {makeCompositeJayComponent} from "@jay-framework/stack-client-runtime";
                           import { setActionCallerOptions } from "@jay-framework/stack-client-runtime";
+                          setActionCallerOptions({ baseUrl: "/_target" });
+                        </script>
+                        <script type="module">
+                          import {makeCompositeJayComponent} from "@jay-framework/stack-client-runtime";
                           
                           import { init as jayInit0 } from "@wix/wix-stores/lib/init";
                           
                           import { render } from '/src/pages/index.jay-html';
-                          setActionCallerOptions({ baseUrl: "/_target" });
                           
                           const viewState = {};
                           const fastCarryForward = {};

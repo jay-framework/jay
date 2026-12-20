@@ -68,10 +68,9 @@ export interface ScriptFragments {
     clientInitExecution: string;
     automationImport: string;
     slowViewStateDecl: string;
-    /** Import for the action caller base setup; empty without a base. */
-    actionBaseUrlImport: string;
-    /** First statement after the imports: points the action caller at the base; empty without a base. */
-    actionBaseUrlSetup: string;
+    /** A module script placed before the page script that points the action caller at the base;
+     *  empty without a base. A separate script, so it runs before any import of the page script. */
+    actionBaseUrlScript: string;
 }
 
 /**
@@ -154,11 +153,14 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
             : '';
 
     const actionBaseUrl = baseWithoutTrailingSlash(options.baseUrlPath);
-    const actionBaseUrlImport = actionBaseUrl
-        ? `import { setActionCallerOptions } from "@jay-framework/stack-client-runtime";`
-        : '';
-    const actionBaseUrlSetup = actionBaseUrl
-        ? `setActionCallerOptions({ baseUrl: ${JSON.stringify(actionBaseUrl)} });\n`
+    // Module scripts run in document order, each after its own imports, so this one sets the base
+    // before the page script's imports evaluate (an action called while a module loads included).
+    const actionBaseUrlScript = actionBaseUrl
+        ? `<script type="module">
+      import { setActionCallerOptions } from "@jay-framework/stack-client-runtime";
+      setActionCallerOptions({ baseUrl: ${JSON.stringify(actionBaseUrl)} });
+    </script>
+    `
         : '';
 
     return {
@@ -169,8 +171,7 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
         clientInitExecution,
         automationImport,
         slowViewStateDecl,
-        actionBaseUrlImport,
-        actionBaseUrlSetup,
+        actionBaseUrlScript,
     };
 }
 
@@ -534,8 +535,7 @@ export async function generateClientScript(
         clientInitExecution,
         automationImport,
         slowViewStateDecl,
-        actionBaseUrlImport,
-        actionBaseUrlSetup,
+        actionBaseUrlScript,
     } = buildScriptFragments(parts, clientInitData, projectInit, pluginInits, options);
     const automationWrap = buildAutomationWrap(options, 'client');
 
@@ -548,13 +548,13 @@ export async function generateClientScript(
   </head>
   <body>
     <div id="target"></div>
-    <script type="module">
+    ${actionBaseUrlScript}<script type="module">
       import {makeCompositeJayComponent} from "@jay-framework/stack-client-runtime";
-      ${actionBaseUrlImport}${automationImport}
+      ${automationImport}
       ${pluginClientInitImports}
       ${projectInitImport}
       import { render } from '${jayHtmlPath}';
-      ${partImports}${actionBaseUrlSetup}${slowViewStateDecl}
+      ${partImports}${slowViewStateDecl}
       const viewState = ${JSON.stringify(defaultViewState)};
 ${generatePromiseReconstruction(outcomes)}      
       const fastCarryForward = ${JSON.stringify(fastCarryForward)};
