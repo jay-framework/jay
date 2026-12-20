@@ -363,7 +363,9 @@ function resolvePluginModule(
     return path.join(plugin.pluginPath, modulePath);
 }
 
-function defaults(options: DevServerOptions): DevServerOptions {
+type DefaultedDevServerOptions = DevServerOptions & { publicBaseUrlPath: string };
+
+function defaults(options: DevServerOptions): DefaultedDevServerOptions {
     // Base path comes from the caller (stack-cli resolves `.jay` devServer.base + its
     // JAY_DEV_SERVER_BASE env override, DL#240); default '/'.
     const publicBaseUrlPath = options.publicBaseUrlPath || '/';
@@ -1786,7 +1788,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         slowRenderCache,
         pagesRootFolder,
         projectRootFolder,
-        publicBaseUrlPath!,
+        publicBaseUrlPath,
     );
 
     // Get init info for embedding in generated pages
