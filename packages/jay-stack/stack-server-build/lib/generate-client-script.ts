@@ -51,6 +51,9 @@ export interface GenerateClientScriptOptions {
     /** Project-relative path of the page's jay-html (DL#219) — reported by the source-editing
      *  inspector as the file the matched `lines` live in. */
     sourceFile?: string;
+    /** Dev server base path (`devServer.base`, DL#276). When not `/`, client actions and the freeze
+     *  shortcut call `<base>_jay/…` instead of the root. */
+    baseUrlPath?: string;
 }
 
 /**
@@ -65,6 +68,9 @@ export interface ScriptFragments {
     clientInitExecution: string;
     automationImport: string;
     slowViewStateDecl: string;
+    /** A module script placed before the page script that points the action caller at the base;
+     *  empty without a base. A separate script, so it runs before any import of the page script. */
+    actionBaseUrlScript: string;
 }
 
 /**
@@ -146,6 +152,17 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
             ? `const slowViewState = ${JSON.stringify(slowViewState)};`
             : '';
 
+    const actionBaseUrl = baseWithoutTrailingSlash(options.baseUrlPath);
+    // Module scripts run in document order, each after its own imports, so this one sets the base
+    // before the page script's imports evaluate (an action called while a module loads included).
+    const actionBaseUrlScript = actionBaseUrl
+        ? `<script type="module">
+      import { setActionCallerOptions } from "@jay-framework/stack-client-runtime";
+      setActionCallerOptions({ baseUrl: ${JSON.stringify(actionBaseUrl)} });
+    </script>
+    `
+        : '';
+
     return {
         partImports,
         compositeParts,
@@ -154,7 +171,13 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
         clientInitExecution,
         automationImport,
         slowViewStateDecl,
+        actionBaseUrlScript,
     };
+}
+
+/** `/_target/` → `/_target`; `/`, empty or undefined → '' (no base). */
+function baseWithoutTrailingSlash(baseUrlPath: string | undefined): string {
+    return (baseUrlPath ?? '').replace(/\/+$/, '');
 }
 
 /**
@@ -185,7 +208,12 @@ export function buildPageReloadHmrScript(): string {
  * jay:requestFreeze from parent, posts jay:freeze back with the freeze ID.
  * Includes visual feedback: white flash + camera shutter sound.
  */
-function buildFreezeScript(routePattern?: string, sourceFile?: string): string {
+function buildFreezeScript(
+    routePattern?: string,
+    sourceFile?: string,
+    baseUrlPath?: string,
+): string {
+    const freezeUrl = `${baseWithoutTrailingSlash(baseUrlPath)}/_jay/freeze`;
     const routePatternLiteral = routePattern ? `'${routePattern}'` : 'undefined';
     const sourceFileLiteral = sourceFile ? JSON.stringify(sourceFile) : 'undefined';
     return `
@@ -226,7 +254,7 @@ function buildFreezeScript(routePattern?: string, sourceFile?: string): string {
             const state = automation.getPageState();
             const route = window.location.pathname;
             const routePattern = ${routePatternLiteral};
-            const resp = await fetch('/_jay/freeze', {
+            const resp = await fetch('${freezeUrl}', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ route, routePattern, viewState: state.viewState }),
@@ -421,7 +449,11 @@ export function buildAutomationWrap(
 
     const appendLine = appendDom ? `\n      target.appendChild(wrapped.element.dom);` : '';
 
-    const freezeScript = buildFreezeScript(options.routePattern, options.sourceFile);
+    const freezeScript = buildFreezeScript(
+        options.routePattern,
+        options.sourceFile,
+        options.baseUrlPath,
+    );
 
     if (hasSlowViewState) {
         return `
@@ -503,6 +535,7 @@ export async function generateClientScript(
         clientInitExecution,
         automationImport,
         slowViewStateDecl,
+        actionBaseUrlScript,
     } = buildScriptFragments(parts, clientInitData, projectInit, pluginInits, options);
     const automationWrap = buildAutomationWrap(options, 'client');
 
@@ -515,7 +548,7 @@ export async function generateClientScript(
   </head>
   <body>
     <div id="target"></div>
-    <script type="module">
+    ${actionBaseUrlScript}<script type="module">
       import {makeCompositeJayComponent} from "@jay-framework/stack-client-runtime";
       ${automationImport}
       ${pluginClientInitImports}

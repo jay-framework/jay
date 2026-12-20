@@ -1,0 +1,14 @@
+{
+  "name": "base-actions-plugin",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./bundle/index.js",
+    "./client": "./bundle/client.js",
+    "./plugin.yaml": "./plugin.yaml"
+  },
+  "dependencies": {
+    "@jay-framework/fullstack-component": "*",
+    "@jay-framework/stack-client-runtime": "*"
+  }
+}

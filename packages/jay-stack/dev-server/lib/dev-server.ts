@@ -1,5 +1,6 @@
 import { Connect, ViteDevServer } from 'vite';
 import { createViteServer } from './vite-factory';
+import { createDevServerHooks } from './dev-server-hooks';
 import {
     JayRoute,
     JayRoutes,
@@ -362,7 +363,9 @@ function resolvePluginModule(
     return path.join(plugin.pluginPath, modulePath);
 }
 
-function defaults(options: DevServerOptions): DevServerOptions {
+type DefaultedDevServerOptions = DevServerOptions & { publicBaseUrlPath: string };
+
+function defaults(options: DevServerOptions): DefaultedDevServerOptions {
     // Base path comes from the caller (stack-cli resolves `.jay` devServer.base + its
     // JAY_DEV_SERVER_BASE env override, DL#240); default '/'.
     const publicBaseUrlPath = options.publicBaseUrlPath || '/';
@@ -1261,6 +1264,7 @@ async function handleClientOnlyRequest(
             enableAutomation: !options.disableAutomation,
             routePattern: routeToExpressRoute(route),
             sourceFile: path.relative(options.projectRootFolder!, route.jayHtmlPath),
+            baseUrlPath: options.publicBaseUrlPath,
         },
     );
 
@@ -1381,6 +1385,7 @@ async function sendResponse(
                 slowViewState,
                 routePattern,
                 sourceFile,
+                baseUrlPath: options.publicBaseUrlPath,
             },
             undefined,
             headTags,
@@ -1405,6 +1410,7 @@ async function sendResponse(
                 slowViewState,
                 routePattern,
                 sourceFile,
+                baseUrlPath: options.publicBaseUrlPath,
             },
         );
     }
@@ -1730,6 +1736,13 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         optimizeDepsInclude: pluginClientDeps(scannedPlugins),
     });
 
+    // Dev-only middleware/upgrade hooks ahead of Vite (DL#276). With jay's config the HMR path is the base.
+    const hooks = createDevServerHooks({
+        middlewares: vite.middlewares,
+        httpServer: options.httpServer,
+        hmrPath: vite.config.base,
+    });
+
     // Log every page reload sent to the browser, with its cause
     logPageReloads(vite);
 
@@ -1775,6 +1788,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         slowRenderCache,
         pagesRootFolder,
         projectRootFolder,
+        publicBaseUrlPath,
     );
 
     // Get init info for embedding in generated pages
@@ -1868,6 +1882,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         options.jayRollupConfig,
         freezeStore,
         rescanAndMergeNewRoutes,
+        hooks,
     );
 
     // Register as a Jay service so plugin actions/components can inject it (DL#130)
@@ -2055,6 +2070,17 @@ function getRoutePrefix(jayHtmlPath: string, pagesRootFolder: string): string {
 }
 
 /**
+ * Prefixes a route prefix with the dev server base (DL#276 B2), so the client's
+ * `location.pathname` match works under a base: `/_target/` + `/demo` → `/_target/demo`,
+ * `/_target/` + `/` → `/_target`, `/` + `/demo` → `/demo`.
+ */
+function joinBase(publicBaseUrlPath: string, routePrefix: string): string {
+    const base = publicBaseUrlPath.replace(/\/+$/, '');
+    if (!base) return routePrefix;
+    return routePrefix === '/' ? base : base + routePrefix;
+}
+
+/**
  * Send a targeted page reload via Vite custom HMR event.
  * Only pages whose pathname starts with the route prefix will reload.
  */
@@ -2062,9 +2088,10 @@ function sendPageReload(
     vite: ViteDevServer,
     jayHtmlPath: string,
     pagesRootFolder: string,
+    publicBaseUrlPath: string,
     triggeredBy: string,
 ): void {
-    const routePrefix = getRoutePrefix(jayHtmlPath, pagesRootFolder);
+    const routePrefix = joinBase(publicBaseUrlPath, getRoutePrefix(jayHtmlPath, pagesRootFolder));
     vite.ws.send({
         type: 'custom',
         event: 'jay:page-reload',
@@ -2077,6 +2104,7 @@ function setupSlowRenderCacheInvalidation(
     cache: SlowRenderCache,
     pagesRootFolder: string,
     projectRootFolder: string,
+    publicBaseUrlPath: string,
 ): (files: string[], route?: JayRoute) => void {
     // Track watched files (CSS, component jay-html) to avoid re-adding.
     // Vite's root is pagesRootFolder (e.g., src/pages/), so files outside it
@@ -2091,7 +2119,9 @@ function setupSlowRenderCacheInvalidation(
      * so we watch exactly the files referenced by jay-html pages.
      */
     const watchLinkedFiles = (files: string[], route?: JayRoute) => {
-        const routePrefix = route ? getRoutePrefix(route.jayHtmlPath, pagesRootFolder) : undefined;
+        const routePrefix = route
+            ? joinBase(publicBaseUrlPath, getRoutePrefix(route.jayHtmlPath, pagesRootFolder))
+            : undefined;
         for (const file of files) {
             if (!watchedFiles.has(file)) {
                 watchedFiles.add(file);
@@ -2185,7 +2215,13 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
                     );
-                    sendPageReload(vite, changedPath, pagesRootFolder, changedPath);
+                    sendPageReload(
+                        vite,
+                        changedPath,
+                        pagesRootFolder,
+                        publicBaseUrlPath,
+                        changedPath,
+                    );
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2208,7 +2244,13 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
                     );
-                    sendPageReload(vite, jayHtmlPath, pagesRootFolder, changedPath);
+                    sendPageReload(
+                        vite,
+                        jayHtmlPath,
+                        pagesRootFolder,
+                        publicBaseUrlPath,
+                        changedPath,
+                    );
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2225,7 +2267,13 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
                     );
-                    sendPageReload(vite, jayHtmlPath, pagesRootFolder, changedPath);
+                    sendPageReload(
+                        vite,
+                        jayHtmlPath,
+                        pagesRootFolder,
+                        publicBaseUrlPath,
+                        changedPath,
+                    );
                 })
                 .catch(logInvalidationFailure);
             return;
