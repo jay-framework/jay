@@ -205,3 +205,5 @@ const unregister = devServer.addMiddleware((req, res, next) =>
 
 - Design §Base fixes / Decision 4 B1: "the first statement after the imports … precedes any action call made during init or hydration". This is true for init and hydration, but the placement was presented as covering every call, and it misses calls made while a module loads (Fix 1).
 - Implementation Results "`generate-client-script.test.ts` 18/18": the file has 15 tests, before and after this change.
+
+> ⚠️ **Pointer (DL#280):** the "Reload scope for routes whose static prefix is `/`" gap above suggests fixing the no-base matcher. Widening prefix `/` to "reload everything" would also reload plugin pages such as AIditor at `/aiditor` on every root or `[slug]` edit. DL#280 replaces prefix matching with route patterns instead, which removes `joinBase` (B2).
