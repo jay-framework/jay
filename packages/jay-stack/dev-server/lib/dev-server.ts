@@ -9,6 +9,13 @@ import {
     createRoute,
 } from '@jay-framework/stack-route-scanner';
 import {
+    PAGE_VARIANT_QUERY_PARAM,
+    listPageVariants,
+    pageContractPathOf,
+    routeForPageVariant,
+    type ServedRoute,
+} from './page-variants';
+import {
     DevSlowlyChangingPhase,
     SlowlyChangingPhase,
     getClientInitData,
@@ -363,7 +370,10 @@ function resolvePluginModule(
     return path.join(plugin.pluginPath, modulePath);
 }
 
-type DefaultedDevServerOptions = DevServerOptions & { publicBaseUrlPath: string };
+type DefaultedDevServerOptions = DevServerOptions & {
+    publicBaseUrlPath: string;
+    pagesRootFolder: string;
+};
 
 function defaults(options: DevServerOptions): DefaultedDevServerOptions {
     // Base path comes from the caller (stack-cli resolves `.jay` devServer.base + its
@@ -449,10 +459,18 @@ export function markdownTwinRewrite(
     };
 }
 
-/** The `.md` twin URL of a dev page URL (`url` has the base path removed, maybe its leading `/`). */
+/**
+ * The `.md` twin URL of a dev page URL (`url` has the base path removed, maybe its leading `/`).
+ * A page variant's twin keeps `?_jay_page_variant=` (DL#278); `markdownTwinRewrite` passes it on.
+ */
 function devMarkdownUrl(url: string, options: DevServerOptions): string {
-    const pagePath = '/' + (url.split('?')[0] || '').replace(/^\/+/, '');
-    return markdownUrlFor(pagePath, options.publicBaseUrlPath);
+    const [pathPart, search] = url.split('?');
+    const pagePath = '/' + (pathPart || '').replace(/^\/+/, '');
+    const twinUrl = markdownUrlFor(pagePath, options.publicBaseUrlPath);
+    const variantName = new URLSearchParams(search ?? '').get(PAGE_VARIANT_QUERY_PARAM);
+    return variantName === null
+        ? twinUrl
+        : `${twinUrl}?${PAGE_VARIANT_QUERY_PARAM}=${encodeURIComponent(variantName)}`;
 }
 
 /**
@@ -698,11 +716,30 @@ function filterPluginsForPage(
     });
 }
 
+/** DL#278: 404 for an unknown page variant, naming the variants that exist. */
+async function renderPageVariantNotFound(
+    res: Response,
+    route: JayRoute,
+    variantName: string,
+    url: string,
+    pagesRootFolder: string,
+): Promise<void> {
+    const names = listPageVariants(route.jayHtmlPath, pagesRootFolder).map((v) => v.name);
+    await _renderDevErrorPage(res, {
+        status: 404,
+        url: url.split('?')[0],
+        title: 'Page variant not found',
+        message:
+            `No page variant "${variantName}" for ${route.rawRoute || '/'}. ` +
+            `Available variants: ${names.length > 0 ? names.join(', ') : 'none'}.`,
+    });
+}
+
 function mkRoute(
     route: JayRoute,
     vite: ViteDevServer,
     slowlyPhase: SlowlyChangingPhase,
-    options: DevServerOptions,
+    options: DefaultedDevServerOptions,
     slowRenderCache: SlowRenderCache,
     freezeStore: FreezeStore | undefined,
     projectInit?: ProjectClientInitInfo,
@@ -735,6 +772,32 @@ function mkRoute(
 
             const cookies = parseCookies(req.headers.cookie);
 
+            // DL#278: `?_jay_page_variant=<name>` serves page.<name>.jay-html with the same page.ts,
+            // contract and route. The param is removed so page.ts sees the same props.query.
+            let servedRoute: ServedRoute = route;
+            const variantName = query[PAGE_VARIANT_QUERY_PARAM];
+            if (variantName !== undefined) {
+                delete query[PAGE_VARIANT_QUERY_PARAM];
+                const variantRoute = routeForPageVariant(
+                    route,
+                    variantName,
+                    options.pagesRootFolder,
+                );
+                if (!variantRoute) {
+                    await renderPageVariantNotFound(
+                        res,
+                        route,
+                        variantName,
+                        url,
+                        options.pagesRootFolder,
+                    );
+                    timing?.end();
+                    return;
+                }
+                timing?.annotate(`[VARIANT ${variantName}]`);
+                servedRoute = variantRoute;
+            }
+
             // Frozen page rendering (DL#127): serve a static SSR snapshot
             // from a saved ViewState — no component logic. Dev full-page adds HMR reload (DL#179).
             const freezeId = query['_jay_freeze'];
@@ -742,7 +805,7 @@ function mkRoute(
                 timing?.annotate('[FROZEN]');
                 await handleFrozenRequest(
                     vite,
-                    route,
+                    servedRoute,
                     options,
                     freezeStore,
                     slowRenderCache,
@@ -760,7 +823,7 @@ function mkRoute(
                 // Client-only rendering: no SSR, no hydration
                 await handleClientOnlyRequest(
                     vite,
-                    route,
+                    servedRoute,
                     options,
                     slowlyPhase,
                     pageParams,
@@ -778,15 +841,15 @@ function mkRoute(
                 // SSR: always use full pipeline with slow render cache
                 // get() reads from disk — returns undefined if file is missing or has no metadata
                 const cachedEntry = await slowRenderCache.get(
-                    route.jayHtmlPath,
+                    servedRoute.jayHtmlPath,
                     pageParams,
-                    getRouteDir(route),
+                    getRouteDir(servedRoute),
                 );
 
                 if (cachedEntry) {
                     await handleCachedRequest(
                         vite,
-                        route,
+                        servedRoute,
                         options,
                         cachedEntry,
                         pageParams,
@@ -803,7 +866,7 @@ function mkRoute(
                 } else {
                     await handlePreRenderRequest(
                         vite,
-                        route,
+                        servedRoute,
                         options,
                         slowlyPhase,
                         slowRenderCache,
@@ -985,7 +1048,7 @@ async function handleCachedRequest(
  */
 async function handlePreRenderRequest(
     vite: ViteDevServer,
-    route: JayRoute,
+    route: ServedRoute,
     options: DevServerOptions,
     slowlyPhase: SlowlyChangingPhase,
     slowRenderCache: SlowRenderCache,
@@ -1546,7 +1609,7 @@ interface PreRenderResult {
  * @param pageProps - Page props passed to the render pipeline
  */
 async function preRenderJayHtml(
-    route: JayRoute,
+    route: ServedRoute,
     slowViewState: object,
     headlessContracts: HeadlessContractInfo[],
     headlessInstanceComponents: HeadlessInstanceComponent[],
@@ -1568,7 +1631,8 @@ async function preRenderJayHtml(
     // It resolves slow text bindings and conditionals in the cached HTML file.
     // forEach unrolling was removed in DL#144.
     let contract: Contract | undefined;
-    const contractPath = route.jayHtmlPath.replace('.jay-html', '.jay-contract');
+    // DL#278: a page variant shares the default page's contract (page.b.jay-html → page.jay-contract).
+    const contractPath = pageContractPathOf(route);
     try {
         const contractContent = await fs.readFile(contractPath, 'utf-8');
         const parseResult = parseContract(contractContent, path.basename(contractPath));
@@ -2154,6 +2218,13 @@ function setupSlowRenderCacheInvalidation(
         if (watchedFiles.has(removedPath)) vite.watcher.add(removedPath);
     }
 
+    /** A page's slow render cache, plus its page variants' (DL#278): they share page.ts and the contract. */
+    async function invalidatePageAndVariants(jayHtmlPath: string): Promise<void> {
+        await cache.invalidate(jayHtmlPath);
+        for (const variant of listPageVariants(jayHtmlPath, pagesRootFolder))
+            await cache.invalidate(variant.jayHtmlPath);
+    }
+
     function logInvalidationFailure(error: unknown) {
         getLogger().error(`[SlowRender] Cache invalidation failed: ${error}`);
     }
@@ -2238,8 +2309,7 @@ function setupSlowRenderCacheInvalidation(
             const dir = path.dirname(changedPath);
             const jayHtmlPath = path.join(dir, 'page.jay-html');
             clearServerElementCache();
-            cache
-                .invalidate(jayHtmlPath)
+            invalidatePageAndVariants(jayHtmlPath)
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
@@ -2261,8 +2331,7 @@ function setupSlowRenderCacheInvalidation(
             // The jay-html has the same name as the contract
             const jayHtmlPath = changedPath.replace('.jay-contract', '.jay-html');
             clearServerElementCache();
-            cache
-                .invalidate(jayHtmlPath)
+            invalidatePageAndVariants(jayHtmlPath)
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,

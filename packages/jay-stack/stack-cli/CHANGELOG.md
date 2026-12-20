@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **New (DL#278):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
+  the same route, `page.ts` and contract. `jay-stack dev` serves it at `?_jay_page_variant=<name>`;
+  production ignores variants. `DevServerService.listRoutes()` reports `pageVariants`, and
+  `PAGE_VARIANT_QUERY_PARAM` is exported from `@jay-framework/dev-server`. `jay-stack validate` adds
+  `PAGE-VARIANT-NAME`, `PAGE-VARIANT-CONTRACT` and `PAGE-VARIANT-ORPHAN`. New designer guide:
+  `agent-kit/designer/page-variants.md`.
 - **New (DL#275):** the CLI is installed as `jay-stack` (matches the docs and `--help`); `jay-stack-cli`
   remains an alias. Setup hints print `jay-stack`.
 - **Fix (DL#277):** the `lang` of a template's `<html>` is served. Dev, frozen, production and error pages

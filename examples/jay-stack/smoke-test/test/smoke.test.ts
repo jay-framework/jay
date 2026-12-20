@@ -725,6 +725,74 @@ function registerAsyncDataHydrationTests(getServer: () => SmokeTestServer) {
 }
 
 // =========================================================================
+// DL#278 — page variants: /phases has page.b.jay-html beside page.jay-html, sharing page.ts and the
+// contract. Dev mode serves it for ?_jay_page_variant=b through slow, fast and interactive phases.
+// =========================================================================
+
+function registerPageVariantTests(getServer: () => SmokeTestServer) {
+    describe('/phases?_jay_page_variant=b — page variant (DL#278)', () => {
+        let browser: Browser;
+        let page: Page;
+        const warnings: string[] = [];
+        const errors: string[] = [];
+
+        beforeAll(async () => {
+            browser = await chromium.launch();
+            page = await browser.newPage();
+            page.on('console', (msg) => {
+                if (msg.text().includes('[jay hydration]')) warnings.push(msg.text());
+                else if (msg.type() === 'error') errors.push(msg.text());
+            });
+            page.on('pageerror', (err) => errors.push(err.message));
+            await page.goto(`${getServer().url}/phases/?_jay_page_variant=b`, {
+                waitUntil: 'networkidle',
+            });
+        }, 30000);
+
+        afterAll(async () => {
+            await browser?.close();
+        });
+
+        it('serves the variant design with slow and fast data', async () => {
+            const { status, body } = await fetchPage(
+                getServer().url,
+                '/phases/?_jay_page_variant=b',
+            );
+            expect(status).toBe(200);
+            expect(body).toMatch(/<section class="phases-variant-b"/);
+            expect(body).toMatch(/<h2[^>]*>Phases Test<\/h2>/);
+            expect(withoutCoordinateComments(body)).toMatch(/rendered at request time/);
+        });
+
+        it('still serves the default design without the param', async () => {
+            const { body } = await fetchPage(getServer().url, '/phases/');
+            expect(body).toMatch(/<h1[^>]*>Phases Test<\/h1>/);
+            expect(body).not.toMatch(/phases-variant-b/);
+        });
+
+        it('an unknown variant returns 404', async () => {
+            const { status } = await fetchPage(getServer().url, '/phases/?_jay_page_variant=zzz');
+            expect(status).toBe(404);
+        });
+
+        it('hydrates — a click updates the variant counter', async () => {
+            expect(await page.textContent('.phases-variant-b .click-count')).toEqual('0');
+            await page.click('.phases-variant-b button');
+            await page.waitForTimeout(50);
+            expect(await page.textContent('.phases-variant-b .click-count')).toEqual('1');
+        });
+
+        it('no [jay hydration] warnings', () => {
+            expect(warnings).toEqual([]);
+        });
+
+        it('no console errors or page errors', () => {
+            expect(errors).toEqual([]);
+        });
+    });
+}
+
+// =========================================================================
 // DL#239 — long-running actions (poll + resumable stream segments)
 // Registered in both dev and production-self-hosted modes (both read .jay
 // server.actionPollAfterMs). Exercises the full HTTP path a browser client drives:
@@ -937,6 +1005,7 @@ describe('Smoke Test', () => {
         registerAsyncDataHydrationTests(() => server);
         registerMarkdownTwinTests(() => server);
         registerPreformattedTests(() => server);
+        registerPageVariantTests(() => server);
 
         it('health check responds', async () => {
             const response = await fetch(`${server.url}/_jay/health`);
@@ -1374,6 +1443,13 @@ describe('Smoke Test', () => {
             expect(status).toBe(200);
             expect(body).toMatch(/Phases Test/);
             expect(body).toMatch(/rendered at request time/);
+        });
+
+        it('/phases?_jay_page_variant=b — production ignores page variants (DL#278)', async () => {
+            const { status, body } = await fetchPage(server.url, '/phases/?_jay_page_variant=b');
+            expect(status).toBe(200);
+            expect(body).toMatch(/<h1[^>]*>Phases Test<\/h1>/);
+            expect(body).not.toMatch(/phases-variant-b/);
         });
 
         it('/phases — template title with binding wins over component title', async () => {
