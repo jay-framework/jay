@@ -35,7 +35,9 @@ http://localhost:3000/products/vase?_jay_page_variant=b     ← page.b.jay-html
 
 - The variant runs through all three phases (slow, fast, interactive) with the same `page.ts`. The param is removed before `page.ts` sees `props.query`.
 - Editing the variant reloads the open tab, and the tab stays on the variant.
-- An unknown name returns 404, and the response lists the variants that exist.
+- An unknown name returns 404, and the response lists the variants that exist. Plugin routes have no variants, so the param returns 404 there.
+- If the param is repeated, the last value wins.
+- The page's markdown twin link keeps the param (`/products/vase.md?_jay_page_variant=b`), so it shows the variant's content.
 - Links inside the page do not keep the param, so navigating away shows other pages' default designs.
 
 ## Select a variant
@@ -55,8 +57,8 @@ Delete variants you no longer need. They are inert in production, but `jay-stack
 
 `jay-stack validate` checks every variant:
 
-| Rule                    | Level   | Fix                                                                    |
-| ----------------------- | ------- | ---------------------------------------------------------------------- |
-| `PAGE-VARIANT-NAME`     | error   | Rename to `page.<name>.jay-html` with a name matching `[a-z0-9-]`      |
-| `PAGE-VARIANT-CONTRACT` | error   | Bind the same `contract=` as `page.jay-html`                           |
-| `PAGE-VARIANT-ORPHAN`   | warning | Add or restore `page.jay-html`, rename the variant to it, or delete it |
+| Rule                    | Level   | Fix                                                                        |
+| ----------------------- | ------- | -------------------------------------------------------------------------- |
+| `PAGE-VARIANT-NAME`     | error   | Rename to `page.<name>.jay-html` with a name matching `[a-z0-9][a-z0-9-]*` |
+| `PAGE-VARIANT-CONTRACT` | error   | Bind the same `contract=` as `page.jay-html`                               |
+| `PAGE-VARIANT-ORPHAN`   | warning | Add or restore `page.jay-html`, rename the variant to it, or delete it     |

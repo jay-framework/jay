@@ -88,6 +88,13 @@ describe('page variants (DL#278)', () => {
             expect(await response.text()).toMatch(/Available variants: b\b/);
         });
 
+        it('links the variant to its own markdown twin', async () => {
+            const defaultResponse = await fetch(`${server.url}/`);
+            const variantResponse = await fetch(`${server.url}/?_jay_page_variant=b`);
+            expect(markdownLinkOf(defaultResponse)).toBe('/index.md');
+            expect(markdownLinkOf(variantResponse)).toBe('/index.md?_jay_page_variant=b');
+        });
+
         it('returns 404 for a variant name outside the grammar', async () => {
             const response = await fetch(`${server.url}/?_jay_page_variant=..%2Fpage`);
             expect(response.status).toBe(404);
@@ -277,6 +284,13 @@ function expectTargetMatchesFixture(html: string, fileName: string): void {
 /** Which design rendered: the class on the page's top-level wrapper. */
 function designOf(html: string): string | undefined {
     return html.match(/class="(default-design|variant-b)"/)?.[1];
+}
+
+/** The `rel="alternate"; type="text/markdown"` target in the response's `Link` header. */
+function markdownLinkOf(response: Response): string | undefined {
+    return response.headers
+        .get('link')
+        ?.match(/<([^>]*)>;\s*rel="alternate";\s*type="text\/markdown"/)?.[1];
 }
 
 function queryTextOf(html: string): string | undefined {

@@ -370,7 +370,10 @@ function resolvePluginModule(
     return path.join(plugin.pluginPath, modulePath);
 }
 
-type DefaultedDevServerOptions = DevServerOptions & { publicBaseUrlPath: string };
+type DefaultedDevServerOptions = DevServerOptions & {
+    publicBaseUrlPath: string;
+    pagesRootFolder: string;
+};
 
 function defaults(options: DevServerOptions): DefaultedDevServerOptions {
     // Base path comes from the caller (stack-cli resolves `.jay` devServer.base + its
@@ -456,10 +459,18 @@ export function markdownTwinRewrite(
     };
 }
 
-/** The `.md` twin URL of a dev page URL (`url` has the base path removed, maybe its leading `/`). */
+/**
+ * The `.md` twin URL of a dev page URL (`url` has the base path removed, maybe its leading `/`).
+ * A page variant's twin keeps `?_jay_page_variant=` (DL#278); `markdownTwinRewrite` passes it on.
+ */
 function devMarkdownUrl(url: string, options: DevServerOptions): string {
-    const pagePath = '/' + (url.split('?')[0] || '').replace(/^\/+/, '');
-    return markdownUrlFor(pagePath, options.publicBaseUrlPath);
+    const [pathPart, search] = url.split('?');
+    const pagePath = '/' + (pathPart || '').replace(/^\/+/, '');
+    const twinUrl = markdownUrlFor(pagePath, options.publicBaseUrlPath);
+    const variantName = new URLSearchParams(search ?? '').get(PAGE_VARIANT_QUERY_PARAM);
+    return variantName === null
+        ? twinUrl
+        : `${twinUrl}?${PAGE_VARIANT_QUERY_PARAM}=${encodeURIComponent(variantName)}`;
 }
 
 /**
@@ -711,9 +722,9 @@ async function renderPageVariantNotFound(
     route: JayRoute,
     variantName: string,
     url: string,
-    options: DevServerOptions,
+    pagesRootFolder: string,
 ): Promise<void> {
-    const names = listPageVariants(route.jayHtmlPath, options.pagesRootFolder!).map((v) => v.name);
+    const names = listPageVariants(route.jayHtmlPath, pagesRootFolder).map((v) => v.name);
     await _renderDevErrorPage(res, {
         status: 404,
         url: url.split('?')[0],
@@ -728,7 +739,7 @@ function mkRoute(
     route: JayRoute,
     vite: ViteDevServer,
     slowlyPhase: SlowlyChangingPhase,
-    options: DevServerOptions,
+    options: DefaultedDevServerOptions,
     slowRenderCache: SlowRenderCache,
     freezeStore: FreezeStore | undefined,
     projectInit?: ProjectClientInitInfo,
@@ -770,10 +781,16 @@ function mkRoute(
                 const variantRoute = routeForPageVariant(
                     route,
                     variantName,
-                    options.pagesRootFolder!,
+                    options.pagesRootFolder,
                 );
                 if (!variantRoute) {
-                    await renderPageVariantNotFound(res, route, variantName, url, options);
+                    await renderPageVariantNotFound(
+                        res,
+                        route,
+                        variantName,
+                        url,
+                        options.pagesRootFolder,
+                    );
                     timing?.end();
                     return;
                 }

@@ -58,6 +58,7 @@ import {
 import { loadConfig, getConfigWithDefaults, isPositiveInteger, type JayConfig } from './config';
 import { checkGetActionsReadingCookies } from '@jay-framework/plugin-validator';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
+import { PAGE_VARIANT_NAME_PATTERN } from '@jay-framework/dev-server';
 import { buildMaterialiseOptions } from './materialise-context';
 import { findInpWarnings, maskSource } from './inp-responsiveness';
 import { findComponentFile, readComponentSource, type ComponentSource } from './component-source';
@@ -652,9 +653,8 @@ function isInsideHead(element: HTMLElement): boolean {
 }
 
 // DL#278 — page variants: `page.<name>.jay-html` beside a project page's `page.jay-html`, served by the
-// dev server for `?_jay_page_variant=<name>`. The grammar matches the dev server's (dev-server/lib/page-variants.ts).
+// dev server for `?_jay_page_variant=<name>`. The name grammar is the dev server's own `PAGE_VARIANT_NAME_PATTERN`.
 const PAGE_VARIANT_FILE = /^page\.(.+)\.jay-html$/;
-const PAGE_VARIANT_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /** The `contract=` of a jay-html's `application/jay-data` script, or undefined. */
 function jayDataContractOf(jayHtmlPath: string): string | undefined {
@@ -684,7 +684,7 @@ export function checkPageVariants(
         if (!match) continue;
         const name = match[1];
         const file = path.relative(projectRoot, variantPath);
-        if (!PAGE_VARIANT_NAME.test(name)) {
+        if (!PAGE_VARIANT_NAME_PATTERN.test(name)) {
             errors.push({
                 file,
                 message:

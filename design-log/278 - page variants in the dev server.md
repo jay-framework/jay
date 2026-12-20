@@ -223,3 +223,12 @@ src/pages/products/[slug]/
 - `stack-cli` `test/validate-page-variants.test.ts`: 2/2. Full stack-cli suite: 341/341 (18 files).
 - `smoke-test` `yarn validate`: passes, with no new warnings from the variant.
 - `smoke-test` `yarn test`: 161/161 (dev mode, production self-hosted and CDN). That includes the 6 page-variant dev tests and the production check that the param is ignored.
+
+### Review fixes (2026-12-20, after rebase on main)
+
+1. **The markdown twin link keeps the variant.** `devMarkdownUrl` dropped the query string, so a variant's `Link` header and `<link rel="alternate">` pointed to the default page's twin. It now keeps `?_jay_page_variant=<name>`. `markdownTwinRewrite` already passed the query on to the page (✅ `dev-server.ts` `markdownTwinRewrite`: `req.url = pagePath + search`), so `/x.md?_jay_page_variant=b` renders the variant's markdown. Test: `links the variant to its own markdown twin`.
+2. **One name grammar.** `PAGE_VARIANT_NAME_PATTERN` is exported from `@jay-framework/dev-server`, and `validate.ts` imports it instead of keeping its own copy. stack-cli already depended on dev-server (✅ `stack-cli/package.json`).
+3. **No non-null assertions.** `DefaultedDevServerOptions` now also types `pagesRootFolder: string`. `mkRoute` takes the defaulted options, and `renderPageVariantNotFound` takes `pagesRootFolder` directly.
+4. **Agent-kit:** `designer/page-variants.md` states that plugin routes return 404 for the param, that a repeated param keeps its last value, and that the markdown twin keeps the param. `developer/dev-server-service.md` mentions `PAGE_VARIANT_NAME_PATTERN`.
+
+⚠️ Correction (Q4): "The CLI is enough for agents" is stale. Q2 / TL;DR 5 settled on no CLI command, so selection is the two renames, and there is nothing to expose over HTTP either.

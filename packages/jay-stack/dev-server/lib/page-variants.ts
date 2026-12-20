@@ -14,7 +14,8 @@ export const PAGE_VARIANT_QUERY_PARAM = '_jay_page_variant';
 
 const PAGE_JAY_HTML = 'page.jay-html';
 const VARIANT_NAME = '[a-z0-9][a-z0-9-]*';
-const VARIANT_NAME_PATTERN = new RegExp(`^${VARIANT_NAME}$`);
+/** A valid page variant name: `b` in `page.b.jay-html`. `jay-stack validate` checks file names against it. */
+export const PAGE_VARIANT_NAME_PATTERN = new RegExp(`^${VARIANT_NAME}$`);
 const VARIANT_FILE_PATTERN = new RegExp(`^page\\.(${VARIANT_NAME})\\.jay-html$`);
 
 export interface PageVariantInfo {
@@ -63,7 +64,10 @@ export function routeForPageVariant(
     name: string,
     pagesRootFolder: string,
 ): ServedRoute | undefined {
-    if (!hasPageVariants(route.jayHtmlPath, pagesRootFolder) || !VARIANT_NAME_PATTERN.test(name))
+    if (
+        !hasPageVariants(route.jayHtmlPath, pagesRootFolder) ||
+        !PAGE_VARIANT_NAME_PATTERN.test(name)
+    )
         return undefined;
     const variantPath = path.join(path.dirname(route.jayHtmlPath), `page.${name}.jay-html`);
     if (!existsSync(variantPath)) return undefined;

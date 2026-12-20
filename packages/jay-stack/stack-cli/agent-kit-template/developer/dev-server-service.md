@@ -54,7 +54,7 @@ const routes = service.listRoutes();
 const previewUrl = `${pageUrl}?${PAGE_VARIANT_QUERY_PARAM}=${variant.name}`;
 ```
 
-The param combines with the other dev params: `?_jay_embed=true&_jay_page_variant=b` in an iframe, and `?_jay_freeze=<id>&_jay_page_variant=b` for a frozen view of the variant. An unknown variant name returns 404.
+The param combines with the other dev params: `?_jay_embed=true&_jay_page_variant=b` in an iframe, and `?_jay_freeze=<id>&_jay_page_variant=b` for a frozen view of the variant. An unknown variant name returns 404. To check a name before writing `page.<name>.jay-html`, test it against `PAGE_VARIANT_NAME_PATTERN` (also exported from `@jay-framework/dev-server`); `jay-stack validate` uses the same pattern.
 
 ### loadRouteParams(route, onBatch)
 
