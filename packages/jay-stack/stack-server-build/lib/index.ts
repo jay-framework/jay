@@ -18,6 +18,5 @@ export * from '@jay-framework/stack-server-runtime';
 // Names defined both here and in stack-server-runtime: the build-time versions win
 // (explicit exports take precedence over `export *`).
 export type { DevServerPagePart, HeadlessInstanceComponent } from './load-page-parts';
-export { headMetaToHeadTags } from './generate-ssr-response';
 export type { ActionMetadata, ActionSchema, JsonSchemaProperty } from './action-metadata';
 export type { ViteSSRLoader } from './action-discovery';

@@ -16,6 +16,7 @@ import {
     parseImportNames,
     parseIsEnum,
     parseTemplateParts,
+    Variables,
 } from '../expressions/expression-compiler';
 import { ResolveTsConfigOptions } from '@jay-framework/compiler-analyze-exported-types';
 import path from 'path';
@@ -1114,6 +1115,35 @@ function parseHeadMeta(root: HTMLElement): JayHtmlHeadMeta | undefined {
     return { ...(lang && { lang }), title, meta, links, styles };
 }
 
+/**
+ * DL#277: a `{binding}` in `<html lang>` or `<head>` must name a ViewState field, as in the body.
+ * The server falls back silently for an unresolved binding (`en` for lang, a literal `{path}` elsewhere).
+ */
+function validateHeadMetaBindings(
+    headMeta: JayHtmlHeadMeta | undefined,
+    types: JayType,
+    validations: JayValidations,
+) {
+    if (!headMeta) return;
+    const variables = new Variables(types);
+    const sources: Array<[string, TemplatePart[]]> = [
+        ['<html lang>', headMeta.lang ?? []],
+        ['<title>', headMeta.title ?? []],
+        ...headMeta.meta.map((m): [string, TemplatePart[]] => [
+            `<meta ${m.name ? `name="${m.name}"` : `property="${m.property}"`}>`,
+            m.content,
+        ]),
+        ...headMeta.links.map((l): [string, TemplatePart[]] => [`<link rel="${l.rel}">`, l.href]),
+    ];
+    for (const [where, parts] of sources)
+        for (const part of parts)
+            if (part.kind === 'binding') {
+                // resolveAccessor reports once per missing path segment; one message per binding is enough.
+                const [message] = variables.resolveAccessor(part.value.split('.')).validations;
+                if (message) validations.push(`${where}: ${message}`);
+            }
+}
+
 function parseValidationOverrides(
     root: HTMLElement,
 ): Record<string, Record<string, boolean | string[]>> | undefined {
@@ -1459,6 +1489,7 @@ export async function parseJayFile(
     const excludeCssLinks = !!filePath;
     const headLinks = parseHeadLinks(root, excludeCssLinks);
     const headMeta = parseHeadMeta(root);
+    validateHeadMetaBindings(headMeta, types, validations);
     const validationOverrides = parseValidationOverrides(root);
     const scripts = validateAndCollectScripts(root, validations);
 

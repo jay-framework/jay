@@ -260,7 +260,6 @@ describe('fetchPageRequest head defaults (DL#260)', () => {
     });
 });
 
-// DL#257 — the markdown twin is rendered from the same merged ViewState, with the same headers.
 describe('fetchPageRequest html lang (DL#277)', () => {
     async function htmlTag(lang?: NonNullable<RouteEntry['headMeta']>['lang']) {
         const r: RouteEntry = { ...route, headMeta: { lang, meta: [], links: [] } };
@@ -288,6 +287,7 @@ describe('fetchPageRequest html lang (DL#277)', () => {
     });
 });
 
+// DL#257 — the markdown twin is rendered from the same merged ViewState, with the same headers.
 describe('fetchPageRequest markdown (DL#257)', () => {
     const mdRoute: RouteEntry = { ...route, markdownElementPath: 'route.markdown-element.js' };
     const mdManifest: RouteManifest = {

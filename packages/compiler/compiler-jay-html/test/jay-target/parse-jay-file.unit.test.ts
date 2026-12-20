@@ -2321,7 +2321,10 @@ describe('compiler', () => {
                 stripMargin(`
                 |<html>
                 |<head>
-                |  <script type="application/jay-data">data:</script>
+                |  <script type="application/jay-data">
+                |data:
+                |  productName: string
+                |  </script>
                 |  <title>{productName} | Store</title>
                 |</head>
                 |<body><div>content</div></body>
@@ -2344,7 +2347,11 @@ describe('compiler', () => {
                 stripMargin(`
                 |<html>
                 |<head>
-                |  <script type="application/jay-data">data:</script>
+                |  <script type="application/jay-data">
+                |data:
+                |  product:
+                |    description: string
+                |  </script>
                 |  <meta name="description" content="{product.description}" />
                 |</head>
                 |<body><div>content</div></body>
@@ -2389,7 +2396,10 @@ describe('compiler', () => {
                 stripMargin(`
                 |<html>
                 |<head>
-                |  <script type="application/jay-data">data:</script>
+                |  <script type="application/jay-data">
+                |data:
+                |  slug: string
+                |  </script>
                 |  <link rel="canonical" href="https://example.com/{slug}" />
                 |</head>
                 |<body><div>content</div></body>
@@ -2431,10 +2441,13 @@ describe('compiler', () => {
         });
 
         describe('html lang (DL#277)', () => {
-            const HEAD = '<head><script type="application/jay-data">data:</script></head>';
+            const HEAD = `<head><script type="application/jay-data">
+data:
+  locale: string
+</script></head>`;
 
-            async function headMetaOf(htmlTag: string, head = HEAD) {
-                const result = await parseJayFile(
+            async function parseWithHtmlTag(htmlTag: string, head = HEAD) {
+                return parseJayFile(
                     `${htmlTag}${head}<body><div>content</div></body></html>`,
                     'test',
                     '.',
@@ -2442,7 +2455,10 @@ describe('compiler', () => {
                     defaultImportResolver,
                     '',
                 );
-                return result.val?.headMeta;
+            }
+
+            async function headMetaOf(htmlTag: string, head = HEAD) {
+                return (await parseWithHtmlTag(htmlTag, head)).val?.headMeta;
             }
 
             it('should parse a static lang', async () => {
@@ -2464,6 +2480,57 @@ describe('compiler', () => {
                 expect((await headMetaOf('<html>'))?.lang).toBeUndefined();
                 expect((await headMetaOf('<html lang="">'))?.lang).toBeUndefined();
                 expect((await headMetaOf('<html lang="  ">'))?.lang).toBeUndefined();
+            });
+
+            it('should reject a lang binding to an unknown field', async () => {
+                expect((await parseWithHtmlTag('<html lang="{lcoale}">')).validations).toEqual([
+                    '<html lang>: the data field [lcoale] not found in Jay data',
+                ]);
+            });
+        });
+
+        describe('head bindings must name a ViewState field (DL#277)', () => {
+            async function validationsOf(headTags: string) {
+                const result = await parseJayFile(
+                    stripMargin(`
+                    |<html>
+                    |<head>
+                    |  <script type="application/jay-data">
+                    |data:
+                    |  product:
+                    |    name: string
+                    |  </script>
+                    |  ${headTags}
+                    |</head>
+                    |<body><div>content</div></body>
+                    |</html>`),
+                    'test',
+                    '.',
+                    {},
+                    defaultImportResolver,
+                    '',
+                );
+                return result.validations;
+            }
+
+            it('should accept bindings to known fields', async () => {
+                expect(await validationsOf('<title>{product.name}</title>')).toEqual([]);
+            });
+
+            it('should report each unknown binding once, naming the tag', async () => {
+                expect(
+                    await validationsOf(
+                        '<title>{productName}</title>' +
+                            '<meta name="description" content="{product.summary.text}" />' +
+                            '<meta property="og:title" content="{ogTitle}" />' +
+                            '<link rel="canonical" href="https://example.com/{slug}" />',
+                    ),
+                ).toEqual([
+                    '<title>: the data field [productName] not found in Jay data',
+                    '<meta name="description">: the data field [product.summary.text] not found in Jay data',
+                    '<meta property="og:title">: the data field [ogTitle] not found in Jay data',
+                    '<link rel="canonical">: the data field [slug] not found in Jay data',
+                ]);
             });
         });
     });

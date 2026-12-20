@@ -59,7 +59,7 @@ If a headless component also provides head tags via `phaseOutput({ headTags })`,
 
 ### Page language
 
-Set `lang` on the template's `<html>` to the language of the page content (`he`, `pt-BR`). Screen readers choose pronunciation from it (WCAG 3.1.1). It also takes a binding: `<html lang="{locale}">`. Without `lang`, or when the binding is empty, the page is served as `en`.
+Set `lang` on the template's `<html>` to the language of the page content (`he`, `pt-BR`). Screen readers choose pronunciation from it (WCAG 3.1.1). It also takes a binding: `<html lang="{locale}">`. Without `lang`, or when the binding is empty, the page is served as `en`. Bindings in `<html lang>`, `<title>`, `<meta content>` and `<link href>` must name a ViewState field, as in the body; an unknown field is a compile error.
 
 ### Canonical URLs
 

@@ -10,7 +10,6 @@ import {
     checkValidationErrors,
     JAY_QUERY_HYDRATE,
     type JayHtmlHeadMeta,
-    TemplatePart,
     servedHeadMeta,
 } from '@jay-framework/compiler-shared';
 import {
@@ -25,6 +24,7 @@ import type { DevServerPagePart } from './load-page-parts';
 import {
     mergeHeadTags,
     fillDefaultHeadTags,
+    headMetaToHeadTags,
     resolveHtmlLang,
     serializeHeadTags,
     serializeScripts,
@@ -91,59 +91,6 @@ export function invalidateServerElementCache(jayHtmlPath: string): void {
 export function clearServerElementCache(): void {
     serverModuleCache.clear();
     markdownModuleCache.clear();
-}
-
-// ============================================================================
-// Head Meta → HeadTag conversion
-// ============================================================================
-
-function getByPath(obj: any, dotPath: string): unknown {
-    const segments = dotPath.split('.');
-    let current = obj;
-    for (const seg of segments) {
-        if (current == null || typeof current !== 'object') return undefined;
-        current = current[seg];
-    }
-    return current;
-}
-
-function resolveParts(parts: Array<TemplatePart>, viewState?: object): string {
-    return parts
-        .map((p) => {
-            if (p.kind === 'static') return p.value;
-            if (!viewState) return `{${p.value}}`;
-            const resolved = getByPath(viewState, p.value);
-            return resolved !== undefined && resolved !== null ? String(resolved) : `{${p.value}}`;
-        })
-        .join('');
-}
-
-export function headMetaToHeadTags(
-    headMeta: JayHtmlHeadMeta | undefined,
-    viewState?: object,
-): HeadTag[] {
-    if (!headMeta) return [];
-    const tags: HeadTag[] = [];
-    if (headMeta.title) {
-        tags.push({ tag: 'title', children: resolveParts(headMeta.title, viewState) });
-    }
-    for (const m of headMeta.meta) {
-        const attrs: Record<string, string> = {};
-        if (m.name) attrs.name = m.name;
-        if (m.property) attrs.property = m.property;
-        attrs.content = resolveParts(m.content, viewState);
-        tags.push({ tag: 'meta', attrs });
-    }
-    for (const l of headMeta.links) {
-        if (l.rel === 'stylesheet' || l.rel === 'import') continue;
-        const attrs: Record<string, string> = { rel: l.rel };
-        attrs.href = resolveParts(l.href, viewState);
-        for (const [k, v] of Object.entries(l)) {
-            if (k !== 'rel' && k !== 'href' && typeof v === 'string') attrs[k] = v;
-        }
-        tags.push({ tag: 'link', attrs });
-    }
-    return tags;
 }
 
 // ============================================================================

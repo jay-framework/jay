@@ -160,3 +160,17 @@ Two pages with the same text, served by the Jay dev server and differing only in
 This narrows "Why it matters": with VoiceOver the bug was audible for French, not for Russian. A likely reason is that Cyrillic text identifies itself while Latin-script text does not; this was not verified. Hebrew, other Latin-script languages and other screen readers (NVDA, JAWS) were not tested.
 
 The same check showed Q4 in practice: when SSR fails in dev (here, a wrong `tsconfig.json` path), the client-rendered fallback serves `lang="en"` and the default title.
+
+### Review follow-ups (2026-12-20)
+
+1. **Head bindings are validated.** A typo such as `lang="{lcoale}"` fell back to `en` silently. `parseJayFile` now resolves every `{binding}` in `<html lang>`, `<title>`, `<meta content>` and `<link href>` against the page's ViewState type with `Variables.resolveAccessor`, the same check body bindings get. An unknown field is a compile error, prefixed with the tag: `<html lang>: the data field [lcoale] not found in Jay data`. One message per binding (`resolveAccessor` reports once per missing segment). This also covers `title`/`meta`/`link`, which had the same silent gap before this DL.
+   - ✅ Pre-rendered pages keep `{binding}` in `<head>` and are parsed with the full contract (`examples/jay-stack/fake-shop/build/dev/pre-rendered/products/[slug]/page_21b61f3c.jay-html`), so slow fields resolve.
+   - ✅ `jay-stack validate` on all four `examples/jay-stack/*` sites: no errors.
+   - Four existing parser tests bound to fields their inline `data:` did not declare; their `data:` now declares them.
+2. **Duplicate head-tag code removed.** `stack-server-build/lib/generate-ssr-response.ts` had its own copy of `getByPath`/`resolveParts`/`headMetaToHeadTags`, identical to `stack-server-runtime/lib/head-tags.ts` (✅ `diff`). It now imports the runtime one, so a new head field has one place to land. The explicit re-export in `stack-server-build/lib/index.ts` is dropped; `export * from '@jay-framework/stack-server-runtime'` still exports the name.
+3. **Dev test awaits `viteServer.close()`**, like the rest of the file. The hang did not reproduce here: the full `dev-server` suite passes (845/845).
+4. Moved the misplaced `// DL#257` comment in `production-server/test/fetch-page-handler.test.ts` back above its `describe`.
+
+Tests: compiler-jay-html 948 (+3 new), compiler-shared 137, stack-server-runtime 267, stack-server-build 64, production-server 165, production-build 125, stack-cli 339, dev-server 845, seo-validator 113, a11y-validator 447, design-system-validator 437 — all passing.
+
+Claims falsified: none. Deviation from the design: TL;DR 4 ("an unresolved binding falls back to `en`") still holds at runtime, but a binding to a field the ViewState type lacks is now rejected at compile time.

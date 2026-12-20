@@ -291,8 +291,7 @@ target.appendChild(wrapped.element.dom);
                 '<html lang="he">',
             ]);
         } finally {
-            // Not awaited: close() can hang while Vite still pre-transforms the page's client script.
-            void devServer.viteServer.close();
+            await devServer.viteServer.close();
         }
     });
 
