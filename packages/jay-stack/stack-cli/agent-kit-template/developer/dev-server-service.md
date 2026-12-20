@@ -40,6 +40,22 @@ const routes = service.listRoutes();
 on an existing page leaves `devOnly` stale until the dev server restarts (new pages are picked up
 on creation).
 
+#### Page variants
+
+`pageVariants` lists a project page's variants: `page.<name>.jay-html` files beside `page.jay-html` that share its `page.ts`, contract and route (see [designer/page-variants.md](../designer/page-variants.md)). It is left out when a page has none, and for plugin routes. Variants are read from disk on every `listRoutes()` call, so a variant an agent just wrote shows up with no restart.
+
+```typescript
+import { PAGE_VARIANT_QUERY_PARAM } from '@jay-framework/dev-server'; // '_jay_page_variant'
+
+const routes = service.listRoutes();
+// [{ path: '/products/:slug', jayHtmlPath: '.../page.jay-html', compPath: '...',
+//    pageVariants: [{ name: 'b', jayHtmlPath: '.../page.b.jay-html' }] }]
+
+const previewUrl = `${pageUrl}?${PAGE_VARIANT_QUERY_PARAM}=${variant.name}`;
+```
+
+The param combines with the other dev params: `?_jay_embed=true&_jay_page_variant=b` in an iframe, and `?_jay_freeze=<id>&_jay_page_variant=b` for a frozen view of the variant. An unknown variant name returns 404.
+
 ### loadRouteParams(route, onBatch)
 
 Async generator that yields param batches from the route's `loadParams`:
@@ -150,3 +166,5 @@ The parent constructs the frozen page URL:
 route + '?_jay_freeze=' + id                        // full page
 route + '?_jay_freeze=' + id + '&format=fragment'   // shadow DOM fragment
 ```
+
+When the frozen page is a page variant, add the same `&_jay_page_variant=<name>`.

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+    <div class="default-design">
+        <h1>{title}</h1>
+        <p class="query">{queryKeys}</p>
+        <p class="count">Count: {count}</p>
+        <button ref="increment">Increment</button>
+    </div>
+</body>
+</html>

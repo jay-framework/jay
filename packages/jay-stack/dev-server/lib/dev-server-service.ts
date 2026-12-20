@@ -20,6 +20,7 @@ import type {
     DevUpgradeHandler,
     Unregister,
 } from './dev-server-hooks';
+import { listPageVariants, type PageVariantInfo } from './page-variants';
 
 /**
  * Service marker for DevServerService.
@@ -33,6 +34,12 @@ export interface RouteInfo {
     compPath: string;
     /** Dev-server tooling route — consumers like AIditor may filter from page pickers. */
     devOnly?: boolean;
+    /**
+     * Page variants beside `jayHtmlPath` (DL#276): `page.<name>.jay-html` files sharing this route's
+     * page.ts and contract. Preview one at `path?_jay_page_variant=<name>` (`PAGE_VARIANT_QUERY_PARAM`).
+     * Omitted when there are none and for plugin routes.
+     */
+    pageVariants?: PageVariantInfo[];
 }
 
 export type DevServerRouteRegistrar = (routes: DevServerRoute[]) => void;
@@ -103,14 +110,21 @@ export class DevServerService {
         return this.listRoutes();
     }
 
-    /** List all page routes in the project (includes dev-only plugin routes). */
+    /**
+     * List all page routes in the project (includes dev-only plugin routes). Page variants are read from
+     * disk on every call, so a variant written after startup is listed without a restart (DL#276).
+     */
     listRoutes(): RouteInfo[] {
-        return this.routes.map((r) => ({
-            path: r.path,
-            jayHtmlPath: r.fsRoute.jayHtmlPath,
-            compPath: r.fsRoute.compPath,
-            ...(r.fsRoute.devOnly && { devOnly: true }),
-        }));
+        return this.routes.map((r) => {
+            const pageVariants = listPageVariants(r.fsRoute.jayHtmlPath, this.pagesBase);
+            return {
+                path: r.path,
+                jayHtmlPath: r.fsRoute.jayHtmlPath,
+                compPath: r.fsRoute.compPath,
+                ...(r.fsRoute.devOnly && { devOnly: true }),
+                ...(pageVariants.length > 0 && { pageVariants }),
+            };
+        });
     }
 
     /**

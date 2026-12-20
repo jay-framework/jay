@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script type="application/jay-cache">{"slowViewState":{"title":"Variant Title"},"carryForward":{},"sourcePath":"<pages>/page.b.jay-html"}</script>
+    <script type="application/jay-data" contract="<pages>/page.jay-contract"></script>
+</head>
+<body>
+    <section class="variant-b">
+        <h2>Variant Title</h2>
+        <span class="query">{queryKeys}</span>
+        <button ref="increment">Add one</button>
+        <strong class="count">{count}</strong>
+    </section>
+</body>
+</html>

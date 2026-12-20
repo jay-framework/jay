@@ -651,6 +651,83 @@ function isInsideHead(element: HTMLElement): boolean {
     return false;
 }
 
+// DL#276 — page variants: `page.<name>.jay-html` beside a project page's `page.jay-html`, served by the
+// dev server for `?_jay_page_variant=<name>`. The grammar matches the dev server's (dev-server/lib/page-variants.ts).
+const PAGE_VARIANT_FILE = /^page\.(.+)\.jay-html$/;
+const PAGE_VARIANT_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The `contract=` of a jay-html's `application/jay-data` script, or undefined. */
+function jayDataContractOf(jayHtmlPath: string): string | undefined {
+    try {
+        const root = parseHtml(fs.readFileSync(jayHtmlPath, 'utf-8'));
+        return (
+            root.querySelector('script[type="application/jay-data"]')?.getAttribute('contract') ??
+            undefined
+        );
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * DL#276 — `PAGE-VARIANT-NAME` (error), `PAGE-VARIANT-ORPHAN` (warning), `PAGE-VARIANT-CONTRACT` (error).
+ * A variant shares the folder's page.ts, so it must bind the same page contract as page.jay-html.
+ */
+export function checkPageVariants(
+    pageJayHtmlFiles: string[],
+    projectRoot: string,
+): { errors: ValidationError[]; warnings: ValidationWarning[] } {
+    const errors: ValidationError[] = [];
+    const warnings: ValidationWarning[] = [];
+    for (const variantPath of pageJayHtmlFiles) {
+        const match = path.basename(variantPath).match(PAGE_VARIANT_FILE);
+        if (!match) continue;
+        const name = match[1];
+        const file = path.relative(projectRoot, variantPath);
+        if (!PAGE_VARIANT_NAME.test(name)) {
+            errors.push({
+                file,
+                message:
+                    `PAGE-VARIANT-NAME: "${name}" is not a valid page variant name — use lowercase ` +
+                    `letters, digits and dashes (e.g. page.hero-v2.jay-html). The dev server does not serve it.`,
+                suggestion:
+                    'Rename the file to page.<name>.jay-html with a name matching [a-z0-9][a-z0-9-]*.',
+                stage: 'parse',
+            });
+            continue;
+        }
+        const dir = path.dirname(variantPath);
+        const defaultPath = path.join(dir, 'page.jay-html');
+        if (!fs.existsSync(defaultPath)) {
+            warnings.push({
+                file,
+                message:
+                    `PAGE-VARIANT-ORPHAN: page variant "${name}" has no page.jay-html beside it, so the ` +
+                    'folder is not a route and the variant is never served.',
+                suggestion:
+                    'Rename the variant to page.jay-html to make it the page, or delete it. See designer/page-variants.md.',
+            });
+            continue;
+        }
+        const variantContract = jayDataContractOf(variantPath);
+        const defaultContract = jayDataContractOf(defaultPath);
+        const resolve = (contract: string | undefined) =>
+            contract === undefined ? undefined : path.resolve(dir, contract);
+        if (resolve(variantContract) !== resolve(defaultContract)) {
+            errors.push({
+                file,
+                message:
+                    `PAGE-VARIANT-CONTRACT: page variant "${name}" binds contract "${variantContract ?? '(none)'}", ` +
+                    `but page.jay-html binds "${defaultContract ?? '(none)'}". A variant shares page.ts, so it must ` +
+                    'bind the same page contract.',
+                suggestion: `Use <script type="application/jay-data" contract="${defaultContract ?? ''}"> in the variant.`,
+                stage: 'parse',
+            });
+        }
+    }
+    return { errors, warnings };
+}
+
 /** `DEV-ONLY-ERROR-PAGE` — the marker on a DL#218 error page, which is not a route, so it is ignored. */
 function checkDevOnlyErrorPages(scan: ScanResult, projectRoot: string): ValidationError[] {
     const errors: ValidationError[] = [];
@@ -2209,6 +2286,10 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
         ? []
         : await findJayFiles(componentsDir).catch(() => [] as string[]);
     const jayHtmlFiles = [...pageJayHtmlFiles, ...componentJayHtmlFiles];
+    // DL#276 — page variants.
+    const pageVariantFindings = checkPageVariants(pageJayHtmlFiles, projectRoot);
+    errors.push(...pageVariantFindings.errors);
+    warnings.push(...pageVariantFindings.warnings);
     // DL#200 — component source templates (a DL#196 composite like section/gallery/card) hand-author their
     // child `<jay:X>` regions with contract-only imports by design: they are the flatten *source*, and the
     // transitive `template=` always lives on the consuming page, never in the component template. So

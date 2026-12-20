@@ -1,0 +1,17 @@
+name: Page
+tags:
+  - tag: title
+    type: data
+    dataType: string
+    phase: slow
+  - tag: queryKeys
+    type: data
+    dataType: string
+    phase: fast
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive
+  - tag: increment
+    type: interactive
+    elementType: HTMLButtonElement
