@@ -5,6 +5,7 @@ import {
     serializeHeadTags,
     serializeScripts,
     headMetaToHeadTags,
+    resolveHtmlLang,
     getClientInitData,
     buildErrorViewState,
     resolveErrorPageToken,
@@ -177,7 +178,7 @@ async function streamErrorPage(
                 .filter(Boolean)
                 .join('\n');
             write(`<!doctype html>
-<html lang="en">
+<html lang="${resolveHtmlLang(entry.headMeta, fullViewState)}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
