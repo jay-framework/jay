@@ -443,6 +443,109 @@ import { CartButton } from "/src/components/cart-button";
         });
     });
 
+    describe('dev server base path (DL#276 B1)', () => {
+        const plugins: PluginClientInitInfo[] = [
+            createPluginInitInfo('wix-stores', '@wix/wix-stores/lib/init', 'init'),
+        ];
+
+        it('should point the action caller at the base before client init runs', async () => {
+            const html = await generateClientScript(
+                {},
+                {},
+                [],
+                baseJayHtmlPath,
+                {},
+                { 'wix-stores': { currency: 'USD' } },
+                undefined,
+                plugins,
+                { ...noAutomation, baseUrlPath: '/_target/' },
+            );
+
+            expect(formatHtml(html)).toEqual(
+                formatHtml(`
+                    <!doctype html>
+                    <html lang="en">
+                      <head>
+                        <meta charset="UTF-8" />
+                        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                        <title>Vite + TS</title>
+                      </head>
+                      <body>
+                        <div id="target"></div>
+                        <script type="module">
+                          import {makeCompositeJayComponent} from "@jay-framework/stack-client-runtime";
+                          import { setActionCallerOptions } from "@jay-framework/stack-client-runtime";
+                          
+                          import { init as jayInit0 } from "@wix/wix-stores/lib/init";
+                          
+                          import { render } from '/src/pages/index.jay-html';
+                          setActionCallerOptions({ baseUrl: "/_target" });
+                          
+                          const viewState = {};
+                          const fastCarryForward = {};
+                          const trackByMap = {};
+
+      // Plugin client initialization (in dependency order)
+      if (typeof jayInit0._clientInit === 'function') {
+        console.log('[DevServer] Running client init: wix-stores');
+        await jayInit0._clientInit({"currency":"USD"});
+      }
+      
+      // Project client initialization
+      
+
+                          const target = document.getElementById('target');
+                          const pageComp = makeCompositeJayComponent(render, viewState, fastCarryForward, [], trackByMap)
+
+                          const instance = pageComp({/* placeholder for page props */})
+                          target.appendChild(instance.element.dom);
+                        </script>
+                      </body>
+                    </html>
+                `),
+            );
+        });
+
+        it('should emit the same page for base / as for no base', async () => {
+            const generate = (options: object) =>
+                generateClientScript(
+                    {},
+                    {},
+                    [],
+                    baseJayHtmlPath,
+                    {},
+                    {},
+                    undefined,
+                    plugins,
+                    options,
+                );
+            expect(await generate({ ...noAutomation, baseUrlPath: '/' })).toEqual(
+                await generate(noAutomation),
+            );
+        });
+
+        it.each([
+            [undefined, "fetch('/_jay/freeze'"],
+            ['/', "fetch('/_jay/freeze'"],
+            ['/_target/', "fetch('/_target/_jay/freeze'"],
+        ])('should post the freeze for base %s to the based URL', async (baseUrlPath, expected) => {
+            const html = await generateClientScript(
+                {},
+                {},
+                [],
+                baseJayHtmlPath,
+                {},
+                {},
+                undefined,
+                [],
+                {
+                    baseUrlPath,
+                },
+            );
+            expect(html.match(/fetch\('[^']*_jay\/freeze'/g)).toEqual([expected]);
+        });
+    });
+
     describe('project init (makeJayInit pattern)', () => {
         it('should import and call project JayInit', async () => {
             const projectInit: ProjectClientInitInfo = {

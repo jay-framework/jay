@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Base Actions</title>
+    <script type="application/jay-data">
+        data:
+          title: string
+    </script>
+</head>
+<body>
+    <div>
+        <h1>{title}</h1>
+    </div>
+</body>
+</html>

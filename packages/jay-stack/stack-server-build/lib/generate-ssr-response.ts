@@ -692,6 +692,8 @@ function generateHydrationScript(
         clientInitExecution,
         automationImport,
         slowViewStateDecl,
+        actionBaseUrlImport,
+        actionBaseUrlSetup,
     } = buildScriptFragments(parts, clientInitData, projectInit, pluginInits, options);
     const automationWrap = buildAutomationWrap(options, 'hydrate');
 
@@ -700,11 +702,11 @@ function generateHydrationScript(
 
     return `<script type="module">
       import {hydrateCompositeJayComponent} from "@jay-framework/stack-client-runtime";
-      ${automationImport}
+      ${actionBaseUrlImport}${automationImport}
       ${pluginClientInitImports}
       ${projectInitImport}
       import { hydrate } from '${hydrateImportPath}';
-      ${partImports}${slowViewStateDecl}
+      ${partImports}${actionBaseUrlSetup}${slowViewStateDecl}
       const viewState = ${JSON.stringify(defaultViewState)};
 ${generatePromiseReconstruction(asyncOutcomes)}      const fastCarryForward = ${JSON.stringify(fastCarryForward)};
       const trackByMap = ${JSON.stringify(trackByMap)};
