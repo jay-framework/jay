@@ -1,0 +1,17 @@
+<div>
+    <button ref="button">Button</button>
+    <button ref="disabledButton" disabled>Disabled button</button>
+    <button ref="conditionallyDisabled" disabled="isSaving">Conditionally disabled</button>
+    <a ref="link" href="/next">Link</a>
+    <a ref="linkWithoutHref">Link without href</a>
+    <input ref="field" />
+    <input ref="hiddenField" type="hidden" />
+    <details><summary ref="summary">Summary</summary>Text</details>
+    <div ref="editable" contenteditable>Editable</div>
+    <div ref="notEditable" contenteditable="false">Not editable</div>
+    <iframe ref="frame" src="/frame"></iframe>
+    <video ref="videoWithControls" controls></video>
+    <video ref="videoWithoutControls"></video>
+    <div ref="zeroTabindex" tabindex="0">Tab stop</div>
+    <div ref="invalidTabindex" tabindex="abc">Invalid tabindex</div>
+</div>

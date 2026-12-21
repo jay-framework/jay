@@ -1,0 +1,9 @@
+[
+  {
+    "severity": "warning",
+    "message": "<h2 ref=\"title\"> cannot take focus: .focus() on refs.title at widget.ts:3 does nothing.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref"
+  }
+]

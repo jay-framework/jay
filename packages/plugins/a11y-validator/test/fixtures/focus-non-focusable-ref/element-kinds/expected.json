@@ -1,0 +1,44 @@
+[
+  {
+    "severity": "warning",
+    "message": "<button ref=\"disabledButton\"> cannot take focus: .focus() on refs.disabledButton at page.ts:4 does nothing.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<button>",
+    "attribute": "ref"
+  },
+  {
+    "severity": "warning",
+    "message": "<a ref=\"linkWithoutHref\"> cannot take focus: .focus() on refs.linkWithoutHref at page.ts:7 does nothing.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<a>",
+    "attribute": "ref"
+  },
+  {
+    "severity": "warning",
+    "message": "<input ref=\"hiddenField\"> cannot take focus: .focus() on refs.hiddenField at page.ts:9 does nothing.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<input>",
+    "attribute": "ref"
+  },
+  {
+    "severity": "warning",
+    "message": "<div ref=\"notEditable\"> cannot take focus: .focus() on refs.notEditable at page.ts:12 does nothing.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<div>",
+    "attribute": "ref"
+  },
+  {
+    "severity": "warning",
+    "message": "<video ref=\"videoWithoutControls\"> cannot take focus: .focus() on refs.videoWithoutControls at page.ts:15 does nothing.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<video>",
+    "attribute": "ref"
+  },
+  {
+    "severity": "warning",
+    "message": "<div ref=\"invalidTabindex\"> cannot take focus: .focus() on refs.invalidTabindex at page.ts:17 does nothing.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<div>",
+    "attribute": "ref"
+  }
+]

@@ -147,3 +147,8 @@ These are common accessibility/SEO concerns that can't be validated from jay-htm
 
 - **Missing fetchpriority** now ignores images with `loading="lazy"`: only non-lazy large images count as LCP candidates.
 - New SEO rule — **Lazy fetchpriority** | warning | `<img>` | `fetchpriority="high"` and `loading="lazy"` on the same image. Suppress with `seo: { allow-lazy-fetchpriority: true }`.
+
+## Addendum (DL#279)
+
+- New a11y rule — **focus-non-focusable-ref** | warning | element with `ref` | the component `.ts` calls `.focus()` in `refs.x.exec$(…)` (or `refs.x.find(…)?.exec$(…)`) and `ref="x"` cannot take focus (no `tabindex`, not natively focusable). Reads the component `.ts` (`<name>.ts`, else `page.ts`). Suppress with `a11y: { allow-focus-non-focusable-ref: true }`. This makes one part of **Focus management** above statically checkable.
+- **outline-none-unconditional** (inline `style`) now judges focusability with the shared `canTakeFocus`: it also fires on `summary`, `contenteditable`, `iframe` and media with `controls`, and no longer on a static `disabled` control or an invalid `tabindex`.
