@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs:** agent-kit `component-refs.md` (developer and plugin) explains that a ref inside `forEach` is a
+  collection with no `exec$` (use `map` / `find`), and when a signal change reaches the DOM.
 - **Docs:** agent-kit `component-state.md` (developer and plugin) warns never to create memos, signals or
   effects inside a component's `render`; create them in the constructor and expose only the getter.
 - **New (DL#278):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
