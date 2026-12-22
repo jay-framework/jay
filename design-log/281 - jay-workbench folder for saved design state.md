@@ -2,16 +2,16 @@
 
 ## Status
 
-**Draft** (2026-12-22)
+**Design** (2026-12-22)
 
 ## Decisions for the Implementer (TL;DR)
 
 1. Freezes move from `<buildFolder>/freezes/` to **`<project root>/.jay-workbench/freezes/<id>.json`**. The file format, the ids and the `FreezeStore` methods don't change.
-2. `.jay-workbench/` is **committed to git** and is never built, served or deployed. It holds saved design state: what a person made while designing and that can't be regenerated.
+2. `.jay-workbench/` is **committed to git** and is never part of a production build. It holds saved design state: what a person made while designing and that can't be regenerated.
 3. The dev server exports one helper, `ensureWorkbenchDir(projectRoot, name)`. Editor tools use it to keep their own state in a sibling subfolder. Core knows only about `freezes/`.
 4. The helper writes `README.md`, `.gitattributes` and `.gitignore` when they are missing, and never overwrites them.
-5. Existing freezes are copied over on startup, **before** the build folder is wiped. If the copy fails, the old folder is kept.
-6. The Vite watcher ignores the folder. A freeze must not trigger HMR.
+5. **No migration.** Freezes in `<buildFolder>/freezes/` are not copied. The startup wipe loses its `freezes` exception, so they are deleted with the rest of the build folder.
+6. The Vite watcher ignores the folder. This is a guard for projects whose pages folder is the project root; otherwise the folder is outside Vite's root and not watched anyway.
 7. A freeze can contain private data, and it now reaches git. v1 only warns.
 
 ## Background
@@ -45,6 +45,9 @@ Freezes are made by hand but stored as build output, which projects gitignore. A
 **Q4: Can a freeze contain private data?**
 **A:** Yes. It stores the full ViewState, which can include a logged-in member's details or form input, and git history keeps it after the freeze is deleted. This risk is accepted: development normally uses test data. v1 warns in the README and the docs. A contract-level way to anonymize data when freezing is a separate task.
 
+**Q5: Should existing freezes be migrated?**
+**A:** No. They were captured while the folder was gitignored, so copying them would put old private data into git unannounced. It would also add startup code that only matters once.
+
 ## Design
 
 ```
@@ -65,7 +68,7 @@ export const WORKBENCH_DIR = '.jay-workbench';
 export function ensureWorkbenchDir(projectRoot: string, name: string): Promise<string>;
 ```
 
-`name` is a single path segment. Anything containing a separator or `..` throws.
+`name` is a single path segment. Anything containing a separator, or equal to `.` or `..`, throws. Freeze ids come from the URL, so `FreezeStore` applies the same rule to them: an invalid id is treated as not found.
 
 **`FreezeStore(projectRoot)`** replaces `FreezeStore(buildFolder)`:
 
@@ -73,23 +76,22 @@ export function ensureWorkbenchDir(projectRoot: string, name: string): Promise<s
 - `get`, `list` and `delete` never create the folder, so a project with no freezes gets no `.jay-workbench/`.
 - `DevServerService.freezeStore` is unchanged for its callers.
 
-**Startup order in `mkDevServer`:**
-
-1. Copy each `<buildFolder>/freezes/*.json` whose id is missing in the workbench.
-2. Wipe the build folder, now including `freezes/`. If step 1 failed, log a warning and keep `freezes/`, so the next start retries.
+**Startup in `mkDevServer`:** the wipe removes everything in the build folder, with no exception for `freezes`.
 
 **Trace of one freeze:** Alt+S → `POST /_jay/freeze` → `setupFreezeEndpoint` (`dev-server.ts:2067`) → `freezeStore.save` writes the new path → `?_jay_freeze=<id>` → `handleFrozenRequest` → `freezeStore.get` (`dev-server.ts:1525`) reads the same path. Only the store knows the location.
 
 ## Verification Criteria
 
 1. Freeze a page, commit, clone elsewhere and start the dev server: `?_jay_freeze=<id>` renders the same state.
-2. A project with freezes in `build/dev/freezes/` keeps them all after the upgrade and a second restart.
-3. Saving a freeze triggers no HMR event.
+2. Freezes survive a dev server restart, which wipes the build folder.
+3. With the pages folder set to the project root, saving a freeze causes no Vite watcher event. (Asserting "no HMR message" proves nothing: an unimported JSON file never sends one.)
 4. The production build output contains nothing from `.jay-workbench/`.
 5. `compare` on two trees that differ only in `.jay-workbench/` returns PUBLISH with no findings.
 
 ## Scope Pre-mortem
 
+- **Migrating existing freezes:** not done (Q5).
+- **Raw access in dev:** Vite's `/@fs/` can return a freeze's JSON, as it can for any project file. Unchanged.
 - **Anonymizing freeze data:** own DL (Q4).
 - **Committing and pushing:** left to the developer or the editor tool. The dev server never runs git.
 - **Freezes whose route was deleted:** they stay on disk, as today.
@@ -98,9 +100,9 @@ export function ensureWorkbenchDir(projectRoot: string, name: string): Promise<s
 ## Implementation Plan
 
 1. `workbench.ts` with unit tests: empty project, existing support files kept, invalid names rejected.
-2. `FreezeStore` on the project root, with atomic writes. Update the freeze tests.
-3. Startup copy and wipe, with tests for the normal, id-already-present and failed-copy cases.
-4. Add `**/.jay-workbench/**` to `watch.ignored` (`vite-factory.ts:85`).
+2. `FreezeStore` on the project root, with atomic writes. Add `freeze.test.ts` (none exists). Existing tests save freezes inside fixture folders, so add `.jay-workbench` to `test/.gitignore` and `test/global-teardown.ts`.
+3. Remove the `freezes` exception from the startup wipe, with a restart test.
+4. Add `**/.jay-workbench/**` to `watch.ignored` (`vite-factory.ts:85`), with the watcher test from criterion 3.
 5. `compare` fixture in `editing-policy`.
 6. Docs: `docs/core/jay-stack.md` and the `dev-server-service.md` agent-kit templates (location, committed to git, private-data note).
 
