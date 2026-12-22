@@ -116,3 +116,19 @@ ensureWorkbenchDir(name: string): Promise<string>;
 
 - **ViewState JSON in git.** Large pages produce large files. Accepted: freezes are few and made by hand.
 - **A hidden folder is easy to mistake for disposable.** The README says it isn't.
+
+## Implementation Results (2026-12-22)
+
+All six phases are implemented. `yarn confirm` is green: 72 packages built, 73 packages tested, 6192 tests passed, 11 skipped.
+
+| Criterion                   | Evidence                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 1. Renders on a fresh clone | Partly: save, read-back and frozen rendering are each tested. The full commit → clone → render path was not run |
+| 2. Survives a restart       | `dev-server/test/freeze.test.ts`                                                                                |
+| 3. Not watched              | Same file; the test fails when the ignore rule is removed                                                       |
+| 4. Not in production output | Manual: built `smoke-test` with a marked freeze and found no trace of it in `build/`. No automated test         |
+| 5. `compare` ignores it     | `compare-workbench` fixture in `editing-policy`                                                                 |
+
+**Deviations:** none from the design as revised before implementation (Q5, Q6). The generated `agent-kit/` copies under `examples/` were not refreshed.
+
+**Claims falsified:** the first draft said the folder is never served (Vite's `/@fs/` can return it in dev) and that saving a freeze could trigger HMR (it sends no message). Both were corrected above before implementation.
