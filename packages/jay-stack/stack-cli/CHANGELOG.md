@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs:** agent-kit `component-state.md` (developer and plugin) warns never to create memos, signals or
+  effects inside a component's `render`; create them in the constructor and expose only the getter.
 - **New (DL#278):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
   the same route, `page.ts` and contract. `jay-stack dev` serves it at `?_jay_page_variant=<name>`;
   production ignores variants. `DevServerService.listRoutes()` reports `pageVariants`, and
