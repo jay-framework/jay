@@ -2,13 +2,13 @@
 
 ## Status
 
-**Design** (2026-12-22)
+**Implemented** (2026-12-22)
 
 ## Decisions for the Implementer (TL;DR)
 
 1. Freezes move from `<buildFolder>/freezes/` to **`<project root>/.jay-workbench/freezes/<id>.json`**. The file format, the ids and the `FreezeStore` methods don't change.
 2. `.jay-workbench/` is **committed to git** and is never part of a production build. It holds saved design state: what a person made while designing and that can't be regenerated.
-3. The dev server exports one helper, `ensureWorkbenchDir(projectRoot, name)`. Editor tools use it to keep their own state in a sibling subfolder. Core knows only about `freezes/`.
+3. `DevServerService` gets one method, `ensureWorkbenchDir(name)`. Editor tools use it to keep their own state in a sibling subfolder. Core knows only about `freezes/`.
 4. The helper writes `README.md`, `.gitattributes` and `.gitignore` when they are missing, and never overwrites them.
 5. **No migration.** Freezes in `<buildFolder>/freezes/` are not copied. The startup wipe loses its `freezes` exception, so they are deleted with the rest of the build folder.
 6. The Vite watcher ignores the folder. This is a guard for projects whose pages folder is the project root; otherwise the folder is outside Vite's root and not watched anyway.
@@ -48,24 +48,30 @@ Freezes are made by hand but stored as build output, which projects gitignore. A
 **Q5: Should existing freezes be migrated?**
 **A:** No. They were captured while the folder was gitignored, so copying them would put old private data into git unannounced. It would also add startup code that only matters once.
 
+**Q6: Why a service method and not a package export?**
+**A:** Editor tools already inject `DEV_SERVER_SERVICE` and reach freezes through it. The service knows the project root, so a tool can't pass a wrong one.
+
 ## Design
 
 ```
 .jay-workbench/
 ├── README.md         what this is, that it is committed, the private-data note
-├── .gitattributes    *.json merge=binary linguist-generated
+├── .gitattributes    *.json merge=binary
 ├── .gitignore        *.tmp
 └── freezes/<id>.json
 ```
 
-- `merge=binary` stops git from writing conflict markers into the JSON. On a conflict, keep one whole file.
+- `merge=binary` stops git from writing conflict markers into the JSON. On a conflict, keep one whole file. The files are not marked `linguist-generated`: GitHub would collapse them in pull requests, where a reviewer should see private data.
 - `*.tmp` keeps half-written files out of commits.
 
 ```typescript
-// packages/jay-stack/dev-server/lib/workbench.ts, exported from index.ts
+// packages/jay-stack/dev-server/lib/workbench.ts, internal to the package
 export const WORKBENCH_DIR = '.jay-workbench';
 /** Creates the folder and its missing support files; returns the absolute subfolder path. */
 export function ensureWorkbenchDir(projectRoot: string, name: string): Promise<string>;
+
+// DevServerService: the public way in
+ensureWorkbenchDir(name: string): Promise<string>;
 ```
 
 `name` is a single path segment. Anything containing a separator, or equal to `.` or `..`, throws. Freeze ids come from the URL, so `FreezeStore` applies the same rule to them: an invalid id is treated as not found.

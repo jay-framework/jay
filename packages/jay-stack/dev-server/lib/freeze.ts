@@ -9,6 +9,9 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { ensureWorkbenchDir, isSinglePathSegment, WORKBENCH_DIR } from './workbench';
+
+const FREEZES = 'freezes';
 
 export interface FreezeEntry {
     id: string;
@@ -21,15 +24,15 @@ export interface FreezeEntry {
     createdAt: string;
 }
 
+/** Stores freezes in `<projectRoot>/.jay-workbench/freezes/`, which is committed to git (DL#281). */
 export class FreezeStore {
     private readonly dir: string;
 
-    constructor(buildFolder: string) {
-        this.dir = path.join(buildFolder, 'freezes');
+    constructor(private readonly projectRoot: string) {
+        this.dir = path.resolve(projectRoot, WORKBENCH_DIR, FREEZES);
     }
 
     async save(route: string, viewState: object, routePattern?: string): Promise<FreezeEntry> {
-        await fs.mkdir(this.dir, { recursive: true });
         const entry: FreezeEntry = {
             id: randomUUID().slice(0, 8),
             route,
@@ -37,15 +40,12 @@ export class FreezeStore {
             viewState,
             createdAt: new Date().toISOString(),
         };
-        await fs.writeFile(
-            path.join(this.dir, `${entry.id}.json`),
-            JSON.stringify(entry, null, 2),
-            'utf-8',
-        );
+        await this.write(entry);
         return entry;
     }
 
     async get(id: string): Promise<FreezeEntry | undefined> {
+        if (!isSinglePathSegment(id)) return undefined;
         try {
             const content = await fs.readFile(path.join(this.dir, `${id}.json`), 'utf-8');
             return JSON.parse(content) as FreezeEntry;
@@ -82,20 +82,25 @@ export class FreezeStore {
         const entry = await this.get(id);
         if (!entry) return false;
         entry.name = name;
-        await fs.writeFile(
-            path.join(this.dir, `${id}.json`),
-            JSON.stringify(entry, null, 2),
-            'utf-8',
-        );
+        await this.write(entry);
         return true;
     }
 
     async delete(id: string): Promise<boolean> {
+        if (!isSinglePathSegment(id)) return false;
         try {
             await fs.unlink(path.join(this.dir, `${id}.json`));
             return true;
         } catch {
             return false;
         }
+    }
+
+    /** Writes to a temp file first, so an interrupted write never leaves a broken freeze. */
+    private async write(entry: FreezeEntry): Promise<void> {
+        const dir = await ensureWorkbenchDir(this.projectRoot, FREEZES);
+        const tempFile = path.join(dir, `${entry.id}.${randomUUID().slice(0, 8)}.tmp`);
+        await fs.writeFile(tempFile, JSON.stringify(entry, null, 2), 'utf-8');
+        await fs.rename(tempFile, path.join(dir, `${entry.id}.json`));
     }
 }

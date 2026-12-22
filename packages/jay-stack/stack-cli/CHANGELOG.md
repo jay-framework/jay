@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Breaking (DL#281):** page freezes are saved in `.jay-workbench/freezes/` at the project root instead of
+  `build/dev/freezes/`. Commit the folder. Existing freezes are not migrated and the next `jay-stack dev`
+  deletes them with the build folder; to keep any, copy them over first. A freeze can contain private data.
+  New for editor tools: `DevServerService.ensureWorkbenchDir(name)`.
 - **New (DL#278):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
   the same route, `page.ts` and contract. `jay-stack dev` serves it at `?_jay_page_variant=<name>`;
   production ignores variants. `DevServerService.listRoutes()` reports `pageVariants`, and
