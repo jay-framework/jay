@@ -600,7 +600,19 @@ export function renderChildCompRef(
     return new RenderFragment(`${constName}()`, Imports.for(), [], refs);
 }
 
-export function renderNode(node: Node, context: RenderContext): RenderFragment {
+/**
+ * DL#282: render an element ignoring its own `if` / `forEach` directive — the body of a create
+ * callback, exactly as the enclosing `c(...)` / `forEach(...)` would render it.
+ */
+export function renderElementBody(element: HTMLElement, context: RenderContext): RenderFragment {
+    return renderNode(element, context, true);
+}
+
+export function renderNode(
+    node: Node,
+    context: RenderContext,
+    ignoreDirectives: boolean = false,
+): RenderFragment {
     let { variables, importedSandboxedSymbols, indent, importerMode } = context;
 
     function de(
@@ -1219,6 +1231,8 @@ ${componentDefCode}`;
             renderedRef.refs,
         );
     }
+
+    if (ignoreDirectives) return renderHtmlElement(node as HTMLElement, context);
 
     if (node.nodeType === NodeType.ELEMENT_NODE && (node as HTMLElement).tagName === 'STYLE') {
         const css = escapeForJsString((node as HTMLElement).text);

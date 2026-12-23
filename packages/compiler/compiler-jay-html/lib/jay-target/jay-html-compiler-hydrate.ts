@@ -78,14 +78,13 @@ import {
     type HeadlessInstanceDefinition,
     type RenderContext,
     processImportedHeadless,
-    renderAttributes,
     regionParentDepthValidations,
     renderChildCompProps,
     renderChildCompRef,
     renderDynamicAttributes,
+    renderElementBody,
     renderElementRef,
     renderNode,
-    tryRenderHtmlContentChild,
 } from './jay-html-compiler';
 
 interface HydrateContext {
@@ -160,6 +159,29 @@ function buildRenderContext(context: HydrateContext): RenderContext {
     };
 }
 
+/**
+ * Render an element's create callback body with the element target (DL#282). The hydrate target has
+ * no `renderRecursiveRegion_*` functions, so a recursive region is an error.
+ */
+function renderCreateBody(element: HTMLElement, context: RenderContext): RenderFragment {
+    const body = renderElementBody(element, context);
+    if (body.recursiveRegions.length === 0) return body;
+    return new RenderFragment(
+        body.rendered,
+        body.imports,
+        [
+            ...body.validations,
+            ...body.recursiveRegions.map(
+                ({ refName }) =>
+                    `<recurse ref="${refName}"> is not supported inside an interactive if or forEach of a hydrated page`,
+            ),
+        ],
+        body.refs,
+        body.recursiveRegions,
+        body.parentDepth,
+    );
+}
+
 function renderHydrateElement(element: HTMLElement, context: HydrateContext): RenderFragment {
     const renderContext = buildRenderContext(context);
 
@@ -225,58 +247,19 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             indent: new Indent('    ').child().noFirstLineBreak(),
             isInsideGuard: true,
         };
-        const createChildNodes = filterContentNodes(element.childNodes);
-        // DL#261: an html-content sole child renders through dh(), as in the element target.
-        const createHtmlContentChild = tryRenderHtmlContentChild(
-            createChildNodes,
-            createRenderContext.variables,
-            createRenderContext.indent.child(),
-        );
-        let createChildren = createHtmlContentChild
-            ? createHtmlContentChild
-            : createChildNodes.length === 0
-              ? RenderFragment.empty()
-              : createChildNodes
-                    .map((_) =>
-                        renderNode(_, {
-                            ...createRenderContext,
-                            indent: createRenderContext.indent.child(),
-                        }),
-                    )
-                    .reduce(
-                        (prev, current) => RenderFragment.merge(prev, current, ',\n'),
-                        RenderFragment.empty(),
-                    );
-        const createAttributes = renderAttributes(element, createRenderContext);
-        // Use de() (dynamicElement) when children include conditionals/forEach,
-        // matching the standard element target's e() vs de() decision.
-        const needDynamicElement = createChildNodes.some(
-            (_) =>
-                _.nodeType === NodeType.ELEMENT_NODE &&
-                (isConditional(_ as HTMLElement) ||
-                    isForEach(_ as HTMLElement) ||
-                    checkAsync(_ as HTMLElement).isAsync),
-        );
-        const createElementFunc = needDynamicElement ? 'de' : 'e';
-        const createElementImport = needDynamicElement ? Import.dynamicElement : Import.element;
-        // Include ref in the create callback so newly created elements get the ref wired
-        const createRef = renderElementRef(element, createRenderContext);
-        const createRefSuffix = createRef.rendered ? `, ${createRef.rendered}` : '';
-        const createBody = `() => ${createElementFunc}('${element.rawTagName}', ${createAttributes.rendered}, [${createChildren.rendered}]${createRefSuffix})`;
+        const createElement = renderCreateBody(element, createRenderContext);
+        const createBody = `() => ${createElement.rendered}`;
 
         return new RenderFragment(
             `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptBody},\n${context.indent.firstLine}    ${createBody}, '${coordinate}')`,
             Imports.for(Import.hydrateConditional)
-                .plus(createElementImport)
+                .plus(createElement.imports)
                 .plus(renderedCondition.imports)
-                .plus(childContent.imports)
-                .plus(createChildren.imports)
-                .plus(createAttributes.imports)
-                .plus(createRef.imports),
+                .plus(childContent.imports),
             [
                 ...renderedCondition.validations,
                 ...childContent.validations,
-                ...createChildren.validations,
+                ...createElement.validations,
             ],
             childContent.refs,
         );
@@ -536,53 +519,15 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             refNameGenerator: preAdoptRefNameGenerator,
             coordinateCounters: new Map(),
         };
-        const createChildNodes = filterContentNodes(element.childNodes);
-        // DL#261: an html-content sole child renders through dh(), as in the element target.
-        const createHtmlContentChild = tryRenderHtmlContentChild(
-            createChildNodes,
-            createRenderContext.variables,
-            createRenderContext.indent.child(),
-        );
-        let createChildren = createHtmlContentChild
-            ? createHtmlContentChild
-            : createChildNodes.length === 0
-              ? RenderFragment.empty()
-              : createChildNodes
-                    .map((_) =>
-                        renderNode(_, {
-                            ...createRenderContext,
-                            indent: createRenderContext.indent.child(),
-                        }),
-                    )
-                    .reduce(
-                        (prev, current) => RenderFragment.merge(prev, current, ',\n'),
-                        RenderFragment.empty(),
-                    );
-        const createAttributes = renderAttributes(element, createRenderContext);
-        // Use de() when children include conditionals/forEach, matching standard target
-        const forEachNeedsDynamic = createChildNodes.some(
-            (_) =>
-                _.nodeType === NodeType.ELEMENT_NODE &&
-                (isConditional(_ as HTMLElement) ||
-                    isForEach(_ as HTMLElement) ||
-                    checkAsync(_ as HTMLElement).isAsync),
-        );
-        const forEachElementFunc = forEachNeedsDynamic ? 'de' : 'e';
-        const forEachElementImport = forEachNeedsDynamic ? Import.dynamicElement : Import.element;
-        // Render ref on the forEach item element for the create callback
-        const createItemRef = renderElementRef(element, createRenderContext);
-        const createRefSuffix = createItemRef.rendered ? `, ${createItemRef.rendered}` : '';
-        const createBody = `(${forEachVariables.currentVar}: ${forEachVariables.currentType.name}) => {\n${indent.firstLine}    return ${forEachElementFunc}('${element.rawTagName}', ${createAttributes.rendered}, [${createChildren.rendered}]${createRefSuffix});\n${indent.firstLine}    }`;
+        const createElement = renderCreateBody(element, createRenderContext);
+        const createBody = `(${forEachVariables.currentVar}: ${forEachVariables.currentType.name}) => {\n${indent.firstLine}    return ${createElement.rendered};\n${indent.firstLine}    }`;
 
         let allImports = Imports.for(Import.hydrateForEach)
-            .plus(forEachElementImport)
+            .plus(createElement.imports)
             .plus(forEachFragment.imports)
             .plus(itemContent.imports)
-            .plus(createChildren.imports)
-            .plus(createAttributes.imports)
             .plus(itemAttrs.imports)
-            .plus(itemRefFragment.imports)
-            .plus(createItemRef.imports);
+            .plus(itemRefFragment.imports);
         if (needsItemAdoption && !itemHasInteractiveChildren) {
             allImports = allImports.plus(Import.adoptElement);
         }
@@ -594,7 +539,7 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         // are produced by the shared expression compiler); a climb > 0 means this forEach
         // is the scope the binding climbs out of. The residual depth (for enclosing scopes)
         // drops by one, since this forEach consumes one climb.
-        const bodyParentDepth = Math.max(itemContent.parentDepth, createChildren.parentDepth);
+        const bodyParentDepth = Math.max(itemContent.parentDepth, createElement.parentDepth);
         const dependsOnParent = bodyParentDepth > 0;
         const hydrateForEachFragment = new RenderFragment(
             `${indent.firstLine}hydrateForEach(${forEachFragment.rendered}, '${trackBy}', '${itemRootCoordForEach}',\n${indent.firstLine}    ${adoptBody},\n${indent.firstLine}    ${createBody},${dependsOnParent ? `\n${indent.firstLine}    true,` : ''}\n${indent.firstLine})`,
@@ -602,7 +547,7 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             [
                 ...forEachFragment.validations,
                 ...itemContent.validations,
-                ...createChildren.validations,
+                ...createElement.validations,
             ],
             mergeRefsTrees(itemContent.refs, itemRefFragment.refs),
             [],

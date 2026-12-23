@@ -150,6 +150,25 @@ describe('generate jay-html element hydrate', () => {
     });
 
     describe('conditions', () => {
+        // DL#282 — create bodies use the element target's renderer, so an SVG child keeps its namespace.
+        it('for an SVG child with if / forEach (DL#282)', async () => {
+            const folder = 'conditions/conditional-svg-child';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('reports <recurse> in a create body as unsupported (DL#282)', async () => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                'conditions/conditional-recursive-region',
+            );
+            expect(hydrateFile.validations).toEqual([
+                `<recurse ref="treeItem"> is not supported inside an interactive if or forEach of a hydrated page`,
+            ]);
+        });
+
         it('for basic if/else conditions', async () => {
             const folder = 'conditions/conditions';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
