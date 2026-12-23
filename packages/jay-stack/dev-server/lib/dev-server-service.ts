@@ -21,6 +21,7 @@ import type {
     Unregister,
 } from './dev-server-hooks';
 import { listPageVariants, type PageVariantInfo } from './page-variants';
+import { ensureWorkbenchDir } from './workbench';
 
 /**
  * Service marker for DevServerService.
@@ -85,6 +86,15 @@ export class DevServerService {
 
     get freezeStore(): FreezeStore | undefined {
         return this._freezeStore;
+    }
+
+    /**
+     * Creates `<project root>/.jay-workbench/<name>/` if missing and returns its absolute path (DL#281).
+     * For editor tools that save design state; the folder is committed to git, next to the freezes.
+     * `name` is a single folder name.
+     */
+    ensureWorkbenchDir(name: string): Promise<string> {
+        return ensureWorkbenchDir(this.projectBase, name);
     }
 
     /** Register new route handlers with Express (or another HTTP layer). */

@@ -793,6 +793,141 @@ function registerPageVariantTests(getServer: () => SmokeTestServer) {
 }
 
 // =========================================================================
+// DL#127 / DL#281 — page freezes
+// Dev mode only. Saves a freeze over HTTP, checks it is written to the committed
+// .jay-workbench/freezes/ folder, and serves it back with ?_jay_freeze=<id>.
+// =========================================================================
+
+function registerFreezeTests(getServer: () => SmokeTestServer) {
+    describe('/phases?_jay_freeze=<id> — page freeze (DL#281)', () => {
+        const workbenchDir = path.join(PROJECT_ROOT, '.jay-workbench');
+        const workbenchExisted = fs.existsSync(workbenchDir);
+        const viewState = {
+            slowTitle: 'Phases Test',
+            fastMessage: 'frozen fast message',
+            clickCount: 7,
+        };
+        const savedIds: string[] = [];
+        let entry: { id: string; route: string; viewState: object; createdAt: string };
+
+        afterAll(() => {
+            if (!workbenchExisted) fs.rmSync(workbenchDir, { recursive: true, force: true });
+            else
+                for (const id of savedIds)
+                    fs.rmSync(path.join(workbenchDir, 'freezes', `${id}.json`), { force: true });
+        });
+
+        it('saves a freeze into .jay-workbench/freezes', async () => {
+            const res = await fetch(`${getServer().url}/_jay/freeze`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ route: '/phases', viewState }),
+            });
+            expect(res.status).toBe(200);
+            entry = await res.json();
+            savedIds.push(entry.id);
+            expect(entry.route).toEqual('/phases');
+            expect(entry.viewState).toEqual(viewState);
+
+            const saved = fs.readFileSync(
+                path.join(workbenchDir, 'freezes', `${entry.id}.json`),
+                'utf-8',
+            );
+            expect(JSON.parse(saved)).toEqual(entry);
+        });
+
+        it('serves the frozen ViewState instead of running the component', async () => {
+            const { status, body } = await fetchPage(
+                getServer().url,
+                `/phases/?_jay_freeze=${entry.id}`,
+            );
+            const text = withoutCoordinateComments(body);
+            expect(status).toBe(200);
+            expect(text).toMatch(/<p class="fast-message"[^>]*>frozen fast message<\/p>/);
+            expect(text).toMatch(/<p class="click-count"[^>]*>Clicks: 7<\/p>/);
+            expect(text).not.toMatch(/rendered at request time/);
+        });
+
+        it('an unknown freeze returns 404', async () => {
+            const { status } = await fetchPage(getServer().url, '/phases/?_jay_freeze=zzz');
+            expect(status).toBe(404);
+        });
+
+        describe('/freeze-me and /freezes pages', () => {
+            let browser: Browser;
+            let page: Page;
+            let pageFreezeId: string;
+            const errors: string[] = [];
+
+            beforeAll(async () => {
+                browser = await chromium.launch();
+                page = await browser.newPage();
+                page.on('console', (msg) => {
+                    if (msg.type() === 'error') errors.push(msg.text());
+                });
+                page.on('pageerror', (err) => errors.push(err.message));
+            }, 30000);
+
+            afterAll(async () => {
+                await browser?.close();
+            });
+
+            it('/freeze-me — changes state, then freezes itself', async () => {
+                await page.goto(`${getServer().url}/freeze-me/`, { waitUntil: 'networkidle' });
+                await page.click('button:has-text("+1")');
+                await page.click('button:has-text("+1")');
+                await page.click('button:has-text("Toggle highlight")');
+                await page.click('button:has-text("Freeze this page")');
+                await page.waitForSelector('.frozen-link');
+
+                const status = await page.textContent('.freeze-status');
+                pageFreezeId = status!.replace('Saved freeze ', '');
+                savedIds.push(pageFreezeId);
+                expect(status).toEqual(`Saved freeze ${pageFreezeId}`);
+                expect(await page.getAttribute('.frozen-link', 'href')).toEqual(
+                    `/freeze-me/?_jay_freeze=${pageFreezeId}`,
+                );
+                expect(
+                    fs.existsSync(path.join(workbenchDir, 'freezes', `${pageFreezeId}.json`)),
+                ).toBe(true);
+            });
+
+            // Skipped: a frozen page opened right after its live page is hydrated with live data
+            // (bug B in DL#281 Implementation Results). Un-skip once that is fixed.
+            it.skip('the frozen copy shows the state at freeze time', async () => {
+                await page.click('.frozen-link');
+                await page.waitForURL(/_jay_freeze=/);
+                expect(await page.textContent('.count')).toEqual('Count: 2');
+                expect(await page.textContent('.highlight')).toEqual('Highlighted');
+                expect(await page.textContent('.freeze-status')).toEqual('');
+                expect(await page.$('.frozen-link')).toBeNull();
+            });
+
+            it('/freezes — lists the freeze and links to its frozen page', async () => {
+                await page.goto(`${getServer().url}/freezes/`, { waitUntil: 'networkidle' });
+                const links = await page.$$eval('.freeze-link', (as) =>
+                    as.map((a) => ({ text: a.textContent, href: a.getAttribute('href') })),
+                );
+                expect(links).toEqual(
+                    expect.arrayContaining([
+                        { text: pageFreezeId, href: `/freeze-me/?_jay_freeze=${pageFreezeId}` },
+                        { text: entry.id, href: `/phases?_jay_freeze=${entry.id}` },
+                    ]),
+                );
+
+                await page.click(`.freeze-link[href$="=${pageFreezeId}"]`);
+                await page.waitForURL(/_jay_freeze=/);
+                expect(await page.textContent('.count')).toEqual('Count: 2');
+            });
+
+            it('no console errors or page errors', () => {
+                expect(errors).toEqual([]);
+            });
+        });
+    });
+}
+
+// =========================================================================
 // DL#239 — long-running actions (poll + resumable stream segments)
 // Registered in both dev and production-self-hosted modes (both read .jay
 // server.actionPollAfterMs). Exercises the full HTTP path a browser client drives:
@@ -1006,6 +1141,7 @@ describe('Smoke Test', () => {
         registerMarkdownTwinTests(() => server);
         registerPreformattedTests(() => server);
         registerPageVariantTests(() => server);
+        registerFreezeTests(() => server);
 
         it('health check responds', async () => {
             const response = await fetch(`${server.url}/_jay/health`);

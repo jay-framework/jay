@@ -1,0 +1,21 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+  <title>Freeze Me | Smoke Test</title>
+</head>
+<body>
+  <div>
+    <h1>Freeze Me</h1>
+    <p class="count">Count: {count}</p>
+    <p class="highlight" if="highlighted">Highlighted</p>
+    <button ref="incrementButton">+1</button>
+    <button ref="toggleButton">Toggle highlight</button>
+    <button ref="freezeButton">Freeze this page</button>
+    <p class="freeze-status">{freezeStatus}</p>
+    <p if="hasFreeze">
+      <a class="frozen-link" href="/freeze-me/?_jay_freeze={freezeId}">Open frozen copy</a>
+      · <a href="/freezes/">All freezes</a>
+    </p>
+  </div>
+</body>
+</html>

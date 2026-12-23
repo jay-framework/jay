@@ -1,0 +1,30 @@
+name: Page
+tags:
+  - tag: hasFreezes
+    type: variant
+    dataType: boolean
+    phase: fast
+    description: True when at least one freeze is saved
+
+  - tag: freezes
+    type: sub-contract
+    phase: fast
+    repeated: true
+    trackBy: id
+    description: Saved freezes, newest first
+    tags:
+      - tag: id
+        type: data
+        dataType: string
+      - tag: label
+        type: data
+        dataType: string
+      - tag: route
+        type: data
+        dataType: string
+      - tag: createdAt
+        type: data
+        dataType: string
+      - tag: href
+        type: data
+        dataType: string
