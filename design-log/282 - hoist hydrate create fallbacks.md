@@ -159,3 +159,31 @@ hydrateConditional((vs) => vs.tab, () => adoptText('0/1/2', (vs) => vs.title), c
 - **Con:** generated code is less linear to read (bodies sit away from their call sites). The const names carry the coordinate to help.
 - **Con:** the ancestor still renders its subtree at compile time to run the guard, so compile time is unchanged (no work saved, only bytes).
 - **Rejected:** post-processing the emitted text with a regex dedupe. It's fragile across indentation and scope. Revisit if: the guard-miss rate on real pages stays high.
+
+## Implementation Results
+
+All four phases are implemented.
+
+**Code:** `renderElementBody` in `jay-html-compiler.ts` (phase 1); `hoisted-creates.ts` holds the registry, guard and const emission; the hydrate conditional/forEach branches register, and element-target `c`/`renderForEach` reuse.
+
+**AIditor** (`jay-aiditor@1c73a1f`, whole generated module, esbuild minify + gzip):
+
+|                 | Before  | After  | Change | Target      |
+| --------------- | ------- | ------ | ------ | ----------- |
+| Generated TS    | 1.48 MB | 598 KB | −60%   |             |
+| Minified        | 907 KB  | 292 KB | −68%   | ≤ 300 KB ✅ |
+| Minified + gzip | 127 KB  | 62 KB  | −51%   | ≤ 60 KB ❌  |
+
+Gzip misses its absolute target by 2 KB. The target was set on an earlier, smaller version of the page; the relative saving matches the prototype (−52%).
+
+**Tests:** `compiler-jay-html` 953 passing, `runtime` 349, `stack-client-runtime` 35, `rollup-plugin` 47, `production-build` 125, `dev-server` hydration 987 across two shards plus 133 others, smoke test 161. Type checks pass for `compiler-jay-html` and `dev-server`. New browser fixture `10f-hoisted-create` toggles nested content that is absent at SSR (refs, `$parent`, forEach, SVG namespace).
+
+`dev-server` hydration tests occasionally time out ("Hydration did not complete within 5s") on a varying fixture. The unmodified compiler does the same, so it is not caused by this change.
+
+**Deviations**
+
+- The registry is a class (`HoistedCreates`: `register` / `find` / `render`), not a bare `Map`, so naming and the guard live in one place.
+- `generateElementHydrateFile` dropped a structural region's `<Contract>ViewState` import as always unused. A hoisted const is typed by it, so it is now dropped only when unreferenced.
+- A forEach item whose own attributes bind `$parent` now also sets `dependsOnParent`: the shared renderer reports the root element's climb, which the hand-written copy ignored.
+
+**Claims falsified:** none after the review corrections. (The pre-review draft's whitespace-collapsing guard, single registry in `hydrate()`, and "`$parent` bodies capture enclosing item vars" were wrong and were corrected in the design before implementation.)

@@ -4,6 +4,26 @@ import {
     readFixtureElementHydrateFile,
 } from '../test-utils/file-utils';
 describe('generate jay-html element hydrate', () => {
+    // DL#282 — each create body is declared once and referenced by the enclosing create bodies.
+    describe('hoisted create callbacks (DL#282)', () => {
+        it.each([
+            ['nested conditionals', 'conditions/hoisted-nested-conditionals'],
+            [
+                'if > forEach > if, with refs and $parent bindings',
+                'collections/hoisted-foreach-in-conditional',
+            ],
+            // The region's consts stay in its own render function. The instance name differs between
+            // copies, so the enclosing body is repeated, not shared.
+            ['a region inside a conditional', 'contracts/page-with-region-in-conditional'],
+        ])('for %s', async (_name, folder) => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+    });
+
     describe('basics', () => {
         it('for simple file with dynamic text', async () => {
             const folder = 'basics/simple-dynamic-text';

@@ -86,6 +86,7 @@ import {
     renderElementRef,
     renderNode,
 } from './jay-html-compiler';
+import { HoistedCreates } from './hoisted-creates';
 
 interface HydrateContext {
     variables: Variables;
@@ -110,6 +111,8 @@ interface HydrateContext {
      * adoptDynamicElement parent. Its false-at-SSR coordinate comment then needs a STATIC entry.
      */
     positionalChild?: boolean;
+    /** DL#282: create callbacks declared in the function being emitted. */
+    hoistedCreates: HoistedCreates;
 }
 
 /**
@@ -156,6 +159,7 @@ function buildRenderContext(context: HydrateContext): RenderContext {
         headlessInstanceCounter: context.headlessInstanceCounter,
         // Element target still uses its own coordinate logic (DL#103: out of scope)
         coordinateCounters: new Map(),
+        hoistedCreates: context.hoistedCreates,
     };
 }
 
@@ -248,11 +252,17 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             isInsideGuard: true,
         };
         const createElement = renderCreateBody(element, createRenderContext);
-        const createBody = `() => ${createElement.rendered}`;
+        const createName = context.hoistedCreates.register(
+            element,
+            coordinate,
+            '',
+            context.variables.currentType.name,
+            createElement.rendered,
+        );
 
         return new RenderFragment(
-            `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptBody},\n${context.indent.firstLine}    ${createBody}, '${coordinate}')`,
-            Imports.for(Import.hydrateConditional)
+            `${context.indent.firstLine}hydrateConditional(${renderedCondition.rendered}, ${adoptBody},\n${context.indent.firstLine}    ${createName}, '${coordinate}')`,
+            Imports.for(Import.hydrateConditional, Import.baseJayElement)
                 .plus(createElement.imports)
                 .plus(renderedCondition.imports)
                 .plus(childContent.imports),
@@ -520,9 +530,18 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
             coordinateCounters: new Map(),
         };
         const createElement = renderCreateBody(element, createRenderContext);
-        const createBody = `(${forEachVariables.currentVar}: ${forEachVariables.currentType.name}) => {\n${indent.firstLine}    return ${createElement.rendered};\n${indent.firstLine}    }`;
+        // The item root coordinate: hydrateForEach resolves each item's root DOM element by it and
+        // builds a local scope map for its subtree (DL#126).
+        const itemRootCoordForEach = element.getAttribute(COORD_ATTR) || '0';
+        const createName = context.hoistedCreates.register(
+            element,
+            itemRootCoordForEach,
+            adoptItemParam,
+            forEachVariables.currentType.name,
+            createElement.rendered,
+        );
 
-        let allImports = Imports.for(Import.hydrateForEach)
+        let allImports = Imports.for(Import.hydrateForEach, Import.baseJayElement)
             .plus(createElement.imports)
             .plus(forEachFragment.imports)
             .plus(itemContent.imports)
@@ -531,9 +550,6 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         if (needsItemAdoption && !itemHasInteractiveChildren) {
             allImports = allImports.plus(Import.adoptElement);
         }
-        // Pass the item root coordinate so hydrateForEach can resolve each item's
-        // root DOM element and build a local scope map for its subtree (DL#126).
-        const itemRootCoordForEach = element.getAttribute(COORD_ATTR) || '0';
         // DL#193 Capability A: force item re-runs when the body binds `{$parent.…}`. The
         // item body carries the deepest `$parent` climb via parentDepth (widened closures
         // are produced by the shared expression compiler); a climb > 0 means this forEach
@@ -542,7 +558,7 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         const bodyParentDepth = Math.max(itemContent.parentDepth, createElement.parentDepth);
         const dependsOnParent = bodyParentDepth > 0;
         const hydrateForEachFragment = new RenderFragment(
-            `${indent.firstLine}hydrateForEach(${forEachFragment.rendered}, '${trackBy}', '${itemRootCoordForEach}',\n${indent.firstLine}    ${adoptBody},\n${indent.firstLine}    ${createBody},${dependsOnParent ? `\n${indent.firstLine}    true,` : ''}\n${indent.firstLine})`,
+            `${indent.firstLine}hydrateForEach(${forEachFragment.rendered}, '${trackBy}', '${itemRootCoordForEach}',\n${indent.firstLine}    ${adoptBody},\n${indent.firstLine}    ${createName},${dependsOnParent ? `\n${indent.firstLine}    true,` : ''}\n${indent.firstLine})`,
             allImports,
             [
                 ...forEachFragment.validations,
@@ -674,6 +690,8 @@ function renderHydrateHeadlessInstance(
         headlessContractNames: context.headlessContractNames,
         headlessImports: context.headlessImports,
         interactivePaths: buildInteractivePaths(headlessImport.contract),
+        // DL#282: the region's render function declares its own create consts.
+        hoistedCreates: new HoistedCreates(),
     };
     const adoptRenderContext = buildRenderContext(adoptItemContext);
 
@@ -779,7 +797,7 @@ type ${preRenderType} = [${refsTypeName}, ${renderType}];
 
 function ${renderFnName}(options?: RenderElementOptions): ${preRenderType} {
     ${renderedRefsManager}
-    const render = (viewState) =>
+${adoptItemContext.hoistedCreates.render()}    const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
 ${adoptInlineBody.rendered}
         ) as ${elementType};
@@ -846,6 +864,8 @@ ${adoptInlineBody.rendered}
             headlessContractNames: renderContext.headlessContractNames,
             headlessImports: renderContext.headlessImports,
             coordinateCounters: new Map(),
+            // DL#282: compiled into its own render function, where the hoisted consts are out of scope.
+            hoistedCreates: undefined,
         };
 
         const createRenderedChildren = childNodes
@@ -1464,6 +1484,7 @@ export function renderHydrate(
         headlessInstanceCounter: { count: 0 },
         insideFastForEach: false,
         interactivePaths: buildPageInteractivePaths(contract, headlessImports),
+        hoistedCreates: new HoistedCreates(),
     };
 
     // Use ensureSingleChildElement to skip the <body> wrapper and get the
@@ -1520,7 +1541,7 @@ export function renderHydrate(
 
     const hydrateFunction = `export function hydrate(rootElement: Element, options?: RenderElementOptions): ${preRenderType} {
 ${renderedRefsManager}
-    const render = (viewState: ${types.name}) =>
+${context.hoistedCreates.render()}    const render = (viewState: ${types.name}) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, ${hydrateBody}) as ${elementType};
     return [refManager.getPublicAPI() as ${refsType}, render];
 }`;

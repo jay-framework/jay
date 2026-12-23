@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -73,6 +74,11 @@ function _headlessCard0HydrateRender(
     options?: RenderElementOptions,
 ): _HeadlessCard0ElementPreRender {
     const [refManager, [refDismiss]] = ReferencesManager.for(options, [], ['dismiss'], [], []);
+    const create_S1_0_0_1_0 = (vs1: TagOfCardViewState): BaseJayElement<TagOfCardViewState> =>
+        e('li', {}, [
+            e('span', {}, [dt((vs1) => vs1.label)]),
+            e('button', {}, ['x'], refDismiss()),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
@@ -86,12 +92,7 @@ function _headlessCard0HydrateRender(
                             adoptText((vs1) => vs1.label, 'S2/0'),
                             adoptElement('S2/1', {}, [], refDismiss()),
                         ],
-                        (vs1: TagOfCardViewState) => {
-                            return e('li', {}, [
-                                e('span', {}, [dt((vs1) => vs1.label)]),
-                                e('button', {}, ['x'], refDismiss()),
-                            ]);
-                        },
+                        create_S1_0_0_1_0,
                     ),
                 ]),
             ]),

@@ -39,6 +39,20 @@ export function hydrate(rootElement, options) {
             interactiveItems: interactiveItemsRefManager,
         },
     );
+    const create_S0_0_1_1 = (vs1) => e('ul', {}, [e('li', {}, [dt((vs12) => vs12.label)])]);
+    const create_S0_0_2_1 = (vs1) => e('ul', {}, [e('li', {}, [dt((vs12) => vs12.label)])]);
+    const create_S0_0_3_1 = (vs1) =>
+        e('div', { class: 'item' }, [
+            e('span', { class: 'label' }, [dt((vs12) => vs12.label)]),
+            e('span', { class: 'count' }, [dt((vs12) => vs12.count)]),
+            e('button', {}, ['+1'], refIncrement()),
+        ]);
+    const create_S0_0_4_1 = (vs1) =>
+        e('div', { class: 'item' }, [
+            e('span', { class: 'label' }, [dt((vs12) => vs12.label)]),
+            e('span', { class: 'count' }, [dt((vs12) => vs12.count)]),
+            e('button', {}, ['+1'], refIncrement2()),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -49,9 +63,7 @@ export function hydrate(rootElement, options) {
                         '_id',
                         'S0/0/1/1',
                         (vs1) => [adoptText((vs12) => vs12.label, 'S1/0')],
-                        (vs1) => {
-                            return e('ul', {}, [e('li', {}, [dt((vs12) => vs12.label)])]);
-                        },
+                        create_S0_0_1_1,
                     ),
                 ]),
                 adoptDynamicElement('S0/0/2', {}, [
@@ -61,9 +73,7 @@ export function hydrate(rootElement, options) {
                         '_id',
                         'S0/0/2/1',
                         (vs1) => [adoptText((vs12) => vs12.label, 'S2/0')],
-                        (vs1) => {
-                            return e('ul', {}, [e('li', {}, [dt((vs12) => vs12.label)])]);
-                        },
+                        create_S0_0_2_1,
                     ),
                 ]),
                 adoptDynamicElement('S0/0/3', {}, [
@@ -77,13 +87,7 @@ export function hydrate(rootElement, options) {
                             adoptText((vs12) => vs12.count, 'S3/1'),
                             adoptElement('S3/2', {}, [], refIncrement()),
                         ],
-                        (vs1) => {
-                            return e('div', { class: 'item' }, [
-                                e('span', { class: 'label' }, [dt((vs12) => vs12.label)]),
-                                e('span', { class: 'count' }, [dt((vs12) => vs12.count)]),
-                                e('button', {}, ['+1'], refIncrement()),
-                            ]);
-                        },
+                        create_S0_0_3_1,
                     ),
                 ]),
                 adoptDynamicElement('S0/0/4', {}, [
@@ -97,13 +101,7 @@ export function hydrate(rootElement, options) {
                             adoptText((vs12) => vs12.count, 'S4/1'),
                             adoptElement('S4/2', {}, [], refIncrement2()),
                         ],
-                        (vs1) => {
-                            return e('div', { class: 'item' }, [
-                                e('span', { class: 'label' }, [dt((vs12) => vs12.label)]),
-                                e('span', { class: 'count' }, [dt((vs12) => vs12.count)]),
-                                e('button', {}, ['+1'], refIncrement2()),
-                            ]);
-                        },
+                        create_S0_0_4_1,
                     ),
                     adoptElement('S0/0/4/2', {}, [], refAddButton()),
                     adoptElement('S0/0/4/3', {}, [], refRemoveButton()),

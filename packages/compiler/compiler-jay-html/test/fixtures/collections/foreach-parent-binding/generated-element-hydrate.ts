@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -56,6 +57,31 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ForeachParentBindingElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_0 = (
+        vs1: ItemOfForeachParentBindingViewState,
+    ): BaseJayElement<ItemOfForeachParentBindingViewState> =>
+        e(
+            'li',
+            {
+                'data-group': da(
+                    (
+                        vs1: ItemOfForeachParentBindingViewState,
+                        _p1: ForeachParentBindingViewState,
+                    ) => _p1.listTitle,
+                ),
+            },
+            [
+                e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
+                e('span', { class: 'title' }, [
+                    dt(
+                        (
+                            vs1: ItemOfForeachParentBindingViewState,
+                            _p1: ForeachParentBindingViewState,
+                        ) => _p1.listTitle,
+                    ),
+                ]),
+            ],
+        );
     const render = (viewState: ForeachParentBindingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -86,30 +112,7 @@ export function hydrate(
                             ],
                         ),
                     ],
-                    (vs1: ItemOfForeachParentBindingViewState) => {
-                        return e(
-                            'li',
-                            {
-                                'data-group': da(
-                                    (
-                                        vs1: ItemOfForeachParentBindingViewState,
-                                        _p1: ForeachParentBindingViewState,
-                                    ) => _p1.listTitle,
-                                ),
-                            },
-                            [
-                                e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
-                                e('span', { class: 'title' }, [
-                                    dt(
-                                        (
-                                            vs1: ItemOfForeachParentBindingViewState,
-                                            _p1: ForeachParentBindingViewState,
-                                        ) => _p1.listTitle,
-                                    ),
-                                ]),
-                            ],
-                        );
-                    },
+                    create_S0_0_0,
                     true,
                 ),
             ]),

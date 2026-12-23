@@ -57,6 +57,10 @@ export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         items: itemsRefManager,
     });
+    const create_S0_0_1 = (vs1) =>
+        e('div', { class: 'list' }, [
+            childComp(_HeadlessWidget1, (vs12) => ({ itemId: vs12._id }), refWidgetAr0()),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -73,15 +77,7 @@ export function hydrate(rootElement, options) {
                             refWidgetAr0(),
                         ),
                     ],
-                    (vs1) => {
-                        return e('div', { class: 'list' }, [
-                            childComp(
-                                _HeadlessWidget1,
-                                (vs12) => ({ itemId: vs12._id }),
-                                refWidgetAr0(),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         );

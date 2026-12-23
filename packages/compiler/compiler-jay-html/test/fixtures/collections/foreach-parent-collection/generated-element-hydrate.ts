@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -63,6 +64,44 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ForeachParentCollectionElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S1_1_0 = (
+        vs2: TagOfForeachParentCollectionViewState,
+    ): BaseJayElement<TagOfForeachParentCollectionViewState> =>
+        e('span', {}, [
+            e('i', {}, [
+                dt(
+                    (
+                        vs2: TagOfForeachParentCollectionViewState,
+                        _p1: ItemOfForeachParentCollectionViewState,
+                    ) => `${vs2.label} of ${_p1.name}`,
+                ),
+            ]),
+        ]);
+    const create_S1_1 = (): BaseJayElement<ItemOfForeachParentCollectionViewState> =>
+        de('div', {}, [
+            forEach(
+                (
+                    vs1: ItemOfForeachParentCollectionViewState,
+                    _p1: ForeachParentCollectionViewState,
+                ) => _p1.tags,
+                create_S1_1_0,
+                'label',
+                true,
+            ),
+        ]);
+    const create_S0_0_0 = (
+        vs1: ItemOfForeachParentCollectionViewState,
+    ): BaseJayElement<ItemOfForeachParentCollectionViewState> =>
+        de('li', {}, [
+            e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
+            c(
+                (
+                    vs1: ItemOfForeachParentCollectionViewState,
+                    _p1: ForeachParentCollectionViewState,
+                ) => _p1.showTags,
+                create_S1_1,
+            ),
+        ]);
     const render = (viewState: ForeachParentCollectionViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -96,82 +135,16 @@ export function hydrate(
                                                     'S2/0',
                                                 ),
                                             ],
-                                            (vs2: TagOfForeachParentCollectionViewState) => {
-                                                return e('span', {}, [
-                                                    e('i', {}, [
-                                                        dt(
-                                                            (
-                                                                vs2: TagOfForeachParentCollectionViewState,
-                                                                _p1: ItemOfForeachParentCollectionViewState,
-                                                            ) => `${vs2.label} of ${_p1.name}`,
-                                                        ),
-                                                    ]),
-                                                ]);
-                                            },
+                                            create_S1_1_0,
                                             true,
                                         ),
                                     ]),
-                                () =>
-                                    de('div', {}, [
-                                        forEach(
-                                            (
-                                                vs1: ItemOfForeachParentCollectionViewState,
-                                                _p1: ForeachParentCollectionViewState,
-                                            ) => _p1.tags,
-                                            (vs2: TagOfForeachParentCollectionViewState) => {
-                                                return e('span', {}, [
-                                                    e('i', {}, [
-                                                        dt(
-                                                            (
-                                                                vs2: TagOfForeachParentCollectionViewState,
-                                                                _p1: ItemOfForeachParentCollectionViewState,
-                                                            ) => `${vs2.label} of ${_p1.name}`,
-                                                        ),
-                                                    ]),
-                                                ]);
-                                            },
-                                            'label',
-                                            true,
-                                        ),
-                                    ]),
+                                create_S1_1,
                                 'S1/1',
                             ),
                         ]),
                     ],
-                    (vs1: ItemOfForeachParentCollectionViewState) => {
-                        return de('li', {}, [
-                            e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
-                            c(
-                                (
-                                    vs1: ItemOfForeachParentCollectionViewState,
-                                    _p1: ForeachParentCollectionViewState,
-                                ) => _p1.showTags,
-                                () =>
-                                    de('div', {}, [
-                                        forEach(
-                                            (
-                                                vs1: ItemOfForeachParentCollectionViewState,
-                                                _p1: ForeachParentCollectionViewState,
-                                            ) => _p1.tags,
-                                            (vs2: TagOfForeachParentCollectionViewState) => {
-                                                return e('span', {}, [
-                                                    e('i', {}, [
-                                                        dt(
-                                                            (
-                                                                vs2: TagOfForeachParentCollectionViewState,
-                                                                _p1: ItemOfForeachParentCollectionViewState,
-                                                            ) => `${vs2.label} of ${_p1.name}`,
-                                                        ),
-                                                    ]),
-                                                ]);
-                                            },
-                                            'label',
-                                            true,
-                                        ),
-                                    ]),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_0,
                     true,
                 ),
             ]),

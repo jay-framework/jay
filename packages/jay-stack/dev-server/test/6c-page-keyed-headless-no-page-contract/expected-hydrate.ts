@@ -20,6 +20,7 @@ export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         headless: headlessRefManager,
     });
+    const create_S0_0_1 = () => e('span', { class: 'active' }, ['on']);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -27,7 +28,7 @@ export function hydrate(rootElement, options) {
                 hydrateConditional(
                     (vs) => vs.headless?.isActive,
                     () => adoptElement('S0/0/1', {}, []),
-                    () => e('span', { class: 'active' }, ['on']),
+                    create_S0_0_1,
                     'S0/0/1',
                 ),
                 adoptElement('S0/0/2', { 'aria-invalid': da((vs) => vs.headless?.invalid) }, []),

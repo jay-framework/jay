@@ -6,7 +6,7 @@ data:
     label: string
     points:
     -   id: string
-        x: number
+        x: string
     </script>
 </head>
 <body>

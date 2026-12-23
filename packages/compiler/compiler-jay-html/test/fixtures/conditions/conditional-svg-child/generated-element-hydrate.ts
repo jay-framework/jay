@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     svgElement as svg,
@@ -19,7 +20,7 @@ import {
 
 export interface PointOfConditionalSvgChildViewState {
     id: string;
-    x: number;
+    x: string;
 }
 
 export interface ConditionalSvgChildViewState {
@@ -60,6 +61,12 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ConditionalSvgChildElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_0_0 = (): BaseJayElement<ConditionalSvgChildViewState> =>
+        svg('g', {}, [svg('path', { d: 'M0 0' }, []), svg('text', {}, [dt((vs) => vs.label)])]);
+    const create_S0_0_0_1 = (
+        vs1: PointOfConditionalSvgChildViewState,
+    ): BaseJayElement<PointOfConditionalSvgChildViewState> =>
+        svg('circle', { cx: da((vs1) => vs1.x), cy: '1', r: '1' }, []);
     const render = (viewState: ConditionalSvgChildViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -70,11 +77,7 @@ export function hydrate(
                             adoptElement('S0/0/0/0', {}, [
                                 adoptText((vs) => vs.label, 'S0/0/0/0/1'),
                             ]),
-                        () =>
-                            svg('g', {}, [
-                                svg('path', { d: 'M0 0' }, []),
-                                svg('text', {}, [dt((vs) => vs.label)]),
-                            ]),
+                        create_S0_0_0_0,
                         'S0/0/0/0',
                     ),
                     hydrateForEach(
@@ -84,9 +87,7 @@ export function hydrate(
                         (vs1: PointOfConditionalSvgChildViewState) => [
                             adoptElement('S0/0/0/1', { cx: da((vs1) => vs1.x) }, []),
                         ],
-                        (vs1: PointOfConditionalSvgChildViewState) => {
-                            return svg('circle', { cx: da((vs1) => vs1.x), cy: '1', r: '1' }, []);
-                        },
+                        create_S0_0_0_1,
                     ),
                 ]),
             ]),

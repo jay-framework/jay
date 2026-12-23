@@ -1932,6 +1932,38 @@ describe('hydration', () => {
         });
     });
 
+    // DL#282: everything under the panel is absent at SSR, so it is built by the hoisted create callbacks.
+    describe('10f. Hoisted create callbacks', () => {
+        testFixture('10f-hoisted-create', {
+            hydrationChecks: async (page) => {
+                expect(await page.$('#target .panel')).toBeNull();
+            },
+            interactivityChecks: async (page) => {
+                const labels = () =>
+                    page.$$eval('#target li b', (els) => els.map((_) => _.textContent));
+
+                await page.click('#target .toggle-panel');
+                await page.waitForSelector('#target .panel', { timeout: 2000 });
+                expect(await page.$('#target ul')).toBeNull();
+
+                await page.click('#target .toggle-list');
+                await page.waitForSelector('#target ul', { timeout: 2000 });
+                expect(await labels()).toEqual(['Square in Shapes']);
+                expect(await page.$eval('#target g', (g) => g.namespaceURI)).toEqual(
+                    'http://www.w3.org/2000/svg',
+                );
+
+                // A created item's ref is wired, and its nested condition toggles.
+                await page.click('#target li:first-child button');
+                await page.waitForSelector('#target li:first-child b', { timeout: 2000 });
+                expect(await labels()).toEqual(['Circle in Shapes', 'Square in Shapes']);
+
+                await page.click('#target .toggle-list');
+                await page.waitForSelector('#target ul', { state: 'detached', timeout: 2000 });
+            },
+        });
+    });
+
     describe('11a. Async data — resolved promise', () => {
         testFixture('11a-async-data', {
             hydrationChecks: async (page) => {

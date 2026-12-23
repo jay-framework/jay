@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -73,6 +74,16 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ConditionalInForeachElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_2 = (
+        vs1: ProductOfConditionalInForeachViewState,
+    ): BaseJayElement<ProductOfConditionalInForeachViewState> =>
+        de('div', { class: 'grid' }, [
+            c(
+                (vs1) => vs1.inStock,
+                () => e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
+            ),
+            e('span', { class: 'price' }, [dt((vs1) => vs1.price)]),
+        ]);
     const render = (viewState: ConditionalInForeachViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -86,15 +97,7 @@ export function hydrate(
                         ...(vs1.inStock ? [adoptElement('S1/0', {}, [])] : []),
                         adoptText((vs1) => vs1.price, 'S1/1'),
                     ],
-                    (vs1: ProductOfConditionalInForeachViewState) => {
-                        return de('div', { class: 'grid' }, [
-                            c(
-                                (vs1) => vs1.inStock,
-                                () => e('span', { class: 'name' }, [dt((vs1) => vs1.name)]),
-                            ),
-                            e('span', { class: 'price' }, [dt((vs1) => vs1.price)]),
-                        ]);
-                    },
+                    create_S0_0_2,
                 ),
             ]),
         ) as ConditionalInForeachElement;

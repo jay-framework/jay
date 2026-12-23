@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -63,6 +64,13 @@ export function hydrate(
     const [refManager, [refNameInput]] = ReferencesManager.for(options, ['nameInput'], [], [], [], {
         items: itemsRefManager,
     });
+    const create_S0_0_15_0 = (
+        vs1: ItemOfStringLiteralEscapingViewState,
+    ): BaseJayElement<ItemOfStringLiteralEscapingViewState> =>
+        e('li', { 'data-label': "item's \\ label" }, [
+            e('span', {}, ["the item's \\ name"]),
+            e('span', {}, [dt((vs1) => vs1.name)]),
+        ]);
     const render = (viewState: StringLiteralEscapingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -81,12 +89,7 @@ export function hydrate(
                         (vs1: ItemOfStringLiteralEscapingViewState) => [
                             adoptText((vs1) => vs1.name, 'S1/1'),
                         ],
-                        (vs1: ItemOfStringLiteralEscapingViewState) => {
-                            return e('li', { 'data-label': "item's \\ label" }, [
-                                e('span', {}, ["the item's \\ name"]),
-                                e('span', {}, [dt((vs1) => vs1.name)]),
-                            ]);
-                        },
+                        create_S0_0_15_0,
                     ),
                 ]),
             ]),

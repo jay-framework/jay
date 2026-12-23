@@ -1,0 +1,26 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    listOpen: boolean
+    items:
+    -   id: string
+        name: string
+        selected: boolean
+        tags:
+        -   id: string
+            label: string
+    </script>
+</head>
+<body>
+<div>
+    <ul if="listOpen">
+        <li forEach="items" trackBy="id">
+            <button ref="remove">{name}</button>
+            <b if="selected">{name}</b>
+            <i forEach="tags" trackBy="id"><u>{label}</u><u>{$parent.name}</u></i>
+        </li>
+    </ul>
+</div>
+</body>
+</html>

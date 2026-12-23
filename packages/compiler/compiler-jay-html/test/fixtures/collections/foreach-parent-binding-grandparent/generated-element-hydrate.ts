@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -62,6 +63,29 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ForeachParentBindingGrandparentElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S1_0 = (
+        vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
+    ): BaseJayElement<CellOfRowOfForeachParentBindingGrandparentViewState> =>
+        e('td', { class: 'cell' }, [
+            dt(
+                (
+                    vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
+                    _p1: RowOfForeachParentBindingGrandparentViewState,
+                    _p2: ForeachParentBindingGrandparentViewState,
+                ) => _p2.title,
+            ),
+        ]);
+    const create_S0_0_0 = (
+        vs1: RowOfForeachParentBindingGrandparentViewState,
+    ): BaseJayElement<RowOfForeachParentBindingGrandparentViewState> =>
+        de('tr', {}, [
+            forEach(
+                (vs1: RowOfForeachParentBindingGrandparentViewState) => vs1.cells,
+                create_S1_0,
+                'id',
+                true,
+            ),
+        ]);
     const render = (viewState: ForeachParentBindingGrandparentViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -85,41 +109,12 @@ export function hydrate(
                                         'S1/0',
                                     ),
                                 ],
-                                (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => {
-                                    return e('td', { class: 'cell' }, [
-                                        dt(
-                                            (
-                                                vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
-                                                _p1: RowOfForeachParentBindingGrandparentViewState,
-                                                _p2: ForeachParentBindingGrandparentViewState,
-                                            ) => _p2.title,
-                                        ),
-                                    ]);
-                                },
+                                create_S1_0,
                                 true,
                             ),
                         ]),
                     ],
-                    (vs1: RowOfForeachParentBindingGrandparentViewState) => {
-                        return de('tr', {}, [
-                            forEach(
-                                (vs1: RowOfForeachParentBindingGrandparentViewState) => vs1.cells,
-                                (vs2: CellOfRowOfForeachParentBindingGrandparentViewState) => {
-                                    return e('td', { class: 'cell' }, [
-                                        dt(
-                                            (
-                                                vs2: CellOfRowOfForeachParentBindingGrandparentViewState,
-                                                _p1: RowOfForeachParentBindingGrandparentViewState,
-                                                _p2: ForeachParentBindingGrandparentViewState,
-                                            ) => _p2.title,
-                                        ),
-                                    ]);
-                                },
-                                'id',
-                                true,
-                            ),
-                        ]);
-                    },
+                    create_S0_0_0,
                     true,
                 ),
             ]),

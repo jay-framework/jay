@@ -20,6 +20,10 @@ export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         status: statusRefManager,
     });
+    const create_S0_0_1 = () =>
+        e('div', { class: 'banner' }, [
+            e('span', { class: 'banner-text' }, [dt((vs) => vs.status?.bannerText)]),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -30,12 +34,7 @@ export function hydrate(rootElement, options) {
                         adoptElement('S0/0/1', {}, [
                             adoptText((vs) => vs.status?.bannerText, 'S0/0/1/0'),
                         ]),
-                    () =>
-                        e('div', { class: 'banner' }, [
-                            e('span', { class: 'banner-text' }, [
-                                dt((vs) => vs.status?.bannerText),
-                            ]),
-                        ]),
+                    create_S0_0_1,
                     'S0/0/1',
                 ),
                 adoptText((vs) => `Count: ${vs.status?.counter}`, 'S0/0/2'),
