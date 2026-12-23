@@ -150,3 +150,5 @@ All six phases are implemented. `yarn confirm` is green: 72 packages built, 73 p
 - **B. A frozen page opened after its live page is hydrated with live data.** Vite keys inline-module html-proxy modules by the path given to `transformIndexHtml`; live and frozen requests pass the same path. The SSR path invalidates html-proxy modules first (`dev-server.ts:1484-1491`); `handleFrozenRequest` (`:1573`) and the client-only path (`:1339`) don't. Fix: invalidate in all three, and give frozen pages their own key (e.g. `<route>/__jay_frozen.html`).
 
 **Claims falsified:** none.
+
+**Update (2026-12-23):** "the frozen copy shows the state at freeze time" is now `it.skip` with a pointer to bug B, so the suite is green; un-skip it to verify the fix.
