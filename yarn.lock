@@ -3857,6 +3857,7 @@ __metadata:
     "@jay-framework/runtime": "workspace:^"
     "@jay-framework/secure": "workspace:^"
     "@types/node": "npm:^20.11.5"
+    rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
     typescript: "npm:^5.3.3"
     vite: "npm:^6.4.4"
@@ -10188,6 +10189,7 @@ __metadata:
     "@jay-framework/stack-client-runtime": "workspace:^"
     "@jay-framework/stack-server-runtime": "workspace:^"
     "@types/node": "npm:^22.10.0"
+    rimraf: "npm:^5.0.5"
     typescript: "npm:~5.7.2"
     vitest: "npm:^4.1.11"
   languageName: unknown
@@ -10435,6 +10437,7 @@ __metadata:
     "@jay-framework/stack-server-runtime": "workspace:^"
     "@types/node": "npm:^22.10.0"
     playwright: "npm:^1.58.2"
+    rimraf: "npm:^5.0.5"
     typescript: "npm:~5.7.2"
     vitest: "npm:^4.1.11"
   languageName: unknown
@@ -14303,6 +14306,7 @@ __metadata:
     react: "npm:^17.0.2"
     react-dom: "npm:^17.0.2"
     react-scripts: "npm:5.0.0"
+    rimraf: "npm:^5.0.5"
     typescript: "npm:^4.5.4"
     web-vitals: "npm:^2.1.2"
   languageName: unknown
