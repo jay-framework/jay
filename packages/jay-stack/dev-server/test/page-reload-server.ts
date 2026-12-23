@@ -121,6 +121,8 @@ export async function startServer(base: string, disableSSR: boolean): Promise<Ru
     await new Promise<void>((resolve) => httpServer.on('listening', resolve));
     const { port } = httpServer.address() as net.AddressInfo;
     await quiet(); // the watcher's initial scan, so an edit is reported as `change`
+    // Reloads the initial scan triggered (e.g. for the freshly copied error pages) are not the test's.
+    sentRoutePatterns.length = 0;
     const baseUrl = `http://localhost:${port}${base}`;
     return { devServer, httpServer, baseUrl, projectDir, sentRoutePatterns };
 }
