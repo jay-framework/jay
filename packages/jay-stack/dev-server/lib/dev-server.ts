@@ -10,7 +10,9 @@ import {
 } from '@jay-framework/stack-route-scanner';
 import {
     PAGE_VARIANT_QUERY_PARAM,
+    isPageTemplate,
     listPageVariants,
+    PAGE_JAY_HTML,
     pageContractPathOf,
     routeForPageVariant,
     type ServedRoute,
@@ -31,6 +33,7 @@ import type {
     Redirect3xx,
     ServerError5xx,
 } from '@jay-framework/fullstack-component';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
@@ -1335,15 +1338,38 @@ async function handleClientOnlyRequest(
     await writeDebugPage(options, url, pageHtml);
 
     const viteStart = Date.now();
-    const compiledPageHtml = encodeBracketsInAssetUrls(
-        await vite.transformIndexHtml(url?.split('?')[0] || '/', pageHtml),
-    );
+    const compiledPageHtml = await transformPageHtml(vite, url, pageHtml);
     timing?.recordViteClient(Date.now() - viteStart);
 
     res.status(200)
         .set({ 'Content-Type': 'text/html' })
         .send(injectActionSeedScript(compiledPageHtml));
     timing?.end();
+}
+
+/**
+ * The path Vite keys a page's inline scripts by. A live page, its frozen view and its variants
+ * differ only in the query, so a URL with a query gets a key of its own (DL#280) — hashed, since a
+ * query can be longer than a file name may be (DL#229).
+ */
+function inlineScriptsPath(url: string): string {
+    const [pagePath, query] = url.split(/\?(.*)/s);
+    if (!query) return pagePath || '/';
+    const hash = createHash('sha256').update(query).digest('hex').slice(0, 16);
+    return `${pagePath || '/'}__jay_${hash}.html`;
+}
+
+/**
+ * Runs a page through Vite's HTML transform. The cached inline scripts are dropped first, so the
+ * page runs the scripts of this render and not those of the previous one.
+ */
+async function transformPageHtml(vite: ViteDevServer, url: string, html: string): Promise<string> {
+    for (const [id, mod] of vite.moduleGraph.idToModuleMap) {
+        if (id.includes('html-proxy')) {
+            vite.moduleGraph.invalidateModule(mod);
+        }
+    }
+    return encodeBracketsInAssetUrls(await vite.transformIndexHtml(inlineScriptsPath(url), html));
 }
 
 /**
@@ -1379,6 +1405,9 @@ async function sendResponse(
     // DL#219: project-relative path of the page's jay-html, so the inspector can report which file
     // the matched `lines` live in (the agent edits this file).
     const sourceFile = path.relative(options.projectRootFolder!, sourceJayHtmlPath);
+
+    // DL#280: an error page shows in place of another page, so it reloads when any page changes.
+    const isErrorPage = statusCode >= 400;
 
     // DL#265 — every error response varies on Accept (JSON clients get a JSON body); with markdown
     // on, setMarkdownTwinHeaders below sets it.
@@ -1449,6 +1478,7 @@ async function sendResponse(
                 routePattern,
                 sourceFile,
                 baseUrlPath: options.publicBaseUrlPath,
+                reloadOnAnyPage: isErrorPage,
             },
             undefined,
             headTags,
@@ -1474,6 +1504,7 @@ async function sendResponse(
                 routePattern,
                 sourceFile,
                 baseUrlPath: options.publicBaseUrlPath,
+                reloadOnAnyPage: isErrorPage,
             },
         );
     }
@@ -1481,18 +1512,8 @@ async function sendResponse(
     // Save generated page to build/debug for debugging — verbose-only, best-effort (DL#229).
     await writeDebugPage(options, url, pageHtml);
 
-    // Invalidate cached html-proxy modules so Vite re-extracts inline scripts.
-    // Without this, Vite serves stale script content after SSR/client mode changes.
-    for (const [id, mod] of vite.moduleGraph.idToModuleMap) {
-        if (id.includes('html-proxy')) {
-            vite.moduleGraph.invalidateModule(mod);
-        }
-    }
-
     const viteStart = Date.now();
-    const compiledPageHtml = encodeBracketsInAssetUrls(
-        await vite.transformIndexHtml(url?.split('?')[0] || '/', pageHtml),
-    );
+    const compiledPageHtml = await transformPageHtml(vite, url, pageHtml);
     timing?.recordViteClient(Date.now() - viteStart);
 
     res.status(statusCode)
@@ -1560,7 +1581,9 @@ async function handleFrozenRequest(
             sourceDir,
             format,
             entry.name,
-            injectDevHmr ? { injectDevHmr: true } : undefined,
+            injectDevHmr
+                ? { injectDevHmr: true, routePattern: routeToExpressRoute(route) }
+                : undefined,
         );
 
         const headers: Record<string, string> = { 'Content-Type': 'text/html' };
@@ -1569,9 +1592,7 @@ async function handleFrozenRequest(
         }
 
         if (injectDevHmr) {
-            const compiledHtml = encodeBracketsInAssetUrls(
-                await vite.transformIndexHtml(url?.split('?')[0] || '/', html),
-            );
+            const compiledHtml = await transformPageHtml(vite, url, html);
             res.status(200).set(headers).send(compiledHtml);
         } else {
             res.status(200).set(headers).send(html);
@@ -1851,7 +1872,8 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         slowRenderCache,
         pagesRootFolder,
         projectRootFolder,
-        publicBaseUrlPath,
+        // Read on every change: a rescan adds and removes routes (`devServerRoutes` is declared below).
+        () => [...devServerRoutes.map((route) => route.fsRoute), ...errorRoutes.values()],
     );
 
     // Get init info for embedding in generated pages
@@ -2118,45 +2140,32 @@ function getRouteDir(route: JayRoute): string {
     return route.rawRoute.replace(/^\//, '') || 'index';
 }
 
-function getRoutePrefix(jayHtmlPath: string, pagesRootFolder: string): string {
-    const rel = path.relative(pagesRootFolder, path.dirname(jayHtmlPath));
-    const segments = rel.split(path.sep).filter(Boolean);
-    // Keep segments up to (but not including) the first dynamic one
-    const staticSegments: string[] = [];
-    for (const seg of segments) {
-        if (seg.startsWith('[')) break;
-        staticSegments.push(seg);
+/**
+ * The routes to reload when a file in the pages folder changes (DL#280). A page template —
+ * `page.jay-html` or a page variant — affects its own folder's route. Any other `.jay-html` or
+ * `.jay-contract` has no route of its own, so it affects every page in or below its folder.
+ */
+function routesForPageFile(routes: JayRoute[], filePath: string): JayRoute[] {
+    const folder = path.dirname(filePath);
+    if (isPageTemplate(filePath)) {
+        const pagePath = path.join(folder, PAGE_JAY_HTML);
+        return routes.filter((route) => route.jayHtmlPath === pagePath);
     }
-    return '/' + staticSegments.join('/');
+    return routes.filter((route) => route.jayHtmlPath.startsWith(folder + path.sep));
 }
 
-/**
- * Prefixes a route prefix with the dev server base (DL#276 B2), so the client's
- * `location.pathname` match works under a base: `/_target/` + `/demo` → `/_target/demo`,
- * `/_target/` + `/` → `/_target`, `/` + `/demo` → `/demo`.
- */
-function joinBase(publicBaseUrlPath: string, routePrefix: string): string {
-    const base = publicBaseUrlPath.replace(/\/+$/, '');
-    if (!base) return routePrefix;
-    return routePrefix === '/' ? base : base + routePrefix;
-}
-
-/**
- * Send a targeted page reload via Vite custom HMR event.
- * Only pages whose pathname starts with the route prefix will reload.
- */
-function sendPageReload(
-    vite: ViteDevServer,
-    jayHtmlPath: string,
-    pagesRootFolder: string,
-    publicBaseUrlPath: string,
-    triggeredBy: string,
-): void {
-    const routePrefix = joinBase(publicBaseUrlPath, getRoutePrefix(jayHtmlPath, pagesRootFolder));
+/** Reloads the open pages served by the given route patterns, via a Vite custom HMR event (DL#280). */
+function sendPageReload(vite: ViteDevServer, routePatterns: string[], triggeredBy: string): void {
+    if (routePatterns.length === 0) {
+        getLogger().info(
+            `[HotReload] ${triggeredBy} changed; no route serves it, nothing to reload`,
+        );
+        return;
+    }
     vite.ws.send({
         type: 'custom',
         event: 'jay:page-reload',
-        data: { routePrefix, triggeredBy },
+        data: { routePatterns, triggeredBy },
     });
 }
 
@@ -2165,14 +2174,14 @@ function setupSlowRenderCacheInvalidation(
     cache: SlowRenderCache,
     pagesRootFolder: string,
     projectRootFolder: string,
-    publicBaseUrlPath: string,
+    liveRoutes: () => JayRoute[],
 ): (files: string[], route?: JayRoute) => void {
     // Track watched files (CSS, component jay-html) to avoid re-adding.
     // Vite's root is pagesRootFolder (e.g., src/pages/), so files outside it
     // (src/styles/, src/components/) are invisible to the watcher unless
     // explicitly added with absolute paths.
     const watchedFiles = new Set<string>();
-    // Reverse map: linked file → routes that use it (for targeted reload)
+    // Reverse map: linked file → patterns of the routes that use it (for targeted reload)
     const fileToRoutes = new Map<string, Set<string>>();
 
     /**
@@ -2180,18 +2189,16 @@ function setupSlowRenderCacheInvalidation(
      * so we watch exactly the files referenced by jay-html pages.
      */
     const watchLinkedFiles = (files: string[], route?: JayRoute) => {
-        const routePrefix = route
-            ? joinBase(publicBaseUrlPath, getRoutePrefix(route.jayHtmlPath, pagesRootFolder))
-            : undefined;
+        const routePattern = route && routeToExpressRoute(route);
         for (const file of files) {
             if (!watchedFiles.has(file)) {
                 watchedFiles.add(file);
                 vite.watcher.add(file);
                 getLogger().info(`[SlowRender] Watching: ${file}`);
             }
-            if (routePrefix) {
+            if (routePattern) {
                 if (!fileToRoutes.has(file)) fileToRoutes.set(file, new Set());
-                fileToRoutes.get(file)!.add(routePrefix);
+                fileToRoutes.get(file)!.add(routePattern);
             }
         }
     };
@@ -2220,6 +2227,11 @@ function setupSlowRenderCacheInvalidation(
         await cache.invalidate(jayHtmlPath);
         for (const variant of listPageVariants(jayHtmlPath, pagesRootFolder))
             await cache.invalidate(variant.jayHtmlPath);
+    }
+
+    function reloadPagesOf(pageFile: string, triggeredBy: string) {
+        const routes = routesForPageFile(liveRoutes(), pageFile);
+        sendPageReload(vite, routes.map(routeToExpressRoute), triggeredBy);
     }
 
     function logInvalidationFailure(error: unknown) {
@@ -2257,15 +2269,9 @@ function setupSlowRenderCacheInvalidation(
                         `[SlowRender] Cache cleared (linked file changed: ${changedPath})`,
                     );
                     // Send targeted reload for routes that use this file
-                    const routes = fileToRoutes.get(changedPath);
-                    if (routes && routes.size > 0) {
-                        for (const routePrefix of routes) {
-                            vite.ws.send({
-                                type: 'custom',
-                                event: 'jay:page-reload',
-                                data: { routePrefix, triggeredBy: changedPath },
-                            });
-                        }
+                    const routePatterns = fileToRoutes.get(changedPath);
+                    if (routePatterns) {
+                        sendPageReload(vite, [...routePatterns], changedPath);
                     } else {
                         vite.ws.send({ type: 'full-reload', triggeredBy: changedPath });
                     }
@@ -2283,13 +2289,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
                     );
-                    sendPageReload(
-                        vite,
-                        changedPath,
-                        pagesRootFolder,
-                        publicBaseUrlPath,
-                        changedPath,
-                    );
+                    reloadPagesOf(changedPath, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2311,13 +2311,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
                     );
-                    sendPageReload(
-                        vite,
-                        jayHtmlPath,
-                        pagesRootFolder,
-                        publicBaseUrlPath,
-                        changedPath,
-                    );
+                    reloadPagesOf(jayHtmlPath, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;
@@ -2333,13 +2327,7 @@ function setupSlowRenderCacheInvalidation(
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
                     );
-                    sendPageReload(
-                        vite,
-                        jayHtmlPath,
-                        pagesRootFolder,
-                        publicBaseUrlPath,
-                        changedPath,
-                    );
+                    reloadPagesOf(jayHtmlPath, changedPath);
                 })
                 .catch(logInvalidationFailure);
             return;

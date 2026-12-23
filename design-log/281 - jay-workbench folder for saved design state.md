@@ -152,3 +152,5 @@ All six phases are implemented. `yarn confirm` is green: 72 packages built, 73 p
 **Claims falsified:** none.
 
 **Update (2026-12-23):** "the frozen copy shows the state at freeze time" is now `it.skip` with a pointer to bug B, so the suite is green; un-skip it to verify the fix.
+
+**Update (2026-12-23, DL#280):** bug B is fixed by DL#280 (cached inline scripts are cleared for every dev page, and each view has its own script key). The skipped step is enabled again and passes. Bug A is designed in DL#283.

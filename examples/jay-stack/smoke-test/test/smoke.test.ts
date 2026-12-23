@@ -892,9 +892,7 @@ function registerFreezeTests(getServer: () => SmokeTestServer) {
                 ).toBe(true);
             });
 
-            // Skipped: a frozen page opened right after its live page is hydrated with live data
-            // (bug B in DL#281 Implementation Results). Un-skip once that is fixed.
-            it.skip('the frozen copy shows the state at freeze time', async () => {
+            it('the frozen copy shows the state at freeze time', async () => {
                 await page.click('.frozen-link');
                 await page.waitForURL(/_jay_freeze=/);
                 expect(await page.textContent('.count')).toEqual('Count: 2');

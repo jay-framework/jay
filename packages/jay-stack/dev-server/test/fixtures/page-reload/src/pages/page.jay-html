@@ -1,0 +1,11 @@
+<html>
+    <head>
+        <link rel="stylesheet" href="../styles/shared.css" />
+        <script type="application/jay-data">
+            data:
+        </script>
+    </head>
+    <body>
+        <h1>Root</h1>
+    </body>
+</html>
