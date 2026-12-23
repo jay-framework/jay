@@ -22,7 +22,7 @@ browser can paint the feedback before the slow part.
 const yieldToMain = () =>
   globalThis.scheduler?.yield
     ? scheduler.yield()
-    : new Promise<void>((resolve) => setTimeout(resolve, 0)); // jay-inp: allow
+    : new Promise<void>((resolve) => setTimeout(resolve, 0)); // jay-allow: inp/settimeout-zero-yield
 
 refs.apply.onclick(async () => {
   setIsApplying(true); // feedback paints first
@@ -88,14 +88,16 @@ attributes as **INLINE-EVENT-HANDLER** (an error; the rule and its suppression a
 
 | Rule                                        | Flags                                                                     | Suppress                                               |
 | ------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `inp/blocking-dialog`                       | `alert(` / `confirm(` / `prompt(`, bare or `window.`                      | `// jay-inp: allow` on the same line                   |
-| `inp/settimeout-zero-yield`                 | `setTimeout(fn, 0)` with an explicit `0`                                  | `// jay-inp: allow` on the same line                   |
+| `inp/blocking-dialog`                       | `alert(` / `confirm(` / `prompt(`, bare or `window.`                      | `// jay-allow: inp/blocking-dialog`                    |
+| `inp/settimeout-zero-yield`                 | `setTimeout(fn, 0)` with an explicit `0`                                  | `// jay-allow: inp/settimeout-zero-yield`              |
 | `content-visibility-without-intrinsic-size` | `content-visibility: auto` without `contain-intrinsic-*` in the same rule | `seo: { allow-content-visibility-without-size: true }` |
 | `INLINE-EVENT-HANDLER`                      | `on*=` attributes in jay-html                                             | see [html-safety.md](html-safety.md)                   |
 
-What is scanned: the page's `.ts` file (`<name>.ts` next to the jay-html, or `page.ts`), and in it
-only the function passed to each `.withInteractive(...)` call — an inline function, or a name
-resolved to a `function` or `const`/`let`/`var` in the same file. An expression-bodied arrow
-(`const Page = (p, refs) => wire(refs)`) ends at the first `;` or line break outside brackets. jay-html
-templates, helpers outside the constructor, constructors imported from another file, generic arrow
-constructors (`const Page = <T,>(p: T, refs) => …`) and headless plugin components are **not** scanned. A clean validate does not prove a fast page.
+`jay-allow` comments go on the line or the line above; see
+[Suppressing code warnings](component-refs.md#suppressing-code-warnings).
+
+What the `inp/…` rules scan: the page's `.ts` file (`<name>.ts` next to the jay-html, or `page.ts`), and in it
+only the interactive constructors: the functions passed to `.withInteractive(...)` or as the second argument
+of `makeJayComponent(...)`, inline or by a name defined in the same file. A local or imported `confirm` is
+not flagged. jay-html templates, helpers outside the constructor, constructors imported from another file
+and headless plugin components are **not** scanned. A clean validate does not prove a fast page.

@@ -1,0 +1,5 @@
+name: code-plugin
+validators:
+  - name: calls
+    handler: ./calls.mjs
+    description: Reports calls of two globals through ctx.code

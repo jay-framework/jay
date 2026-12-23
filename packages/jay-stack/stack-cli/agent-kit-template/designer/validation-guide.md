@@ -99,7 +99,7 @@ When `@jay-framework/a11y-validator` is installed, these CSS/markup warnings poi
 - `SWIPE-SNAP-BLOCKED` — snap rule with `touch-action: none`/`pan-y`, or overflow `visible`/`clip` on both axes (`allow-snap-blocked`).
 - `SWIPE-CAROUSEL-KEYBOARD` — swipe region with no keyboard path, carousel with no name, or `aria-roledescription` without a role (`allow-carousel-keyboard`).
 
-`swipe-touch-listener` is reported by the core `.ts` scan (always on): touch listeners or `ontouch*` handlers in `page.ts` / component files (comments and strings are ignored; each file is reported once per run) → `agent-kit/developer/component-refs.md#gestures`; suppress with `// jay-gesture: allow` on the same line.
+`gesture/swipe-touch-listener` is reported by the core code scan (always on): touch listeners or `ontouch*` handlers in `page.ts` / component files and the files they import (each file is reported once per run) → `agent-kit/developer/component-refs.md#gestures`; suppress with `// jay-allow: gesture/swipe-touch-listener` on the line or the line above.
 
 ### Form findings (a11y)
 
@@ -114,7 +114,7 @@ When `@jay-framework/a11y-validator` is installed, these warnings point to `agen
 - `outline-without-focus-visible` — a `:focus` rule hides the outline with no `:focus-visible` replacement.
 - `outline-none-unconditional` — `outline: none` on focusable elements with no `:focus` scoping (CSS or inline `style`).
 - `autofocus-outside-dialog` — page-load `autofocus` outside a `<dialog>` / `[popover]`.
-- `body-style-overflow` — `document.body.style.overflow` in `page.ts`; lock scroll with `html:has(dialog:modal) { overflow: hidden }`. Suppress with `// jay-dom: allow`. This core warning names `focus-and-dialogs.md` only when a11y-validator is installed (the guide ships with it); otherwise it has no guide pointer.
+- `dom/body-style-overflow` — `document.body.style.overflow` in `page.ts` or a file it imports; lock scroll with `html:has(dialog:modal) { overflow: hidden }`. This is a code warning, so suppress it in the code: `// jay-allow: dom/body-style-overflow`. This core warning names `focus-and-dialogs.md` only when a11y-validator is installed (the guide ships with it); otherwise it has no guide pointer.
 
 ## Suppressing Warnings
 
@@ -213,14 +213,20 @@ errors. Each message starts with its code.
 | `DEV-ONLY-MARKER-NOT-IN-HEAD`   | The marker is outside `<head>` — it is ignored and the page ships    | Move it into `<head>`                                                                     |
 | `DEV-ONLY-SHADOWS-PLUGIN-ROUTE` | A dev-only page has the path of a plugin route                       | Move the page to a free path (dev would serve it, production the plugin's route)          |
 
+### Warnings in component code
+
+A warning whose place is a `.ts` / `.js` file with a line (`page.ts:12`) is suppressed in the code, not in the
+page's `application/jay-validations` script: `// jay-allow: <rule> -- <reason>` on that line or the line above.
+See `../developer/component-refs.md#suppressing-code-warnings`.
+
 ### Responsiveness (INP) warnings
 
 See `../developer/responsiveness-guide.md` for the fixes.
 
 | Rule                                                                                     | Where                    | How to suppress                                        |
 | ---------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------ |
-| `inp/blocking-dialog` (`alert(` / `confirm(` / `prompt(` in the interactive constructor) | page `.ts`               | `// jay-inp: allow` on the same line                   |
-| `inp/settimeout-zero-yield` (`setTimeout(fn, 0)` in the interactive constructor)         | page `.ts`               | `// jay-inp: allow` on the same line                   |
+| `inp/blocking-dialog` (`alert(` / `confirm(` / `prompt(` in the interactive constructor) | page `.ts`               | `// jay-allow: inp/blocking-dialog`                    |
+| `inp/settimeout-zero-yield` (`setTimeout(fn, 0)` in the interactive constructor)         | page `.ts`               | `// jay-allow: inp/settimeout-zero-yield`              |
 | `content-visibility-without-intrinsic-size`                                              | page CSS (seo-validator) | `seo: { allow-content-visibility-without-size: true }` |
 
 ### When you can't suppress

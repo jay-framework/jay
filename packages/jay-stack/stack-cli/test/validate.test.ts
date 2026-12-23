@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import path from 'path';
-import os from 'os';
 import {
     validateJayFiles,
     extractRouteParams,
@@ -18,9 +17,7 @@ import {
     checkComponentNoTemplate,
     checkNoDesignSystem,
     checkJsonLdScripts,
-    checkDirectDocumentAccess,
 } from '../lib/validate';
-import { readComponentSource, type ComponentSource } from '../lib/component-source';
 import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
 import { JayEnumType, JayAtomicType } from '@jay-framework/compiler-shared';
 import { promises as fsp, readFileSync } from 'fs';
@@ -1516,89 +1513,7 @@ describe('action runtime hardening warnings (DL#234)', () => {
     });
 });
 
-describe('scroll-lock TS scan (DL#244)', () => {
-    const FOCUS_GUIDE = 'agent-kit/designer/focus-and-dialogs.md';
-
-    async function writeComponent(line: string): Promise<ComponentSource> {
-        const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dl239-'));
-        await fsp.writeFile(
-            path.join(dir, 'page.jay-html'),
-            '<html><body><div></div></body></html>',
-        );
-        await fsp.writeFile(path.join(dir, 'page.ts'), line + '\n');
-        return readComponentSource(path.join(dir, 'page.ts'));
-    }
-
-    it('27: warns on document.body.style.overflow and points to the guide when a11y-validator is installed', async () => {
-        const component = await writeComponent("document.body.style.overflow = 'hidden';");
-        const warnings = checkDirectDocumentAccess(component, { hasA11yValidator: true });
-        expect(warnings).toHaveLength(1);
-        expect(warnings[0]).toMatch(
-            /^page\.ts:1 — Scroll lock via document\.body\.style\.overflow\./,
-        );
-        expect(warnings[0].endsWith(FOCUS_GUIDE)).toBe(true);
-        expect(warnings[0]).not.toMatch(/use Jay refs/);
-    });
-
-    it('28: warns without a guide pointer when a11y-validator is not installed', async () => {
-        const component = await writeComponent(
-            "document.documentElement.style.overflow = 'hidden';",
-        );
-        const warnings = checkDirectDocumentAccess(component, { hasA11yValidator: false });
-        expect(warnings).toHaveLength(1);
-        expect(warnings[0]).toMatch(
-            /^page\.ts:1 — Scroll lock via document\.documentElement\.style\.overflow\./,
-        );
-        expect(warnings[0]).not.toMatch(/focus-and-dialogs/);
-    });
-
-    it('29: is suppressed by // jay-dom: allow', async () => {
-        const component = await writeComponent(
-            "document.body.style.overflow = 'hidden'; // jay-dom: allow",
-        );
-        expect(checkDirectDocumentAccess(component, { hasA11yValidator: true })).toEqual([]);
-    });
-
-    /**
-     * Bug: the scroll-lock scan only matched `.style.overflow`.
-     * Expected: overflowX/overflowY, style['overflow'] and style.setProperty('overflow…') on body and
-     * documentElement each give one scroll-lock warning.
-     * Actual: no warning.
-     */
-    it('warns on overflowX/Y, bracket access and setProperty on body and documentElement', async () => {
-        const lines = [
-            "document.body.style.overflowY = 'hidden';",
-            "document.documentElement.style.overflowX = 'hidden';",
-            "document.body.style['overflow'] = 'hidden';",
-            'document.documentElement.style["overflow-y"] = "hidden";',
-            "document.body.style.setProperty('overflow', 'hidden');",
-            "document.documentElement.style.setProperty('overflow-y', 'hidden');",
-        ];
-        for (const line of lines) {
-            const component = await writeComponent(line);
-            const warnings = checkDirectDocumentAccess(component, { hasA11yValidator: false });
-            expect({
-                line,
-                scrollLock: warnings.filter((w) => /Scroll lock via/.test(w)).length,
-            }).toEqual({
-                line,
-                scrollLock: 1,
-            });
-        }
-    });
-
-    it('suppresses the extended scroll-lock forms with // jay-dom: allow', async () => {
-        const component = await writeComponent(
-            "document.body.style.setProperty('overflow-y', 'hidden'); // jay-dom: allow",
-        );
-        expect(checkDirectDocumentAccess(component, { hasA11yValidator: true })).toEqual([]);
-    });
-
-    it('30: does not warn on popstate listeners (rejected rule; documentation-only guard)', async () => {
-        const component = await writeComponent("window.addEventListener('popstate', close);");
-        expect(checkDirectDocumentAccess(component, { hasA11yValidator: true })).toEqual([]);
-    });
-
+describe('scroll-lock check in a real validate run (DL#244)', () => {
     /**
      * Fixture project: test/fixtures/validate/focus-dialogs (DL#244 Appendix A). Its package.json lists
      * @jay-framework/a11y-validator as a devDependency; scanPlugins resolves `<name>/plugin.yaml` with
@@ -1614,8 +1529,8 @@ describe('scroll-lock TS scan (DL#244)', () => {
         expect(result.errors).toEqual([]);
         expect(result.warnings.map((w) => [w.file, w.message])).toEqual([
             [
-                'src/pages/bad-modal/page.jay-html',
-                'page.ts:7 — Scroll lock via document.body.style.overflow. Use <dialog>.showModal() with CSS html:has(dialog:modal) { overflow: hidden }. Suppress with // jay-dom: allow on the same line. See agent-kit/designer/focus-and-dialogs.md',
+                'src/pages/bad-modal/page.ts',
+                'Scroll lock via document.body.style.overflow. Use <dialog>.showModal() with CSS html:has(dialog:modal) { overflow: hidden }. See agent-kit/designer/focus-and-dialogs.md. Suppress with // jay-allow: dom/body-style-overflow on the same line or the line above.',
             ],
             [
                 'src/pages/bad-modal/page.jay-html',
@@ -1638,6 +1553,5 @@ describe('scroll-lock TS scan (DL#244)', () => {
                 '[style#1 line 2] a { outline: 0 } removes focus outlines everywhere.',
             ],
         ]);
-        expect(result.warnings[0].message.endsWith(FOCUS_GUIDE)).toBe(true);
     });
 });

@@ -30,6 +30,8 @@ export default defineConfig({
                 '@jay-framework/vite-plugin',
                 '@jay-framework/dev-server',
                 '@jay-framework/compiler-shared',
+                '@jay-framework/compiler-shared-typescript',
+                '@jay-framework/typescript-bridge',
                 '@jay-framework/compiler',
                 '@jay-framework/compiler-jay-html',
                 '@jay-framework/compiler-analyze-exported-types',

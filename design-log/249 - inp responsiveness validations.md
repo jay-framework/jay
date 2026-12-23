@@ -372,3 +372,5 @@ Independent reviews before and on the PR found seven bugs and two usability gaps
 Left as documented limits (warnings, heuristic by design): `globalThis.`/`self.` dialogs and `setTimeout(fn)` / non-literal zero delays are not flagged; `obj.setTimeout(fn, 0)` is; suppression must be on the call's first line; generic arrow constructors (`<T,>(p, refs) => …`) are not scanned; the CSS rule checks one rule at a time and does not descend into native CSS nesting.
 
 Tests after the follow-ups: `stack-cli` 313/313 (INP file 48/48), `seo-validator` 78/78; `yarn build:check-types` passes.
+
+↩️ Reversed by DL#284: the `jay-inp: allow` code comment is replaced by `// jay-allow: <prefix>/<rule>`, one mechanism for all component-code warnings. The rules also use the parsed code instead of `maskSource`, and cover `makeJayComponent` constructors.
