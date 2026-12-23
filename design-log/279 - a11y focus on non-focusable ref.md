@@ -197,3 +197,11 @@ refs.listHeading.exec$((el) => el.focus());
 **Claims falsified:** none. The ⚠️ on page-ref camelCase was verified before implementation (`jay-html-compiler.ts:392-393`).
 
 **Summary of deviations:** wiring through the DL#244 `report`; integer-only `tabindex`; copied file lookup; setAttribute argument read from original text; message wording; early exits. None changes what the rule reports beyond item 2.
+
+### Follow-up: refs inside `<jay:…>` instances (2026-12-23)
+
+- **Bug:** a ref inside a headless instance was matched as a page ref. With `<h1 ref="title" tabindex="-1">` on the page and `<h2 ref="title">` inside `<jay:card>`, `refs.title.exec$((el) => el.focus())` warned about the `<h2>`.
+- **Cause:** TL;DR 6 lists component tags and headless keys, but not the template inside an instance. The compiler compiles that template with its own refs (`jay-html-compiler.ts:945-976` ✅ verified).
+- **Fix:** `refElements` skips an element with a `<jay:…>` ancestor. Native custom elements (`<my-widget>`) are not skipped: refs inside them are page refs.
+- **Tests:** new fixture `headless-instance`, failing before the fix; `a11y-validator` 456/456 passing.
+- **Claims falsified:** none; the case was missing from the design.

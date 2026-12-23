@@ -55,6 +55,12 @@ describe('DL#279 focus-non-focusable-ref', () => {
         expect(await ruleFindings(ctx)).toEqual(expectedFindings('headless-key'));
     });
 
+    it('skips refs inside a headless instance, which has its own ref scope', async () => {
+        expect(await ruleFindings(fixtureContext('headless-instance'))).toEqual(
+            expectedFindings('headless-instance'),
+        );
+    });
+
     it('reads <name>.ts before page.ts', async () => {
         expect(await ruleFindings(fixtureContext('named-component', 'widget.jay-html'))).toEqual(
             expectedFindings('named-component'),

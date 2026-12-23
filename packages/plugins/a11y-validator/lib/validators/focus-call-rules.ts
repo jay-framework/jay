@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { camelCase, maskSource } from '@jay-framework/compiler-shared';
 import type { JayHtmlValidationContext } from '@jay-framework/compiler-shared';
-import { canTakeFocus, hasAttribute, isComponentTag, tagOf } from '../dom.js';
+import { canTakeFocus, hasAncestor, hasAttribute, isComponentTag, tagOf } from '../dom.js';
 import type { Report } from './focus-rules.js';
 
 /**
@@ -89,10 +89,16 @@ function refKey(ref: string): string {
         .join('.');
 }
 
+/** A `<jay:…>` tag: the compiler gives the template inside it its own refs (`jay-html-compiler.ts:945-976`). */
+function isJayInstance(el: any): boolean {
+    return tagOf(el).startsWith('jay:');
+}
+
+/** Elements by page ref; a ref inside a `<jay:…>` instance belongs to the instance, not to the page. */
 function refElements(elements: any[]): Map<string, any[]> {
     const byRef = new Map<string, any[]>();
     for (const el of elements) {
-        if (!hasAttribute(el, 'ref')) continue;
+        if (!hasAttribute(el, 'ref') || hasAncestor(el, isJayInstance)) continue;
         const key = refKey(el.getAttribute('ref') ?? '');
         byRef.set(key, [...(byRef.get(key) ?? []), el]);
     }
