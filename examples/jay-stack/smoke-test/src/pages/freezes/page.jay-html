@@ -1,0 +1,17 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+  <title>Freezes | Smoke Test</title>
+</head>
+<body>
+  <div>
+    <h1>Freezes</h1>
+    <p class="no-freezes" if="!hasFreezes">No freezes yet. Make one on <a href="/freeze-me/">Freeze Me</a>.</p>
+    <ul class="freeze-list" forEach="freezes" trackBy="id">
+      <li class="freeze-item">
+        <a class="freeze-link" href="{href}">{label}</a> — {route} — {createdAt}
+      </li>
+    </ul>
+  </div>
+</body>
+</html>

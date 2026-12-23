@@ -210,3 +210,5 @@ Clearing the cached inline scripts (item 1 above) was not enough. A live page, i
 **Not handled:** two tabs at the exact same URL with different cookies still share a key.
 
 **Follow-up:** pages added while the server runs, and route order, are DL#283.
+
+**After merging main (DL#281):** the smoke-test step "the frozen copy shows the state at freeze time", skipped there because of this bug, is enabled and passes. Full rebuild, type checks and tests pass for all packages (smoke test 168/168, production half on another port because 4000 was taken). This closes the open `yarn confirm` criterion, apart from its formatting step, which was checked on the changed files.

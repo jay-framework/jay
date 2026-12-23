@@ -1,0 +1,12 @@
+{
+  "id": "d7c361e8",
+  "route": "/freeze-me/",
+  "viewState": {
+    "count": 6,
+    "highlighted": true,
+    "freezeStatus": "",
+    "hasFreeze": false,
+    "freezeId": ""
+  },
+  "createdAt": "2026-12-23T08:15:53.573Z"
+}

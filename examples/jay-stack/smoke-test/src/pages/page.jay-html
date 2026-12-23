@@ -37,6 +37,8 @@
         <li><a href="/free-ref-in-foreach/">Free Ref In ForEach</a> — DL#198 Case 2: free ref inside a region-internal forEach</li>
         <li><a href="/parent-binding-region/">Parent Binding Region</a> — <code>$parent</code> binding from a headless region body (gallery) to the enclosing page data (product images)</li>
         <li><a href="/text-adoption/">Text Adoption</a> — DL#242/243: hydration text-adoption cases (element-only, beside absent or rendered <code>if</code>/<code>forEach</code>, fast/slow/component conditionals, empty at SSR, in items, mixed content); press Step</li>
+        <li><a href="/freeze-me/">Freeze Me</a> — DL#281: change state, then freeze the page into <code>.jay-workbench/freezes/</code> (dev only)</li>
+        <li><a href="/freezes/">Freezes</a> — DL#281: saved freezes, each linking to its frozen page (dev only)</li>
         <li><a href="/throw-error/">Throw Error</a> — DL#218: fast phase fails with <code>?status=</code> (default 500); <a href="/throw-error/?status=504">504 exact</a> vs <a href="/throw-error/?status=503">503 → 5xx family</a></li>
       </ul>
     </nav>

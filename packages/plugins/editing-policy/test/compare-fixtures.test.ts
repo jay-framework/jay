@@ -99,6 +99,26 @@ describe('comparePolicy — on-disk fixture matrix (DL#231 §9.1)', () => {
         }
     });
 
+    it('ignores saved design state in .jay-workbench (DL#281)', async () => {
+        const { policy, content } = loadPolicy('main');
+        const root = path.join(here, 'fixtures', 'compare-workbench');
+        const [baselineRoot, candidateRoot] = ['baseline', 'candidate'].map((d) =>
+            path.join(root, d),
+        );
+        const result = await comparePolicy({
+            baseline: treeFromDir(baselineRoot),
+            candidate: treeFromDir(candidateRoot),
+            role: 'client',
+            policy,
+            policyContent: content,
+            baselineRoot,
+            candidateRoot,
+        });
+        expect(result.disposition).toBe('PUBLISH');
+        expect(result.findings).toEqual([]);
+        expect(result.changes).toEqual([]);
+    });
+
     it('unknown role is a tool error', async () => {
         await expect(compareWith('main', 'ghost')).rejects.toThrow();
     });
