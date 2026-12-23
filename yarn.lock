@@ -3396,6 +3396,7 @@ __metadata:
     vitest: "npm:^4.1.11"
     yaml: "npm:^2.3.4"
   bin:
+    jay-stack: dist/index.js
     jay-stack-cli: dist/index.js
   languageName: unknown
   linkType: soft

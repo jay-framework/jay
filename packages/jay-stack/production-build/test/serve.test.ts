@@ -99,6 +99,24 @@ describe('home page', () => {
     });
 });
 
+describe('html lang (DL#277)', () => {
+    async function htmlTag(urlPath: string) {
+        return /<html[^>]*>/.exec((await fetch(urlPath)).body)?.[0];
+    }
+
+    it('serves the template lang on a page', async () => {
+        expect(await htmlTag('/home')).toEqual('<html lang="en-GB">');
+    });
+
+    it('serves the template lang on an error page', async () => {
+        expect(await htmlTag('/no-such-page')).toEqual('<html lang="en-GB">');
+    });
+
+    it('serves en when the template sets no lang', async () => {
+        expect(await htmlTag('/')).toEqual('<html lang="en">');
+    });
+});
+
 describe('head tags (SEO)', () => {
     it('injects title tag from fast render', async () => {
         const res = await fetch('/home');

@@ -1,0 +1,17 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+  <title>{slowTitle} | Smoke Test</title>
+  <meta name="description" content="Static description for phases page" />
+</head>
+<body>
+  <!-- DL#278: page variant "b" of /phases — same page.ts and contract, different design.
+       Served by the dev server at /phases/?_jay_page_variant=b; production ignores it. -->
+  <section class="phases-variant-b">
+    <h2>{slowTitle}</h2>
+    <button ref="clickButton">Add a click</button>
+    <strong class="click-count">{clickCount}</strong>
+    <em class="fast-message">{fastMessage}</em>
+  </section>
+</body>
+</html>

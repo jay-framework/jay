@@ -120,6 +120,8 @@ interface TemplatePart {
 }
 
 export interface JayHtmlHeadMeta {
+    /** `lang` of the template's `<html>` element (DL#277). */
+    lang?: TemplatePart[];
     title?: TemplatePart[];
     meta: Array<{ name?: string; property?: string; content: TemplatePart[] }>;
     links: Array<{ rel: string; href: TemplatePart[]; [key: string]: any }>;
@@ -172,6 +174,15 @@ export function headMetaToHeadTags(
         tags.push({ tag: 'link', attrs });
     }
     return tags;
+}
+
+/**
+ * The attribute-escaped `lang` for the page shell's `<html>` (DL#277): the template's value, or `en`
+ * when it is absent, empty or has an unresolved binding (left as a literal `{path}` by `resolveParts`).
+ */
+export function resolveHtmlLang(headMeta: JayHtmlHeadMeta | undefined, viewState?: object): string {
+    const lang = resolveParts(headMeta?.lang ?? [], viewState).trim();
+    return lang && !lang.includes('{') ? escapeAttr(lang) : 'en';
 }
 
 /**

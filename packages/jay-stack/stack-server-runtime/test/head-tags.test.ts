@@ -6,6 +6,8 @@ import {
     serializeScripts,
     escapeJsonLd,
     isJsonLdScript,
+    resolveHtmlLang,
+    type JayHtmlHeadMeta,
     type JayHtmlScript,
 } from '../lib/head-tags';
 import type { HeadTag } from '@jay-framework/fullstack-component';
@@ -330,5 +332,40 @@ describe('serializeScripts (DL#149 passthrough)', () => {
             name: 'A & B',
             x: '</script><b>',
         });
+    });
+});
+
+describe('resolveHtmlLang (DL#277)', () => {
+    const withLang = (lang?: JayHtmlHeadMeta['lang']): JayHtmlHeadMeta => ({
+        lang,
+        meta: [],
+        links: [],
+    });
+    const bound = withLang([{ kind: 'binding', value: 'page.locale' }]);
+
+    it('returns a static lang', () => {
+        expect(resolveHtmlLang(withLang([{ kind: 'static', value: 'he' }]))).toBe('he');
+    });
+
+    it('resolves a binding against the view state', () => {
+        expect(resolveHtmlLang(bound, { page: { locale: 'pt-BR' } })).toBe('pt-BR');
+    });
+
+    it('falls back to en without head metadata or lang', () => {
+        expect(resolveHtmlLang(undefined)).toBe('en');
+        expect(resolveHtmlLang(withLang())).toBe('en');
+    });
+
+    it('falls back to en for an unresolved or empty binding', () => {
+        expect(resolveHtmlLang(bound)).toBe('en');
+        expect(resolveHtmlLang(bound, {})).toBe('en');
+        expect(resolveHtmlLang(bound, { page: { locale: null } })).toBe('en');
+        expect(resolveHtmlLang(bound, { page: { locale: ' ' } })).toBe('en');
+    });
+
+    it('escapes the value for a double-quoted attribute', () => {
+        expect(resolveHtmlLang(bound, { page: { locale: 'x"><script>' } })).toBe(
+            'x&quot;&gt;&lt;script&gt;',
+        );
     });
 });

@@ -2,8 +2,21 @@
 
 ## Unreleased
 
+- **Docs:** agent-kit `component-refs.md` (developer and plugin) explains that a ref inside `forEach` is a
+  collection with no `exec$` (use `map` / `find`), and when a signal change reaches the DOM.
+- **Docs:** agent-kit `component-state.md` (developer and plugin) warns never to create memos, signals or
+  effects inside a component's `render`; create them in the constructor and expose only the getter.
+- **New (DL#278):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
+  the same route, `page.ts` and contract. `jay-stack dev` serves it at `?_jay_page_variant=<name>`;
+  production ignores variants. `DevServerService.listRoutes()` reports `pageVariants`, and
+  `PAGE_VARIANT_QUERY_PARAM` is exported from `@jay-framework/dev-server`. `jay-stack validate` adds
+  `PAGE-VARIANT-NAME`, `PAGE-VARIANT-CONTRACT` and `PAGE-VARIANT-ORPHAN`. New designer guide:
+  `agent-kit/designer/page-variants.md`.
 - **New (DL#275):** the CLI is installed as `jay-stack` (matches the docs and `--help`); `jay-stack-cli`
   remains an alias. Setup hints print `jay-stack`.
+- **Fix (DL#277):** the `lang` of a template's `<html>` is served. Dev, frozen, production and error pages
+  always said `<html lang="en">`, so `<html lang="he">` was lost. `lang="{binding}"` works as in `<title>`.
+  Pages without `lang` are still served as `en`. Rebuild a production site to pick it up.
 - **Breaking (DL#261):** `HTML-STRING-TRUST` → `HTML-CONTENT-TRUST`, and `allow-html-string` →
   `allow-html-content`.
 - **New (DL#257):** pages are served as markdown too: `Accept: text/markdown`, or `/x.md` and `/index.md`.
