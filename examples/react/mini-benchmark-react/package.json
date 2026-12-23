@@ -22,7 +22,8 @@
     "@babel/core": "^7.27.4",
     "@babel/plugin-syntax-flow": "^7.27.1",
     "@babel/plugin-transform-react-jsx": "^7.27.1",
-    "@types/babel__core": "^7"
+    "@types/babel__core": "^7",
+    "rimraf": "^5.0.5"
   },
   "scripts": {
     "start": "react-scripts start",
