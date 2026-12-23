@@ -1,4 +1,4 @@
-import { createTsSourceFileFromSource } from '../../../lib';
+import { createTsSourceFileFromSource } from '@jay-framework/compiler-shared-typescript';
 import {
     getImportByName,
     parseImportLinks,

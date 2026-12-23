@@ -20,6 +20,7 @@ export default defineConfig({
                 '@jay-framework/runtime',
                 '@jay-framework/secure',
                 '@jay-framework/compiler-shared',
+                '@jay-framework/typescript-bridge',
                 'typescript',
                 'fs',
                 'path',

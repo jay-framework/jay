@@ -3,7 +3,7 @@ import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
 
 const { isStringLiteral, forEachChild, isImportDeclaration } = tsBridge;
-import { getImportName, getImportSpecifiers } from '../ts-utils/extract-imports';
+import { getImportName, getImportSpecifiers } from '@jay-framework/compiler-shared-typescript';
 
 export function findMakeJayComponentImport(makeJayComponentName: string, node: ts.Node): string {
     if (

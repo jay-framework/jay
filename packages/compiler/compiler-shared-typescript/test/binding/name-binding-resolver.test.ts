@@ -1,4 +1,4 @@
-import { isFunctionLikeDeclarationBase } from '../../../lib/components-files/ts-utils/ts-compiler-utils';
+import { isFunctionLikeDeclarationBase } from '../../lib';
 import ts from 'typescript';
 const { isVariableStatement } = ts;
 import {
@@ -14,7 +14,7 @@ import {
     mkLiteralVariableRoot,
     LetOrConst,
     mkGlobalVariableRoot,
-} from '../../../lib/components-files/basic-analyzers/name-binding-resolver';
+} from '../../lib';
 
 function toSourceFile(code: string) {
     return ts.createSourceFile('dummy.ts', code, ts.ScriptTarget.Latest, true);

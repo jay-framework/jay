@@ -14,7 +14,7 @@ import {
     setEventTargetValuePattern,
     stringReplacePattern,
 } from '../ts-basic-analyzers/compiler-patterns-for-testing';
-import { SourceFileBindingResolver } from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import { SourceFileStatementAnalyzer } from '../../../lib/components-files/basic-analyzers/scoped-source-file-statement-analyzer';
 import { FunctionRepositoryBuilder } from '../../../lib';
 import { prettify } from '@jay-framework/compiler-shared';

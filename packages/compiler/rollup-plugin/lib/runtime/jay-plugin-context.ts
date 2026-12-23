@@ -4,10 +4,10 @@ const { createPrinter, NewLineKind } = tsBridge;
 import { JayRollupConfig } from '../common/types';
 import path from 'node:path';
 import {
-    createTsSourceFileFromSource,
     compileFunctionSplitPatternsBlock,
     FunctionRepositoryBuilder,
 } from '@jay-framework/compiler';
+import { createTsSourceFileFromSource } from '@jay-framework/compiler-shared-typescript';
 import { CompiledPattern } from '@jay-framework/compiler';
 import fs from 'fs';
 import { CompilerSourceFile } from '@jay-framework/compiler-shared';

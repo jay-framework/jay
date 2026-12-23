@@ -1,7 +1,7 @@
 import { createTsSourceFile } from '../../test-utils/ts-source-utils';
 import * as ts from 'typescript';
 const { isIdentifier } = ts;
-import { SourceFileBindingResolver } from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import {
     findComponentConstructorCallsBlock,
     FindComponentConstructorType,

@@ -12,10 +12,10 @@ import {
     flattenVariable,
     isFunctionVariableRoot,
     isParamVariableRoot,
-} from '../basic-analyzers/name-binding-resolver';
-import { isFunctionLikeDeclarationBase } from '../ts-utils/ts-compiler-utils';
-import { SourceFileBindingResolver } from '../basic-analyzers/source-file-binding-resolver';
-import { isIdentifierOrPropertyAccessExpression } from '../basic-analyzers/typescript-extras';
+    isFunctionLikeDeclarationBase,
+    SourceFileBindingResolver,
+    isIdentifierOrPropertyAccessExpression,
+} from '@jay-framework/compiler-shared-typescript';
 
 export interface FoundEventHandler {
     eventHandlerCallStatement: ts.ExpressionStatement;

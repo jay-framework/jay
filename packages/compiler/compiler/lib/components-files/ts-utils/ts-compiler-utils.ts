@@ -3,15 +3,8 @@ import tsBridge from '@jay-framework/typescript-bridge';
 
 const {
     visitEachChild,
-    isArrowFunction,
-    isFunctionExpression,
     createSourceFile,
     ScriptTarget,
-    isFunctionDeclaration,
-    isMethodDeclaration,
-    isConstructorDeclaration,
-    isGetAccessorDeclaration,
-    isSetAccessorDeclaration,
     createPrinter,
     NewLineKind,
     EmitHint,
@@ -35,18 +28,4 @@ export function codeToAst(code: string, context: ts.TransformationContext): ts.N
     }
 
     return Array.from(visitEachChild(dummySourceFile, visitor, context).statements);
-}
-
-export function isFunctionLikeDeclarationBase(
-    node: ts.Node,
-): node is ts.Expression & ts.FunctionLikeDeclarationBase {
-    return (
-        isFunctionExpression(node) ||
-        isArrowFunction(node) ||
-        isFunctionDeclaration(node) ||
-        isMethodDeclaration(node) ||
-        isConstructorDeclaration(node) ||
-        isGetAccessorDeclaration(node) ||
-        isSetAccessorDeclaration(node)
-    );
 }

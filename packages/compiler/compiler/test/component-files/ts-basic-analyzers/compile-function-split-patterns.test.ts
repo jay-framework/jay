@@ -11,7 +11,7 @@ import {
     GlobalResolvedType,
     ImportFromModuleResolvedType,
     SpreadResolvedType,
-} from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+} from '@jay-framework/compiler-shared-typescript';
 
 describe('compile secure function split patterns', () => {
     it('should compile a return pattern', () => {

@@ -2971,6 +2971,7 @@ __metadata:
     "@jay-framework/dev-environment": "workspace:^"
     "@jay-framework/runtime": "workspace:^"
     "@jay-framework/secure": "workspace:^"
+    "@jay-framework/typescript-bridge": "workspace:^"
     "@testing-library/jest-dom": "npm:^6.2.0"
     "@types/js-beautify": "npm:^1"
     "@types/js-yaml": "npm:^4.0.9"
@@ -3051,10 +3052,27 @@ __metadata:
   dependencies:
     "@jay-framework/compiler": "workspace:^"
     "@jay-framework/compiler-shared": "workspace:^"
+    "@jay-framework/compiler-shared-typescript": "workspace:^"
     "@jay-framework/dev-environment": "workspace:^"
     "@jay-framework/logger": "workspace:^"
     "@jay-framework/typescript-bridge": "workspace:^"
     "@jay-framework/vite-plugin": "workspace:^"
+    rimraf: "npm:^5.0.5"
+    tsup: "npm:^8.0.1"
+    typescript: "npm:^5.3.3"
+    vite: "npm:^6.4.4"
+    vitest: "npm:^4.1.11"
+  languageName: unknown
+  linkType: soft
+
+"@jay-framework/compiler-shared-typescript@workspace:^, @jay-framework/compiler-shared-typescript@workspace:packages/compiler/compiler-shared-typescript":
+  version: 0.0.0-use.local
+  resolution: "@jay-framework/compiler-shared-typescript@workspace:packages/compiler/compiler-shared-typescript"
+  dependencies:
+    "@jay-framework/compiler-shared": "workspace:^"
+    "@jay-framework/dev-environment": "workspace:^"
+    "@jay-framework/typescript-bridge": "workspace:^"
+    "@types/node": "npm:^20.11.5"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
     typescript: "npm:^5.3.3"
@@ -3072,7 +3090,6 @@ __metadata:
     "@jay-framework/dev-environment": "workspace:^"
     "@jay-framework/runtime": "workspace:^"
     "@jay-framework/secure": "workspace:^"
-    "@jay-framework/typescript-bridge": "workspace:^"
     "@testing-library/jest-dom": "npm:^6.2.0"
     "@types/js-beautify": "npm:^1"
     "@types/js-yaml": "npm:^4.0.9"
@@ -3088,7 +3105,6 @@ __metadata:
     prettier: "npm:^3.6.2"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
-    typescript: "npm:^5.3.3"
     vite: "npm:^6.4.4"
     vitest: "npm:^4.1.11"
   languageName: unknown
@@ -3102,10 +3118,12 @@ __metadata:
     "@jay-framework/compiler-analyze-exported-types": "workspace:^"
     "@jay-framework/compiler-jay-html": "workspace:^"
     "@jay-framework/compiler-shared": "workspace:^"
+    "@jay-framework/compiler-shared-typescript": "workspace:^"
     "@jay-framework/component": "workspace:^"
     "@jay-framework/dev-environment": "workspace:^"
     "@jay-framework/runtime": "workspace:^"
     "@jay-framework/secure": "workspace:^"
+    "@jay-framework/typescript-bridge": "workspace:^"
     "@testing-library/jest-dom": "npm:^6.2.0"
     "@types/js-beautify": "npm:^1"
     "@types/js-yaml": "npm:^4.0.9"
@@ -3552,11 +3570,13 @@ __metadata:
   dependencies:
     "@jay-framework/compiler": "workspace:^"
     "@jay-framework/compiler-jay-html": "workspace:^"
+    "@jay-framework/compiler-shared-typescript": "workspace:^"
     "@jay-framework/component": "workspace:^"
     "@jay-framework/dev-environment": "workspace:^"
     "@jay-framework/logger": "workspace:^"
     "@jay-framework/runtime": "workspace:^"
     "@jay-framework/secure": "workspace:^"
+    "@jay-framework/typescript-bridge": "workspace:^"
     "@types/node": "npm:^20.11.5"
     fast-glob: "npm:^3.3.2"
     rimraf: "npm:^5.0.5"

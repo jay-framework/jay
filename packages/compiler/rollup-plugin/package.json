@@ -37,7 +37,9 @@
   "dependencies": {
     "@jay-framework/compiler": "workspace:^",
     "@jay-framework/compiler-jay-html": "workspace:^",
+    "@jay-framework/compiler-shared-typescript": "workspace:^",
     "@jay-framework/logger": "workspace:^",
+    "@jay-framework/typescript-bridge": "workspace:^",
     "fast-glob": "^3.3.2",
     "typescript": "^5.3.3"
   },

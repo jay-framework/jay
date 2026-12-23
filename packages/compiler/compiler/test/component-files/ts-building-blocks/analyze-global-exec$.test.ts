@@ -1,4 +1,4 @@
-import { SourceFileBindingResolver } from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import { findExec$ } from '../../../lib/components-files/building-blocks/find-exec$';
 import {
     TransformedGlobalExec$,

@@ -1,4 +1,4 @@
-import { isFunctionLikeDeclarationBase } from '../ts-utils/ts-compiler-utils';
+import { isFunctionLikeDeclarationBase } from '@jay-framework/compiler-shared-typescript';
 import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
 

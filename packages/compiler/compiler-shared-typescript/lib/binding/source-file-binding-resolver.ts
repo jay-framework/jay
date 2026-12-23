@@ -28,7 +28,7 @@ import {
     mkVariable,
     NameBindingResolver,
 } from './name-binding-resolver';
-import { isFunctionLikeDeclarationBase } from '../ts-utils/ts-compiler-utils';
+import { isFunctionLikeDeclarationBase } from '../parse/function-like';
 import { byAnd } from './typescript-extras';
 
 const BUILT_IN_TYPES = ['RegExp', 'Date'];

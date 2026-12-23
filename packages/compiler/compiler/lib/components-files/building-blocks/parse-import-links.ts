@@ -14,7 +14,7 @@ import {
     extractImportDeclarations,
     getImportName,
     getImportSpecifiers,
-} from '../ts-utils/extract-imports';
+} from '@jay-framework/compiler-shared-typescript';
 
 export function parseImportLinks(sourceFile: ts.SourceFile): JayImportLink[] {
     const importDeclarations = extractImportDeclarations(sourceFile).filter((importDeclaration) =>
