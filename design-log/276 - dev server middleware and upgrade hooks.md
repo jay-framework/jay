@@ -207,3 +207,5 @@ const unregister = devServer.addMiddleware((req, res, next) =>
 - Implementation Results "`generate-client-script.test.ts` 18/18": the file has 15 tests, before and after this change.
 
 > ⚠️ **Pointer (DL#280):** the "Reload scope for routes whose static prefix is `/`" gap above suggests fixing the no-base matcher. Widening prefix `/` to "reload everything" would also reload plugin pages such as AIditor at `/aiditor` on every root or `[slug]` edit. DL#280 replaces prefix matching with route patterns instead, which removes `joinBase` (B2).
+
+> ↩️ **Reversed by DL#280** (Decision 4, B2): route patterns replace path prefixes in `jay:page-reload`, so the base no longer matters for reload matching. `joinBase`, `getRoutePrefix` and `page-reload-under-base.test.ts` are removed.

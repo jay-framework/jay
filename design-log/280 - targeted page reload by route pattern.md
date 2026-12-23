@@ -1,6 +1,6 @@
 # Design Log #280 — Targeted page reload by route pattern
 
-**Status:** [Design]
+**Status:** [Implemented]
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -185,3 +185,18 @@ Phase 4. Append `↩️ Reversed by DL#280: route patterns replace prefixes; the
 - **Exact match versus prefix:** a prefix could over-reload "child" pages that share a layout file. Exact patterns never do, because shared files are reported per route through `fileToRoutes`, which lists every route that uses them.
 - **Protocol break:** `routePrefix` consumers outside this repo (if any) break. Accepted: an experimental framework, and the event is dev-internal.
 - _Revisit if:_ a page legitimately needs a reload for a route other than its own (for example, a host page embedding another route as a fragment). That case belongs to `freezeChanged`-style host signals (DL#179 Phase 2), not to this event.
+
+## Implementation Results
+
+Implemented as designed, with these additions and deviations:
+
+1. **Shared inline scripts (new finding, fixed here).** Vite serves a page's inline scripts as html-proxy modules keyed by path and position, without the query. Only `sendResponse` dropped the cached ones. A frozen page opened after its live page could therefore run the live page's first script: under a base it had no reload listener, so the DL#179 criterion failed. With `disableSSR`, `?_jay_page_variant=b` showed the default page. All three paths now go through one helper, `transformPageHtml`.
+2. **`sendPageReload` takes patterns, not routes,** so the linked-file branch and the page-file branches share it. `setupSlowRenderCacheInvalidation` takes `liveRoutes: () => JayRoute[]`; `routesForPageFile` is a plain function next to it.
+3. **`generateFrozenPageHtml` options** are `{ injectDevHmr: true; routePattern: string }`, so the type enforces that a pattern is given.
+4. **`reloadOnAnyPage`** is set from `statusCode >= 400` in `sendResponse`. Only error pages are sent with such a status.
+
+**Tests:** `page-reload.test.ts` 29/29: nine edits, each checked against seven open tabs in a real browser, for SSR, SSR under `/_target/`, and client-only; plus the 5xx-page-then-fix and page-added-after-startup cases. It replaces `page-reload-under-base.test.ts`. Red before the change, except the 5xx case, which passed before: it guards against the regression Decision 8 describes. Other suites: all other dev-server tests pass, `stack-server-build` 70/70, `stack-cli` 341/341. Type checks pass for these three packages. The full `yarn confirm` was not run.
+
+**Verification criteria:** all covered by the tests above except `yarn confirm`. `routePrefix`, `getRoutePrefix` and `joinBase` no longer appear in `packages/`. For error pages, the break-then-fix (5xx) and edit-the-404-page cases are tested; delete-then-recreate with a 404 page is not tested separately.
+
+**Claims falsified:** "the static plugin route wins" over a root `[slug]` page (see Problem). Decision 7 as first written, "no open tab can be showing it": error pages and variants can.

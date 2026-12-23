@@ -13,11 +13,11 @@ export function describePageReload(payload: HotPayload, callers: string[]): stri
         what = `full-reload path=${payload.path ?? '*'}`;
         if (payload.triggeredBy) what += ` triggeredBy=${payload.triggeredBy}`;
     } else if (payload.type === 'custom' && payload.event === 'jay:page-reload') {
-        const { routePrefix, triggeredBy } = (payload.data ?? {}) as {
-            routePrefix?: string;
+        const { routePatterns, triggeredBy } = (payload.data ?? {}) as {
+            routePatterns?: string[];
             triggeredBy?: string;
         };
-        what = `jay:page-reload routePrefix=${routePrefix}`;
+        what = `jay:page-reload routePatterns=${routePatterns?.join(',')}`;
         if (triggeredBy) what += ` triggeredBy=${triggeredBy}`;
     } else {
         return undefined;

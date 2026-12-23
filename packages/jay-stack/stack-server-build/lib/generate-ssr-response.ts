@@ -272,7 +272,7 @@ export async function generateFrozenPageHtml(
     sourceDir?: string,
     format: 'page' | 'fragment' = 'page',
     freezeName?: string,
-    options?: { injectDevHmr?: boolean },
+    options?: { injectDevHmr: true; routePattern: string },
 ): Promise<string> {
     const jayHtmlPath = path.join(jayHtmlDir, jayHtmlFilename);
 
@@ -336,7 +336,7 @@ export async function generateFrozenPageHtml(
     const label = freezeName ? ` — ${freezeName}` : '';
     const devHmrScript =
         options?.injectDevHmr === true
-            ? `\n    <script type="module">${buildPageReloadHmrScript()}\n    </script>`
+            ? `\n    <script type="module">${buildPageReloadHmrScript(options.routePattern)}\n    </script>`
             : '';
 
     return `<!doctype html>
