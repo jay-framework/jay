@@ -10,7 +10,9 @@
 4. **A rescan replaces a route whose files changed.** Same `rawRoute` but a different `compPath`, `devOnly` or `inferredParams` gets a new entry. Otherwise a page whose `page.jay-html` lands before its `page.ts` stays without a component until restart.
 5. **Reload after the rescan, not before.** For an event that schedules a rescan, `jay:page-reload` is sent once the routes are registered.
 6. **Rescans are serialized.** A call during a running rescan waits for it and then runs once more.
-7. **The CLI generates definition files on the same callback.** Both generators already skip files that are up to date.
+7. **Adding or removing a page reloads every open project page.** The event lists all patterns of the pages folder, because the new page may take over a URL another route served. Plugin pages such as AIditor are not listed.
+8. **Error pages (`pages/404`, `pages/5xx`) are rescanned too,** on the same trigger.
+9. **The CLI generates definition files on the same callback.** Both generators already skip files that are up to date.
 
 ## Background
 
@@ -51,7 +53,7 @@ A: No. Variants are read from disk on each call and share the page's route (DL#2
 A: `page.jay-html` disappears and comes back. The debounce covers a quick `mv`. A slower one removes and re-adds the route, which ends in the same state.
 
 **Q4: Do error pages (`pages/404`) added at runtime count?**
-A: Open. They come from a separate scan into `errorRoutes`, at startup only. Proposal: rescan them too, since it is the same trigger. **Needs an answer.**
+A: Yes (decided). They come from a separate scan into `errorRoutes`, at startup only today. The rescan updates that map in place, since `renderDevErrorPage` and DL#280's lookup hold a reference to it.
 
 **Q5: Debounce length?**
 A: Proposal: 100 ms after the last event, matching chokidar's atomic window (DL#251). A late `page.ts` is handled by Decision 4, not by a longer wait.
@@ -80,7 +82,7 @@ app.use((req, res, next) => pageRouter(req, res, next));
 1. chokidar `add` → `invalidateForWatchedFile` clears caches as today, but leaves the reload to the rescan.
 2. After 100 ms → `refreshRoutes()` → scan → `/about` added → table sorted: `/about` before `/:slug`.
 3. `onRoutesChanged` → the CLI rebuilds the router.
-4. `jay:page-reload { routePatterns: ['/about'] }`. The tab was served by `[slug]`, so its pattern is `/:slug` and **it does not reload**. The event must therefore also list the patterns that could have served the path before. Proposal: when routes were added or removed, list every pattern in the pages folder; plugin pages stay out. Such events are rare, so reloading more tabs is acceptable.
+4. `jay:page-reload` lists every pattern of the pages folder (Decision 7). Listing only `/about` would miss the open tab: `[slug]` served it, so its pattern is `/:slug`. The tab reloads and gets the new page. A tab at `/aiditor` stays.
 
 ## Verification Criteria
 
@@ -89,6 +91,7 @@ app.use((req, res, next) => pageRouter(req, res, next));
 - [ ] A plugin page at `/aiditor` is served with a root `[slug]` present, and does not reload when a page is added.
 - [ ] `page.jay-html` first, `page.ts` one second later → the component runs.
 - [ ] A tab showing the designed 404 page switches to the page once it is added.
+- [ ] `pages/404` added at runtime → the next unmatched URL shows it. Removed → the plain-text 404 returns.
 - [ ] `page.jay-html.d.ts` and the contract `.d.ts` appear for the new page.
 - [ ] Two concurrent `refreshRoutes()` calls create no duplicate route.
 
@@ -109,4 +112,5 @@ Phase 4. CLI: rebuilt router, definition files. Agent-kit: update the `refreshRo
 ## Trade-offs
 
 - **Rebuild versus append:** a rebuild costs one Express router per route change, which is negligible in dev, and removes the ordering and deletion bugs together.
+- **Adding or removing a page reloads more tabs than strictly needed.** Accepted: such events are rare, and working out which URLs changed hands would duplicate the router's matching.
 - **`attachRouteRegistrar` is removed.** Its only caller in this repo is the CLI (✅ grep). AIditor calls `refreshRoutes()`, which keeps its signature.
