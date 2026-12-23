@@ -10426,6 +10426,7 @@ __metadata:
   resolution: "example-jay-smoke-test@workspace:examples/jay-stack/smoke-test"
   dependencies:
     "@jay-framework/dev-environment": "workspace:^"
+    "@jay-framework/dev-server": "workspace:^"
     "@jay-framework/fullstack-component": "workspace:^"
     "@jay-framework/jay-stack-cli": "workspace:^"
     "@jay-framework/markdown": "workspace:^"

@@ -398,3 +398,7 @@ vite.ws.send({
 | Production frozen pages              | Static SSR, no client scripts (unchanged)                                                                          |
 
 **Invariant clarification:** DL#128 "no client scripts" applies to production and fragment output. Dev full-page frozen responses may include a **minimal dev-only** reload listener (no hydration, automation, or freeze capture) — see DL#179 JSDoc policy.
+
+---
+
+↩️ Reversed by DL#281: freezes are stored in the committed `.jay-workbench/freezes/` instead of the build folder, because they are made by hand and were lost on a fresh clone. Only the storage location changes.

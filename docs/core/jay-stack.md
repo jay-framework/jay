@@ -1317,6 +1317,10 @@ await store.rename(id, name); // rename
 await store.delete(id); // delete
 ```
 
+### Where Freezes Are Stored
+
+Freezes are saved in `.jay-workbench/freezes/<id>.json` at the project root. Commit this folder: it is how freezes reach a fresh clone or another machine. **A freeze can contain private data** — it stores the full ViewState, which can include a logged-in member's details or form input, and git history keeps it after the freeze is deleted. Prefer test data, and check new freezes before committing.
+
 Also available via the editor protocol (Socket.IO): `listFreezes`, `renameFreeze`, `deleteFreeze`, `freezeChanged` event.
 
 ## Next Steps

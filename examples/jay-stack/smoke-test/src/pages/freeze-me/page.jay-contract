@@ -1,0 +1,46 @@
+name: Page
+tags:
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive
+    description: Counter changed by the +1 button
+
+  - tag: highlighted
+    type: variant
+    dataType: boolean
+    phase: fast+interactive
+    description: Toggled by the highlight button
+
+  - tag: freezeStatus
+    type: data
+    dataType: string
+    phase: fast+interactive
+    description: Result of the last freeze
+
+  - tag: hasFreeze
+    type: variant
+    dataType: boolean
+    phase: fast+interactive
+    description: True once a freeze was saved
+
+  - tag: freezeId
+    type: data
+    dataType: string
+    phase: fast+interactive
+    description: Id of the last saved freeze
+
+  - tag: incrementButton
+    type: interactive
+    elementType: HTMLButtonElement
+    description: Adds 1 to count
+
+  - tag: toggleButton
+    type: interactive
+    elementType: HTMLButtonElement
+    description: Toggles highlighted
+
+  - tag: freezeButton
+    type: interactive
+    elementType: HTMLButtonElement
+    description: Saves the current ViewState as a freeze

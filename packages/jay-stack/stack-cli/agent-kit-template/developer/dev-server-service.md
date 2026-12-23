@@ -93,6 +93,14 @@ await store.rename('abc123', 'in-stock state');
 await store.delete('abc123');
 ```
 
+Freezes are saved in `.jay-workbench/freezes/<id>.json` at the project root. Commit this folder: it is how freezes reach a fresh clone or another machine. **A freeze can contain private data** — it stores the full ViewState, which can include a logged-in member's details or form input, and git history keeps it after the freeze is deleted. Prefer test data, and check new freezes before committing.
+
+A tool that saves its own design state (for example, a board that refers to freezes by id) keeps it in a sibling folder, so both travel in the same commit:
+
+```typescript
+const dir = await service.ensureWorkbenchDir('boards'); // <projectRoot>/.jay-workbench/boards
+```
+
 ## Middleware and Upgrade Hooks (dev only)
 
 Dev tools that put another server behind the dev server's port (a proxy, a tool UI with its own socket) register hooks on the service. There is no production counterpart.

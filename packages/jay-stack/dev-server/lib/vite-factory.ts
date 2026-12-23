@@ -9,6 +9,7 @@ import { createServer, ViteDevServer } from 'vite';
 import { jayStackCompiler, JayRollupConfig } from '@jay-framework/compiler-jay-stack';
 import path from 'node:path';
 import type { Server } from 'node:http';
+import { WORKBENCH_DIR } from './workbench';
 
 /**
  * Runtime packages that must have a single instance in the browser. Deduped on resolution and
@@ -82,7 +83,7 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         server: {
             middlewareMode: true,
             hmr: httpServer ? { server: httpServer } : undefined,
-            watch: { ignored: ['**/build/**'] },
+            watch: { ignored: ['**/build/**', `**/${WORKBENCH_DIR}/**`] },
             // Omit the key entirely when unset so Vite keeps its localhost-only default (DL#220).
             ...(resolvedAllowedHosts !== undefined && { allowedHosts: resolvedAllowedHosts }),
         },
