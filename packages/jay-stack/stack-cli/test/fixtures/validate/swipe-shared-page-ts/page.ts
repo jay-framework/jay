@@ -4,4 +4,4 @@ function Page(props, refs) {
     return { render: () => ({}) };
 }
 export const page = makeJayStackComponent().withInteractive(Page);
-declare function makeJayStackComponent(): any;
+import { makeJayStackComponent } from '@jay-framework/fullstack-component';

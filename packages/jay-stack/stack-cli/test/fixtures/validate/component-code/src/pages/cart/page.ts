@@ -1,5 +1,5 @@
 import { scrollTop, onlyAllowed } from '../../lib';
-
+import { makeJayStackComponent } from '@jay-framework/fullstack-component';
 function Cart(props, refs) {
     const canvas = document.createElement('canvas'); // jay-allow: dom/direct-access -- offscreen export
     // jay-allow: dom/direct-access

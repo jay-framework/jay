@@ -10,8 +10,11 @@ import { validateJayFiles } from '../lib/validate';
 
 const GUIDE = 'See agent-kit/developer/responsiveness-guide.md.';
 
+const STACK_IMPORT = "import { makeJayStackComponent } from '@jay-framework/fullstack-component';";
+
+/** The import goes last, so line numbers are those of `code`. */
 function inpWarnings(code: string): CodeFinding[] {
-    return findInpWarnings(parseSource('/project/page.ts', code, '/project'));
+    return findInpWarnings(parseSource('/project/page.ts', `${code}\n${STACK_IMPORT}`, '/project'));
 }
 
 function warning(line: number, rule: string, message: string): CodeFinding {

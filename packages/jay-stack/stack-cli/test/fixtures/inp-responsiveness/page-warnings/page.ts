@@ -8,4 +8,4 @@ function Page(props, refs) {
 }
 export const page = makeJayStackComponent().withInteractive(Page);
 declare function recompute(): void;
-declare function makeJayStackComponent(): any;
+import { makeJayStackComponent } from '@jay-framework/fullstack-component';

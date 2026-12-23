@@ -400,14 +400,14 @@ document.querySelector('main'); // jay-dom: allow
 
 - **Sources:** `sources/` (`SourceFileCache`, `parseSource` → `ParsedSource`, import walk, comments, suppressions) and `code-scan/` (the four helpers over one `resolveKnown`, which answers "unknown" for a reassigned variable or a missing root).
 - **stack-cli:** `component-code-checks.ts` (document access, scroll lock, touch, raw sinks), `inp-responsiveness.ts` (about 330 → 66 lines), `code-findings.ts` (central filter, hint, leftover and malformed markers). `component-source.ts` and all masked-line code are deleted.
-- **Tests:** compiler-shared-typescript 220/220, stack-cli 365/365, compiler-shared 140/140 (the `maskSource` tests moved there). The full build, the workspace type check and all 74 packages with tests pass.
+- **Tests:** compiler-shared-typescript 229/229, stack-cli 365/365, compiler-shared 140/140 (the `maskSource` tests moved there). The full build, the workspace type check and all 74 packages with tests pass.
 - **Live run (Verification 7):** `fake-shop`, `smoke-test` and `design-system-demo` give the same findings as before (compared as sorted JSON). In `fake-shop`, one violation per rule planted in `page.ts` and in an imported `planted.js` were all reported at the right file and line, except INP in the helper (Q8).
 
 **Deviations and decisions**
 
 - **Report shape:** a code finding is reported with `file` = the code file plus new `line` and `rule` fields, printed as `file:line`. Before, `file` was the jay-html and the message began with `page.ts:12 —`. The jay-html path would be wrong for a helper shared by pages.
 - **`suppressions` is `Map<line, Suppression[]>`** (`rule`, `reason?`), not `Map<line, Set<rule>>`: `html/raw-sink` needs the reason (Q10). `ParsedSource` also exposes `comments`, which the marker warnings read.
-- **`.withInteractive(…)` is matched by method name,** without tracing the builder to `makeJayStackComponent`. The builder is often a variable, and the DL#249 fixtures declare it locally. `makeJayComponent` is matched by its import.
+- **`.withInteractive(…)` is traced to the `makeJayStackComponent` import** (PR 2 review; first matched by method name). The resolver follows a builder held in variables. A builder imported from another file, or returned by a local function, is unknown, so it is skipped. Compared with matching by name over the repo's 290 files that use either API, only two of `full-stack-component`'s own test files differ (they import from `../../lib`). Fixtures that declared the builder locally now import it.
 - **Type-only imports are not followed;** they bring in no code.
 - **One finding per rule and line** for the per-file checks, as before. INP still reports each call.
 - **A finding is located at the accessed name,** so in a chain over several lines the comment goes next to `.ontouchend(…)`, not at the start of the chain.

@@ -51,6 +51,22 @@ describe('interactiveConstructors', () => {
             'a generic arrow',
             `${STACK}const Page = <T,>(p: T, r) => 'ctor'; makeJayStackComponent().withInteractive(Page);`,
         ],
+        [
+            'a builder in a variable',
+            `${STACK}const builder = makeJayStackComponent().withProps(); builder.withInteractive((p, r) => 'ctor');`,
+        ],
+        [
+            'a builder passed through several variables',
+            `${STACK}const a = makeJayStackComponent(); const b = a.withProps(); const c = b; c.withFastRender(f).withInteractive((p, r) => 'ctor');`,
+        ],
+        [
+            'an aliased makeJayStackComponent',
+            "import { makeJayStackComponent as make } from '@jay-framework/fullstack-component'; make().withInteractive((p, r) => 'ctor');",
+        ],
+        [
+            'a namespace import',
+            "import * as jay from '@jay-framework/fullstack-component'; jay.makeJayStackComponent().withInteractive((p, r) => 'ctor');",
+        ],
         ['makeJayComponent', `${COMPONENT}makeJayComponent(render, (p, r) => 'ctor');`],
         [
             'an aliased makeJayComponent',
@@ -67,24 +83,43 @@ describe('interactiveConstructors', () => {
             'a local makeJayComponent',
             'function makeJayComponent() {} makeJayComponent(r, () => 1);',
         ],
-        ['an imported constructor', "import { P } from './p'; builder.withInteractive(P);"],
+        [
+            'an imported constructor',
+            `${STACK}import { P } from './p'; makeJayStackComponent().withInteractive(P);`,
+        ],
         [
             'a reassigned constructor',
-            'let P = (p, r) => 1; P = (p, r) => 2; builder.withInteractive(P);',
+            `${STACK}let P = (p, r) => 1; P = (p, r) => 2; makeJayStackComponent().withInteractive(P);`,
         ],
+        ['withInteractive of another API', 'other().withInteractive((p, r) => 1);'],
+        [
+            'a local makeJayStackComponent',
+            'function makeJayStackComponent() {} makeJayStackComponent().withInteractive((p, r) => 1);',
+        ],
+        [
+            'makeJayStackComponent of another module',
+            "import { makeJayStackComponent } from './mine'; makeJayStackComponent().withInteractive((p, r) => 1);",
+        ],
+        [
+            'a reassigned builder',
+            `${STACK}let b = makeJayStackComponent(); b = other(); b.withInteractive((p, r) => 1);`,
+        ],
+        ['a builder defined by itself', 'var b = b.next(); b.withInteractive((p, r) => 1);'],
     ])('skips %s', (_, code) => {
         expect(interactiveConstructors(parse(code))).toEqual([]);
     });
 
     it('returns a constructor used twice once', () => {
-        const code = 'const P = (p, r) => 1; a.withInteractive(P); b.withInteractive(P);';
+        const code = `${STACK}const P = (p, r) => 1; const a = makeJayStackComponent(); a.withInteractive(P); a.withInteractive(P);`;
         expect(interactiveConstructors(parse(code))).toHaveLength(1);
     });
 });
 
 describe('refAccess', () => {
     const resolve = (body: string, refsParam = 'refs') => {
-        const source = parse(`builder.withInteractive((props, ${refsParam}) => { ${body} });`);
+        const source = parse(
+            `${STACK}makeJayStackComponent().withInteractive((props, ${refsParam}) => { ${body} });`,
+        );
         const [ctor] = interactiveConstructors(source);
         return refAccess(source, probeArgument(source), ctor);
     };
