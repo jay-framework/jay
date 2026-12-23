@@ -3,12 +3,15 @@
 ## Decisions for the Implementer (TL;DR)
 
 - **Problem:** the hydrate target emits each false-at-SSR create fallback (DL#100) once in its own `hydrateConditional`/`hydrateForEach` **and again inside every ancestor's create fallback**. A subtree at nesting depth _d_ is emitted _d_+1 times.
-- **Fix:** while compiling a page, hoist each create fallback the hydrate path emits into a named `const` inside `hydrate()`. An ancestor's create-mode `c(...)` / `forEach(...)` for **the same element node** then passes that name instead of re-inlining the body.
-- **Registry key = the `HTMLElement` node**, not the text. **Guard = whitespace-normalized text equality**: the ancestor renders its subtree as today, and the name is used only when the result matches the registered body exactly. Otherwise it stays inline. A mismatch costs bytes, never correctness.
-- **Hoist only closed bodies:** `parentDepth === 0` (no `$parent` widened closure, DL#193). Hoisted consts live **inside** `hydrate()`, after the refs-manager block, because create bodies reference ref consts declared there.
-- **Order is safe:** the hydrate path registers a child before the ancestor's create render reaches it, and the consts are arrow functions called lazily, so declaration order inside `hydrate()` does not matter for TDZ.
+- **Fix:** while compiling a page, hoist each create fallback the hydrate path emits into a named, typed `const`. An ancestor's create-mode `c(...)` / `forEach(...)` for **the same element node** then passes that name instead of re-inlining the body.
+- **One create renderer first:** the hydrate path's two hand-written copies of the element renderer are replaced by the element target's own (`renderElementBody`). Both sides of the guard then come from the same code.
+- **Registry key = the `HTMLElement` node**, not the text. **Guard = text equality with all whitespace removed.** Collapsing whitespace is not enough (Q1). Otherwise the body stays inline.
+- **One registry per emitted function.** Consts are emitted inside the function that references them (`hydrate()` or `_headlessX<n>HydrateRender`), after its refs-manager block. The text guard does **not** protect against a const from another function (Q2).
+- **Consts are annotated** `(): BaseJayElement<VS> =>` / `(vs1: ItemVS): BaseJayElement<ItemVS> =>`. Without it the accessors' `vs` is `unknown` (TS2339).
+- **`$parent` bodies (DL#193) are hoisted too:** they take the ancestor data as `_pN` parameters and capture nothing. The `dependsOnParent` flag stays at the call site.
+- **Order is safe:** a child registers before its ancestor's create render reaches it, and the consts are arrow functions called lazily.
 - **No runtime change:** `hydrateConditional`/`hydrateForEach`/`c`/`forEach` already take a callback, and a named const is a callback.
-- **Out of scope (deferred):** the 3 MB inline dev source map, `<template>` cloning for static create subtrees, and inline CSS in the page.
+- **Out of scope (deferred):** the 3 MB inline dev source map, `<template>` cloning for static create subtrees, inline CSS in the page, and sharing headless-instance create code.
 
 ## Background
 
@@ -54,76 +57,79 @@ flowchart TD
 | `headlessInstanceDefs` (`renderHydrate` L1562–1580) ✅                                                | Precedent for collecting extra definitions during the walk and emitting them alongside `hydrate()`.                                               |
 | `preAdoptRefNameGenerator` (L521–537) ✅                                                              | Constraint: the adopt and create paths must arrive at the same ref names. The text guard relies on that and also catches cases where it fails.    |
 | DL#126 scoped coordinates                                                                             | Coordinates repeat across collection items, so they cannot be the registry key. Use the node. They can still seed readable const names.           |
-| DL#193 `$parent` widened closures (`parentDepth`)                                                     | Constraint: such bodies capture enclosing item vars and are not hoisted.                                                                          |
+| DL#193 `$parent` widened closures (`parentDepth`) ✅                                                  | No constraint: `(vs2, _p1) => _p1.name` receives the parent as a parameter, so the body is closed.                                                |
 | Validation / agent-kit (CLAUDE.md prevention order)                                                   | Neither applies: deep `if` nesting is legitimate jay-html. Advising authors to nest less would be a workaround. This is a compiler-output defect. |
 
 **Null hypothesis:** "minifier/gzip already dedupe" is false. Minifiers don't merge identical closures, and gzip's 32 KB window misses most copies ✅ (numbers above).
 
 ## Questions and Answers
 
-1. **Key by text hash instead of by node?** Text alone differs by indentation between the two paths (the hydrate create context starts at `new Indent('    ')`, the ancestor's at a deeper indent ✅ L223–226), and identical text in different scopes could bind differently. Answer: key by node, and compare normalized text as a guard.
-2. **Module scope or inside `hydrate()`?** Inside. Create bodies reference ref consts from `renderedRefsManager` ⚠️ (observed in the AIditor output; verify in Phase 1).
+1. **Key by text hash instead of by node?** Identical text in different scopes could bind differently. Answer: key by node, and compare text as a guard. **How to normalize?** Remove all whitespace. The two paths differ in whether whitespace exists at all (`[ dt(` vs `[dt(`), so collapsing runs matched only 2 of 28 reuse sites in the repo fixtures, and removing it matched 28 of 28 ✅ (instrumented compiler). It cannot hide a real difference in string content, because both texts come from the same node.
+2. **Module scope or inside `hydrate()`?** Inside the function that uses them. Create bodies reference ref consts declared in its refs-manager block ✅ (`const [refManager, [refDel]] = …` inside `hydrate()`). A headless region body compiles to its own module-level function, so it needs its own registry: with one shared registry, a region inside an `if` gave 5 sites where the text matched but the const was in another function ✅, i.e. a `ReferenceError`.
 3. **Hoist a body referenced only once?** Yes, for simplicity: every create fallback the hydrate path emits is hoisted. The cost is about 20 bytes per body, and it avoids a two-pass emitter.
-4. **Headless instances in create mode** use a shared counter, so names differ between copies (L527–529) ✅. Expected outcome: the guard fails and the body stays inline. Count those cases in a test so the residual is visible.
-5. **Should a guard miss warn?** No user-facing warning; it's compiler-internal. A fixture asserts the expected hit count.
+4. **Headless instances in create mode** use a shared counter, so names differ between copies ✅. The guard fails and the body stays inline, **and so does every ancestor's**, because each contains the differing name. Accepted for now; a fixture pins it.
+5. **Should a guard miss warn?** No user-facing warning; it's compiler-internal. Fixtures pin the expected output.
+6. **Why did the two renderers differ?** `renderHydrateElement` hand-writes `e()`/`de()` for the element root, ignoring namespaces. Besides whitespace this is a bug: `<g if="…">` in an `<svg>`, false at SSR, is created with `e('g')` (an HTML element) instead of `svg('g')` ✅. Answer: share the renderer instead of teaching the guard about the differences.
+7. **`<recurse>` in a create body?** Already a validation error in the hydrate target ✅, which has no `renderRecursiveRegion_*` functions. The shared renderer must keep it an error.
 
 ## Design
 
 ### Data
 
 ```ts
-// jay-html-compiler-hydrate.ts (shared with the element target via RenderContext)
+// jay-html-compiler.ts
 interface HoistedCreate {
-    name: string;            // create_<sanitized coordinate>[_n]
-    params: string;          // '' for conditionals, '(vs1: ItemVS)' for forEach items
-    body: string;            // rendered create expression
-    normalized: string;      // body with whitespace collapsed (guard key)
-    imports: Imports;
+    name: string; // create_<sanitized coordinate>[_n]
+    key: string; // rendered body with all whitespace removed (guard)
+    code: string; // const create_X = (…): BaseJayElement<VS> => …;
 }
-type HoistedCreateRegistry = Map<HTMLElement, HoistedCreate>;
+/** One per emitted function. */
+type HoistedCreates = Map<HTMLElement, HoistedCreate>;
 
-// RenderContext (jay-html-compiler.ts)
-hoistedCreates?: HoistedCreateRegistry; // set only by the hydrate target
+// HydrateContext, RenderContext
+hoistedCreates?: HoistedCreates; // undefined outside the hydrate target
 ```
 
 ### Flow
 
-1. `renderHydrate` creates the registry and puts it on `HydrateContext` and every `RenderContext` it builds (`buildRenderContext`, `createRenderContext`).
-2. `renderHydrateElement` (conditional) and the forEach branch build `createBody` as today. If `parentDepth === 0`, they register `{node → HoistedCreate}` and emit `hydrateConditional(cond, adopt, create_X, coord)` / `hydrateForEach(acc, tb, coord, adopt, create_X)`.
-3. Element-target `renderNode`, conditional branch: after rendering `childElement`, if `context.hoistedCreates?.get(htmlElement)` exists and its `normalized` equals the normalized `childElement.rendered`, emit `c(cond, create_X)`. The forEach branch does the same and emits `forEach(acc, create_X, trackBy)`.
-4. `renderHydrate` emits the registered consts, in registration order, between `renderedRefsManager` and `const render = …`.
+1. `renderElementBody(element, context)` exposes the element target's rendering of an element without its `if`/`forEach` directive. Both hydrate create paths call it.
+2. `renderHydrate` creates a registry for `hydrate()`; `renderHydrateHeadlessInstance` creates a new one for its adopt render function. Contexts for functions compiled by the element target (`renderHeadlessInstance`, the region's create version) carry **no** registry.
+3. The hydrate conditional and forEach branches register `{node → HoistedCreate}` and emit `hydrateConditional(cond, adopt, create_X, coord)` / `hydrateForEach(acc, tb, coord, adopt, create_X[, true])`.
+4. Element-target `renderNode`, conditional and forEach branches: if `context.hoistedCreates?.get(htmlElement)` matches the guard, emit `c(cond, create_X)` / `forEach(acc, create_X, trackBy[, true])`.
+5. Each function emits its consts, in registration order, between its refs manager and `const render = …`.
 
 ### Runtime trace (no change) ✅
 
-`hydrateConditional(condition, adoptExisting, createFallback, coordinate)` takes `createFallback: (() => BaseJayElement) | undefined` (`runtime/lib/hydrate.ts` L384–389) and calls it lazily when adoption fails (DL#100). A const arrow is the same value as an inline arrow. The construction context is read when the fallback is **called** (`currentConstructionContext()` inside `e`/`de`), not when it is defined ⚠️ (verify in Phase 1 that `e()`/`de()` read context at call time). So defining it earlier inside `hydrate()` is equivalent.
+`hydrateConditional(condition, adoptExisting, createFallback, coordinate)` takes `createFallback: (() => BaseJayElement) | undefined` (`runtime/lib/hydrate.ts` L384–389) and calls it lazily when adoption fails (DL#100). A const arrow is the same value as an inline arrow. The construction context is read when the fallback is **called** (`currentConstructionContext()` inside `e`/`de`), not when it is defined ✅ (`runtime/lib/element.ts` L63, L177; refs in `references-manager.ts` L153). So defining it earlier inside `hydrate()` is equivalent.
 
 ## Verification Criteria
 
 - Fixture `hydrate/nested-conditional-hoist`: 3-deep nested interactive `if`s. Each create body text appears **exactly once** in `generated-element-hydrate.ts`, and ancestors reference the child const.
 - Fixture with `if` inside `forEach` inside `if`: the item create is hoisted with its param and reused by the ancestor's `forEach(...)`.
-- Fixture with `{$parent.x}` in a nested body: that body is **not** hoisted (stays inline).
-- Fixture with a headless instance inside a nested `if`: output is still correct (guard miss → inline).
-- All existing `compiler-jay-html` and `runtime` hydration tests pass. Existing hydrate fixtures are regenerated, and the diffs show only hoisting.
+- Fixture with `{$parent.x}` in a nested body: hoisted, with `true` kept at both call sites.
+- Fixture with a region inside an `if`, with nested `if`s in the region body: every const is declared in the function that references it. The region also makes the outer bodies miss the guard and stay inline.
+- Fixture with `if` on an SVG child: the create body uses `svg(...)`.
+- The new fixtures type-check.
+- All existing `compiler-jay-html`, `runtime` and `dev-server` hydration tests pass. Existing hydrate fixtures are regenerated, and the diffs show only hoisting.
 - Smoke-test app: a false-at-SSR conditional still appears when toggled on (Level-3 path), with no console errors.
-- AIditor page: minified hydrate code ≤ 300 KB (target ≈ 251 KB) and gzip ≤ 60 KB, measured with the same esbuild minify + gzip as the Problem table.
+- AIditor page: minified hydrate code ≤ 300 KB and gzip ≤ 60 KB. The page has grown since the Problem table: at `jay-aiditor@1c73a1f` the baseline is 907 KB minified / 127 KB gzip ✅ (whole generated module, esbuild minify + gzip).
 
 ## Scope Pre-mortem
 
-| Not handled                                          | Decision                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 3 MB inline source map in dev `?jay-hydrate` modules | Defer: own DL (dev-server/vite-plugin, not the compiler).                                        |
-| Static create subtrees built by `e()` chains         | Defer: `<template>`-clone idea, touches runtime.                                                 |
-| Guard misses (headless instances, ref-name drift)    | Accept for now. Q4's test measures them. Revisit if they exceed ~10% of create bytes on AIditor. |
-| `$parent` bodies                                     | Not hoisted (correctness first).                                                                 |
-| Inline CSS (243 KB) in page HTML                     | Out of scope (not the hydrate script).                                                           |
-| Element target (non-hydrate client render)           | Unaffected: registry is `undefined` there.                                                       |
+| Not handled                                               | Decision                                                                                       |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 3 MB inline source map in dev `?jay-hydrate` modules      | Defer: own DL (dev-server/vite-plugin, not the compiler).                                      |
+| Static create subtrees built by `e()` chains              | Defer: `<template>`-clone idea, touches runtime.                                               |
+| Guard misses (headless instances and all their ancestors) | Accept: AIditor has no `<jay:…>` tags. Revisit if a region-heavy page shows large create code. |
+| Inline CSS (243 KB) in page HTML                          | Out of scope (not the hydrate script).                                                         |
+| Element target (non-hydrate client render)                | Unaffected: registry is `undefined` there.                                                     |
 
 ## Implementation Plan
 
-1. **Phase 1 — verify ⚠️ claims:** refs consts in `renderedRefsManager`, and `e()`/`de()` reading construction context at call time.
-2. **Phase 2 — tests first:** add the four fixtures above with expected output.
-3. **Phase 3 — compiler:** registry type, `RenderContext.hoistedCreates`, registration in the conditional and forEach create paths, reuse in element-target `c`/`renderForEach` call sites, and emission in `renderHydrate`.
-4. **Phase 4 — regenerate** existing hydrate fixtures, run the `compiler-jay-html` + `runtime` + `stack-client-runtime` suites, smoke-test app, and AIditor size measurement. Append Implementation Results.
+1. **Phase 1 — shared create renderer** (own commit): `renderElementBody`, used by both hydrate create paths. SVG fixture; `<recurse>` stays an error.
+2. **Phase 2 — tests first:** add the remaining fixtures above with expected output.
+3. **Phase 3 — compiler:** per-function registry, registration, reuse in `c`/`renderForEach`, emission in `renderHydrate` and `renderHydrateHeadlessInstance`.
+4. **Phase 4 — regenerate** existing hydrate fixtures (`compiler-jay-html`, and `dev-server`'s `expected-hydrate.ts`), run the `compiler-jay-html` + `runtime` + `stack-client-runtime` + `dev-server` suites, smoke-test app, and AIditor size measurement. Append Implementation Results.
 
 ## Examples
 
@@ -140,8 +146,8 @@ hydrateConditional((vs) => vs.tab, () => adoptText('0/1/2', (vs) => vs.title),
 ✅ After:
 
 ```ts
-const create_0_1_2 = () => e('span', {}, [dt((vs) => vs.title)]);
-const create_0_1 = () => de('div', {}, [c((vs) => vs.tab, create_0_1_2)]);
+const create_0_1_2 = (): BaseJayElement<PageViewState> => e('span', {}, [dt((vs) => vs.title)]);
+const create_0_1 = (): BaseJayElement<PageViewState> => de('div', {}, [c((vs) => vs.tab, create_0_1_2)]);
 // …
 hydrateConditional((vs) => vs.open, () => adoptElement('0/1', {}, [ /* … */ ]), create_0_1, '0/1'),
 hydrateConditional((vs) => vs.tab, () => adoptText('0/1/2', (vs) => vs.title), create_0_1_2, '0/1/2'),
