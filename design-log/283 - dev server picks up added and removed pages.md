@@ -1,6 +1,6 @@
 # Design Log #283 — Dev server picks up added and removed pages
 
-**Status:** [Design]
+**Status:** [Implemented]
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -159,3 +159,42 @@ Phase 5. CLI: rebuilt router, definition files. Agent-kit: `dev-server-service.m
 - **Holding reloads delays them by 100 ms** for added and removed files. Plain edits (`change`) are still sent at once unless a rescan is pending.
 - **Adding or removing a page reloads more tabs than strictly needed.** Accepted: such events are rare, and working out which URLs changed hands would duplicate the router's matching.
 - **`attachRouteRegistrar` is removed.** Its only caller in this repo is the CLI (✅ grep). AIditor calls `refreshRoutes()`, which keeps its signature.
+
+---
+
+## Implementation Results
+
+All phases implemented.
+
+| Part                                                    | Where                                                                      |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Live table, serialized rescan, router rebuilt on change | `dev-server/lib/route-table.ts` (`RouteTable`, `livePageRouter`)           |
+| Debounce, held reloads                                  | `dev-server/lib/held-reloads.ts` (`HeldReloads`)                           |
+| One scan for routes and error pages, sorted             | `scanAllRoutes` in `dev-server.ts`                                         |
+| `onRoutesChanged`, `refreshRoutes`                      | `dev-server-service.ts`                                                    |
+| Production order                                        | `mergeProductionRoutes` in `production-build/lib/builder/plugin-routes.ts` |
+| Definition files, one run at a time                     | `stack-cli/lib/server.ts`                                                  |
+
+### Finding: Vite reloaded every tab on its own
+
+Deleting a page that had been served made Vite send `full-reload path=*` at once: the page's tab landed on the 500 before the rescan, and plugin pages reloaded too. `jay-stack-hmr` suppressed Vite's updates with `handleHotUpdate`, which Vite calls for `update` only. It now uses `hotUpdate`, which also covers added and removed files.
+
+Skipping Vite's update also skips its module invalidation: on `change` Vite invalidates before the hook, on add/unlink only after it. Without it, a recreated `page.ts` kept running its old code (caught by the DL#251 test), so the hook invalidates the file's modules itself.
+
+### Deviations
+
+- **`livePageRouter` lives in the dev server**, not the CLI, so its tests use the real wiring. The caller passes `express.Router`, which avoids a new dependency.
+- **`onRoutesChanged` accepts several listeners:** the router and the definition files each register one.
+- **The reload is held even when `refreshRoutes()` finds the change,** if added or removed files are still settling.
+- **The production sort is a named function** so it can be tested without a full build.
+
+### Tests
+
+- `route-rescan.test.ts` (new, 9, real browser), `route-table.test.ts` (new, 5), `plugin-routes.test.ts` (+1). `page-reload.test.ts` uses the real router; its plugin-first workaround and its "send nothing before it has a route" test are gone.
+- Real CLI, by hand: page added → served, `.d.ts` files written; page removed → the root `[slug]` answers; `/aiditor` served with a root `[slug]`.
+- Full suites: dev-server 949/949, stack-cli 341/341, production-build 126/126. Type checks pass.
+- Not run: a production build with a plugin route and a root `[slug]`, end to end. The merged order is tested; that the manifest keeps it and the server takes the first match is read in code (`build-pipeline.ts`, `route-matcher.ts`).
+
+### Claims falsified
+
+- DL#280 (Background, Q4): "Vite's own update for page files is suppressed" held for edits only, not for added or removed files.

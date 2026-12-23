@@ -1,6 +1,7 @@
 import { scanPlugins } from '@jay-framework/stack-server-runtime';
 import {
     parseRouteSegments,
+    sortRoutesByPriority,
     type JayRoute,
     type JayRoutes,
 } from '@jay-framework/stack-route-scanner';
@@ -23,6 +24,20 @@ export async function scanProductionPluginRoutes(
     return scanPluginRoutes(
         projectRoot,
         projectRoutes.filter((route) => !route.devOnly),
+    );
+}
+
+/**
+ * The routes of the production build, in the order the server matches them (DL#283): most specific
+ * first across project and plugin routes, so a root `[slug]` page does not shadow a plugin's
+ * `/settings`. On equal priority the project route comes first. Dev-only routes are left out.
+ */
+export function mergeProductionRoutes(
+    projectRoutes: JayRoutes,
+    pluginRoutes: JayRoutes,
+): JayRoutes {
+    return sortRoutesByPriority(
+        [...projectRoutes, ...pluginRoutes].filter((route) => !route.devOnly),
     );
 }
 

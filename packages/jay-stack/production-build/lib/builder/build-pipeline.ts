@@ -18,7 +18,7 @@ import {
     isAuthoredPublicFile,
     FilesystemArtifactStore,
 } from '@jay-framework/production-server';
-import { scanProductionPluginRoutes } from './plugin-routes';
+import { mergeProductionRoutes, scanProductionPluginRoutes } from './plugin-routes';
 import { compileRouteServerElement, compileRouteHydrateScript } from './server-element-compile';
 import { generateRouteHydrationEntry } from './hydration-entry-gen';
 import { buildInstanceClient } from './instance-client-build';
@@ -325,7 +325,7 @@ export async function buildVersion(options: BuildOptions): Promise<RouteManifest
                 excludedDevOnly.map((r) => r.rawRoute).join(', '),
         );
     }
-    const allRoutes = [...routes, ...pluginRoutes].filter((route) => !route.devOnly);
+    const allRoutes = mergeProductionRoutes(routes, pluginRoutes);
 
     const routeEntries: BuildRouteEntry[] = allRoutes.map((route) => {
         let serverModule: string = '';

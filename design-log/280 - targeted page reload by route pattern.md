@@ -212,3 +212,5 @@ Clearing the cached inline scripts (item 1 above) was not enough. A live page, i
 **Follow-up:** pages added while the server runs, and route order, are DL#283.
 
 **After merging main (DL#281):** the smoke-test step "the frozen copy shows the state at freeze time", skipped there because of this bug, is enabled and passes. Full rebuild, type checks and tests pass for all packages (smoke test 168/168, production half on another port because 4000 was taken). This closes the open `yarn confirm` criterion, apart from its formatting step, which was checked on the changed files.
+
+> ⚠️ **Correction (DL#283):** Background and Q4 say Vite's own update for `.jay-html`, `.jay-contract` and `page.ts` is suppressed. That held for edits only: `handleHotUpdate` does not run for added or removed files, so removing a served page made Vite reload every tab. DL#283 moved `jay-stack-hmr` to the `hotUpdate` hook, which covers all three.

@@ -92,13 +92,18 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
             ...jayStackCompiler(jayRollupConfig),
             {
                 name: 'jay-stack-hmr',
-                handleHotUpdate({ file }) {
+                // Jay reloads pages for these files itself. `hotUpdate`, unlike `handleHotUpdate`, also
+                // runs for added and removed files, which Vite would answer by reloading every tab
+                // (DL#283). Modules of other files stay: ones that failed to resolve an added file.
+                hotUpdate({ type, file, modules }) {
                     if (
                         file.endsWith('.jay-html') ||
                         file.endsWith('.jay-contract') ||
                         file.endsWith('page.ts')
                     ) {
-                        return [];
+                        // Vite drops the file's cached modules before this hook on `update` only.
+                        if (type !== 'update') this.environment.moduleGraph.onFileChange(file);
+                        return modules.filter((module) => module.file !== file);
                     }
                 },
             },
