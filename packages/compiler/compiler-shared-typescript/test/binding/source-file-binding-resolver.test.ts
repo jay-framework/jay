@@ -413,6 +413,7 @@ describe('SourceFileBindingResolver', () => {
                 expect(forBindingResolver.getVariable('i')).toEqual({
                     name: 'i',
                     letOrConst: LetOrConst.LET,
+                    reassigned: true,
                     assignedFrom: {
                         root: mkLiteralVariableRoot(
                             (
@@ -651,6 +652,7 @@ describe('SourceFileBindingResolver', () => {
                 expect(rootBindingResolver.getVariable('z')).toEqual({
                     name: 'z',
                     letOrConst: LetOrConst.LET,
+                    reassigned: true,
                     assignedFrom: {
                         root: mkLiteralVariableRoot(
                             (sourceFile.statements[0] as ts.VariableStatement).declarationList

@@ -14,6 +14,7 @@ const {
     isVariableDeclarationList,
     isForInStatement,
     isForOfStatement,
+    isCatchClause,
     isTypeReferenceNode,
     isArrayTypeNode,
     isFunctionTypeNode,
@@ -24,12 +25,12 @@ import {
     flattenVariable,
     GlobalVariableRoot,
     isImportModuleVariableRoot,
-    mkOtherVariableRoot,
-    mkVariable,
     NameBindingResolver,
+    Variable,
 } from './name-binding-resolver';
 import { isFunctionLikeDeclarationBase } from '../parse/function-like';
 import { byAnd } from './typescript-extras';
+import { findAssignedIdentifiers } from './find-assigned-identifiers';
 
 const BUILT_IN_TYPES = ['RegExp', 'Date'];
 function builtInType(text: string) {
@@ -153,28 +154,30 @@ export class SourceFileBindingResolver {
             } else if (
                 (isForInStatement(node) || isForOfStatement(node)) &&
                 isVariableDeclarationList(node.initializer) &&
-                node.initializer.declarations.length === 1 &&
-                isIdentifier(node.initializer.declarations[0].name)
+                node.initializer.declarations.length === 1
             ) {
-                return doWithChildBindingResolver(node, () => {
-                    let name = (
-                        (node.initializer as ts.VariableDeclarationList).declarations[0]
-                            .name as ts.Identifier
-                    ).text;
-                    nbResolversQueue[0].addVariable(
-                        name,
-                        mkVariable({
-                            name,
-                            root: mkOtherVariableRoot(node),
-                            definingStatement: node,
-                        }),
-                    );
-                });
+                const { name } = node.initializer.declarations[0];
+                return doWithChildBindingResolver(node, () =>
+                    nbResolversQueue[0].addBindingFromNode(name, node),
+                );
+            } else if (isCatchClause(node) && node.variableDeclaration) {
+                const { name } = node.variableDeclaration;
+                return doWithChildBindingResolver(node, () =>
+                    nbResolversQueue[0].addBindingFromNode(name, node),
+                );
             }
             node.getChildren().forEach((child) => visitNode(child, visitor));
             return node;
         };
         visitNode(sourceFile, visitor);
+        this.markReassignedVariables(sourceFile);
+    }
+
+    /** Runs after all names are bound: a function can assign a variable declared further down. */
+    private markReassignedVariables(sourceFile: ts.SourceFile) {
+        findAssignedIdentifiers(sourceFile).forEach((identifier) => {
+            this.findBindingResolver(identifier).resolveIdentifier(identifier).reassigned = true;
+        });
     }
 
     findBindingResolver(node: ts.Node): NameBindingResolver {
@@ -183,8 +186,8 @@ export class SourceFileBindingResolver {
         return found;
     }
 
-    explain(identifier: ts.Identifier | ts.PropertyAccessExpression) {
-        return this.findBindingResolver(identifier).resolvePropertyAccessChain(identifier);
+    explain(expression: ts.Expression): Variable {
+        return this.findBindingResolver(expression).resolvePropertyAccessChain(expression);
     }
 
     explainFlattenedVariableType(flattened: FlattenedAccessChain): ResolvedType {

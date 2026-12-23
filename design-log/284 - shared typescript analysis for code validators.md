@@ -1,6 +1,6 @@
 # Design Log #284 — Shared TypeScript analysis for code validators
 
-**Status:** [Design] — approved 2026-12-23 (Q1–Q12 answered)
+**Status:** [Implemented: 1–2] — approved 2026-12-23 (Q1–Q12 answered)
 **Owner packages:** new `packages/compiler/compiler-shared-typescript`; `compiler`, `compiler-shared`, `compiler-jay-stack`, `stack-cli`, `a11y-validator`
 
 ## Decisions for the Implementer (TL;DR)
@@ -380,3 +380,17 @@ document.querySelector('main'); // jay-dom: allow
 - **Parse cost:** `createSourceFile` per component file and import, once per run. No `Program`, no type checking.
 - **Warnings stay heuristic** where the resolver says "unknown", but the misses are explicit (unknown root) rather than accidental (regex shape).
 - **The move touches the compiler** (`compiler`, `compiler-jay-stack`, `rollup-plugin`) for a validator feature. `flattenVariable` is untouched, and the `reassigned` flag and the widened `explain` signature are additive. Two resolver fixes do reach the compiler: `x!` / `satisfies` now resolve through, and catch / destructured loop variables no longer resolve to an outer or global binding. Both replace a wrong or missing answer; the compiler and `compiler-jay-stack` suites guard them.
+
+## Implementation Results
+
+### PR 1: steps 1–2 (2026-12-23)
+
+- **Package + move:** `compiler-shared-typescript` holds `binding/` and `parse/`. `sources/`, `code-scan/` and the module augmentation come with steps 3–4. The moved tests moved with their files; `isFunctionLikeDeclarationBase` is in `parse/function-like.ts`.
+- **Dependencies:** `compiler-shared` has no TypeScript dependency. `compiler`, `compiler-analyze-exported-types` and `rollup-plugin` now declare `typescript-bridge`.
+- **Resolver:** `reassigned` (second pass, `binding/find-assigned-identifiers.ts`), `explain(ts.Expression)`, `x!` / `satisfies` unwrapping, catch and destructured loop bindings. 37 new tests in `binding-gaps.test.ts`; 23 failed before the fix.
+- **`reassigned` also covers** `++` / `--`, destructuring targets (with defaults and rest) and `for (x of …)` without a declaration, not only `=` / compound assignment with an identifier (Q3).
+- **Existing expectations changed:** two loop tests in `source-file-binding-resolver.test.ts` gain `reassigned: true` (`i++`, `z = z + 1`). Compiler tests are unchanged.
+- **Tests:** compiler-shared-typescript 132/132, compiler 157/157, rollup-plugin 47/47, compiler-jay-stack 73/73, compiler-shared 137/137, cli 7/7, compiler-analyze-exported-types 8 passed (4 skipped).
+- **Downstream:** all runtime, jay-stack and plugin suites pass (dev-server 965/965, stack-cli 341/341, a11y-validator 447/447); all 46 packages build and type-check; the examples build and pass.
+- **Known limit (kept):** an alias inside a function declared above its source (`function f() { const q = d; … } const d = document;`) resolves to a global named `d`, because initializers are resolved in file order. For validators this is a miss, not a false finding.
+- **Claims falsified:** "Five checks read component JS/TS" (six, Q10); "the compiler's results do not change" (corrected in Trade-offs before implementation).

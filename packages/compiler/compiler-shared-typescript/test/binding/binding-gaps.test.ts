@@ -1,0 +1,146 @@
+import tsBridge from '@jay-framework/typescript-bridge';
+import type * as ts from 'typescript';
+import {
+    flattenVariable,
+    isGlobalVariableRoot,
+    isParamVariableRoot,
+    SourceFileBindingResolver,
+    Variable,
+    VariableRootType,
+} from '../../lib';
+import { createTsSourceFile } from '../test-utils/ts-source-utils';
+
+const { isCallExpression, isIdentifier, forEachChild } = tsBridge;
+
+/** Explains the only argument of the `probe(…)` call in the code. */
+function explainProbe(code: string): Variable {
+    const sourceFile = createTsSourceFile(code);
+    let argument: ts.Expression | undefined;
+    const visit = (node: ts.Node) => {
+        if (
+            isCallExpression(node) &&
+            isIdentifier(node.expression) &&
+            node.expression.text === 'probe'
+        )
+            argument = node.arguments[0];
+        forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return new SourceFileBindingResolver(sourceFile).explain(argument!);
+}
+
+function resolve(code: string) {
+    const { path, root } = flattenVariable(explainProbe(code));
+    if (!root) return { path, root: undefined };
+    if (isParamVariableRoot(root)) return { path, root: `param#${root.paramIndex}` };
+    if (isGlobalVariableRoot(root)) return { path, root: `global:${root.name}` };
+    return { path, root: VariableRootType[root.kind] };
+}
+
+const inConstructor = (body: string) => `const page = (props, refs) => { ${body} };`;
+
+describe('SourceFileBindingResolver expressions', () => {
+    it.each([
+        ["refs['h']", { path: ['h'], root: 'param#1' }],
+        ['refs.h!', { path: ['h'], root: 'param#1' }],
+        ['refs!.h', { path: ['h'], root: 'param#1' }],
+        ['(refs satisfies Refs).h', { path: ['h'], root: 'param#1' }],
+        ['(refs as Refs).h', { path: ['h'], root: 'param#1' }],
+        ['refs?.h', { path: ['h'], root: 'param#1' }],
+    ])('resolves %s', (expression, expected) => {
+        expect(resolve(inConstructor(`probe(${expression})`))).toEqual(expected);
+    });
+});
+
+describe('SourceFileBindingResolver scopes', () => {
+    it('binds a catch variable', () => {
+        expect(resolve('try {} catch (document) { probe(document) }')).toEqual({
+            path: [],
+            root: 'Other',
+        });
+    });
+
+    it('binds a destructured catch variable', () => {
+        expect(resolve('try {} catch ({ document }) { probe(document) }')).toEqual({
+            path: ['document'],
+            root: 'Other',
+        });
+    });
+
+    it('a catch variable does not leak out of the catch clause', () => {
+        expect(resolve('try {} catch (document) {} probe(document)')).toEqual({
+            path: [],
+            root: 'global:document',
+        });
+    });
+
+    it('a catch clause without a variable keeps the outer binding', () => {
+        expect(resolve(inConstructor('try {} catch { probe(refs.h) }'))).toEqual({
+            path: ['h'],
+            root: 'param#1',
+        });
+    });
+
+    it.each([
+        ['for (const { document } of frames) probe(document)', ['document']],
+        ['for (const [document] of frames) probe(document)', ['0']],
+        ['for (const document of frames) probe(document)', []],
+        ['for (const document in frames) probe(document)', []],
+    ])('binds the loop variable of %s', (code, path) => {
+        expect(resolve(code)).toEqual({ path, root: 'Other' });
+    });
+});
+
+describe('SourceFileBindingResolver reassignment', () => {
+    const isReassigned = (code: string) => explainProbe(code).reassigned;
+
+    it.each([
+        ['assignment', 'let r = props; r = refs; probe(r)'],
+        ['assignment to an uninitialised variable', 'let r; r = refs; probe(r)'],
+        ['compound assignment', 'let r = props; r ??= refs; probe(r)'],
+        ['increment', 'let r = 0; r++; probe(r)'],
+        ['decrement', 'let r = 0; --r; probe(r)'],
+        ['object destructuring', 'let r = props; ({ r } = refs); probe(r)'],
+        ['renamed object destructuring', 'let r = props; ({ h: r } = refs); probe(r)'],
+        ['destructuring with a default', 'let r = props; ({ h: r = props } = refs); probe(r)'],
+        ['object rest', 'let r = props; ({ ...r } = refs); probe(r)'],
+        ['array destructuring', 'let r = props; [r] = refs; probe(r)'],
+        ['array rest', 'let r = props; [, ...r] = refs; probe(r)'],
+        ['for-of target', 'let r = props; for (r of refs) {} probe(r)'],
+        ['parameter assignment', 'refs = props; probe(refs)'],
+        ['nested function', 'let r = props; const f = () => { r = refs; }; probe(r)'],
+    ])('flags %s', (_, body) => {
+        expect(isReassigned(inConstructor(body))).toBe(true);
+    });
+
+    it('flags an assignment that comes before the declaration in the file', () => {
+        expect(isReassigned('function init() { el = document; } let el = null; probe(el)')).toBe(
+            true,
+        );
+    });
+
+    it('flags the variable an alias was assigned from', () => {
+        const alias = explainProbe(
+            inConstructor('let r = props; r = refs; const h = r.h; probe(h)'),
+        );
+        expect(alias.assignedFrom?.accessedFrom?.reassigned).toBe(true);
+    });
+
+    it.each([
+        ['a plain declaration', 'const r = refs; probe(r)'],
+        ['a property assignment', 'const r = refs; r.h = 1; probe(r)'],
+        ['an element assignment', "const r = refs; r['h'] = 1; probe(r)"],
+        ['a comparison', 'const r = refs; r === props; probe(r)'],
+        ['assignment to a shadowing variable', 'const r = refs; { let r; r = props; } probe(r)'],
+        ['a read inside a destructuring default', 'let a; const r = refs; [a = r] = x; probe(r)'],
+    ])('does not flag %s', (_, body) => {
+        expect(isReassigned(inConstructor(body))).toBe(undefined);
+    });
+
+    it('leaves flattenVariable unchanged: it resolves to the initializer', () => {
+        expect(resolve(inConstructor('let r = props; r = refs; probe(r.h)'))).toEqual({
+            path: ['h'],
+            root: 'param#0',
+        });
+    });
+});
