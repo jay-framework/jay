@@ -1,31 +1,32 @@
 # Design Log #284 — Shared TypeScript analysis for code validators
 
-**Status:** [Design] — approved 2026-12-23 (Q1–Q9 answered)
+**Status:** [Design] — approved 2026-12-23 (Q1–Q12 answered)
 **Owner packages:** new `packages/compiler/compiler-shared-typescript`; `compiler`, `compiler-shared`, `compiler-jay-stack`, `stack-cli`, `a11y-validator`
 
 ## Decisions for the Implementer (TL;DR)
 
 1. **New package `@jay-framework/compiler-shared-typescript`** (Q1), between `compiler-shared` and `compiler`: `compiler` / `compiler-jay-stack` / `stack-cli` / validator plugins → `compiler-shared-typescript` → `compiler-shared` + `typescript-bridge`. It holds the TS parsing, the binding resolver and the code-scan helpers. Its name starts with `compiler-`, so the DL#179 leak scan already keeps it out of plugin serve entries (`validate-plugin.ts:802` ✅ verified).
-2. **Move, don't copy** the binding resolver out of `compiler/lib/components-files/` (Q2): `name-binding-resolver.ts`, `source-file-binding-resolver.ts`, `flattened-access-chain-utils.ts`, `typescript-extras.ts`, `isFunctionLikeDeclarationBase` (from `ts-utils/ts-compiler-utils.ts`), `create-ts-source-file-from-source.ts`, `ts-utils/extract-imports.ts`. `compiler` imports them from the new package; its `index.ts:12-17` re-exports are removed (no shim, CLAUDE.md). The secure-split analyzers stay in `compiler`.
-3. **`compiler-shared` stops depending on TypeScript.** It drops `export * from '@jay-framework/typescript-bridge'` (`compiler-shared/lib/index.ts:21` ✅ verified, its only TS use) and the `typescript` / `typescript-bridge` deps. No package imports `ts` from `compiler-shared` (✅ verified: multi-line import scan of `packages/` and `examples/`, 2026-12-23).
+2. **Move, don't copy** the binding resolver out of `compiler/lib/components-files/` (Q2): `name-binding-resolver.ts`, `source-file-binding-resolver.ts`, `flattened-access-chain-utils.ts`, `typescript-extras.ts`, `isFunctionLikeDeclarationBase` (from `ts-utils/ts-compiler-utils.ts`), `create-ts-source-file-from-source.ts`, `ts-utils/extract-imports.ts`. `compiler` imports them from the new package; its re-exports of moved files, `index.ts` lines 3, 6, 10, 12, 13 and 17, are removed (no shim, CLAUDE.md). Lines 14–16 (`SourceFileStatementDependencies`, `mkTransformer`) stay. The secure-split analyzers stay in `compiler`.
+3. **`compiler-shared` stops depending on TypeScript.** It drops `export * from '@jay-framework/typescript-bridge'` (`compiler-shared/lib/index.ts:21` ✅ verified, its only TS use) and the `typescript` / `typescript-bridge` deps. No package imports `ts` from `compiler-shared` (✅ verified: multi-line import scan of `packages/` and `examples/`, 2026-12-23). `compiler`, `compiler-analyze-exported-types` and `rollup-plugin` import `typescript-bridge` without declaring it (✅ verified, scan of `package.json`): each must declare it in the same step, or clean build order and strict installs break.
 4. **One parse per file per validate run.** A `SourceFileCache` owned by `stack-cli validate` creates each `ParsedSource` (text, `ts.SourceFile`, a lazily built `SourceFileBindingResolver`) once. Every built-in check and every plugin validator reads the same object.
 5. **What is scanned: the component entry plus its relative imports, `.ts` or `.js`** (Q4). The entry is `page.ts` for pages (only `page.ts`, no `page.js`) and `<name>.ts` for headfull components, as `findComponentFile` does today. From the entry, relative imports are followed transitively into `.ts/.tsx/.js/.jsx/.mjs` files under the project root, excluding `node_modules`.
 6. **Plugins get it through `ctx.code?: ComponentCode`** on `JayHtmlValidationContext`, declared with module augmentation from `compiler-shared-typescript` so that `compiler-shared` stays TS-free (Q5). Built outside the per-validator loop (`validate.ts:2101` builds `ctx` once per validator × file ✅ verified).
 7. **The resolver does not track reassignment** (Q3, ✅ verified by probe below). Add a `reassigned` flag to `Variable`, set when an assignment targets it. The code-scan helpers (not `flattenVariable`) treat a reassigned binding as **unknown**, which gives no finding. This replaces today's _wrong_ answer (it resolves to the initializer).
 8. **`SourceFileBindingResolver.explain` accepts `ts.Expression`** (widened from `Identifier | PropertyAccessExpression`, `source-file-binding-resolver.ts:186` ✅ verified). `resolvePropertyAccessChain` already handles `refs['h']` (`name-binding-resolver.ts:318-323`, ✅ verified by probe).
-9. **Migrate four checks** to the AST: stack-cli direct-document-access + scroll lock, touch listeners (DL#248), INP (DL#249), and a11y `focus-non-focusable-ref` (DL#279, PR #266, rebased). Reduced-motion JS (DL#252) is deferred (Q6).
+9. **Migrate five checks** to the AST: stack-cli direct-document-access + scroll lock, touch listeners (DL#248), INP (DL#249), `RAW-HTML-SINK` (DL#242, Q10), and a11y `focus-non-focusable-ref` (DL#279, PR #266, rebased). Reduced-motion JS (DL#252) is deferred (Q6).
 10. **Plugin-developer docs:** new `agent-kit-template/plugin/code-validators.md`, linked from `plugin/INSTRUCTIONS.md` and the "Validator Utilities" section of `plugin/validation.md`.
-11. **One code suppression, applied centrally** (Q9): `// jay-allow: <prefix>/<rule>[, …] [-- reason]`, on the line or the line above, read from comment trivia. Findings carry `rule` + `location` (new optional fields on `JayHtmlValidationFinding`); `stack-cli validate` drops suppressed ones for built-ins and plugins alike. Replaces `jay-dom: allow` / `jay-gesture: allow` / `jay-inp: allow`; a leftover old marker warns.
+11. **One code suppression, applied centrally** (Q9): `// jay-allow: <prefix>/<rule>[, …] [-- reason]`, on the line or the line above, read from comment trivia. Findings carry `rule` + `location` (new optional fields on `JayHtmlValidationFinding`); `stack-cli validate` drops suppressed ones for built-ins and plugins alike. Replaces `jay-dom: allow` / `jay-gesture: allow` / `jay-inp: allow` / `jay-validations: RAW-HTML-SINK`; a leftover old marker warns. **Warnings only:** an `error` finding is never suppressed (Q11).
 
 ## Background
 
-Five checks read component JS/TS today, each with its own file lookup and its own regex dialect:
+Six checks read component JS/TS today, each with its own file lookup and its own regex dialect:
 
 | Check                                       | Where                                                            | Input                                                  |
 | ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
 | Direct `document.*` access + scroll lock    | `stack-cli/lib/validate.ts:789-857` ✅                           | raw lines, **not masked**                              |
 | Touch listeners (DL#248)                    | `validate.ts:874-903` ✅                                         | masked lines + read-back of original text              |
 | INP (DL#249)                                | `stack-cli/lib/inp-responsiveness.ts` ✅                         | masked text + bracket matching for `.withInteractive(` |
+| `RAW-HTML-SINK` (DL#242)                    | `stack-cli/lib/validate-html-safety.ts:125-153` ✅               | own `findComponentFile` copy; raw lines, not masked    |
 | `focus-non-focusable-ref` (DL#279, PR #266) | `a11y-validator/lib/validators/focus-call-rules.ts`              | own file read; masked text, six regexes, paren matcher |
 | Reduced-motion JS (DL#252)                  | `design-system-validator/lib/validators/reduced-motion-js.ts` ✅ | own `src/` walk; masked regex                          |
 
@@ -44,7 +45,7 @@ Meanwhile, `compiler` has had a scope-aware binding resolver for years (`basic-a
 
 2. **Each check re-reads and re-scans the file.** No shared parse, no shared lookup (PR #266 copies `findComponentFile`, its Deviation 3).
 3. **Only the entry file is scanned.** `document.getElementById` in `./dom-helpers.js` imported by `page.ts` is invisible.
-4. **Shared cause (CLAUDE.md rule 4):** DL#248, #249, #252 and #279 each worked around the same obstacle, which is that validators have no parsed source. This DL removes the obstacle.
+4. **Shared cause (CLAUDE.md rule 4):** DL#242, #248, #249, #252 and #279 each worked around the same obstacle, which is that validators have no parsed source. This DL removes the obstacle.
 
 ## Prior Art / Adjacent Mechanisms
 
@@ -93,7 +94,7 @@ Resolution rules (proposal): only relative specifiers (`isRelativeImport`); try 
 
 **Q5: How does `ctx` carry a TS type if `compiler-shared` is TS-free?**
 Options: (a) module augmentation: `compiler-shared-typescript` declares `declare module '@jay-framework/compiler-shared' { interface JayHtmlValidationContext { code?: ComponentCode } }`; (b) `code?: unknown` in `compiler-shared` plus `getComponentCode(ctx)` in the new package; (c) plugins call `componentCode(ctx)` which reads through a cache keyed by `ctx`.
-Proposal: (a). It's typed, needs no runtime accessor, and is visible as soon as a validator imports anything from the new package.
+Proposal: (a). It's typed (✅ verified: augmentation merges against tsup's bundled `export { type X }` output, also through `JayHtmlValidatorFn`), needs no runtime accessor, and is visible as soon as a validator imports anything from the new package.
 A (user): **(a) module augmentation.**
 
 **Q6: Reduced-motion JS (DL#252, project validator walking all of `src/`)?**
@@ -116,9 +117,18 @@ Proposal: one directive, applied centrally (design § Suppression in code):
 - On a line with code it covers that line; alone on its line it covers the next code line.
 - Rule ID required (no blanket allow). IDs are `<prefix>/<rule>`. Built-ins: `dom/direct-access`, `dom/body-style-overflow`, `gesture/swipe-touch-listener`, `inp/blocking-dialog`, `inp/settimeout-zero-yield`. Plugins use their `validationOverrides` key as the prefix (`a11y/focus-non-focusable-ref`), so one rule has the same name in jay-html and in code.
 - Read from real comment trivia only, never from string text.
-- The three old markers are removed (CLAUDE.md: no backward compatibility). `validate` warns on a leftover old marker and names the replacement. Otherwise a removed marker would silently stop suppressing.
+- The old markers are removed (CLAUDE.md: no backward compatibility). `validate` warns on a leftover old marker and names the replacement. Otherwise a removed marker would silently stop suppressing.
 
 A (user): **Approved as proposed**: `jay-allow: <prefix>/<rule>` and the leftover-marker warning.
+
+**Q10: `RAW-HTML-SINK` (DL#242)?** Found in review: a sixth code reader, with its own `findComponentFile` copy and a fourth marker, `// jay-validations: RAW-HTML-SINK <reason>`.
+A (user): **Migrate it**; it is another workaround for the same obstacle. Rule ID `html/raw-sink`. DL#242 requires a reason, so for this rule `jay-allow` works only with a `-- reason`; without one the finding stays and its hint asks for the reason.
+
+**Q11: Does `jay-allow` suppress errors?**
+A (user): **No, errors must be fixed.** The central filter drops only `severity: 'warning'` findings, and the hint is appended only to warnings.
+
+**Q12: INP in `makeJayComponent` constructors?** Today only `.withInteractive(…)` is scanned; `interactiveConstructors` returns both.
+A (user): **Yes, scan both.** Intended behaviour change: new INP warnings on client-only components.
 
 ## Design
 
@@ -195,7 +205,10 @@ export function refAccess(
   ctor: ts.FunctionLikeDeclarationBase,
 ): string[] | undefined;
 
-/** `expr` resolves to the global `name` (not shadowed, aliases followed), e.g. `document`. */
+/**
+ * `expr` resolves to the global `name` (not shadowed, aliases followed), e.g. `document`.
+ * A leading `window.` / `globalThis.` is the global object itself: `window.document` is `document`.
+ */
 export function isGlobalAccess(
   source: ParsedSource,
   expr: ts.Expression,
@@ -211,11 +224,20 @@ export function isParam(
 ): boolean;
 ```
 
+**Resolver rules the helpers depend on** (review probe, 2026-12-23, ✅ each result observed):
+
+- `reassigned` is set in a **second pass**, after all declarations are bound: a function can assign a `let` declared further down.
+- A root may be `undefined` (`let d; d.x()`): treat as unknown, never dereference.
+- `refs.h!.exec$` and `refs satisfies T` resolve to root `Other` today: unwrap non-null and `satisfies` like `as`.
+- `catch (document)` and `for (const { document } of xs)` resolve to the **global** today: bind catch variables and destructured loop variables.
+- The import walk must also follow `export … from './x'`; `extractImportedModules` returns only `import` declarations, so barrel files would be missed.
+
 ### Built-in check migration (stack-cli)
 
 - `checkDirectDocumentAccess(code: ComponentCode)`: visit `CallExpression` / `PropertyAccessExpression` in every file of `code.files`; fire when `isGlobalAccess(…, 'document', [method])`. Emits `rule: 'dom/direct-access'` + `location`; suppression is central (§ Suppression in code).
 - `checkTouchListeners`: `addEventListener` whose first argument is a `touch*` string literal, or `ontouch*` property call/assignment. All files.
 - `findInpWarnings`: inside `interactiveConstructors(entry)` only (Q8).
+- `checkRawHtmlSinks` (Q10): assignment to `.innerHTML` / `.outerHTML`, `.insertAdjacentHTML(…)` calls, and global `document.write` / `writeln`. All files. `rule: 'html/raw-sink'`.
 - The per-run cache replaces `scannedComponents`. A helper file imported by several pages is reported once, under its own `relativePath`.
 
 ### a11y `focus-non-focusable-ref` (PR #266)
@@ -249,7 +271,8 @@ flowchart LR
 
 - **Central, not per check.** `stack-cli validate` filters built-in and plugin findings in one place, so validators never parse comments. The `Suppress with …` hint is appended by `validate` for every finding with `rule` + `location`, replacing the per-message hints.
 - **Directive grammar:** `/^\s*jay-allow:\s*([\w-]+\/[\w-]+(?:\s*,\s*[\w-]+\/[\w-]+)*)\s*(?:--.*)?$/` over the text of each comment found by `ts.forEachLeadingCommentRange` / `forEachTrailingCommentRange` (scanned once per file). "Next code line" is the line of the first token after the comment.
-- **Reported:** a malformed `jay-allow` (no rule ID); a leftover `jay-dom: allow` / `jay-gesture: allow` / `jay-inp: allow` (with its replacement). Both are warnings, located like any code finding.
+- **Warnings only** (Q11). An `error` finding passes the filter untouched.
+- **Reported:** a malformed `jay-allow` (no rule ID); a leftover `jay-dom: allow` / `jay-gesture: allow` / `jay-inp: allow` or `jay-validations: RAW-HTML-SINK` (with its replacement). Both are warnings, located like any code finding.
 - **jay-html findings** (no `location`) keep the page-level `<script type="application/jay-validations">` mechanism (DL#174) unchanged.
 
 ### Agent-kit docs
@@ -265,8 +288,9 @@ flowchart LR
 4. Each `.ts` file is parsed once per run (counter in a test around `SourceFileCache`).
 5. Existing DL#248 / #249 / #279 fixtures pass unchanged, or each difference is listed in Implementation Results with why.
 6. `compiler-shared` builds with no `typescript` dependency; `compiler`, `compiler-jay-stack`, `rollup-plugin` tests pass after the move.
-7. `jay-stack validate` on `examples/jay-stack/fake-shop`: same warnings as before, minus documented false positives.
-8. Suppression fixtures (Q9): a trailing `// jay-allow: dom/direct-access` drops the finding; one on the line above drops it; a wrong rule ID does not; `"jay-allow: dom/direct-access"` inside a string does not; a plugin finding with `rule` + `location` in an imported `.js` file is dropped by a directive there; `// jay-dom: allow` yields the leftover-marker warning.
+7. `jay-stack validate` on `examples/jay-stack/fake-shop`: same warnings as before, minus documented false positives. The examples contain no direct `document` access (✅ grep), so also plant one violation per migrated rule, in `page.ts` and in an imported helper.
+8. Suppression fixtures (Q9): a trailing `// jay-allow: dom/direct-access` drops the finding; one on the line above drops it; a wrong rule ID does not; `"jay-allow: dom/direct-access"` inside a string does not; a plugin finding with `rule` + `location` in an imported `.js` file is dropped by a directive there; `// jay-dom: allow` yields the leftover-marker warning; an `error` finding is not dropped (Q11); `html/raw-sink` without a reason is not dropped (Q10).
+9. `window.document.querySelector(…)` and `window.alert(…)` fire; a helper reached through `export * from` is scanned.
 
 ## Scope Pre-mortem
 
@@ -281,21 +305,24 @@ flowchart LR
 | `plugin-validator` export scan on the new package   | Out of scope                                                                                                 |
 | Headless plugin code (component in `node_modules`)  | Out of scope (as DL#279 Q6)                                                                                  |
 | Type-aware checks (`HTMLElement` vs component ref)  | Out of scope: no `Program` / type checker, parse only                                                        |
+| Plugin finding in a helper shared by several pages  | Accepted: reported once per page (small risk, user)                                                          |
 | Unused / unknown-rule `jay-allow` directives        | Deferred: plugin rule IDs are not declared anywhere, so "unknown" cannot be told from "plugin not installed" |
 | File-level or block-level `jay-allow`               | Not added: line scope only, so every suppression sits next to the code it excuses                            |
 | `jay-allow` for project-validator findings (DL#232) | Deferred with Q6                                                                                             |
 
 ## Implementation Plan
 
-1. **Package + move.** Create `compiler-shared-typescript` (copy `typescript-bridge`'s `package.json` / `vite.config.ts` / `tsconfig.json` shape). `git mv` the files in TL;DR 2 with their tests. Update imports in `compiler`, `compiler-jay-stack`, `rollup-plugin`. Remove `compiler`'s re-exports. Drop TS from `compiler-shared`. `yarn build && yarn test` for the compiler group.
-2. **Resolver fixes.** Tests first: reassignment fixtures (Q3 table), `explain(ElementAccessExpression)`. Then `reassigned` + widened `explain`.
+1. **Package + move.** Create `compiler-shared-typescript` (copy `typescript-bridge`'s `package.json` / `vite.config.ts` / `tsconfig.json` shape). `git mv` the files in TL;DR 2 with their tests. Declare `typescript-bridge` where it is used undeclared (TL;DR 3) and add the new package to the Vite `external` lists. Update imports in `compiler`, `compiler-jay-stack`, `rollup-plugin`. Remove `compiler`'s re-exports. Drop TS from `compiler-shared`. `yarn build && yarn test` for the compiler group.
+2. **Resolver fixes.** Tests first: reassignment fixtures (Q3 table), `explain(ElementAccessExpression)`. Then `reassigned` (second pass) + widened `explain`, non-null / `satisfies` unwrapping, catch and destructured loop bindings.
 3. **Sources.** `SourceFileCache`, `ParsedSource`, import resolution (Q4), `ComponentCode`. Fixtures: `.ts → .js → .ts` chains, `.js`→`.ts` swap, `index` resolution, cycle, `node_modules` skip.
 4. **Code-scan helpers.** Fixtures for `interactiveConstructors` (both component styles), `refAccess`, `isGlobalAccess`, `isParam`.
 5. **Suppression.** `rule` / `location` on `JayHtmlValidationFinding`; `ParsedSource.suppressions`; central filter + hint in `validate`; malformed and leftover-marker warnings. Fixtures per Verification 8.
-6. **stack-cli migration.** Wire the cache into `validate`; port document access / scroll lock, touch, INP (emitting `rule` + `location`); delete `component-source.ts`, the masked-line code and the three old markers. Fill `ctx.code` for plugins.
+6. **stack-cli migration.** Wire the cache into `validate`; port document access / scroll lock, touch, INP, raw HTML sinks (emitting `rule` + `location`); delete `component-source.ts`, the masked-line code and the four old markers. Old markers → `jay-allow` in every guide, in the same PR: the developer / designer guides, `developer/html-safety.md`, and a11y-validator's `focus-and-dialogs.md` / `swipe-gestures.md`. Fill `ctx.code` for plugins.
 7. **a11y.** Rebase PR #266 onto `ctx.code`; append `↩️ Reversed by DL#284` to DL#279 TL;DR 4 and its index line.
-8. **Docs.** `plugin/code-validators.md`, links in `INSTRUCTIONS.md` and `validation.md`; old markers → `jay-allow` in the developer / designer guides; DL#147 note that code checks now use the AST; DL#176 note on the `jay-allow` mechanism.
+8. **Docs.** `plugin/code-validators.md`, links in `INSTRUCTIONS.md` and `validation.md`; DL#147 note that code checks now use the AST; DL#176 note on the `jay-allow` mechanism.
 9. `yarn confirm`; live run on `fake-shop` (Verification 7).
+
+**PR split:** steps 1–2 (no validator change); 3–6; 7–8. `yarn confirm` on each.
 
 ## Examples
 
@@ -352,4 +379,4 @@ document.querySelector('main'); // jay-dom: allow
 - **One more package** in exchange for a TS-free `compiler-shared` and one home for code analysis.
 - **Parse cost:** `createSourceFile` per component file and import, once per run. No `Program`, no type checking.
 - **Warnings stay heuristic** where the resolver says "unknown", but the misses are explicit (unknown root) rather than accidental (regex shape).
-- **The move touches the compiler** (`compiler`, `compiler-jay-stack`, `rollup-plugin`) for a validator feature. The compiler's results do not change: `flattenVariable` is untouched, and the new `reassigned` flag and the widened `explain` signature are additive.
+- **The move touches the compiler** (`compiler`, `compiler-jay-stack`, `rollup-plugin`) for a validator feature. `flattenVariable` is untouched, and the `reassigned` flag and the widened `explain` signature are additive. Two resolver fixes do reach the compiler: `x!` / `satisfies` now resolve through, and catch / destructured loop variables no longer resolve to an outer or global binding. Both replace a wrong or missing answer; the compiler and `compiler-jay-stack` suites guard them.
