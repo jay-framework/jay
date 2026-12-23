@@ -33,6 +33,7 @@ import type {
     Redirect3xx,
     ServerError5xx,
 } from '@jay-framework/fullstack-component';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
@@ -1347,9 +1348,20 @@ async function handleClientOnlyRequest(
 }
 
 /**
- * Runs a page through Vite's HTML transform. Vite serves the page's inline scripts as html-proxy
- * modules keyed by path and position, so a live page, its frozen view and its variants share them:
- * drop the cached ones first, or this page would run a script of the page served before it.
+ * The path Vite keys a page's inline scripts by. A live page, its frozen view and its variants
+ * differ only in the query, so a URL with a query gets a key of its own (DL#280) — hashed, since a
+ * query can be longer than a file name may be (DL#229).
+ */
+function inlineScriptsPath(url: string): string {
+    const [pagePath, query] = url.split(/\?(.*)/s);
+    if (!query) return pagePath || '/';
+    const hash = createHash('sha256').update(query).digest('hex').slice(0, 16);
+    return `${pagePath || '/'}__jay_${hash}.html`;
+}
+
+/**
+ * Runs a page through Vite's HTML transform. The cached inline scripts are dropped first, so the
+ * page runs the scripts of this render and not those of the previous one.
  */
 async function transformPageHtml(vite: ViteDevServer, url: string, html: string): Promise<string> {
     for (const [id, mod] of vite.moduleGraph.idToModuleMap) {
@@ -1357,9 +1369,7 @@ async function transformPageHtml(vite: ViteDevServer, url: string, html: string)
             vite.moduleGraph.invalidateModule(mod);
         }
     }
-    return encodeBracketsInAssetUrls(
-        await vite.transformIndexHtml(url?.split('?')[0] || '/', html),
-    );
+    return encodeBracketsInAssetUrls(await vite.transformIndexHtml(inlineScriptsPath(url), html));
 }
 
 /**

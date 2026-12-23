@@ -200,3 +200,13 @@ Implemented as designed, with these additions and deviations:
 **Verification criteria:** all covered by the tests above except `yarn confirm`. `routePrefix`, `getRoutePrefix` and `joinBase` no longer appear in `packages/`. For error pages, the break-then-fix (5xx) and edit-the-404-page cases are tested; delete-then-recreate with a 404 page is not tested separately.
 
 **Claims falsified:** "the static plugin route wins" over a root `[slug]` page (see Problem). Decision 7 as first written, "no open tab can be showing it": error pages and variants can.
+
+### Addendum: each view of a page has its own inline scripts
+
+Clearing the cached inline scripts (item 1 above) was not enough. A live page, its frozen view and its variants still shared one html-proxy key, so views loading at the same time could swap scripts. This DL makes that likelier, because one edit reloads all of them together. `inlineScriptsPath` now gives any URL with a query its own key: a hash of the query, as a query can exceed the file name limit (DL#229).
+
+`inline-scripts.test.ts` 2/2: the frozen state survives when the live page was opened first (fails with the clearing turned off: `Count: 5` instead of `Count: 9`), and three views rendered before any script is requested each get their own script (failed before this addendum).
+
+**Not handled:** two tabs at the exact same URL with different cookies still share a key.
+
+**Follow-up:** pages added while the server runs, and route order, are DL#283.
