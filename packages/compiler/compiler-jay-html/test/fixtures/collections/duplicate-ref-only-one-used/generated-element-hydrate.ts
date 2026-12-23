@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -86,6 +87,13 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         filters: filtersRefManager,
     });
+    const create_S0_0_1 = (
+        vs1: CategoryOfFilter2OfDuplicateRefHeadlessViewState,
+    ): BaseJayElement<CategoryOfFilter2OfDuplicateRefHeadlessViewState> =>
+        e('div', {}, [
+            e('span', {}, [dt((vs1) => vs1.name)]),
+            e('input', { type: 'checkbox' }, [], refIsSelected()),
+        ]);
     const render = (viewState: DuplicateRefOnlyOneUsedViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -98,12 +106,7 @@ export function hydrate(
                         adoptText((vs1) => vs1.name, 'S1/0'),
                         adoptElement('S1/1', {}, [], refIsSelected()),
                     ],
-                    (vs1: CategoryOfFilter2OfDuplicateRefHeadlessViewState) => {
-                        return e('div', {}, [
-                            e('span', {}, [dt((vs1) => vs1.name)]),
-                            e('input', { type: 'checkbox' }, [], refIsSelected()),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         ) as DuplicateRefOnlyOneUsedElement;

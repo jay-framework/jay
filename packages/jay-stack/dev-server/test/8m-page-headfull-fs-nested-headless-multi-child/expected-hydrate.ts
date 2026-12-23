@@ -19,6 +19,13 @@ import { header } from '/header/header';
 import { widget } from '/widget';
 function _headlessWidget1HydrateRender(options) {
     const [refManager, [refIncrement]] = ReferencesManager.for(options, ['increment'], [], [], []);
+    const create_S2_0_1 = () =>
+        e('div', { class: 'basic' }, [e('span', { class: 'value' }, [dt((vs) => vs.value)])]);
+    const create_S2_0_2 = () =>
+        e('div', { class: 'full' }, [
+            e('span', { class: 'value' }, [dt((vs) => vs.value)]),
+            e('button', {}, ['+1'], refIncrement()),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement('S2/0', {}, [
@@ -26,10 +33,7 @@ function _headlessWidget1HydrateRender(options) {
                 hydrateConditional(
                     (vs) => !vs.showBadge,
                     () => adoptElement('S2/0/1', {}, [adoptText((vs) => vs.value, 'S2/0/1/0')]),
-                    () =>
-                        e('div', { class: 'basic' }, [
-                            e('span', { class: 'value' }, [dt((vs) => vs.value)]),
-                        ]),
+                    create_S2_0_1,
                     'S2/0/1',
                 ),
                 hydrateConditional(
@@ -39,11 +43,7 @@ function _headlessWidget1HydrateRender(options) {
                             adoptText((vs) => vs.value, 'S2/0/2/0'),
                             adoptElement('S2/0/2/1', {}, [], refIncrement()),
                         ]),
-                    () =>
-                        e('div', { class: 'full' }, [
-                            e('span', { class: 'value' }, [dt((vs) => vs.value)]),
-                            e('button', {}, ['+1'], refIncrement()),
-                        ]),
+                    create_S2_0_2,
                     'S2/0/2',
                 ),
             ]),

@@ -23,6 +23,15 @@ export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         items: itemsRefManager,
     });
+    const create_S1_0 = () =>
+        e('button', { class: 'choice out-of-stock' }, [dt((vs1) => vs1.name)], refChoiceButton());
+    const create_S1_1 = () =>
+        e('button', { class: 'choice' }, [dt((vs1) => vs1.name)], refChoiceButton());
+    const create_S0_0_1 = (vs1) =>
+        de('div', { class: 'item' }, [
+            c((vs12) => !vs12.inStock, create_S1_0),
+            c((vs12) => vs12.inStock, create_S1_1),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -42,13 +51,7 @@ export function hydrate(rootElement, options) {
                                         [adoptText((vs12) => vs12.name, 'S1/0')],
                                         refChoiceButton(),
                                     ),
-                                () =>
-                                    e(
-                                        'button',
-                                        { class: 'choice out-of-stock' },
-                                        [dt((vs12) => vs12.name)],
-                                        refChoiceButton(),
-                                    ),
+                                create_S1_0,
                                 'S1/0',
                             ),
                             hydrateConditional(
@@ -60,41 +63,12 @@ export function hydrate(rootElement, options) {
                                         [adoptText((vs12) => vs12.name, 'S1/1')],
                                         refChoiceButton(),
                                     ),
-                                () =>
-                                    e(
-                                        'button',
-                                        { class: 'choice' },
-                                        [dt((vs12) => vs12.name)],
-                                        refChoiceButton(),
-                                    ),
+                                create_S1_1,
                                 'S1/1',
                             ),
                         ]),
                     ],
-                    (vs1) => {
-                        return de('div', { class: 'item' }, [
-                            c(
-                                (vs12) => !vs12.inStock,
-                                () =>
-                                    e(
-                                        'button',
-                                        { class: 'choice out-of-stock' },
-                                        [dt((vs12) => vs12.name)],
-                                        refChoiceButton(),
-                                    ),
-                            ),
-                            c(
-                                (vs12) => vs12.inStock,
-                                () =>
-                                    e(
-                                        'button',
-                                        { class: 'choice' },
-                                        [dt((vs12) => vs12.name)],
-                                        refChoiceButton(),
-                                    ),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         );

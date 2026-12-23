@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     RenderElement,
@@ -51,6 +52,8 @@ export function hydrate(
     options?: RenderElementOptions,
 ): CommentBetweenTextsElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_0_0 = (): BaseJayElement<CommentBetweenTextsViewState> => e('b', {}, ['B']);
+    const create_S0_0_1_0 = (): BaseJayElement<CommentBetweenTextsViewState> => e('em', {}, ['B']);
     const render = (viewState: CommentBetweenTextsViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -59,7 +62,7 @@ export function hydrate(
                     hydrateConditional(
                         (vs) => vs.flag,
                         () => adoptElement('S0/0/0/0', {}, []),
-                        () => e('b', {}, ['B']),
+                        create_S0_0_0_0,
                         'S0/0/0/0',
                     ),
                 ]),
@@ -68,7 +71,7 @@ export function hydrate(
                     hydrateConditional(
                         (vs) => vs.flag,
                         () => adoptElement('S0/0/1/0', {}, []),
-                        () => e('em', {}, ['B']),
+                        create_S0_0_1_0,
                         'S0/0/1/0',
                     ),
                     STATIC,

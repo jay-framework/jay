@@ -15,7 +15,7 @@ interface FontFallbackOutput {
 async function loadMetrics(familyName: string): Promise<FontMetrics> {
     const camelCase = fontFamilyToCamelCase(familyName);
     try {
-        const mod = await import(`@capsizecss/metrics/${camelCase}`);
+        const mod = await import(/* @vite-ignore */ `@capsizecss/metrics/${camelCase}`);
         return mod.default as FontMetrics;
     } catch {
         throw new Error(

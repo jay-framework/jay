@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -69,6 +70,20 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         ch: chRefManager,
     });
+    const create_S0_0_5 = (
+        vs1: OptionOfInterestOfBooleanChoicesViewState,
+    ): BaseJayElement<OptionOfInterestOfBooleanChoicesViewState> =>
+        e('label', {}, [
+            e('input', { type: 'checkbox', checked: dp((vs1) => vs1.selected) }, []),
+            e('input', { type: 'checkbox', checked: dp((vs1) => vs1.selected) }, []),
+            e('span', {}, [dt((vs1) => vs1.label)]),
+        ]);
+    const create_S0_0_6_0 = (
+        vs1: OptionOfInterestOfBooleanChoicesViewState,
+    ): BaseJayElement<OptionOfInterestOfBooleanChoicesViewState> =>
+        e('option', { value: dp((vs1) => vs1.id), selected: ba((vs1) => vs1.selected) }, [
+            dt((vs1) => vs1.label),
+        ]);
     const render = (viewState: BooleanAttributesHeadlessViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -86,21 +101,7 @@ export function hydrate(
                         adoptElement('S1/1', { checked: dp((vs1) => vs1.selected) }, []),
                         adoptText((vs1) => vs1.label, 'S1/2'),
                     ],
-                    (vs1: OptionOfInterestOfBooleanChoicesViewState) => {
-                        return e('label', {}, [
-                            e(
-                                'input',
-                                { type: 'checkbox', checked: dp((vs1) => vs1.selected) },
-                                [],
-                            ),
-                            e(
-                                'input',
-                                { type: 'checkbox', checked: dp((vs1) => vs1.selected) },
-                                [],
-                            ),
-                            e('span', {}, [dt((vs1) => vs1.label)]),
-                        ]);
-                    },
+                    create_S0_0_5,
                 ),
                 adoptDynamicElement('S0/0/6', {}, [
                     hydrateForEach(
@@ -114,13 +115,7 @@ export function hydrate(
                                 [adoptText((vs1) => vs1.label, 'S0/0/6/0')],
                             ),
                         ],
-                        (vs1: OptionOfInterestOfBooleanChoicesViewState) => {
-                            return e(
-                                'option',
-                                { value: dp((vs1) => vs1.id), selected: ba((vs1) => vs1.selected) },
-                                [dt((vs1) => vs1.label)],
-                            );
-                        },
+                        create_S0_0_6_0,
                     ),
                 ]),
             ]),

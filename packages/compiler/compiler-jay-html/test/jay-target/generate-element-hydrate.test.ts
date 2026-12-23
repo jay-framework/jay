@@ -4,6 +4,26 @@ import {
     readFixtureElementHydrateFile,
 } from '../test-utils/file-utils';
 describe('generate jay-html element hydrate', () => {
+    // DL#282 — each create body is declared once and referenced by the enclosing create bodies.
+    describe('hoisted create callbacks (DL#282)', () => {
+        it.each([
+            ['nested conditionals', 'conditions/hoisted-nested-conditionals'],
+            [
+                'if > forEach > if, with refs and $parent bindings',
+                'collections/hoisted-foreach-in-conditional',
+            ],
+            // The region's consts stay in its own render function. The instance name differs between
+            // copies, so the enclosing body is repeated, not shared.
+            ['a region inside a conditional', 'contracts/page-with-region-in-conditional'],
+        ])('for %s', async (_name, folder) => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+    });
+
     describe('basics', () => {
         it('for simple file with dynamic text', async () => {
             const folder = 'basics/simple-dynamic-text';
@@ -150,6 +170,25 @@ describe('generate jay-html element hydrate', () => {
     });
 
     describe('conditions', () => {
+        // DL#282 — create bodies use the element target's renderer, so an SVG child keeps its namespace.
+        it('for an SVG child with if / forEach (DL#282)', async () => {
+            const folder = 'conditions/conditional-svg-child';
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile(folder),
+            );
+        });
+
+        it('reports <recurse> in a create body as unsupported (DL#282)', async () => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                'conditions/conditional-recursive-region',
+            );
+            expect(hydrateFile.validations).toEqual([
+                `<recurse ref="treeItem"> is not supported inside an interactive if or forEach of a hydrated page`,
+            ]);
+        });
+
         it('for basic if/else conditions', async () => {
             const folder = 'conditions/conditions';
             const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);

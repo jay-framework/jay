@@ -23,6 +23,9 @@ export var CurrentStatus = /* @__PURE__ */ ((CurrentStatus2) => {
 })(CurrentStatus || {});
 function _headlessBadge0HydrateRender(options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S1_0_0 = () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']);
+    const create_S1_0_1 = () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']);
+    const create_S1_0_2 = () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement(
@@ -41,19 +44,19 @@ function _headlessBadge0HydrateRender(options) {
                     hydrateConditional(
                         (vs) => vs.status === Status.success,
                         () => adoptElement('S1/0/0', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']),
+                        create_S1_0_0,
                         'S1/0/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.warning,
                         () => adoptElement('S1/0/1', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']),
+                        create_S1_0_1,
                         'S1/0/1',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.error,
                         () => adoptElement('S1/0/2', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']),
+                        create_S1_0_2,
                         'S1/0/2',
                     ),
                     adoptElement('S1/0/3', {}, []),
@@ -70,6 +73,9 @@ const _HeadlessBadge0 = makePassthroughHeadlessInstanceComponent(
 );
 function _headlessBadge1HydrateRender(options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S2_0_0 = () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']);
+    const create_S2_0_1 = () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']);
+    const create_S2_0_2 = () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement(
@@ -88,19 +94,19 @@ function _headlessBadge1HydrateRender(options) {
                     hydrateConditional(
                         (vs) => vs.status === Status.success,
                         () => adoptElement('S2/0/0', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']),
+                        create_S2_0_0,
                         'S2/0/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.warning,
                         () => adoptElement('S2/0/1', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']),
+                        create_S2_0_1,
                         'S2/0/1',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.error,
                         () => adoptElement('S2/0/2', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']),
+                        create_S2_0_2,
                         'S2/0/2',
                     ),
                     adoptElement('S2/0/3', {}, []),

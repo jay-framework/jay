@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -88,6 +89,15 @@ export function hydrate(
             items: itemsRefManager,
         },
     );
+    const create_S0_0_1_0 = (
+        vs1: ItemOfDuplicateRefDifferentBranchesViewState,
+    ): BaseJayElement<ItemOfDuplicateRefDifferentBranchesViewState> =>
+        e('div', {}, [
+            e('span', {}, [dt((vs1) => vs1.name)], refName()),
+            e('button', {}, ['Delete Item'], refDeleteButton()),
+        ]);
+    const create_S0_0_2 = (): BaseJayElement<DuplicateRefDifferentBranchesViewState> =>
+        e('div', {}, [e('button', {}, ['Delete All'], refDeleteButton2())]);
     const render = (viewState: DuplicateRefDifferentBranchesViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -106,12 +116,7 @@ export function hydrate(
                             ),
                             adoptElement('S1/1', {}, [], refDeleteButton()),
                         ],
-                        (vs1: ItemOfDuplicateRefDifferentBranchesViewState) => {
-                            return e('div', {}, [
-                                e('span', {}, [dt((vs1) => vs1.name)], refName()),
-                                e('button', {}, ['Delete Item'], refDeleteButton()),
-                            ]);
-                        },
+                        create_S0_0_1_0,
                     ),
                 ]),
                 hydrateConditional(
@@ -120,7 +125,7 @@ export function hydrate(
                         adoptElement('S0/0/2', {}, [
                             adoptElement('S0/0/2/0', {}, [], refDeleteButton2()),
                         ]),
-                    () => e('div', {}, [e('button', {}, ['Delete All'], refDeleteButton2())]),
+                    create_S0_0_2,
                     'S0/0/2',
                 ),
             ]),

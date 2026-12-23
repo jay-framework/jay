@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -152,6 +153,17 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         data: dataRefManager,
     });
+    const create_S0_0_0 = (
+        vs1: ItemOfDataListSimpleViewState,
+    ): BaseJayElement<ItemOfDataListSimpleViewState> =>
+        e('div', {}, [
+            e('h2', {}, [dt((vs1) => vs1.title)]),
+            childComp(
+                _HeadlessSimpleAction1,
+                (vs1: ItemOfDataListSimpleViewState) => ({ text: vs1.title }),
+                refSimpleActionAr0(),
+            ),
+        ]);
     const render = (viewState: HeadlessInstanceInKeyedForeachViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -169,16 +181,7 @@ export function hydrate(
                             refSimpleActionAr0(),
                         ),
                     ],
-                    (vs1: ItemOfDataListSimpleViewState) => {
-                        return e('div', {}, [
-                            e('h2', {}, [dt((vs1) => vs1.title)]),
-                            childComp(
-                                _HeadlessSimpleAction1,
-                                (vs1: ItemOfDataListSimpleViewState) => ({ text: vs1.title }),
-                                refSimpleActionAr0(),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_0,
                 ),
             ]),
         ) as HeadlessInstanceInKeyedForeachElement;

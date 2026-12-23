@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     RenderElement,
@@ -60,6 +61,10 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         counter: counterRefManager,
     });
+    const create_S0_0_3_0 = (): BaseJayElement<PageUsingCounterViewState> =>
+        e('img', { src: 'positive.jpg', alt: 'positive' }, []);
+    const create_S0_0_3_1 = (): BaseJayElement<PageUsingCounterViewState> =>
+        e('img', { src: 'negative.jpg', alt: 'negative' }, []);
     const render = (viewState: PageUsingCounterViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -70,13 +75,13 @@ export function hydrate(
                     hydrateConditional(
                         (vs) => vs.counter?.isPositive === IsPositive.positive,
                         () => adoptElement('S0/0/3/0', {}, []),
-                        () => e('img', { src: 'positive.jpg', alt: 'positive' }, []),
+                        create_S0_0_3_0,
                         'S0/0/3/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.counter?.isPositive === IsPositive.negative,
                         () => adoptElement('S0/0/3/1', {}, []),
-                        () => e('img', { src: 'negative.jpg', alt: 'negative' }, []),
+                        create_S0_0_3_1,
                         'S0/0/3/1',
                     ),
                 ]),

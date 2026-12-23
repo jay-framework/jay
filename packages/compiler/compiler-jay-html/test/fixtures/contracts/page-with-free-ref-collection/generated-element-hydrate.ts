@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -153,6 +154,17 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         cards: cardsRefManager,
     });
+    const create_S0_0_1 = (
+        vs1: CardOfPageWithFreeRefCollectionViewState,
+    ): BaseJayElement<CardOfPageWithFreeRefCollectionViewState> =>
+        e('div', { class: 'cards' }, [
+            childComp(
+                _HeadlessCard1,
+                (vs1: CardOfPageWithFreeRefCollectionViewState) => ({ heading: vs1.title }),
+                refRegion(),
+                refRegionFreeRefManager,
+            ),
+        ]);
     const render = (viewState: PageWithFreeRefCollectionViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -172,18 +184,7 @@ export function hydrate(
                             refRegionFreeRefManager,
                         ),
                     ],
-                    (vs1: CardOfPageWithFreeRefCollectionViewState) => {
-                        return e('div', { class: 'cards' }, [
-                            childComp(
-                                _HeadlessCard1,
-                                (vs1: CardOfPageWithFreeRefCollectionViewState) => ({
-                                    heading: vs1.title,
-                                }),
-                                refRegion(),
-                                refRegionFreeRefManager,
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         ) as PageWithFreeRefCollectionElement;

@@ -1,0 +1,31 @@
+<html>
+<head>
+    <script type="application/jay-headless"
+            contract="../page-with-structural-badge/badge/badge.jay-contract"
+            template="../page-with-structural-badge/badge/badge.jay-html"></script>
+    <script type="application/jay-data">
+data:
+    shown: boolean
+    open: boolean
+    noteOpen: boolean
+    note: string
+    </script>
+</head>
+<body>
+<div>
+    <main if="shown">
+    <section if="open">
+        <p if="noteOpen">{note}</p>
+        <jay:badge label="Live" status="success" count="42" featured="true">
+            <div>
+                <em if="status == success">
+                    <b>OK</b>
+                    <i if="featured">{label}</i>
+                </em>
+            </div>
+        </jay:badge>
+    </section>
+    </main>
+</div>
+</body>
+</html>

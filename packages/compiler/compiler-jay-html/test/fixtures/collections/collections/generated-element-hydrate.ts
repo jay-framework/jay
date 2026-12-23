@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -51,6 +52,20 @@ export function hydrate(
     options?: RenderElementOptions,
 ): CollectionsElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_1_0 = (
+        vs1: ThingOfCollectionsViewState,
+    ): BaseJayElement<ThingOfCollectionsViewState> =>
+        e('div', {}, [
+            e('span', { style: { cssText: 'color:green; width: 100px; display: inline-block;' } }, [
+                dt((vs1) => vs1.name),
+            ]),
+            e('span', { style: { cssText: 'color:red; width: 100px; display: inline-block;' } }, [
+                dt((vs1) => vs1.completed),
+            ]),
+            e('span', { style: { cssText: 'color:blue; width: 100px; display: inline-block;' } }, [
+                dt((vs1) => vs1.cost),
+            ]),
+        ]);
     const render = (viewState: CollectionsViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -65,40 +80,7 @@ export function hydrate(
                             adoptText((vs1) => vs1.completed, 'S1/1'),
                             adoptText((vs1) => vs1.cost, 'S1/2'),
                         ],
-                        (vs1: ThingOfCollectionsViewState) => {
-                            return e('div', {}, [
-                                e(
-                                    'span',
-                                    {
-                                        style: {
-                                            cssText:
-                                                'color:green; width: 100px; display: inline-block;',
-                                        },
-                                    },
-                                    [dt((vs1) => vs1.name)],
-                                ),
-                                e(
-                                    'span',
-                                    {
-                                        style: {
-                                            cssText:
-                                                'color:red; width: 100px; display: inline-block;',
-                                        },
-                                    },
-                                    [dt((vs1) => vs1.completed)],
-                                ),
-                                e(
-                                    'span',
-                                    {
-                                        style: {
-                                            cssText:
-                                                'color:blue; width: 100px; display: inline-block;',
-                                        },
-                                    },
-                                    [dt((vs1) => vs1.cost)],
-                                ),
-                            ]);
-                        },
+                        create_S0_0_1_0,
                     ),
                 ]),
             ]),

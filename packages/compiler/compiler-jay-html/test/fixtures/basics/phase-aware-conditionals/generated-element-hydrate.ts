@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     RenderElement,
@@ -58,6 +59,10 @@ export function hydrate(
     options?: RenderElementOptions,
 ): PhaseAwareConditionalsElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_2 = (): BaseJayElement<PhaseAwareConditionalsViewState> =>
+        e('span', {}, ['Interactive']);
+    const create_S0_0_3 = (): BaseJayElement<PhaseAwareConditionalsViewState> =>
+        e('span', {}, ['Mixed']);
     const render = (viewState: PhaseAwareConditionalsViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -66,13 +71,13 @@ export function hydrate(
                 hydrateConditional(
                     (vs) => vs.interactiveFlag,
                     () => adoptElement('S0/0/2', {}, []),
-                    () => e('span', {}, ['Interactive']),
+                    create_S0_0_2,
                     'S0/0/2',
                 ),
                 hydrateConditional(
                     (vs) => vs.interactiveFlag,
                     () => adoptElement('S0/0/3', {}, []),
-                    () => e('span', {}, ['Mixed']),
+                    create_S0_0_3,
                     'S0/0/3',
                 ),
             ]),

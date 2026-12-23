@@ -29,6 +29,19 @@ export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         categories: categoriesRefManager,
     });
+    const create_S1_2 = () => e('span', { class: 'active-badge' }, ['Active']);
+    const create_S1_3 = (vs2) => e('ul', {}, [e('li', {}, [dt((vs22) => vs22.label)])]);
+    const create_S0_0_1 = (vs1) =>
+        de('div', { class: 'category' }, [
+            e('h2', {}, [dt((vs12) => vs12.name)]),
+            c(
+                (vs12) => vs12.showDetails,
+                () => e('p', { class: 'details' }, ['Details visible']),
+            ),
+            c((vs12) => vs12.isActive, create_S1_2),
+            forEach((vs12) => vs12.items, create_S1_3, '_id'),
+            e('button', {}, ['Toggle'], refToggleButton()),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -44,7 +57,7 @@ export function hydrate(rootElement, options) {
                             hydrateConditional(
                                 (vs12) => vs12.isActive,
                                 () => adoptElement('S1/2', {}, []),
-                                () => e('span', { class: 'active-badge' }, ['Active']),
+                                create_S1_2,
                                 'S1/2',
                             ),
                             hydrateForEach(
@@ -52,34 +65,12 @@ export function hydrate(rootElement, options) {
                                 '_id',
                                 'S1/3',
                                 (vs2) => [adoptText((vs22) => vs22.label, 'S2/0')],
-                                (vs2) => {
-                                    return e('ul', {}, [e('li', {}, [dt((vs22) => vs22.label)])]);
-                                },
+                                create_S1_3,
                             ),
                             adoptElement('S1/4', {}, [], refToggleButton()),
                         ]),
                     ],
-                    (vs1) => {
-                        return de('div', { class: 'category' }, [
-                            e('h2', {}, [dt((vs12) => vs12.name)]),
-                            c(
-                                (vs12) => vs12.showDetails,
-                                () => e('p', { class: 'details' }, ['Details visible']),
-                            ),
-                            c(
-                                (vs12) => vs12.isActive,
-                                () => e('span', { class: 'active-badge' }, ['Active']),
-                            ),
-                            forEach(
-                                (vs12) => vs12.items,
-                                (vs2) => {
-                                    return e('ul', {}, [e('li', {}, [dt((vs22) => vs22.label)])]);
-                                },
-                                '_id',
-                            ),
-                            e('button', {}, ['Toggle'], refToggleButton()),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         );

@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -55,6 +56,17 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ForeachTextItemElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_0 = (
+        vs1: TagOfForeachTextItemViewState,
+    ): BaseJayElement<TagOfForeachTextItemViewState> => e('span', {}, [dt((vs1) => vs1.label)]);
+    const create_S0_0_1 = (
+        vs1: TagOfForeachTextItemViewState,
+    ): BaseJayElement<TagOfForeachTextItemViewState> =>
+        e('b', { class: da((vs1) => vs1.color) }, [dt((vs1) => vs1.label)]);
+    const create_S0_0_2 = (
+        vs1: TagOfForeachTextItemViewState,
+    ): BaseJayElement<TagOfForeachTextItemViewState> =>
+        e('p', {}, [dt((vs1) => `${vs1.label} is `), e('i', {}, [dt((vs1) => vs1.color)])]);
     const render = (viewState: ForeachTextItemViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -65,9 +77,7 @@ export function hydrate(
                     (vs1: TagOfForeachTextItemViewState) => [
                         adoptText((vs1) => vs1.label, 'S0/0/0'),
                     ],
-                    (vs1: TagOfForeachTextItemViewState) => {
-                        return e('span', {}, [dt((vs1) => vs1.label)]);
-                    },
+                    create_S0_0_0,
                 ),
                 hydrateForEach(
                     (vs: ForeachTextItemViewState) => vs.tags,
@@ -78,9 +88,7 @@ export function hydrate(
                             adoptText((vs1) => vs1.label, 'S0/0/1'),
                         ]),
                     ],
-                    (vs1: TagOfForeachTextItemViewState) => {
-                        return e('b', { class: da((vs1) => vs1.color) }, [dt((vs1) => vs1.label)]);
-                    },
+                    create_S0_0_1,
                 ),
                 hydrateForEach(
                     (vs: ForeachTextItemViewState) => vs.tags,
@@ -92,12 +100,7 @@ export function hydrate(
                             adoptText((vs1) => vs1.color, 'S3/0'),
                         ]),
                     ],
-                    (vs1: TagOfForeachTextItemViewState) => {
-                        return e('p', {}, [
-                            dt((vs1) => `${vs1.label} is `),
-                            e('i', {}, [dt((vs1) => vs1.color)]),
-                        ]);
-                    },
+                    create_S0_0_2,
                 ),
             ]),
         ) as ForeachTextItemElement;

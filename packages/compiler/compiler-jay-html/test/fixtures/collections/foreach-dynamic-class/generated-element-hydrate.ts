@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -74,6 +75,15 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         items: itemsRefManager,
     });
+    const create_S0_0_0 = (
+        vs1: ItemOfForeachDynamicClassViewState,
+    ): BaseJayElement<ItemOfForeachDynamicClassViewState> =>
+        e(
+            'div',
+            { class: da((vs1) => cx('item', vs1.isActive ? 'active' : '')) },
+            [e('span', {}, [dt((vs1) => vs1.name)])],
+            refItemsSelected(),
+        );
     const render = (viewState: ForeachDynamicClassViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -89,14 +99,7 @@ export function hydrate(
                             refItemsSelected(),
                         ),
                     ],
-                    (vs1: ItemOfForeachDynamicClassViewState) => {
-                        return e(
-                            'div',
-                            { class: da((vs1) => cx('item', vs1.isActive ? 'active' : '')) },
-                            [e('span', {}, [dt((vs1) => vs1.name)])],
-                            refItemsSelected(),
-                        );
-                    },
+                    create_S0_0_0,
                 ),
             ]),
         ) as ForeachDynamicClassElement;

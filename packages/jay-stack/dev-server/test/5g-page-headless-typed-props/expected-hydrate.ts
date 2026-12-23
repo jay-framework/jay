@@ -24,25 +24,28 @@ export var ReqStatus = /* @__PURE__ */ ((ReqStatus2) => {
 })(ReqStatus || {});
 function _headlessWidget0HydrateRender(options) {
     const [refManager, [refBump]] = ReferencesManager.for(options, ['bump'], [], [], []);
+    const create_S1_0_0 = () => e('span', { class: 'icon-ok' }, ['[OK]']);
+    const create_S1_0_1 = () => e('span', { class: 'icon-warn' }, ['[!]']);
+    const create_S1_0_2 = () => e('span', { class: 'icon-err' }, ['[X]']);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement('S1/0', {}, [
                 hydrateConditional(
                     (vs) => vs.status === Status.success,
                     () => adoptElement('S1/0/0', {}, []),
-                    () => e('span', { class: 'icon-ok' }, ['[OK]']),
+                    create_S1_0_0,
                     'S1/0/0',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.warning,
                     () => adoptElement('S1/0/1', {}, []),
-                    () => e('span', { class: 'icon-warn' }, ['[!]']),
+                    create_S1_0_1,
                     'S1/0/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.error,
                     () => adoptElement('S1/0/2', {}, []),
-                    () => e('span', { class: 'icon-err' }, ['[X]']),
+                    create_S1_0_2,
                     'S1/0/2',
                 ),
                 adoptElement('S1/0/3', {}, []),
@@ -60,25 +63,28 @@ const _HeadlessWidget0 = makeHeadlessInstanceComponent(
 );
 function _headlessWidget1HydrateRender(options) {
     const [refManager, [refBump2]] = ReferencesManager.for(options, ['bump'], [], [], []);
+    const create_S2_0_0 = () => e('span', { class: 'icon-ok' }, ['[OK]']);
+    const create_S2_0_1 = () => e('span', { class: 'icon-warn' }, ['[!]']);
+    const create_S2_0_2 = () => e('span', { class: 'icon-err' }, ['[X]']);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement('S2/0', {}, [
                 hydrateConditional(
                     (vs) => vs.status === Status.success,
                     () => adoptElement('S2/0/0', {}, []),
-                    () => e('span', { class: 'icon-ok' }, ['[OK]']),
+                    create_S2_0_0,
                     'S2/0/0',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.warning,
                     () => adoptElement('S2/0/1', {}, []),
-                    () => e('span', { class: 'icon-warn' }, ['[!]']),
+                    create_S2_0_1,
                     'S2/0/1',
                 ),
                 hydrateConditional(
                     (vs) => vs.status === Status.error,
                     () => adoptElement('S2/0/2', {}, []),
-                    () => e('span', { class: 'icon-err' }, ['[X]']),
+                    create_S2_0_2,
                     'S2/0/2',
                 ),
                 adoptElement('S2/0/3', {}, []),

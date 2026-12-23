@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     RenderElement,
@@ -49,6 +50,8 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ConditionsWithStaticSiblingElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_1 = (): BaseJayElement<ConditionsWithStaticSiblingViewState> =>
+        e('div', {}, ['content here']);
     const render = (viewState: ConditionsWithStaticSiblingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -56,7 +59,7 @@ export function hydrate(
                 hydrateConditional(
                     (vs) => vs.showContent,
                     () => adoptElement('S0/0/1', {}, []),
-                    () => e('div', {}, ['content here']),
+                    create_S0_0_1,
                     'S0/0/1',
                 ),
                 adoptElement('S0/0/2', {}, []),

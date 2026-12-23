@@ -65,6 +65,13 @@ export function hydrate(rootElement, options) {
             items: itemsRefManager,
         },
     );
+    const create_S0_0_1 = (vs1) =>
+        e('div', { class: 'list' }, [
+            e('div', { class: 'card' }, [
+                e('strong', {}, [dt((vs12) => vs12.name)]),
+                childComp(_HeadlessWidget1, (vs12) => ({ itemId: vs12._id }), refWidgetAr0()),
+            ]),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -82,18 +89,7 @@ export function hydrate(rootElement, options) {
                             refWidgetAr0(),
                         ),
                     ],
-                    (vs1) => {
-                        return e('div', { class: 'list' }, [
-                            e('div', { class: 'card' }, [
-                                e('strong', {}, [dt((vs12) => vs12.name)]),
-                                childComp(
-                                    _HeadlessWidget1,
-                                    (vs12) => ({ itemId: vs12._id }),
-                                    refWidgetAr0(),
-                                ),
-                            ]),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
                 adoptElement('S0/0/2', {}, [], refAddButton()),
                 adoptElement('S0/0/3', {}, [], refRemoveButton()),
