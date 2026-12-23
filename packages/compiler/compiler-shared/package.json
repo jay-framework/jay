@@ -39,7 +39,6 @@
     "@jay-framework/component": "workspace:^",
     "@jay-framework/runtime": "workspace:^",
     "@jay-framework/secure": "workspace:^",
-    "@jay-framework/typescript-bridge": "workspace:^",
     "@types/js-yaml": "^4.0.9",
     "change-case": "^4.1.2",
     "js-beautify": "^1.14.11",
@@ -47,8 +46,7 @@
     "node-html-parser": "^6.1.12",
     "pegjs": "^0.10.0",
     "pluralize": "^8.0.0",
-    "prettier": "^3.6.2",
-    "typescript": "^5.3.3"
+    "prettier": "^3.6.2"
   },
   "devDependencies": {
     "@caiogondim/strip-margin": "^1.0.0",

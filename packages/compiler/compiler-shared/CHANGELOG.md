@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking (DL#284):** no longer re-exports `@jay-framework/typescript-bridge` and has no TypeScript
+  dependency. Import `ts` / `tsBridge` from `@jay-framework/typescript-bridge`.
 - **New (DL#277):** `JayHtmlHeadMeta.lang`, kept by `servedHeadMeta`.
 - **Breaking (DL#261):** `JayHtmlString` / `isHtmlStringType` → `JayHtmlContent` (TS `HtmlContent`) /
   `isHtmlContentType`, plus `typeUsesHtmlContent`. New imports: `Import.htmlContent`, `htmlOfServer` and

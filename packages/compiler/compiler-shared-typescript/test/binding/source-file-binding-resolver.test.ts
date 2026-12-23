@@ -1,4 +1,4 @@
-import { createTsSourceFile } from '../../test-utils/ts-source-utils';
+import { createTsSourceFile } from '../test-utils/ts-source-utils';
 import * as ts from 'typescript';
 import {
     LetOrConst,
@@ -6,7 +6,7 @@ import {
     mkOtherVariableRoot,
     mkParameterVariableRoot,
     UNKNOWN_VARIABLE,
-} from '../../../lib/components-files/basic-analyzers/name-binding-resolver';
+} from '../../lib';
 import {
     ArrayResolvedType,
     BuiltInResolvedType,
@@ -14,7 +14,7 @@ import {
     ImportFromModuleResolvedType,
     SourceFileBindingResolver,
     UnionResolvedType,
-} from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+} from '../../lib';
 
 describe('SourceFileBindingResolver', () => {
     describe('resolve variables', () => {
@@ -413,6 +413,7 @@ describe('SourceFileBindingResolver', () => {
                 expect(forBindingResolver.getVariable('i')).toEqual({
                     name: 'i',
                     letOrConst: LetOrConst.LET,
+                    reassigned: true,
                     assignedFrom: {
                         root: mkLiteralVariableRoot(
                             (
@@ -651,6 +652,7 @@ describe('SourceFileBindingResolver', () => {
                 expect(rootBindingResolver.getVariable('z')).toEqual({
                     name: 'z',
                     letOrConst: LetOrConst.LET,
+                    reassigned: true,
                     assignedFrom: {
                         root: mkLiteralVariableRoot(
                             (sourceFile.statements[0] as ts.VariableStatement).declarationList

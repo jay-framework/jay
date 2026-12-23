@@ -27,7 +27,16 @@ import {
     FunctionResolvedType,
     ResolvedType,
     SourceFileBindingResolver,
-} from './source-file-binding-resolver';
+    flattenVariable,
+    isFunctionCallVariableRoot,
+    isGlobalVariableRoot,
+    isImportModuleVariableRoot,
+    isLiteralVariableRoot,
+    isParamVariableRoot,
+    LetOrConst,
+    isIdentifierOrPropertyAccessExpression,
+    byAnd,
+} from '@jay-framework/compiler-shared-typescript';
 import {
     areCompatiblePatternTypes,
     CompiledPattern,
@@ -38,17 +47,7 @@ import {
     JayTargetEnv,
     KNOWN_VARIABLE_READ_NAME,
 } from './compile-function-split-patterns';
-import {
-    flattenVariable,
-    isFunctionCallVariableRoot,
-    isGlobalVariableRoot,
-    isImportModuleVariableRoot,
-    isLiteralVariableRoot,
-    isParamVariableRoot,
-    LetOrConst,
-} from './name-binding-resolver';
 import { ContextualVisitChild, visitWithContext } from '../ts-utils/visitor-with-context';
-import { isIdentifierOrPropertyAccessExpression, byAnd } from './typescript-extras';
 
 export interface MatchedPattern {
     patterns: CompiledPattern[];

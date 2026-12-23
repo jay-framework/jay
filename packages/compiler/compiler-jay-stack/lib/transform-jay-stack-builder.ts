@@ -1,14 +1,13 @@
 import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
+import { mkTransformer, SourceFileTransformerContext } from '@jay-framework/compiler';
 import {
     SourceFileBindingResolver,
-    mkTransformer,
-    SourceFileTransformerContext,
     flattenVariable,
     FlattenedAccessChain,
     areFlattenedAccessChainsEqual,
     isImportModuleVariableRoot,
-} from '@jay-framework/compiler';
+} from '@jay-framework/compiler-shared-typescript';
 import { findBuilderMethodsToRemove } from './building-blocks/find-builder-methods-to-remove';
 import { analyzeUnusedStatements } from './building-blocks/analyze-unused-statements';
 

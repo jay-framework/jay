@@ -3,7 +3,7 @@ import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
 
 const { isStringLiteral } = tsBridge;
-import { isRelativeImport } from '../ts-utils/extract-imports';
+import { isRelativeImport } from '@jay-framework/compiler-shared-typescript';
 
 export function transformImportModeFileExtension(
     node: ts.ImportDeclaration,

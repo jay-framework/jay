@@ -1,6 +1,6 @@
 import { createTsSourceFile } from '../../test-utils/ts-source-utils';
 import { findExec$ } from '../../../lib/components-files/building-blocks/find-exec$';
-import { SourceFileBindingResolver } from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 
 describe('find exec$', (): void => {
     function prepare(code: string) {

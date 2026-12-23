@@ -8,7 +8,10 @@ import {
     getImportByName,
     parseImportLinks,
 } from '../../components-files/building-blocks/parse-import-links';
-import { createTsSourceFileFromSource } from '../../components-files/building-blocks/create-ts-source-file-from-source';
+import {
+    createTsSourceFileFromSource,
+    SourceFileBindingResolver,
+} from '@jay-framework/compiler-shared-typescript';
 import { getBaseElementName } from '../../components-files/building-blocks/get-base-element-name';
 import { JAY_COMPONENT, MAKE_JAY_TSX_COMPONENT } from '@jay-framework/compiler-shared';
 import { findComponentConstructorsBlock } from '../../components-files/building-blocks/find-component-constructors';
@@ -19,7 +22,6 @@ import {
     findComponentConstructorCallsBlock,
     FindComponentConstructorType,
 } from '../../components-files/building-blocks/find-component-constructor-calls';
-import { SourceFileBindingResolver } from '../../components-files/basic-analyzers/source-file-binding-resolver';
 
 export function parseTsxFile(filename: string, source: string): WithValidations<JayTsxSourceFile> {
     const sourceFile = createTsSourceFileFromSource(filename, source, ScriptKind.TSX);

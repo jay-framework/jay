@@ -55,6 +55,7 @@ Yarn workspaces with `wsrun` for cross-package commands. All publishable package
   - `compiler-jay-stack` — Full-stack compilation
   - `compiler-analyze-exported-types` — Type extraction from source
   - `compiler-shared` — Shared utilities (includes `prettifyHtml`)
+  - `compiler-shared-typescript` — Shared TypeScript analysis: parsing, name binding resolver
   - `vite-plugin`, `rollup-plugin` — Bundler integrations
   - `cli` — Command-line tools
   - `typescript-bridge` — TS interop

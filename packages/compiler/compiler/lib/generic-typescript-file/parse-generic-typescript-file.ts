@@ -4,7 +4,7 @@ import { hasExtension, withoutExtension } from '@jay-framework/compiler-shared';
 import { JAY_EXTENSION, JAY_TS_EXTENSION } from '@jay-framework/compiler-shared';
 import { parseImportLinks } from '../components-files/building-blocks/parse-import-links';
 import path from 'node:path';
-import { createTsSourceFileFromSource } from '../components-files/building-blocks/create-ts-source-file-from-source';
+import { createTsSourceFileFromSource } from '@jay-framework/compiler-shared-typescript';
 import { SourceFileFormat } from '@jay-framework/compiler-shared';
 import { GenericTypescriptSourceFile } from '@jay-framework/compiler-shared';
 

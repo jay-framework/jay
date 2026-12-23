@@ -1,4 +1,13 @@
-import { isIdentifierOrPropertyAccessExpression } from './typescript-extras';
+import {
+    isIdentifierOrPropertyAccessExpression,
+    flattenVariable,
+    isGlobalVariableRoot,
+    isImportModuleVariableRoot,
+    isParamVariableRoot,
+    ResolvedType,
+    SourceFileBindingResolver,
+    SpreadResolvedType,
+} from '@jay-framework/compiler-shared-typescript';
 import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
 
@@ -17,20 +26,9 @@ const {
     transform,
     visitEachChild,
 } = tsBridge;
-import {
-    flattenVariable,
-    isGlobalVariableRoot,
-    isImportModuleVariableRoot,
-    isParamVariableRoot,
-} from './name-binding-resolver';
 import { mkTransformer } from '../ts-utils/mk-transformer';
 import { JayValidations, WithValidations } from '@jay-framework/compiler-shared';
 import { astToCode } from '../ts-utils/ts-compiler-utils';
-import {
-    ResolvedType,
-    SourceFileBindingResolver,
-    SpreadResolvedType,
-} from './source-file-binding-resolver';
 
 export enum CompilePatternType {
     RETURN,

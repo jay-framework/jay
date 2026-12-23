@@ -5,7 +5,7 @@ import {
     SourceFileBindingResolver,
     FlattenedAccessChain,
     isImportModuleVariableRoot,
-} from '@jay-framework/compiler';
+} from '@jay-framework/compiler-shared-typescript';
 import type { BuildEnvironment } from '../transform-jay-stack-builder';
 import { shouldRemoveMethod, getReplacementMethod } from './check-method-should-remove';
 

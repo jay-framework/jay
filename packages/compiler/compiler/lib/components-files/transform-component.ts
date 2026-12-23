@@ -13,7 +13,7 @@ import {
     analyzeEventHandlers,
 } from './building-blocks/analyze-event-handlers';
 import { transformComponentImports } from './building-blocks/transform-component-imports';
-import { SourceFileBindingResolver } from './basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import { SourceFileStatementAnalyzer } from './basic-analyzers/scoped-source-file-statement-analyzer';
 import {
     findComponentConstructorCallsBlock,

@@ -12,6 +12,8 @@ const {
     isStringLiteral,
     isParenthesizedExpression,
     isAsExpression,
+    isSatisfiesExpression,
+    isNonNullExpression,
     isObjectLiteralExpression,
     isPropertyAssignment,
     isShorthandPropertyAssignment,
@@ -151,6 +153,11 @@ export interface Variable {
     assignedFrom?: Variable;
     root?: VariableRoot;
     properties?: Variable[];
+    /**
+     * Assigned again after its declaration, so `assignedFrom` / `root` may not be its current value
+     * (DL#284). `flattenVariable` ignores it; code that must not act on a stale value checks it.
+     */
+    reassigned?: boolean;
 }
 
 export function mkVariable(members: {
@@ -193,7 +200,7 @@ export function tsBindingNameToVariable(
     accessedFrom?: Variable,
     assignedFrom?: Variable,
     propertyName?: ts.PropertyName,
-    root?: ParamVariableRoot,
+    root?: VariableRoot,
 ): Variable[] {
     if (isIdentifier(binding)) {
         return [
@@ -302,6 +309,17 @@ export class NameBindingResolver {
         });
     }
 
+    /** Binds names that get their value from `node` itself: a loop variable or a catch variable. */
+    addBindingFromNode(binding: ts.BindingName, node: ts.Node) {
+        tsBindingNameToVariable(
+            binding,
+            undefined,
+            undefined,
+            undefined,
+            mkOtherVariableRoot(node),
+        ).forEach((variable) => this.variables.set(variable.name, variable));
+    }
+
     addVariableStatement(variableStatement: ts.VariableStatement) {
         this.addVariableDeclarationList(variableStatement.declarationList);
     }
@@ -324,9 +342,12 @@ export class NameBindingResolver {
             return { accessedFrom: identifiersFromObject, accessedByProperty: name };
         } else if (isIdentifier(expression)) {
             return this.resolveIdentifier(expression);
-        } else if (isParenthesizedExpression(expression)) {
-            return this.resolvePropertyAccessChain(expression.expression);
-        } else if (isAsExpression(expression)) {
+        } else if (
+            isParenthesizedExpression(expression) ||
+            isAsExpression(expression) ||
+            isSatisfiesExpression(expression) ||
+            isNonNullExpression(expression)
+        ) {
             return this.resolvePropertyAccessChain(expression.expression);
         } else if (isObjectLiteralExpression(expression)) {
             return {
