@@ -97,6 +97,30 @@ describe('split event handler by pattern', () => {
             ]);
         });
 
+        it.each([
+            'event.target!.value',
+            'event!.target.value',
+            '(event.target as HTMLInputElement)!.value',
+            '(event.target satisfies EventTarget).value',
+        ])('should replace %s like event.target.value', async (expression) => {
+            const inputEventHandler = `
+                import {JayEvent} from '@jay-framework/runtime';
+                ({event}: JayEvent<Event, ViewState>) => setText(${expression})`;
+            const { transformer, splitEventHandlers, functionsRepository } =
+                testTransformer(READ_EVENT_TARGET_VALUE);
+            let transformed = await transformCode(inputEventHandler, [transformer]);
+
+            expect(transformed).toEqual(
+                await prettify(`
+                import {JayEvent} from '@jay-framework/runtime';
+                ({event}: JayEvent<any, ViewState>) => setText(event.$0)`),
+            );
+            expect(splitEventHandlers[0].wasEventHandlerTransformed).toBeTruthy();
+            expect(await printFragments(functionsRepository)).toEqual([
+                await prettify(`({ event }: JayEvent<any, any>) => ({$0: event.target.value})`),
+            ]);
+        });
+
         it('should not support partial pattern matching assignment, which creates invalid code', async () => {
             const inputEventHandler = `
                 import {JayEvent} from '@jay-framework/runtime';
@@ -240,6 +264,32 @@ describe('split event handler by pattern', () => {
             expect(await printFragments(functionsRepository)).toEqual([
                 await prettify(`({event}: JayEvent<any, any>) => {
                     event.preventDefault();
+                }`),
+            ]);
+        });
+
+        it('should extract event!.preventDefault()', async () => {
+            const inputEventHandler = `
+                import {JayEvent} from '@jay-framework/runtime';
+                ({event}: JayEvent<Event, ViewState>) => {
+                    event!.preventDefault();
+                    console.log('mark');
+                }`;
+            const { transformer, splitEventHandlers, functionsRepository } =
+                testTransformer(EVENT_PREVENT_DEFAULT);
+            let transformed = await transformCode(inputEventHandler, [transformer]);
+
+            expect(transformed).toEqual(
+                await prettify(`
+                import {JayEvent} from '@jay-framework/runtime';
+                ({event}: JayEvent<any, ViewState>) => {
+                    console.log('mark');
+                }`),
+            );
+            expect(splitEventHandlers[0].wasEventHandlerTransformed).toBeTruthy();
+            expect(await printFragments(functionsRepository)).toEqual([
+                await prettify(`({event}: JayEvent<any, any>) => {
+                    event!.preventDefault();
                 }`),
             ]);
         });

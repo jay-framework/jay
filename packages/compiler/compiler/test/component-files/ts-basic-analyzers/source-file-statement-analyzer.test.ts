@@ -310,6 +310,28 @@ describe('SourceFileStatementAnalyzer', () => {
                 );
             });
 
+            it.each([
+                ['a catch variable', "try {} catch (console) { console.log('hi'); }"],
+                [
+                    'a destructured loop variable',
+                    "for (const { console } of frames) { console.log('hi'); }",
+                ],
+            ])('should not match a global pattern on %s of the same name', async (_, body) => {
+                const sourceFile = createTsSourceFile(`
+                import {JayEvent} from '@jay-framework/runtime';
+                ({event}: JayEvent) => { ${body} }`);
+                const bindingResolver = new SourceFileBindingResolver(sourceFile);
+
+                const analyzedFile = new ScopedSourceFileStatementAnalyzer(
+                    sourceFile,
+                    bindingResolver,
+                    consoleLog(),
+                    sourceFile.statements[1],
+                );
+
+                expect(await printAnalyzedExpressions(analyzedFile)).toEqual(new Set([]));
+            });
+
             it('should support value replace on input', async () => {
                 const sourceFile = createTsSourceFile(`
                 import {JayEvent} from '@jay-framework/runtime';
