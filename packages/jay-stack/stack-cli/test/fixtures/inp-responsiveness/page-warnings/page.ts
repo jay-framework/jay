@@ -6,6 +6,6 @@ function Page(props, refs) {
     });
     return { render: () => ({}) };
 }
-export const page = makeJayStackComponent().withInteractive(Page);
+export const page = makeJayStackComponent().withProps().withInteractive(Page);
 declare function recompute(): void;
 import { makeJayStackComponent } from '@jay-framework/fullstack-component';

@@ -12,4 +12,4 @@ function Cart(props, refs) {
     alert('hi');
     refs.content.exec$((el) => scrollTop(el, canvas, hit, onlyAllowed));
 }
-export const page = makeJayStackComponent().withInteractive(Cart);
+export const page = makeJayStackComponent().withProps().withInteractive(Cart);
