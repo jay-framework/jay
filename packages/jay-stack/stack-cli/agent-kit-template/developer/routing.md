@@ -39,6 +39,8 @@ Static routes match before dynamic routes (most specific first):
 3. **`[[param]]`** — optional param
 4. **`[...param]`** — catch-all — lowest priority
 
+Plugin routes follow the same order. A project page at the same path replaces the plugin's page.
+
 ## Static Route Overrides
 
 A static route can override a dynamic route for a specific URL — giving one particular page a custom layout while the dynamic route handles everything else:

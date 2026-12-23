@@ -39,6 +39,11 @@ Static routes match before dynamic routes (most specific first):
 3. **`[[param]]`** — optional param
 4. **`[...param]`** — catch-all — lowest priority
 
+Pages provided by plugins follow the same order, so a root `[slug]` page does not hide a plugin's
+`/settings`. A project page at the same path replaces the plugin's page.
+
+Pages added or removed while `jay-stack dev` runs are picked up without a restart.
+
 ## Reserved Status Folders (Error Pages)
 
 Top-level folders named for an HTTP **status token** — `404`, `5xx`, `502`, `4xx`, … — are reserved
@@ -75,8 +80,8 @@ generates so it renders with the project's real components, styles and plugins �
   the tag** — `content="false"` is an error, not an opt-out.
 - The marker must be in `<head>`; in `<body>` it is ignored (and is an error).
 - It does not work on error pages (`404/`, `5xx/`, ...): error pages always ship.
-- **Adding or removing the marker on an existing page needs a dev-server restart** before
-  `listRoutes()` reports the new `devOnly` value (the page itself renders either way). Write the
+- **Adding or removing the marker on an existing page needs a dev-server restart** (or another page
+  added or removed) before `listRoutes()` reports the new `devOnly` value (the page itself renders either way). Write the
   marker when you create the page.
 - **What still ships:** only page-owned code is excluded. Project-wide code — `src/actions`,
   `src/components`, `src/plugins`, and everything in `public/` — ships as usual. Don't put

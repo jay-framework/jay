@@ -1,6 +1,6 @@
 import express, { Express } from 'express';
 import http from 'node:http';
-import { mkDevServer, markdownTwinRewrite } from '@jay-framework/dev-server';
+import { mkDevServer, livePageRouter, markdownTwinRewrite } from '@jay-framework/dev-server';
 import getPort from 'get-port';
 import path from 'path';
 import fs from 'fs';
@@ -113,24 +113,12 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
         log.important(`⚠️  Public folder not found: ${resolvedConfig.devServer.publicFolder}`);
     }
 
-    // Serve HTML — initial routes; new routes register via service.refreshRoutes().
-    // Mount page routes on a dedicated Router (DL#218): the Router occupies one position in the app
-    // stack (before the catch-all), so routes added at runtime are still matched ahead of the 404
-    // catch-all that is registered last.
-    const pageRouter = express.Router();
-    routes.forEach((route) => {
-        pageRouter.get(route.path, route.handler);
-    });
-    service.attachRouteRegistrar((added) => {
-        added.forEach((route) => {
-            pageRouter.get(route.path, route.handler);
-        });
-    });
     // `/x.md` → the markdown of `/x` (DL#257); public files were served above.
     app.use(markdownTwinRewrite(() => routes, markdown));
-    app.use(pageRouter);
+    // One position in the app stack, before the 404 catch-all registered last (DL#218).
+    app.use(livePageRouter(() => express.Router(), routes, service));
 
-    void (async () => {
+    const generateDefinitionFiles = async () => {
         await generatePageDefinitionFiles(
             routes.map((route) => route.fsRoute.jayHtmlPath),
             jayOptions.tsConfigFilePath,
@@ -140,7 +128,16 @@ export async function startDevServer(options: StartDevServerOptions = {}) {
         // contracts alike. A page keeps both: `page.jay-html.d.ts` (composed/free refs) and
         // `page.jay-contract.d.ts` (data types + runtime enum values). See DL#199.
         await generateContractDefinitionFiles(path.resolve('src'));
-    })();
+    };
+    // At startup and when pages are added (DL#283), one run at a time: runs write the same files.
+    let definitionFiles = Promise.resolve();
+    const queueDefinitionFiles = () => {
+        definitionFiles = definitionFiles.then(generateDefinitionFiles).catch((error) => {
+            log.error(`Failed to generate definition files: ${error}`);
+        });
+    };
+    queueDefinitionFiles();
+    service.onRoutesChanged(queueDefinitionFiles);
 
     httpServer.listen(devServerPort, () => {
         log.important(`🚀 Jay Stack dev server started successfully!`);
