@@ -132,3 +132,21 @@ All six phases are implemented. `yarn confirm` is green: 72 packages built, 73 p
 **Deviations:** none from the design as revised before implementation (Q5, Q6). The generated `agent-kit/` copies under `examples/` were not refreshed.
 
 **Claims falsified:** the first draft said the folder is never served (Vite's `/@fs/` can return it in dev) and that saving a freeze could trigger HMR (it sends no message). Both were corrected above before implementation.
+
+## Implementation Results — smoke-test coverage (2026-12-23)
+
+`examples/jay-stack/smoke-test` now exercises freezes end to end in dev mode:
+
+- `/freeze-me/` changes state (counter, highlight) and freezes itself by POSTing its contract-typed ViewState to `/_jay/freeze`.
+- `/freezes/` lists saved freezes through `DevServerService.freezeStore.list()`. It declares its own `createJayService<DevServerService>('DevServerService')` marker (markers are `Symbol.for(name)`) with a type-only import, so the dev server stays out of the page bundle; production lists none.
+- Both pages are linked from the index. The example commits `.jay-workbench/` with one freeze, as a project would.
+- `smoke.test.ts` `registerFreezeTests`: save over HTTP and read the file back, serve `?_jay_freeze=<id>`, 404 for an unknown id, then the browser flow through both pages. The test deletes only the freezes it created.
+
+**Tests:** smoke suite 167/168 (dev and production modes). "the frozen copy shows the state at freeze time" fails because of bug B below; it is left red on purpose.
+
+**Bugs found (not DL#281; out of scope here, closer to DL#280):**
+
+- **A. A page added while `jay-stack dev` runs is 404 until restart.** Only `DevServerService.refreshRoutes()` (AIditor's Add Page) rescans routes; the watcher's `add` handler (`dev-server.ts:2202`) only clears caches and reloads. Removed routes likely stay mounted on the Express `pageRouter` (`stack-cli/lib/server.ts:124`), and page `.d.ts` files are generated only at startup. DL#280's Scope Pre-mortem already defers this.
+- **B. A frozen page opened after its live page is hydrated with live data.** Vite keys inline-module html-proxy modules by the path given to `transformIndexHtml`; live and frozen requests pass the same path. The SSR path invalidates html-proxy modules first (`dev-server.ts:1484-1491`); `handleFrozenRequest` (`:1573`) and the client-only path (`:1339`) don't. Fix: invalidate in all three, and give frozen pages their own key (e.g. `<route>/__jay_frozen.html`).
+
+**Claims falsified:** none.
