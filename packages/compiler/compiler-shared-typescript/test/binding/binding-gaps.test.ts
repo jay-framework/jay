@@ -52,6 +52,25 @@ describe('SourceFileBindingResolver expressions', () => {
     });
 });
 
+describe('SourceFileBindingResolver object literals', () => {
+    it.each([
+        ['a method', 'const o = { load() {} }; probe(o.load);', ['load']],
+        ['a spread', 'const o = { ...props }; probe(o.save);', ['save']],
+        ['a getter', 'const o = { get x() { return 1; } }; probe(o.x);', ['x']],
+        ['a computed key', 'const o = { [key]: 1 }; probe(o.x);', ['x']],
+        ['a numeric key', 'const o = { 0: refs }; probe(o.x);', ['x']],
+        ['the object itself', 'const o = { load() {} }; probe(o);', []],
+    ])('does not know the value of %s', (_, body, path) => {
+        expect(resolve(inConstructor(body))).toEqual({ path, root: undefined });
+    });
+
+    it('resolves a named property next to a method and a spread', () => {
+        expect(
+            resolve(inConstructor('const o = { ...props, load() {}, r: refs }; probe(o.r.h);')),
+        ).toEqual({ path: ['h'], root: 'param#1' });
+    });
+});
+
 describe('SourceFileBindingResolver scopes', () => {
     it('binds a catch variable', () => {
         expect(resolve('try {} catch (document) { probe(document) }')).toEqual({
