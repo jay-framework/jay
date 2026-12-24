@@ -18,6 +18,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 // @vitest-environment node
 
 const DIR = '5c-page-headless-foreach';
+const POLICY_DIR = '15a-source-editing-policy';
 
 interface InspectResult {
     file?: string;
@@ -25,6 +26,7 @@ interface InspectResult {
     node: {
         lines: { from: number; to: number };
         tag: string;
+        policy: string[];
         html?: string;
         rect: { x: number; y: number; width: number; height: number };
         contentFromBinding?: boolean;
@@ -32,97 +34,114 @@ interface InspectResult {
     stack: Array<{ kind: 'forEach' | 'region'; lines: any; itemId?: string; name?: string }>;
 }
 
+interface PartsResult {
+    file?: string;
+    parts: Array<{
+        policy: string[];
+        rect: { x: number; y: number; width: number; height: number };
+    }>;
+}
+
+interface Fixture {
+    url: string;
+    close(): Promise<void>;
+}
+
+async function serveFixture(dir: string, sourceEditing: boolean): Promise<Fixture> {
+    const dirPath = path.resolve(__dirname, dir);
+    const express = await import('express');
+    const app = express.default();
+    const httpServer = http.createServer(app);
+    const devServer: DevServer = await mkDevServer({
+        pagesRootFolder: dirPath,
+        projectRootFolder: dirPath,
+        jayRollupConfig: {
+            tsConfigFilePath: path.join(dirPath, 'tsconfig.json'),
+        } as JayRollupConfig,
+        httpServer,
+        sourceEditing,
+    });
+    for (const route of devServer.routes) app.get(route.path, route.handler);
+    app.use(devServer.viteServer.middlewares);
+    httpServer.listen(0);
+    await new Promise<void>((resolve) => httpServer.on('listening', resolve));
+    const addr = httpServer.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 3000;
+    return {
+        url: `http://localhost:${port}`,
+        close: async () => {
+            await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+            await devServer.viteServer?.close();
+            clearServerElementCache();
+            fs.rmSync(path.join(dirPath, 'build'), { recursive: true, force: true });
+        },
+    };
+}
+
+async function openEmbedded(browser: Browser, url: string): Promise<Page> {
+    const page = await browser.newPage();
+    await page.goto(`${url}/?_jay_embed`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[jay-dev-src]', { timeout: 10000 });
+    await page.waitForTimeout(300); // let hydration settle
+    return page;
+}
+
+/** Post a message to the page and wait for the reply (standalone: window.parent === window). */
+function ask<T>(page: Page, message: object, replyType: string): Promise<T> {
+    return page.evaluate(
+        ({ message, replyType }) =>
+            new Promise((resolve, reject) => {
+                const on = (e: MessageEvent) => {
+                    if (e.data && e.data.type === replyType) {
+                        window.removeEventListener('message', on);
+                        resolve(e.data);
+                    }
+                };
+                window.addEventListener('message', on);
+                window.postMessage(message, '*');
+                setTimeout(() => reject(new Error(`no ${replyType}`)), 3000);
+            }),
+        { message, replyType },
+    ) as Promise<T>;
+}
+
+async function inspectElement(
+    page: Page,
+    selector: string,
+    kind: 'point' | 'rect' = 'point',
+): Promise<InspectResult> {
+    const r = await page.evaluate((s) => {
+        const { left, top, width, height } = document.querySelector(s)!.getBoundingClientRect();
+        return { left, top, width, height };
+    }, selector);
+    const message =
+        kind === 'rect'
+            ? { type: 'jay:inspectRect', x: r.left, y: r.top, width: r.width, height: r.height }
+            : { type: 'jay:inspectPoint', x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    return ask(page, { ...message, requestId: 1 }, 'jay:inspectResult');
+}
+
 describe('source-editing inspector (DL#219)', () => {
-    let devServer: DevServer;
+    let fixture: Fixture;
     let browser: Browser;
-    let url: string;
 
     beforeAll(async () => {
-        const dirPath = path.resolve(__dirname, DIR);
-        const express = await import('express');
-        const app = express.default();
-        const httpServer = http.createServer(app);
-
-        devServer = await mkDevServer({
-            pagesRootFolder: dirPath,
-            projectRootFolder: dirPath,
-            jayRollupConfig: {
-                tsConfigFilePath: path.join(dirPath, 'tsconfig.json'),
-            } as JayRollupConfig,
-            httpServer,
-            sourceEditing: true,
-        });
-        for (const route of devServer.routes) app.get(route.path, route.handler);
-        app.use(devServer.viteServer.middlewares);
-        httpServer.listen(0);
-        await new Promise<void>((resolve) => httpServer.on('listening', resolve));
-        const addr = httpServer.address();
-        const port = typeof addr === 'object' && addr ? addr.port : 3000;
-        url = `http://localhost:${port}`;
-        (devServer as any)._httpServer = httpServer;
+        fixture = await serveFixture(DIR, true);
         browser = await chromium.launch();
     }, 40000);
 
     afterAll(async () => {
         await browser?.close();
-        await new Promise<void>((resolve) => {
-            (devServer as any)?._httpServer?.close(() => resolve());
-        }).catch(() => {});
-        await devServer?.viteServer?.close();
-        clearServerElementCache();
-        const buildDir = path.join(path.resolve(__dirname, DIR), 'build');
-        fs.rmSync(buildDir, { recursive: true, force: true });
+        await fixture?.close();
     });
 
     async function inspect(
         selector: string,
         kind: 'point' | 'rect' = 'point',
     ): Promise<InspectResult> {
-        const page: Page = await browser.newPage();
+        const page = await openEmbedded(browser, fixture.url);
         try {
-            await page.goto(`${url}/?_jay_embed`, { waitUntil: 'networkidle' });
-            await page.waitForSelector('[jay-dev-src]', { timeout: 10000 });
-            await page.waitForTimeout(300); // let hydration settle
-            return (await page.evaluate(
-                async ({ selector, kind }) => {
-                    const el = document.querySelector(selector);
-                    if (!el)
-                        return { node: null, stack: [], error: 'not found: ' + selector } as any;
-                    const r = el.getBoundingClientRect();
-                    const msg =
-                        kind === 'rect'
-                            ? {
-                                  type: 'jay:inspectRect',
-                                  requestId: 1,
-                                  x: r.left,
-                                  y: r.top,
-                                  width: r.width,
-                                  height: r.height,
-                              }
-                            : {
-                                  type: 'jay:inspectPoint',
-                                  requestId: 1,
-                                  x: r.left + r.width / 2,
-                                  y: r.top + r.height / 2,
-                              };
-                    return await new Promise((resolve) => {
-                        const on = (e: MessageEvent) => {
-                            if (e.data && e.data.type === 'jay:inspectResult') {
-                                window.removeEventListener('message', on);
-                                resolve(e.data);
-                            }
-                        };
-                        window.addEventListener('message', on);
-                        // standalone page: window.parent === window, so the reply lands here
-                        window.postMessage(msg, '*');
-                        setTimeout(
-                            () => resolve({ node: null, stack: [], error: 'timeout' } as any),
-                            3000,
-                        );
-                    });
-                },
-                { selector, kind },
-            )) as InspectResult;
+            return await inspectElement(page, selector, kind);
         } finally {
             await page.close();
         }
@@ -161,4 +180,110 @@ describe('source-editing inspector (DL#219)', () => {
         expect(r.node?.rect).toBeDefined();
         expect(typeof r.node?.html).toBe('string');
     }, 30000);
+
+    it('inspectParts is empty for a page without markers', async () => {
+        const page = await openEmbedded(browser, fixture.url);
+        try {
+            const r = await ask<PartsResult>(
+                page,
+                { type: 'jay:inspectParts', requestId: 2 },
+                'jay:inspectPartsResult',
+            );
+            expect(r.parts).toEqual([]);
+        } finally {
+            await page.close();
+        }
+    }, 30000);
+});
+
+describe('source-editing inspector — policy parts (DL#285)', () => {
+    let browser: Browser;
+
+    beforeAll(async () => {
+        browser = await chromium.launch();
+    }, 40000);
+
+    afterAll(async () => {
+        await browser?.close();
+    });
+
+    it('names the parts of an element and lists the boxes of all parts', async () => {
+        const fixture = await serveFixture(POLICY_DIR, true);
+        const page = await browser.newPage();
+        try {
+            const problems: string[] = [];
+            page.on('console', (m) => {
+                if (['error', 'warning'].includes(m.type())) problems.push(m.text());
+            });
+            page.on('pageerror', (e) => problems.push(e.message));
+            await page.goto(`${fixture.url}/?_jay_embed`, { waitUntil: 'networkidle' });
+            await page.waitForSelector('[jay-dev-src]', { timeout: 10000 });
+            await page.waitForTimeout(300); // let hydration settle
+
+            const policies: Record<string, string[] | undefined> = {};
+            const selectors = [
+                'h1',
+                '.price',
+                'h2',
+                '.contact',
+                '.contact b',
+                '.inner-widget',
+                '.card-widget .label',
+                'li',
+            ];
+            for (const selector of selectors) {
+                policies[selector] = (await inspectElement(page, selector)).node?.policy;
+            }
+            // The whole line: the box is drawn around the <p>, which is not in the part.
+            policies['.price-line'] = (await inspectElement(page, '.price-line', 'rect')).node
+                ?.policy;
+            expect(policies).toEqual({
+                h1: [],
+                '.price-line': [],
+                '.price': ['price'],
+                h2: ['legal'],
+                '.contact': ['legal', 'legal-contact'],
+                '.contact b': ['legal', 'legal-contact'],
+                '.inner-widget': ['legal'],
+                '.card-widget .label': ['card'],
+                li: ['item'],
+            });
+
+            const r = await ask<PartsResult>(
+                page,
+                { type: 'jay:inspectParts', requestId: 3 },
+                'jay:inspectPartsResult',
+            );
+            expect(r.parts.map((p) => p.policy)).toEqual([
+                ['price'],
+                ['legal'],
+                ['legal', 'legal-contact'],
+                ['note'],
+                ['note'],
+                ['card'],
+                ['item'],
+                ['item'],
+                ['contents'],
+            ]);
+            expect(r.parts.filter((p) => p.rect.width <= 0 || p.rect.height <= 0)).toEqual([]);
+            expect(r.file).toBe((await inspectElement(page, 'h1')).file);
+            expect(problems).toEqual([]);
+        } finally {
+            await page.close(); // an open page would keep the server from closing
+            await fixture.close();
+        }
+    }, 60000);
+
+    it('adds no policy marker without sourceEditing', async () => {
+        const fixture = await serveFixture(POLICY_DIR, false);
+        const page = await browser.newPage();
+        try {
+            await page.goto(`${fixture.url}/`, { waitUntil: 'networkidle' });
+            await page.waitForSelector('h1');
+            expect(await page.locator('[jay-dev-policy], [jay-policy]').count()).toBe(0);
+        } finally {
+            await page.close(); // an open page would keep the server from closing
+            await fixture.close();
+        }
+    }, 60000);
 });

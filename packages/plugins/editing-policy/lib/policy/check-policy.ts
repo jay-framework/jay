@@ -9,6 +9,7 @@ import {
     RuleName,
     SUPPORTED_VERSION,
 } from './schema.js';
+import { ROLE_NAME_PATTERN } from './roles.js';
 import { ParsedSelector, parseSelector, SelectorParseError } from './selector.js';
 
 const POLICY_FILE = 'jay-policy.md';
@@ -70,6 +71,12 @@ export function checkPolicy(
     let usesFromTemplate = false;
 
     for (const [roleName, entries] of Object.entries(policy.roles)) {
+        if (!ROLE_NAME_PATTERN.test(roleName)) {
+            err(
+                `Role name "${roleName}" is not valid`,
+                'Use lowercase letters, digits and hyphens, starting with a letter, at most 36 characters',
+            );
+        }
         const seenSelectors = new Set<string>();
         let hasFallback = false;
 

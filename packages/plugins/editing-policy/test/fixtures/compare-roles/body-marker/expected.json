@@ -1,0 +1,14 @@
+{
+  "client": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:designSystemOnly",
+        "at": "page.jay-html#page",
+        "role": "client",
+        "selector": "**"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+    <div jay-policy="a">
+        <h2>Hello</h2>
+        <p class="note">New terms</p>
+    </div>
+</body>
+</html>

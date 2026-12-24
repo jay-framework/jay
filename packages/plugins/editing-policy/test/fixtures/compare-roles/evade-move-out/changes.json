@@ -1,0 +1,8 @@
+[
+  "content #contact",
+  "design #contact",
+  "design #legal",
+  "content #legal>contact",
+  "design #legal>contact",
+  "design"
+]

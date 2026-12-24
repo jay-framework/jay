@@ -32,6 +32,7 @@ export {
     DEV_REGION_ATTR,
     DEV_REGION_PROPS_ATTR,
     DEV_REGION_SRC_ATTR,
+    DEV_POLICY_ATTR,
 } from './jay-target/inject-dev-markers';
 export { parseJayFile, getJayHtmlImports } from './jay-target/jay-html-parser';
 

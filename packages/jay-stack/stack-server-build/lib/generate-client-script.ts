@@ -292,6 +292,11 @@ function buildFreezeScript(
       function __jayLines(el) {
         return __jayParseLines(el.getAttribute('jay-dev-src'));
       }
+      // The jay-policy parts around an element, outermost first (DL#285).
+      function __jayPolicy(el) {
+        const s = el.getAttribute('jay-dev-policy');
+        return s ? s.split(' ').map((n) => decodeURIComponent(n)) : [];
+      }
       // A significant enclosing frame: a forEach item root or a region boundary. Returns null for
       // plain wrapper elements (the agent reconstructs those from source via node.lines).
       function __jayFrame(el) {
@@ -363,6 +368,7 @@ function buildFreezeScript(
         const r = el.getBoundingClientRect();
         const node = {
           lines: __jayLines(sourceEl),
+          policy: __jayPolicy(sourceEl),
           tag: el.tagName ? el.tagName.toLowerCase() : '',
           html: __jayOneLevelHtml(el),
           rect: { x: r.x, y: r.y, width: r.width, height: r.height },
@@ -402,6 +408,39 @@ function buildFreezeScript(
         return __jayInspectPoint(x + w / 2, y + h / 2);
       }
 
+      // The box of an element, or, when it has none of its own (display: contents), the box around its
+      // children's boxes. Null when nothing inside is drawn.
+      function __jayBox(el) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return { x: r.x, y: r.y, width: r.width, height: r.height };
+        let box = null;
+        for (const child of el.children) {
+          const b = __jayBox(child);
+          if (!b) continue;
+          if (!box) { box = b; continue; }
+          const x = Math.min(box.x, b.x), y = Math.min(box.y, b.y);
+          box = {
+            x, y,
+            width: Math.max(box.x + box.width, b.x + b.width) - x,
+            height: Math.max(box.y + box.height, b.y + b.height) - y,
+          };
+        }
+        return box;
+      }
+
+      // One box per rendered root element of each jay-policy part, in document order (DL#285). An element
+      // is a root when the nearest marked element around it belongs to another part.
+      function __jayInspectParts() {
+        const parts = [];
+        document.querySelectorAll('[jay-dev-policy]').forEach((el) => {
+          const around = el.parentElement && el.parentElement.closest('[jay-dev-policy]');
+          if (around && around.getAttribute('jay-dev-policy') === el.getAttribute('jay-dev-policy')) return;
+          const rect = __jayBox(el);
+          if (rect) parts.push({ policy: __jayPolicy(el), rect });
+        });
+        return parts;
+      }
+
       if (__jayEmbedMode) {
         // Notify parent of the current route on load (DL#128 route addendum)
         window.parent.postMessage({ type: 'jay:route', route: window.location.pathname, routePattern: ${routePatternLiteral} }, '*');
@@ -411,6 +450,17 @@ function buildFreezeScript(
           const d = e.data;
           if (!d) return;
           if (d.type === 'jay:requestFreeze') { __jayDoFreeze(); return; }
+          if (d.type === 'jay:inspectParts') {
+            window.parent.postMessage({
+              type: 'jay:inspectPartsResult',
+              requestId: d.requestId,
+              file: ${sourceFileLiteral},
+              route: window.location.pathname,
+              routePattern: ${routePatternLiteral},
+              parts: __jayInspectParts(),
+            }, '*');
+            return;
+          }
           if (d.type === 'jay:inspectPoint' || d.type === 'jay:inspectRect') {
             const result = d.type === 'jay:inspectPoint'
               ? __jayInspectPoint(d.x, d.y)

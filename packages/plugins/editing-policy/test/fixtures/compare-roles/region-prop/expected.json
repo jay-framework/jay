@@ -1,0 +1,26 @@
+{
+  "nodesign": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "page.jay-html#card",
+        "role": "nodesign",
+        "selector": "**"
+      }
+    ]
+  },
+  "notext": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:designSystemOnly",
+        "at": "page.jay-html#card",
+        "role": "notext",
+        "selector": "**"
+      }
+    ]
+  }
+}

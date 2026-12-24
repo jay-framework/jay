@@ -17,6 +17,16 @@ export { classifyChanges, classifyModifiedFile } from './changes/classify.js';
 export { classifyJayHtmlFile } from './changes/classify-jay-html.js';
 export type { Change, ChangeKind, Tree } from './changes/types.js';
 export { treeFromMap } from './changes/types.js';
+export { ROLE_NAME_PATTERN } from './policy/roles.js';
+export type { Roles } from './policy/roles.js';
+export { permissionsAt, permissionMap } from './permissions/permissions.js';
+export type {
+    EffectiveRules,
+    PartPermissions,
+    Permissions,
+    Rule,
+} from './permissions/permissions.js';
+export { describeRole, ROLE_DESCRIPTION_MAX } from './permissions/describe-role.js';
 export { comparePolicy, PolicyToolError } from './compare/compare.js';
 export type { ComparePolicyInput } from './compare/compare.js';
 export { EXIT_CODES, EXIT_TOOL_ERROR } from './compare/types.js';

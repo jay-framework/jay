@@ -1,0 +1,12 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+    <p jay-policy="note" class="a">one</p>
+    <p jay-policy="note" class="b">2</p>
+</body>
+</html>

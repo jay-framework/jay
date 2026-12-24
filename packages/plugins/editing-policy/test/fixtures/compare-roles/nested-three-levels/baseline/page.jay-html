@@ -1,0 +1,15 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+    <div jay-policy="a">
+        <div jay-policy="b">
+            <p jay-policy="c">1</p>
+        </div>
+    </div>
+</body>
+</html>

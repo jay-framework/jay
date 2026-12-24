@@ -51,19 +51,31 @@ export function parseSelector(raw: string): ParsedSelector {
     return { raw, pathGlob, section };
 }
 
-/** A change to be matched against selectors. */
+/** A change or location to be matched against selectors. */
 export interface ChangeTarget {
     /** Project-root-relative file path. */
     path: string;
-    /** For a `.jay-html` change attributed to a policy-marked part, the innermost marker name. */
+    /** For a `.jay-html` location inside a policy-marked part, the innermost marker name. */
     section?: string;
+    /** The parts around `section`, outermost first (DL#285). */
+    within?: string[];
 }
 
-/** Does a selector match a change? A path selector (no `#name`) also matches a sectioned change. */
+/**
+ * How near a selector is to a location (DL#285 cascade): `undefined` = no match, 0 = the file (a path
+ * selector), higher = a part further in. A `#name` selector matches any part around the location.
+ */
+export function selectorDepth(selector: ParsedSelector, target: ChangeTarget): number | undefined {
+    if (!matchGlob(target.path, selector.pathGlob)) return undefined;
+    if (selector.section === undefined) return 0;
+    if (target.section === undefined) return undefined;
+    const index = [...(target.within ?? []), target.section].lastIndexOf(selector.section);
+    return index === -1 ? undefined : index + 1;
+}
+
+/** Does a selector match a location? A path selector (no `#name`) also matches inside any part. */
 export function selectorMatches(selector: ParsedSelector, target: ChangeTarget): boolean {
-    if (!matchGlob(target.path, selector.pathGlob)) return false;
-    if (selector.section === undefined) return true;
-    return selector.section === target.section;
+    return selectorDepth(selector, target) !== undefined;
 }
 
 /**

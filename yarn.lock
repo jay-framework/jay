@@ -3274,7 +3274,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@jay-framework/editing-policy@workspace:packages/plugins/editing-policy":
+"@jay-framework/editing-policy@workspace:^, @jay-framework/editing-policy@workspace:packages/plugins/editing-policy":
   version: 0.0.0-use.local
   resolution: "@jay-framework/editing-policy@workspace:packages/plugins/editing-policy"
   dependencies:
@@ -10456,6 +10456,7 @@ __metadata:
   dependencies:
     "@jay-framework/dev-environment": "workspace:^"
     "@jay-framework/dev-server": "workspace:^"
+    "@jay-framework/editing-policy": "workspace:^"
     "@jay-framework/fullstack-component": "workspace:^"
     "@jay-framework/jay-stack-cli": "workspace:^"
     "@jay-framework/markdown": "workspace:^"

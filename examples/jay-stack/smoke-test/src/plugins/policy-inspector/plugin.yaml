@@ -1,0 +1,12 @@
+name: policy-inspector
+module: ./index
+
+# DL#285 — answers for the "Permissions" panel of /what-is-this.html. Dev only: the roles come from the
+# browser, which a real editor must never allow.
+actions:
+  - name: policyRoles
+    devOnly: true
+  - name: policyAt
+    devOnly: true
+  - name: policyMap
+    devOnly: true

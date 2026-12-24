@@ -71,7 +71,7 @@ describe('compare CLI — exit codes (DL#231 §1.6)', () => {
         expect(code).toBe(10);
     });
 
-    it('exit 11 BLOCK: client edit on frozen legal page', async () => {
+    it('exit 11 BLOCK: client edit on locked legal page', async () => {
         const cand = tmp();
         writeProject(cand, '<h1>Hi</h1>', '<p>Changed</p>');
         const cap = capture();
@@ -93,6 +93,48 @@ describe('compare CLI — exit codes (DL#231 §1.6)', () => {
         expect(code).toBe(1);
         expect(cap.err()).toMatch(/Unknown role/);
     });
+
+    it('repeated --role evaluates the union and lists the roles (DL#285)', async () => {
+        const cand = tmp();
+        writeProject(cand, '<h1 class="new">Hi</h1>', '<p>Changed</p>');
+        const run = async (roles: string[]) => {
+            const cap = capture();
+            const code = await runCompareCli(
+                [
+                    '--baseline',
+                    baseline,
+                    '--candidate',
+                    cand,
+                    ...roles.flatMap((r) => ['--role', r]),
+                ],
+                cap.io,
+            );
+            return {
+                code,
+                role: cap
+                    .out()
+                    .split('\n')
+                    .find((l) => l.startsWith('Role: ')),
+            };
+        };
+        expect((await run(['client'])).code).toBe(11);
+        const both = await run(['client', 'developer']);
+        expect(both.code).toBe(0);
+        expect(both.role?.split(' · ')[0]).toBe('Role: client, developer');
+    });
+
+    it.each([[['--role']], [['--role', '']], [['--role', '--json']]])(
+        'exit 1 tool error: %j has no role name, and does not mean defaultRole',
+        async (args) => {
+            const cap = capture();
+            const code = await runCompareCli(
+                ['--baseline', baseline, '--candidate', baseline, ...args],
+                cap.io,
+            );
+            expect(code).toBe(1);
+            expect(cap.err()).toBe('--role needs a role name\n');
+        },
+    );
 
     it('exit 1 tool error: missing arguments', async () => {
         const cap = capture();

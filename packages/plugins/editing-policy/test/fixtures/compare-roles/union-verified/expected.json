@@ -1,0 +1,14 @@
+{
+  "reviewed": {
+    "disposition": "REVIEW",
+    "findings": []
+  },
+  "verified": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "reviewed,verified": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

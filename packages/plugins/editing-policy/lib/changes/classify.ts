@@ -1,4 +1,5 @@
 import { Change, Tree } from './types.js';
+import { RuleName } from '../policy/schema.js';
 import { classifyJayHtmlFile } from './classify-jay-html.js';
 
 const ASSET_EXT = new Set([
@@ -66,6 +67,18 @@ export function classifyModifiedFile(path: string, base: string, cand: string): 
         return []; // assets are not governed (DL#231 §6.1)
     }
     return [{ kind: 'config', path, summary: `config changed in ${path}` }];
+}
+
+/** The rules that decide an edit to a file of this type (DL#231 §6.1). Assets are not governed. */
+export function editRulesFor(path: string): RuleName[] {
+    if (path === POLICY_FILE) return ['policy'];
+    // Adding or removing a `jay-policy` marker is a `policy` change (classify-jay-html.ts).
+    if (path.endsWith('.jay-html')) return ['content', 'design', 'css', 'policy'];
+    if (path === 'package.json') return ['dependencies', 'config'];
+    if (LOCKFILES.has(basename(path))) return ['dependencies'];
+    if (CODE_EXT.has(ext(path))) return ['code'];
+    if (ext(path) === 'css') return ['css'];
+    return isAsset(path) ? [] : ['config'];
 }
 
 function classifyManifest(path: string, base: string, cand: string): Change[] {

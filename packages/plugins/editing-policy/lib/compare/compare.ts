@@ -1,11 +1,13 @@
 import { createHash } from 'crypto';
 import { findDesignMd } from '@jay-framework/design-system-validator/design-tokens';
 import { ADMIN_ROLE, DEFAULT_TEMPLATES_GLOB, PolicyFile } from '../policy/schema.js';
+import { PolicyToolError, resolveRoles, Roles } from '../policy/roles.js';
 import { classifyChanges } from '../changes/classify.js';
 import { Change, Tree } from '../changes/types.js';
 import { CompareResult, Disposition, Finding } from './types.js';
 import { CompiledRule, compileRole, decide, Decision, resolveRule } from './resolve.js';
-import { designDiff, findMarkedSubtree, parsePage, ParsedPage } from '../semantic/regions.js';
+import { designDiff, parsePage, ParsedPage } from '../semantic/regions.js';
+import { partEvidence } from '../changes/classify-jay-html.js';
 import {
     verifyDesignSystemOnly,
     verifyFromTemplate,
@@ -13,13 +15,13 @@ import {
     Verdict,
 } from '../semantic/verify.js';
 
-export class PolicyToolError extends Error {}
+export { PolicyToolError };
 
 export interface ComparePolicyInput {
     baseline: Tree;
     candidate: Tree;
-    /** The role to evaluate under. Falls back to `policy.defaultRole` when omitted. */
-    role?: string;
+    /** The role, or all roles the user holds (union, DL#285). Default: `policy.defaultRole`. */
+    role?: Roles;
     policy: PolicyFile;
     /** Raw policy text, for the stable policy hash. */
     policyContent: string;
@@ -48,7 +50,7 @@ function makeFinding(id: number, change: Change, decision: Decision, role: strin
     let suggestion: string | undefined;
 
     if (decision.ruleId === 'edit:no') {
-        message = `${change.kind} change on ${loc}, but that part is frozen (edit: no)`;
+        message = `${change.kind} change on ${loc}, but that part is locked (edit: no)`;
         suggestion = 'Revert the change, or request an edit from a role that owns this part';
     } else if (decision.ruleId.endsWith(':unset')) {
         message = `${change.kind} change on ${loc} has no matching rule for role "${role}" (denied by default)`;
@@ -79,16 +81,7 @@ function makeFinding(id: number, change: Change, decision: Decision, role: strin
     };
 }
 
-/** Rewrite a surviving finding's message/suggestion to reflect what the verifier actually found. */
-function applyVerdictMessage(f: Finding, m: { message: string; suggestion: string }) {
-    f.message = m.message;
-    f.suggestion = m.suggestion;
-}
-
-function designSystemOnlyMessage(
-    loc: string,
-    verdict: Verdict,
-): { message: string; suggestion: string } {
+function designSystemOnlyMessage(loc: string, verdict: Verdict): FindingText {
     if (verdict === 'fail') {
         return {
             message: `design change on ${loc} is not design-system-only — it re-themes or restructures a pre-existing element, or uses a non-token value`,
@@ -103,10 +96,7 @@ function designSystemOnlyMessage(
     };
 }
 
-function fromTemplateMessage(
-    path: string,
-    verdict: Verdict,
-): { message: string; suggestion: string } {
+function fromTemplateMessage(path: string, verdict: Verdict): FindingText {
     if (verdict === 'fail') {
         return {
             message: `new ${path} is not built from a template`,
@@ -128,67 +118,60 @@ function dispositionFrom(findings: Finding[], publishReview: boolean): Dispositi
     return 'PUBLISH';
 }
 
-interface RuleEntry {
-    finding: Finding;
-    change: Change;
+/** One role's answer for one change. */
+interface RoleDecision {
+    role: string;
+    decision: Decision;
+    publishesDirectly: boolean;
+}
+
+/** Closeness to allowing the change: a conditional value, then an explicit `no`, then unset. */
+function denialRank(d: Decision): number {
+    if (isVerifiable(d)) return 0;
+    return d.ruleId.endsWith(':unset') ? 2 : 1;
+}
+
+function isVerifiable(d: Decision): boolean {
+    return d.ruleId.endsWith(':designSystemOnly') || d.ruleId.endsWith(':from-template');
 }
 
 /**
- * Compare a baseline and candidate tree under a role (DL#231 §6.3 + DL#233 semantic verification).
- * Pure: no git, install, or network (the verifiers read jay-html/templates/DESIGN.md from the two
- * directories). Throws {@link PolicyToolError} for an unknown role or when neither a role nor
- * `defaultRole` is set.
+ * Compare a baseline and candidate tree under one or more roles (DL#231 §6.3, DL#233 semantic
+ * verification, DL#285 role sets). A change passes if any role allows it, and publishes directly if any
+ * role that allows it does. Pure: no git, install, or network (the verifiers read jay-html/templates/
+ * DESIGN.md from the two directories). Throws {@link PolicyToolError} for an unknown role or when
+ * neither a role nor `defaultRole` is set.
  */
 export async function comparePolicy(input: ComparePolicyInput): Promise<CompareResult> {
     const { baseline, candidate, policy, policyContent, validated } = input;
-    const role = input.role ?? policy.defaultRole;
-
-    if (!role) {
-        throw new PolicyToolError(
-            'No role given and the policy sets no defaultRole; pass --role or set defaultRole',
-        );
-    }
+    const roles = resolveRoles(policy, input.role);
 
     const policyHash = sha256(policyContent);
     const changes = classifyChanges(baseline, candidate);
 
-    const isAdmin = role === ADMIN_ROLE;
-    if (!isAdmin && !(role in policy.roles)) {
-        const defined = Object.keys(policy.roles).join(', ') || '(none)';
-        throw new PolicyToolError(`Unknown role "${role}". Defined roles: ${defined}`);
-    }
-
-    const ruleEntries: RuleEntry[] = [];
+    const findings: Finding[] = [];
     let publishReview = false;
     let id = 0;
-    let compiled: CompiledRule[] = [];
 
-    if (!isAdmin) {
-        compiled = compileRole(policy.roles[role]);
+    if (roles[0] !== ADMIN_ROLE) {
+        const compiledRoles = roles.map((role) => ({
+            role,
+            compiled: compileRole(policy.roles[role]),
+        }));
+        const verify = createVerifier(input);
         for (const change of changes) {
-            const decision = decide(compiled, change);
-            if (!decision.allowed) {
-                ruleEntries.push({ finding: makeFinding(id++, change, decision, role), change });
-            } else if (resolveRule(compiled, change, 'publish').value === 'review') {
+            const verdict = await judgeChange(change, compiledRoles, verify);
+            if (verdict.initiallyDenied) id++;
+            if (verdict.denied) {
+                const { decision, role, message } = verdict.denied;
+                const finding = makeFinding(id - 1, change, decision, role);
+                findings.push(message ? { ...finding, ...message } : finding);
+            } else if (!verdict.direct) {
                 publishReview = true;
             }
         }
     }
 
-    // DL#233 — semantic upgrade pass: turn conservative review/no findings into allowed when provable.
-    const templatesGlobs =
-        policy.templates && policy.templates.length > 0
-            ? policy.templates
-            : [DEFAULT_TEMPLATES_GLOB];
-    const { survivors, upgradedPublishReview } = await applySemanticUpgrades(
-        ruleEntries,
-        input,
-        compiled,
-        templatesGlobs,
-    );
-    publishReview = publishReview || upgradedPublishReview;
-
-    const findings: Finding[] = survivors;
     if (policy.correctness?.validate && !validated) {
         findings.push({
             id: `validate-${id++}`,
@@ -198,7 +181,7 @@ export async function comparePolicy(input: ComparePolicyInput): Promise<CompareR
             message:
                 'Candidate was not validated (correctness.validate is on and no validation result was provided)',
             suggestion: 'Run `jay-stack validate` on the candidate and pass --validated',
-            role,
+            role: roles.join(', '),
         });
     }
 
@@ -213,21 +196,86 @@ export async function comparePolicy(input: ComparePolicyInput): Promise<CompareR
     return { disposition, findings, changes, policyHash };
 }
 
+interface ChangeVerdict {
+    /** No role allowed the change before semantic verification. */
+    initiallyDenied: boolean;
+    /** Some role that allows the change publishes it directly. */
+    direct: boolean;
+    /** Set when no role allows the change. */
+    denied?: { decision: Decision; role: string; message?: FindingText };
+}
+
+/** Each role decides (and is verified) by itself; only then are the answers combined (DL#285 §2). */
+async function judgeChange(
+    change: Change,
+    roles: Array<{ role: string; compiled: CompiledRule[] }>,
+    verify: Verifier,
+): Promise<ChangeVerdict> {
+    const decisions: RoleDecision[] = roles.map(({ role, compiled }) => ({
+        role,
+        decision: decide(compiled, change),
+        // An unset `publish` is direct (DL#285 Q3).
+        publishesDirectly: resolveRule(compiled, change, 'publish').value !== 'review',
+    }));
+    const allowing = decisions.filter((d) => d.decision.allowed);
+    const denying = decisions.filter((d) => !d.decision.allowed);
+    const initiallyDenied = allowing.length === 0;
+
+    // DL#233 — a denial that can be verified may still turn into an allowing role. Not needed once some
+    // role already allows the change and publishes it directly.
+    const messages = new Map<RoleDecision, FindingText>();
+    for (const d of denying) {
+        if (allowing.some((a) => a.publishesDirectly)) break;
+        const { proven, message } = await verify(change, d.decision);
+        if (proven) allowing.push(d);
+        else if (message) messages.set(d, message);
+    }
+
+    if (allowing.length > 0) {
+        return { initiallyDenied, direct: allowing.some((a) => a.publishesDirectly) };
+    }
+
+    const closest = denying.reduce((best, d) =>
+        denialRank(d.decision) < denialRank(best.decision) ? d : best,
+    );
+    // Across roles the most permissive `onViolation` wins: block < review (DL#285 Q2).
+    const onViolation = denying.some((d) => d.decision.onViolation === 'review')
+        ? 'review'
+        : 'block';
+    return {
+        initiallyDenied,
+        direct: false,
+        denied: {
+            decision: { ...closest.decision, onViolation },
+            role: closest.role,
+            message: messages.get(closest),
+        },
+    };
+}
+
+interface FindingText {
+    message: string;
+    suggestion: string;
+}
+
+type Verifier = (
+    change: Change,
+    decision: Decision,
+) => Promise<{ proven: boolean; message?: FindingText }>;
+
 /**
- * DL#233: for each conservative rule finding, run the matching verifier (sync / designSystemOnly /
- * from-template). A proven-safe change is dropped from the findings (allowed); its `publish` rule is
- * then honored so an allowed-but-review-on-publish change still routes to REVIEW. Needs the on-disk
- * roots — absent → nothing is upgraded (DL#231 conservative behavior stands).
+ * DL#233: turn a conservative denial into allowed when it is provable (sync / designSystemOnly /
+ * from-template), and otherwise say what the check found. Needs the on-disk roots — absent → nothing is
+ * proven (DL#231 conservative behavior stands).
  */
-async function applySemanticUpgrades(
-    entries: RuleEntry[],
-    input: ComparePolicyInput,
-    compiled: CompiledRule[],
-    templatesGlobs: string[],
-): Promise<{ survivors: Finding[]; upgradedPublishReview: boolean }> {
-    const { baseline, candidate, baselineRoot, candidateRoot } = input;
-    if (!candidateRoot)
-        return { survivors: entries.map((e) => e.finding), upgradedPublishReview: false };
+function createVerifier(input: ComparePolicyInput): Verifier {
+    const { baseline, candidate, baselineRoot, candidateRoot, policy } = input;
+    if (!candidateRoot) return async () => ({ proven: false });
+
+    const templatesGlobs =
+        policy.templates && policy.templates.length > 0
+            ? policy.templates
+            : [DEFAULT_TEMPLATES_GLOB];
 
     const pageCache = new Map<string, ParsedPage | null>();
     const parseCached = async (
@@ -250,56 +298,39 @@ async function applySemanticUpgrades(
         return pageCache.get(key) ?? null;
     };
 
-    const survivors: Finding[] = [];
-    let upgradedPublishReview = false;
+    return async (change, decision) => {
+        const { path } = change;
 
-    for (const { finding: f, change } of entries) {
-        let upgraded = false;
+        if (path.endsWith('.jay-html') && decision.ruleId.startsWith('design:')) {
+            // The classifier's own part instances (DL#285 §5). None found → nothing to prove.
+            const parts = partEvidence(change);
+            const cand = await parseCached('cand', candidateRoot, candidate, path);
+            if (!parts || !cand) return { proven: false };
 
-        if (f.path?.endsWith('.jay-html') || change.kind === 'create') {
             // sync — a re-flatten of a marked region beats any design-rule finding (DL#231 Q10)
-            if (!upgraded && f.ruleId.startsWith('design:') && f.section) {
-                const cand = await parseCached('cand', candidateRoot, candidate, f.path!);
-                if (cand && (await verifySync(cand, f.section, candidateRoot))) upgraded = true;
-            }
+            if (change.section && (await verifySync(cand, parts.base, parts.cand, candidateRoot)))
+                return { proven: true };
+
             // designSystemOnly — additive + token-only
-            if (!upgraded && f.ruleId.endsWith(':designSystemOnly')) {
-                const base = await parseCached('base', baselineRoot, baseline, f.path!);
-                const cand = await parseCached('cand', candidateRoot, candidate, f.path!);
-                if (base && cand) {
-                    const scopeBase = f.section
-                        ? (findMarkedSubtree(base.body, f.section) ?? base.body)
-                        : base.body;
-                    const scopeCand = f.section
-                        ? (findMarkedSubtree(cand.body, f.section) ?? cand.body)
-                        : cand.body;
-                    const tokens = findDesignMd(f.path!, candidateRoot)?.tokens;
-                    const verdict = verifyDesignSystemOnly(
-                        designDiff(scopeBase, scopeCand),
-                        tokens,
-                    );
-                    if (verdict === 'pass') upgraded = true;
-                    else applyVerdictMessage(f, designSystemOnlyMessage(where(change), verdict));
-                }
-            }
-            // create: from-template
-            if (!upgraded && f.ruleId.endsWith(':from-template')) {
-                const cand = await parseCached('cand', candidateRoot, candidate, f.path!);
-                if (cand) {
-                    const verdict = verifyFromTemplate(cand, templatesGlobs);
-                    if (verdict === 'pass') upgraded = true;
-                    else applyVerdictMessage(f, fromTemplateMessage(change.path, verdict));
-                }
+            if (decision.ruleId.endsWith(':designSystemOnly')) {
+                const tokens = findDesignMd(path, candidateRoot)?.tokens;
+                const verdict = verifyDesignSystemOnly(designDiff(parts.base, parts.cand), tokens);
+                return verdict === 'pass'
+                    ? { proven: true }
+                    : { proven: false, message: designSystemOnlyMessage(where(change), verdict) };
             }
         }
 
-        if (upgraded) {
-            if (resolveRule(compiled, change, 'publish').value === 'review')
-                upgradedPublishReview = true;
-        } else {
-            survivors.push(f);
+        // create: from-template
+        if (decision.ruleId.endsWith(':from-template')) {
+            const cand = await parseCached('cand', candidateRoot, candidate, path);
+            if (cand) {
+                const verdict = verifyFromTemplate(cand, templatesGlobs);
+                return verdict === 'pass'
+                    ? { proven: true }
+                    : { proven: false, message: fromTemplateMessage(path, verdict) };
+            }
         }
-    }
-
-    return { survivors, upgradedPublishReview };
+        return { proven: false };
+    };
 }

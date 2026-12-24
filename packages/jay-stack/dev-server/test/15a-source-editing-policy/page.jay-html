@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script type="application/jay-headless"
+            plugin="test-widget"
+            contract="widget"></script>
+    <script type="application/jay-data" contract="./page.jay-contract">
+    </script>
+</head>
+<body>
+    <div>
+        <h1>Policy</h1>
+        <p class="price-line">Price <span class="price" jay-policy="price">9</span></p>
+        <section jay-policy="legal">
+            <h2>Terms</h2>
+            <p class="contact" jay-policy="legal-contact">Mail <b>us</b></p>
+            <jay:widget itemId="7">
+                <div class="inner-widget">{label}</div>
+            </jay:widget>
+        </section>
+        <p jay-policy="note">First</p>
+        <p jay-policy="note">Second</p>
+        <jay:widget itemId="8" jay-policy="card">
+            <div class="card-widget"><span class="label">{label}</span></div>
+        </jay:widget>
+        <ul>
+            <li forEach="items" trackBy="_id" jay-policy="item">{name}</li>
+        </ul>
+        <div jay-policy="contents" style="display: contents"><p class="in-contents">Inside</p></div>
+        <p jay-policy="hidden" style="display: none">Not shown</p>
+    </div>
+</body>
+</html>

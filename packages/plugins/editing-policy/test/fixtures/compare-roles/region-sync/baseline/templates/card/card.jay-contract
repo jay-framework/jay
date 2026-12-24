@@ -1,0 +1,5 @@
+name: card
+tags:
+  - tag: heading
+    type: data
+    dataType: string

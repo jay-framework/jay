@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { parsePage, designDiff } from '../lib/semantic/regions.js';
+import { classifyJayHtmlFile, partEvidence } from '../lib/changes/classify-jay-html.js';
 import { verifyDesignSystemOnly, verifyFromTemplate } from '../lib/semantic/verify.js';
 import type { DesignTokens } from '@jay-framework/design-system-validator/design-tokens';
 import type { DesignDiff } from '../lib/semantic/regions.js';
@@ -71,26 +72,35 @@ describe('parsePage + designDiff + verifyFromTemplate (DL#233)', () => {
     const PAGE = (body: string) =>
         `<html><head><script type="application/jay-data">\ndata:\n    title: string\n</script></head><body>${body}</body></html>`;
 
-    it('designDiff reports an added element and no removed/changed', async () => {
-        const { root, rel } = tmpPage(PAGE('<p>Intro</p><span style="color:#6b7280">New</span>'));
-        const base = await parsePage(PAGE('<p>Intro</p>'), rel, root);
-        const cand = await parsePage(
-            PAGE('<p>Intro</p><span style="color:#6b7280">New</span>'),
-            rel,
-            root,
+    /** The design diff of the one design change between two pages. */
+    function diffOf(base: string, cand: string): DesignDiff {
+        const design = classifyJayHtmlFile('p.jay-html', base, cand).filter(
+            (c) => c.kind === 'design',
         );
-        expect(base && cand).toBeTruthy();
-        const diff = designDiff(base!.body, cand!.body);
+        expect(design.length).toBe(1);
+        const parts = partEvidence(design[0])!;
+        return designDiff(parts.base, parts.cand);
+    }
+
+    it('designDiff reports an added element and no removed/changed', () => {
+        const diff = diffOf(
+            PAGE('<p>Intro</p>'),
+            PAGE('<p>Intro</p><span style="color:#6b7280">New</span>'),
+        );
         expect(diff.removedOrChanged).toBe(0);
-        expect(diff.added.some((e) => e.tag === 'span')).toBe(true);
+        expect(diff.added.map((e) => e.tag)).toEqual(['span']);
     });
 
-    it('designDiff reports a re-themed existing element as removedOrChanged', async () => {
-        const { root, rel } = tmpPage(PAGE('<h3 class="a">X</h3>'));
-        const base = await parsePage(PAGE('<h3 class="a">X</h3>'), rel, root);
-        const cand = await parsePage(PAGE('<h3 class="a b">X</h3>'), rel, root);
-        const diff = designDiff(base!.body, cand!.body);
-        expect(diff.removedOrChanged).toBeGreaterThan(0);
+    it('designDiff reports a re-themed existing element as removedOrChanged', () => {
+        const diff = diffOf(PAGE('<h3 class="a">X</h3>'), PAGE('<h3 class="a b">X</h3>'));
+        expect(diff.removedOrChanged).toBe(1);
+    });
+
+    it('designDiff sees the attributes of a marker on <body> itself', () => {
+        const page = (cls: string) =>
+            `<html><head></head><body jay-policy="page" class="${cls}"><p>X</p></body></html>`;
+        const diff = diffOf(page('a'), page('b'));
+        expect(diff.removedOrChanged).toBe(1);
     });
 
     it('verifyFromTemplate fails a page with no template region', async () => {

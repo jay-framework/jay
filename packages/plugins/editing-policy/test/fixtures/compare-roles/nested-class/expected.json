@@ -1,0 +1,14 @@
+{
+  "opened": {
+    "disposition": "BLOCK",
+    "findings": [
+      {
+        "severity": "block",
+        "ruleId": "edit:no",
+        "at": "page.jay-html#contact",
+        "role": "opened",
+        "selector": "page.jay-html#legal"
+      }
+    ]
+  }
+}

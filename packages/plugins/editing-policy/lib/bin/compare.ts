@@ -4,6 +4,7 @@ import path from 'path';
 import { parsePolicy, PolicyParseError } from '../policy/parse-policy.js';
 import { treeFromDir } from '../fs/read-tree.js';
 import { comparePolicy, PolicyToolError } from '../compare/compare.js';
+import { resolveRoles } from '../policy/roles.js';
 import { EXIT_CODES, EXIT_TOOL_ERROR } from '../compare/types.js';
 import { renderJson, renderMarkdown } from '../report/render.js';
 
@@ -20,14 +21,14 @@ const defaultIo: CliIo = {
 interface Args {
     baseline?: string;
     candidate?: string;
-    role?: string;
+    roles: string[];
     policy?: string;
     json?: boolean;
     validated?: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
-    const args: Args = {};
+    const args: Args = { roles: [] };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         switch (a) {
@@ -37,9 +38,15 @@ function parseArgs(argv: string[]): Args {
             case '--candidate':
                 args.candidate = argv[++i];
                 break;
-            case '--role':
-                args.role = argv[++i];
+            case '--role': {
+                // Repeatable. A missing value must not fall back to defaultRole silently.
+                const role = argv[++i];
+                if (!role || role.startsWith('--')) {
+                    throw new PolicyToolError('--role needs a role name');
+                }
+                args.roles.push(role);
                 break;
+            }
             case '--policy':
                 args.policy = argv[++i];
                 break;
@@ -72,7 +79,7 @@ export async function runCompareCli(argv: string[], io: CliIo = defaultIo): Prom
 
     if (!args.baseline || !args.candidate) {
         io.stderr(
-            'Usage: compare --baseline <dir> --candidate <dir> [--role <name>] [--policy <file>] [--json] [--validated]\n',
+            'Usage: compare --baseline <dir> --candidate <dir> [--role <name>]... [--policy <file>] [--json] [--validated]\n',
         );
         return EXIT_TOOL_ERROR;
     }
@@ -89,7 +96,7 @@ export async function runCompareCli(argv: string[], io: CliIo = defaultIo): Prom
         const result = await comparePolicy({
             baseline: treeFromDir(args.baseline),
             candidate: treeFromDir(args.candidate),
-            role: args.role,
+            role: args.roles,
             policy,
             policyContent,
             validated: args.validated,
@@ -101,7 +108,7 @@ export async function runCompareCli(argv: string[], io: CliIo = defaultIo): Prom
             (args.json
                 ? renderJson(result)
                 : renderMarkdown(result, {
-                      role: args.role ?? policy.defaultRole ?? '(default)',
+                      role: resolveRoles(policy, args.roles).join(', '),
                       baselineLabel: path.basename(path.resolve(args.baseline)),
                       candidateLabel: path.basename(path.resolve(args.candidate)),
                   })) + '\n',

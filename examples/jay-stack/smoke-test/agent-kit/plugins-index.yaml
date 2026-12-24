@@ -1,10 +1,16 @@
 plugins:
+  - name: policy-inspector
+    path: ./src/plugins/policy-inspector
+    contracts: []
   - name: test-plugin
     path: ./src/plugins/test-plugin
     contracts:
       - name: test-widget
         type: static
         path: ./src/plugins/test-plugin/test-widget.jay-contract
+  - name: editing-policy
+    path: ./../../../packages/plugins/editing-policy
+    contracts: []
   - name: markdown
     path: ./../../../packages/plugins/markdown
     contracts:
