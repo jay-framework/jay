@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -59,6 +60,23 @@ export function hydrate(
     options?: RenderElementOptions,
 ): TextBesideConditionalElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_0_1 = (): BaseJayElement<TextBesideConditionalViewState> => e('i', {}, ['!']);
+    const create_S1_0 = (): BaseJayElement<TagOfTextBesideConditionalViewState> =>
+        e('i', {}, ['!']);
+    const create_S0_0_1 = (
+        vs1: TagOfTextBesideConditionalViewState,
+    ): BaseJayElement<TagOfTextBesideConditionalViewState> =>
+        de('p', {}, [
+            dt(
+                (vs1: TagOfTextBesideConditionalViewState, _p1: TextBesideConditionalViewState) =>
+                    `${vs1.label} of ${_p1.title} `,
+            ),
+            c(
+                (vs1: TagOfTextBesideConditionalViewState, _p1: TextBesideConditionalViewState) =>
+                    _p1.flag,
+                create_S1_0,
+            ),
+        ]);
     const render = (viewState: TextBesideConditionalViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -68,7 +86,7 @@ export function hydrate(
                     hydrateConditional(
                         (vs) => vs.flag,
                         () => adoptElement('S0/0/0/1', {}, []),
-                        () => e('i', {}, ['!']),
+                        create_S0_0_0_1,
                         'S0/0/0/1',
                     ),
                     STATIC,
@@ -92,28 +110,12 @@ export function hydrate(
                                     _p1: TextBesideConditionalViewState,
                                 ) => _p1.flag,
                                 () => adoptElement('S1/0', {}, []),
-                                () => e('i', {}, ['!']),
+                                create_S1_0,
                                 'S1/0',
                             ),
                         ]),
                     ],
-                    (vs1: TagOfTextBesideConditionalViewState) => {
-                        return de('p', {}, [
-                            dt(
-                                (
-                                    vs1: TagOfTextBesideConditionalViewState,
-                                    _p1: TextBesideConditionalViewState,
-                                ) => `${vs1.label} of ${_p1.title} `,
-                            ),
-                            c(
-                                (
-                                    vs1: TagOfTextBesideConditionalViewState,
-                                    _p1: TextBesideConditionalViewState,
-                                ) => _p1.flag,
-                                () => e('i', {}, ['!']),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                     true,
                 ),
             ]),

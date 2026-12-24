@@ -13,6 +13,7 @@ import {
     isEnumType,
     type JayType,
     type JayHtmlValidationContext,
+    type JayHtmlValidationFinding,
     type JayHtmlValidatorFn,
     type ProjectValidationContext,
     type ProjectValidatorFn,
@@ -60,8 +61,14 @@ import { checkGetActionsReadingCookies } from '@jay-framework/plugin-validator';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
 import { PAGE_VARIANT_NAME_PATTERN } from '@jay-framework/dev-server';
 import { buildMaterialiseOptions } from './materialise-context';
-import { findInpWarnings, maskSource } from './inp-responsiveness';
-import { findComponentFile, readComponentSource, type ComponentSource } from './component-source';
+import {
+    SourceFileCache,
+    type ComponentCode,
+    type ParsedSource,
+} from '@jay-framework/compiler-shared-typescript';
+import { findInpWarnings } from './inp-responsiveness';
+import { checkComponentFile, type ComponentCodeCheckOptions } from './component-code-checks';
+import { checkSuppressionComments, reportedFinding } from './code-findings';
 import { checkHtmlSafety } from './validate-html-safety';
 import { extractScopeBlock, splitScopeBlocks } from './scope-css';
 import { buildRouteOracle, collectPublicAssets, checkInternalLinks } from './check-internal-links';
@@ -105,6 +112,10 @@ export interface ValidationError {
     stage: 'parse' | 'generate' | 'plugin';
     source?: string;
     suggestion?: string;
+    /** 1-based line, when `file` is a component code file (DL#284). */
+    line?: number;
+    /** `<prefix>/<rule>` of a finding in component code. */
+    rule?: string;
 }
 
 export interface ValidationWarning {
@@ -112,6 +123,10 @@ export interface ValidationWarning {
     message: string;
     source?: string;
     suggestion?: string;
+    /** 1-based line, when `file` is a component code file (DL#284). */
+    line?: number;
+    /** `<prefix>/<rule>` of a finding in component code. */
+    rule?: string;
 }
 
 export interface ContractCoverage {
@@ -785,135 +800,7 @@ async function checkDevOnlyShadowsPluginRoute(
     return errors;
 }
 
-// --- Direct document access check ---
-
-const DOCUMENT_ACCESS_PATTERNS = [
-    /document\.getElementById\b/,
-    /document\.querySelector\b/,
-    /document\.querySelectorAll\b/,
-    /document\.getElementsBy\w+/,
-    /document\.createElement\b/,
-    /document\.body\.appendChild\b/,
-    /document\.addEventListener\b/,
-];
-
-const DOM_SUPPRESS_COMMENT = 'jay-dom: allow';
-
 const A11Y_VALIDATOR_PACKAGE = '@jay-framework/a11y-validator';
-const FOCUS_GUIDE_SUFFIX = ' See agent-kit/designer/focus-and-dialogs.md';
-
-/** DL#244 — TS patterns with their own message; the guide pointer is added only when a11y-validator ships it. */
-const SCROLL_LOCK_PATTERNS: Array<{
-    pattern: RegExp;
-    message: (match: string, guideSuffix: string) => string;
-}> = [
-    {
-        // body-style-overflow
-        // .overflow / .overflowX / .overflowY, style['overflow(-x|-y)'], style.setProperty('overflow(-x|-y)', …)
-        pattern:
-            /document\.(body|documentElement)\.style(\.overflow[XY]?\b|\[\s*['"`]overflow(-[xy])?['"`]\s*\]|\.setProperty\(\s*['"`]overflow(-[xy])?['"`])/,
-        message: (match, guideSuffix) =>
-            `Scroll lock via ${match}. Use <dialog>.showModal() with CSS html:has(dialog:modal) { overflow: hidden }. ` +
-            `Suppress with // ${DOM_SUPPRESS_COMMENT} on the same line.${guideSuffix}`,
-    },
-];
-
-export interface DirectDocumentAccessOptions {
-    /** Whether `@jay-framework/a11y-validator` is installed (its focus guide is then in the agent-kit). */
-    hasA11yValidator: boolean;
-}
-
-export function checkDirectDocumentAccess(
-    source: ComponentSource,
-    { hasA11yValidator }: DirectDocumentAccessOptions,
-): string[] {
-    const compName = source.fileName;
-    const lines = source.text.split('\n');
-
-    const guideSuffix = hasA11yValidator ? FOCUS_GUIDE_SUFFIX : '';
-    const warnings: string[] = [];
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (line.includes(DOM_SUPPRESS_COMMENT)) continue;
-        for (const pattern of DOCUMENT_ACCESS_PATTERNS) {
-            const match = pattern.exec(line);
-            if (match) {
-                warnings.push(
-                    `${compName}:${i + 1} — Direct DOM access "${match[0]}" — use Jay refs instead. ` +
-                        `Suppress with // ${DOM_SUPPRESS_COMMENT} on the same line. ` +
-                        `See agent-kit/developer/component-refs.md`,
-                );
-                break;
-            }
-        }
-        for (const { pattern, message } of SCROLL_LOCK_PATTERNS) {
-            const match = pattern.exec(line);
-            if (match) {
-                warnings.push(`${compName}:${i + 1} — ${message(match[0], guideSuffix)}`);
-                break;
-            }
-        }
-    }
-    return warnings;
-}
-
-// --- Touch gesture listener check (DL#248) ---
-
-/** Matched on masked code, so comments and string / template text never match. */
-const TOUCH_LISTENER_CALLS = [
-    /addEventListener\(\s*['"`]/g,
-    /\.ontouch(start|move|end|cancel)\$?\(/g,
-    /\.ontouch(start|move|end|cancel)\s*=(?!=)/g,
-];
-/** Checked on the original text at a masked `addEventListener(` match, whose event name is blanked. */
-const TOUCH_EVENT_ARGUMENT = /addEventListener\(\s*['"`]touch(start|move|end|cancel)['"`]/y;
-
-/** Separate from `jay-dom: allow`, so one comment never silences both a DOM and a gesture warning. */
-const GESTURE_SUPPRESS_COMMENT = 'jay-gesture: allow';
-
-export function checkTouchListeners(source: ComponentSource): string[] {
-    const lines = source.text.split('\n');
-    const maskedLines = maskSource(source.text).split('\n');
-    const warnings: string[] = [];
-    lines.forEach((line, index) => {
-        if (line.includes(GESTURE_SUPPRESS_COMMENT)) return;
-        const match = findTouchListener(line, maskedLines[index]);
-        if (!match) return;
-        warnings.push(
-            `[swipe-touch-listener] ${source.fileName}:${index + 1} — Touch listener "${match}" — ` +
-                'build swipes with CSS scroll-snap, or pointer events for drag. ' +
-                `Suppress with // ${GESTURE_SUPPRESS_COMMENT} on the same line. ` +
-                'See agent-kit/developer/component-refs.md#gestures',
-        );
-    });
-    return warnings;
-}
-
-/** The first touch-listener call on a line, as written in the source. */
-function findTouchListener(line: string, maskedLine: string): string | undefined {
-    for (const call of TOUCH_LISTENER_CALLS) {
-        for (const candidate of maskedLine.matchAll(call)) {
-            if (candidate[1] !== undefined) return candidate[0];
-            TOUCH_EVENT_ARGUMENT.lastIndex = candidate.index!;
-            const listener = TOUCH_EVENT_ARGUMENT.exec(line);
-            if (listener) return listener[0];
-        }
-    }
-    return undefined;
-}
-
-/** All `.ts` warnings for one component file, read once. */
-function checkComponentSource(
-    componentFile: string,
-    options: DirectDocumentAccessOptions,
-): string[] {
-    const source = readComponentSource(componentFile);
-    return [
-        ...checkDirectDocumentAccess(source, options),
-        ...findInpWarnings(source.text, source.fileName),
-        ...checkTouchListeners(source),
-    ];
-}
 
 // Same regex as route-scanner: matches [param], [[optional]], [...catchAll]
 const PARSE_PARAM = /^\[(\[)?(\.\.\.)?([^\]]+)\]?\]$/;
@@ -2062,12 +1949,54 @@ async function loadPluginToolsHandler(
     }
 }
 
+/** Where a finding is reported: its place in component code, else the jay-html. */
+function findingPlace(
+    { rule, location }: JayHtmlValidationFinding,
+    jayHtmlFile: string,
+): Pick<ValidationWarning, 'file' | 'line' | 'rule'> {
+    return location
+        ? { file: location.file, line: location.line, ...(rule && { rule }) }
+        : { file: jayHtmlFile };
+}
+
+/**
+ * The built-in checks on component code. Several jay-html files can share one `page.ts` or helper, so
+ * each file is scanned once per scanner; INP looks only at the component's own file (DL#249).
+ */
+function componentCodeScanner(
+    sources: SourceFileCache,
+    options: ComponentCodeCheckOptions,
+): (code: ComponentCode) => ValidationWarning[] {
+    const scannedFiles = new Set<ParsedSource>();
+    const scannedEntries = new Set<ParsedSource>();
+    const firstTime = (seen: Set<ParsedSource>, source: ParsedSource) =>
+        !seen.has(source) && !!seen.add(source);
+
+    return ({ entry, files }) =>
+        [
+            ...files
+                .filter((file) => firstTime(scannedFiles, file))
+                .flatMap((file) => [
+                    ...checkComponentFile(file, options),
+                    ...checkSuppressionComments(file),
+                ]),
+            ...(firstTime(scannedEntries, entry) ? findInpWarnings(entry) : []),
+        ]
+            .map((finding) => reportedFinding(finding, sources))
+            .filter((finding) => finding !== undefined)
+            .map((finding) => ({
+                ...findingPlace(finding, entry.relativePath),
+                message: finding.message,
+            }));
+}
+
 async function runPluginValidators(
     projectRoot: string,
     parsedFiles: Array<{ relativePath: string; parsed: JayHtmlSourceFile }>,
     errors: ValidationError[],
     warnings: ValidationWarning[],
     scannedPlugins: Map<string, ScannedPlugin>,
+    sources: SourceFileCache,
 ): Promise<string[]> {
     const loadedValidators: string[] = [];
 
@@ -2146,27 +2075,23 @@ async function runPluginValidators(
                     }),
                     projectRoot,
                     validationOverrides: parsed.validationOverrides,
+                    code: sources.componentCode(path.resolve(projectRoot, relativePath)),
                 };
 
                 try {
                     const findings = await validatorFn(ctx);
-                    for (const finding of findings) {
-                        if (finding.severity === 'error') {
-                            errors.push({
-                                file: relativePath,
-                                message: finding.message,
-                                stage: 'plugin',
-                                source,
-                                suggestion: finding.suggestion,
-                            });
-                        } else {
-                            warnings.push({
-                                file: relativePath,
-                                message: finding.message,
-                                source,
-                                suggestion: finding.suggestion,
-                            });
-                        }
+                    for (const candidate of findings) {
+                        const finding = reportedFinding(candidate, sources);
+                        if (!finding) continue;
+                        const reported = {
+                            ...findingPlace(finding, relativePath),
+                            message: finding.message,
+                            source,
+                            suggestion: finding.suggestion,
+                        };
+                        if (finding.severity === 'error')
+                            errors.push({ ...reported, stage: 'plugin' });
+                        else warnings.push(reported);
                     }
                 } catch (runErr: any) {
                     errors.push({
@@ -2268,6 +2193,8 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
     const warnings: ValidationWarning[] = [];
     const coverage: FileCoverage[] = [];
     const parsedFiles: Array<{ relativePath: string; parsed: JayHtmlSourceFile }> = [];
+    // DL#284 — component code, parsed once and shared by the built-in checks and the plugin validators.
+    const sources = new SourceFileCache(projectRoot);
     // DL#200 — project-wide tallies for NO-DESIGN-SYSTEM.
     let regionsSeen = 0;
     let templateImportsSeen = 0;
@@ -2349,7 +2276,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
     }
 
     // Validate .jay-html files
-    const scannedComponents = new Set<string>();
+    const scanCode = componentCodeScanner(sources, { hasA11yValidator });
     for (const jayFile of jayHtmlFiles) {
         const relativePath = path.relative(projectRoot, jayFile);
         const filename = path.basename(jayFile.replace(JAY_EXTENSION, ''));
@@ -2452,15 +2379,9 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                 errors.push({ file: relativePath, message, stage: 'parse' });
             }
 
-            // DL#239 / #248 / #249 — `.ts` line scans, once per component file (several jay-html
-            // files can share one page.ts)
-            const componentFile = findComponentFile(jayFile);
-            if (componentFile && !scannedComponents.has(componentFile)) {
-                scannedComponents.add(componentFile);
-                for (const msg of checkComponentSource(componentFile, { hasA11yValidator })) {
-                    warnings.push({ file: relativePath, message: msg });
-                }
-            }
+            // DL#239 / #242 / #248 / #249 / #284 — component code, each file once per run
+            const code = sources.componentCode(jayFile);
+            if (code) warnings.push(...scanCode(code));
 
             // DL#242 — html-safety rules
             const htmlSafety = checkHtmlSafety(parsedFile.val!, jayFile);
@@ -2925,6 +2846,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
         errors,
         warnings,
         scannedPlugins,
+        sources,
     );
 
     // --- Project-level plugin validators (DL#232) ---
@@ -3079,6 +3001,11 @@ async function runBuildOutputValidation(args: {
     }
 }
 
+/** `file:line` for a finding in component code, else the file. */
+function placeLabel({ file, line }: { file: string; line?: number }): string {
+    return line === undefined ? file : `${file}:${line}`;
+}
+
 export function printJayValidationResult(result: ValidationResult, options: ValidateOptions): void {
     const logger = getLogger();
     if (options.json) {
@@ -3104,7 +3031,7 @@ export function printJayValidationResult(result: ValidationResult, options: Vali
         );
     } else {
         for (const error of coreErrors) {
-            logger.important(chalk.red(`   ❌ ${error.file}`));
+            logger.important(chalk.red(`   ❌ ${placeLabel(error)}`));
             logger.important(chalk.gray(`      ${error.message}`));
             if (error.suggestion) {
                 logger.important(chalk.blue(`      Suggestion: ${error.suggestion}`));
@@ -3112,7 +3039,7 @@ export function printJayValidationResult(result: ValidationResult, options: Vali
         }
     }
     for (const warning of coreWarnings) {
-        logger.important(chalk.yellow(`   ⚠ ${warning.file}`));
+        logger.important(chalk.yellow(`   ⚠ ${placeLabel(warning)}`));
         logger.important(chalk.gray(`     ${warning.message}`));
         if (warning.suggestion) {
             logger.important(chalk.blue(`     Suggestion: ${warning.suggestion}`));
@@ -3126,7 +3053,7 @@ export function printJayValidationResult(result: ValidationResult, options: Vali
         logger.important('');
         logger.important(chalk.bold('📦 Tier 2 — build-output validation (--tier-2)'));
         for (const error of buildErrors) {
-            logger.important(chalk.red(`   ❌ ${error.file}`));
+            logger.important(chalk.red(`   ❌ ${placeLabel(error)}`));
             logger.important(chalk.gray(`      ${error.message}`));
             if (error.suggestion) {
                 logger.important(chalk.blue(`      Suggestion: ${error.suggestion}`));
@@ -3171,7 +3098,7 @@ export function printJayValidationResult(result: ValidationResult, options: Vali
             logger.important(chalk.green('   ✅ No issues found'));
         }
         for (const error of errs) {
-            logger.important(chalk.red(`   ❌ ${error.file}`));
+            logger.important(chalk.red(`   ❌ ${placeLabel(error)}`));
             logger.important(chalk.gray(`      ${error.message}`));
             if (error.suggestion) {
                 logger.important(chalk.blue(`      Suggestion: ${error.suggestion}`));
@@ -3180,9 +3107,9 @@ export function printJayValidationResult(result: ValidationResult, options: Vali
 
         const fileGroups = new Map<string, typeof warns>();
         for (const warning of warns) {
-            const group = fileGroups.get(warning.file) || [];
+            const group = fileGroups.get(placeLabel(warning)) || [];
             group.push(warning);
-            fileGroups.set(warning.file, group);
+            fileGroups.set(placeLabel(warning), group);
         }
         for (const [file, groupWarns] of fileGroups) {
             logger.important(chalk.yellow(`   ⚠ ${file}`));

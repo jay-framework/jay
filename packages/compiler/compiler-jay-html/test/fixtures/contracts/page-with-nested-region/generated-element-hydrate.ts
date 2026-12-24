@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -73,6 +74,8 @@ function _headlessGallery1HydrateRender(
     options?: RenderElementOptions,
 ): _HeadlessGallery1ElementPreRender {
     const [refManager, [refNext]] = ReferencesManager.for(options, ['next'], [], [], []);
+    const create_S2_0_0 = (vs1: ProductOfShelfViewState): BaseJayElement<ProductOfShelfViewState> =>
+        e('figure', {}, [dt((vs1) => vs1.name)]);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement('S2/0', {}, [
@@ -81,9 +84,7 @@ function _headlessGallery1HydrateRender(
                     '_id',
                     'S2/0/0',
                     (vs1: ProductOfShelfViewState) => [],
-                    (vs1: ProductOfShelfViewState) => {
-                        return e('figure', {}, [dt((vs1) => vs1.name)]);
-                    },
+                    create_S2_0_0,
                 ),
                 adoptElement('S2/0/1', {}, [], refNext()),
             ]),

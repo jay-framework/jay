@@ -85,6 +85,19 @@ const target = refs.itemButton.find((viewState, coordinate) =>
 );
 ```
 
+A ref inside `forEach` is a collection, not a single element: it has `map`, `find` and event handlers (`onclick`, …), but no `exec$`. Run `exec$` on the items that `map` / `find` return:
+
+```typescript
+// Incorrect — exec$ does not exist on a collection ref (type error; undefined at runtime)
+refs.itemButton.exec$((el) => el.focus());
+
+// Correct
+refs.itemButton.map((item) => item.exec$((el) => el.blur()));
+refs.itemButton.find((vs) => vs.id === selectedId)?.exec$((el) => el.focus());
+```
+
+To read the DOM after a signal change, wait for the update to flush. A signal set inside a Jay event handler is applied when the handler returns. A signal set elsewhere (a `fetch` callback, a timer, after an `await`) is applied by an auto-batch scheduled with `setTimeout(0)`, so wait with `setTimeout(..., 0)`; a microtask (`await Promise.resolve()`, `queueMicrotask`) runs before that update.
+
 ## Element Types
 
 Common element types for interactive tags:
@@ -124,7 +137,7 @@ This generates both a ViewState field and a ref.
 
 Refs are the **only supported path** from TypeScript to elements Jay renders. Direct `document` access bypasses the framework and can break rendering, updates, and performance.
 
-`jay-stack validate` warns on `document.querySelector`, `document.getElementById`, `document.createElement`, and `document.addEventListener` in page and component `.ts` files (not in comments or strings). `{ passive: true }` does not silence it. Suppress with `// jay-dom: allow` on the same line when an exception is genuinely needed.
+`jay-stack validate` warns on `document.querySelector`, `document.getElementById`, `document.createElement`, and `document.addEventListener` in page and component `.ts` files and in the files they import by relative path (`.ts` or `.js`). Aliases are followed (`const d = document`), and a local variable named `document` is not flagged. When an exception is genuinely needed, see [Suppressing code warnings](#suppressing-code-warnings).
 
 ### Do
 
@@ -144,7 +157,7 @@ Refs are the **only supported path** from TypeScript to elements Jay renders. Di
 
 - **Swipes** (tabs, carousels, galleries, swipe-to-dismiss): build them with CSS scroll snap in jay-html (`scroll-snap-type: x mandatory; overscroll-behavior-x: contain`), not touch listeners. React to the outcome with `scrollend` on the track ref. See `agent-kit/designer/swipe-gestures.md` (shipped by `@jay-framework/a11y-validator`).
 - **Real drags** (slider thumbs, resizers, drag-and-drop): pointer events on the ref — `onpointerdown` → `setPointerCapture` → `onpointermove` / `onpointerup` on the same ref — with `touch-action: none` on **that** element only, so the page still scrolls elsewhere.
-- **No touch listeners.** `jay-stack validate` warns (`swipe-touch-listener`) on `addEventListener('touchstart' | 'touchmove' | 'touchend' | 'touchcancel', …)` on `ontouch*` ref handlers, and on `el.ontouch* = …` assignments in page and component `.ts` files (not in comments or strings). `{ passive: true }` does not silence it. For a genuine multi-touch need (pinch), suppress with `// jay-gesture: allow` on the same line. It is a separate token from `// jay-dom: allow`.
+- **No touch listeners.** `jay-stack validate` warns (`gesture/swipe-touch-listener`) on `addEventListener('touchstart' | 'touchmove' | 'touchend' | 'touchcancel', …)` on `ontouch*` ref handlers, and on `el.ontouch* = …` assignments in page and component `.ts` files and in the files they import by relative path. `{ passive: true }` does not silence it. For a genuine multi-touch need (pinch), suppress it with `// jay-allow: gesture/swipe-touch-listener`.
 
 ## Root ref pattern — replacing `document.addEventListener`
 
@@ -270,10 +283,39 @@ refs.scrollContainer.exec$((el) => {
 
 ### Rare `document` exceptions
 
-Use only when no ref can exist, with `// jay-dom: allow` to suppress the validation warning:
+Use only when no ref can exist. Where `jay-stack validate` warns, suppress it with a reason:
 
-| Case                   | Example                                                               |
-| ---------------------- | --------------------------------------------------------------------- |
-| Offscreen processing   | `document.createElement('canvas') // jay-dom: allow` for image export |
-| Coordinate hit-testing | `document.elementFromPoint(...) // jay-dom: allow` during drag        |
-| Tests                  | `document.dispatchEvent // jay-dom: allow` in Vitest                  |
+| Case                   | Example                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| Offscreen processing   | `document.createElement('canvas') // jay-allow: dom/direct-access -- image export, never in DOM` |
+| Coordinate hit-testing | `document.elementFromPoint(x, y)` during a drag (no warning)                                     |
+| Tests                  | `document.dispatchEvent(…)` in Vitest (no warning)                                               |
+
+## Suppressing code warnings
+
+A warning in component code names its rule and its `file:line`. Fix it, or allow that rule on that line:
+
+```ts
+const canvas = document.createElement('canvas'); // jay-allow: dom/direct-access -- offscreen export
+
+// jay-allow: dom/body-style-overflow -- kiosk page, never scrolls
+document.body.style.overflow = 'hidden';
+```
+
+- After code, the comment covers its own line. Alone on a line, it covers the next line of code.
+- Name every rule, separated by commas. There is no blanket or per-file allow.
+- Give a reason after `--`. `html/raw-sink` requires one.
+- Only warnings can be suppressed. Errors must be fixed.
+- Validator plugins use the same comment, with their own prefix (for example `a11y/…`).
+
+| Rule                           | Guide                                              |
+| ------------------------------ | -------------------------------------------------- |
+| `dom/direct-access`            | this file                                          |
+| `dom/body-style-overflow`      | `agent-kit/designer/focus-and-dialogs.md`          |
+| `gesture/swipe-touch-listener` | [Gestures](#gestures)                              |
+| `inp/blocking-dialog`          | [responsiveness-guide.md](responsiveness-guide.md) |
+| `inp/settimeout-zero-yield`    | [responsiveness-guide.md](responsiveness-guide.md) |
+| `html/raw-sink`                | [html-safety.md](html-safety.md)                   |
+
+The older `jay-dom: allow`, `jay-gesture: allow`, `jay-inp: allow` and `jay-validations: RAW-HTML-SINK`
+comments no longer work; `validate` warns about any that are left.

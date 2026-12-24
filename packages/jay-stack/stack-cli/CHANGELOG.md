@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **Breaking (DL#284):** one suppression comment for warnings in component code:
+  `// jay-allow: <prefix>/<rule>[, …] [-- reason]`, on the line or the line above. It replaces
+  `jay-dom: allow`, `jay-gesture: allow`, `jay-inp: allow` and `jay-validations: RAW-HTML-SINK`, which no
+  longer suppress anything; `jay-stack validate` warns on each one left and names its replacement.
+- **Breaking (DL#284):** a warning in component code is reported at the code file: `file` is the `.ts` / `.js`
+  path, with new `line` and `rule` fields, instead of the jay-html path and a `page.ts:12 —` message prefix.
+  Rule names: `dom/direct-access`, `dom/body-style-overflow`, `gesture/swipe-touch-listener`,
+  `inp/blocking-dialog`, `inp/settimeout-zero-yield`, `html/raw-sink`.
+- **Behaviour change (DL#284):** the code checks parse the code. They also scan the files a component imports by
+  relative path (`.ts` and `.js`; INP stays on the component's own file), follow aliases, and ignore comments,
+  strings and local variables that shadow a global. INP also covers `makeJayComponent` constructors, and
+  `html/raw-sink` also reports `innerHTML +=` and `document.writeln(`.
+- **New (DL#284):** a validator plugin reads the component's parsed code from `ctx.code`, and its warnings with
+  `rule` and `location` are suppressed by `jay-allow` like the built-in ones.
+- **Breaking (DL#281):** page freezes are saved in `.jay-workbench/freezes/` at the project root instead of
+  `build/dev/freezes/`. Commit the folder. Existing freezes are not migrated and the next `jay-stack dev`
+  deletes them with the build folder; to keep any, copy them over first. A freeze can contain private data.
+  New for editor tools: `DevServerService.ensureWorkbenchDir(name)`.
+- **Docs:** agent-kit `component-refs.md` (developer and plugin) explains that a ref inside `forEach` is a
+  collection with no `exec$` (use `map` / `find`), and when a signal change reaches the DOM.
+- **Docs:** agent-kit `component-state.md` (developer and plugin) warns never to create memos, signals or
+  effects inside a component's `render`; create them in the constructor and expose only the getter.
 - **New (DL#278):** page variants. `page.<name>.jay-html` beside `page.jay-html` is another design for
   the same route, `page.ts` and contract. `jay-stack dev` serves it at `?_jay_page_variant=<name>`;
   production ignores variants. `DevServerService.listRoutes()` reports `pageVariants`, and

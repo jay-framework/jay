@@ -32,6 +32,7 @@ const _HeadlessWidget0 = makeHeadlessInstanceComponent(
 );
 function _headlessGallery2HydrateRender(options) {
     const [refManager, [refNext]] = ReferencesManager.for(options, ['next'], [], [], []);
+    const create_S3_0_0 = (vs1) => e('figure', {}, [dt((vs12) => vs12.name)]);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement('S3/0', {}, [
@@ -40,9 +41,7 @@ function _headlessGallery2HydrateRender(options) {
                     '_id',
                     'S3/0/0',
                     (vs1) => [],
-                    (vs1) => {
-                        return e('figure', {}, [dt((vs12) => vs12.name)]);
-                    },
+                    create_S3_0_0,
                 ),
                 adoptText((vs) => vs.selectedIndex, 'S3/0/1'),
                 adoptElement('S3/0/2', {}, [], refNext()),

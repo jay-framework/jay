@@ -1,0 +1,22 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    panelOpen: boolean
+    tabOpen: boolean
+    hintOpen: boolean
+    title: string
+    </script>
+</head>
+<body>
+<div>
+    <div if="panelOpen">
+        <h1>Panel</h1>
+        <section if="tabOpen">
+            <button ref="close">Close</button>
+            <span if="hintOpen">{title}</span>
+        </section>
+    </div>
+</div>
+</body>
+</html>

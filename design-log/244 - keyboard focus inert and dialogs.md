@@ -595,3 +595,5 @@ Tests after round 2: a11y-validator 131/131, stack-cli 320/320.
 **Known limit (R4.2):** a `border` or `border-color` in the `:focus` rule counts as a replacement indicator even when it matches the resting border, because the check does not compare against the element's non-focus styles. Such a rule hides focus but gives no warning.
 
 Tests after round 3: a11y-validator 137/137.
+
+↩️ Reversed by DL#284: the `jay-dom: allow` code comment is replaced by `// jay-allow: <prefix>/<rule>`, one mechanism for all component-code warnings.

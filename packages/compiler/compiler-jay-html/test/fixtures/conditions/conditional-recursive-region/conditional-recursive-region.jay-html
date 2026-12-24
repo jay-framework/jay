@@ -1,0 +1,18 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+  name: string
+  isExpanded: boolean
+  child: $/data
+    </script>
+</head>
+<body>
+<div>
+    <div ref="treeItem" if="isExpanded">
+        <span>{name}</span>
+        <recurse ref="treeItem" accessor="child"/>
+    </div>
+</div>
+</body>
+</html>

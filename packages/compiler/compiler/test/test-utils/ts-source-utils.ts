@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import { createTsSourceFileFromSource } from '../../lib';
+import { createTsSourceFileFromSource } from '@jay-framework/compiler-shared-typescript';
 import { stripMargin } from './strip-margin';
 
 export function createTsSourceFile(code: string): ts.SourceFile {

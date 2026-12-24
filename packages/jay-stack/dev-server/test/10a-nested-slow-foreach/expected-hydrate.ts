@@ -14,6 +14,16 @@ import {
 } from '/node_modules/.vite/deps/@jay-framework_runtime.js';
 export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S1_1 = (vs2) =>
+        e('div', { class: 'item' }, [
+            e('span', { class: 'label' }, [dt((vs22) => vs22.label)]),
+            e('span', { class: 'count' }, [dt((vs22) => vs22.count)]),
+        ]);
+    const create_S0_0_1 = (vs1) =>
+        de('div', { class: 'category' }, [
+            e('h2', {}, [dt((vs12) => vs12.name)]),
+            forEach((vs12) => vs12.items, create_S1_1, '_id'),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -30,30 +40,11 @@ export function hydrate(rootElement, options) {
                                 '_id',
                                 'S1/1',
                                 (vs2) => [adoptText((vs22) => vs22.count, 'S2/1')],
-                                (vs2) => {
-                                    return e('div', { class: 'item' }, [
-                                        e('span', { class: 'label' }, [dt((vs22) => vs22.label)]),
-                                        e('span', { class: 'count' }, [dt((vs22) => vs22.count)]),
-                                    ]);
-                                },
+                                create_S1_1,
                             ),
                         ]),
                     ],
-                    (vs1) => {
-                        return de('div', { class: 'category' }, [
-                            e('h2', {}, [dt((vs12) => vs12.name)]),
-                            forEach(
-                                (vs12) => vs12.items,
-                                (vs2) => {
-                                    return e('div', { class: 'item' }, [
-                                        e('span', { class: 'label' }, [dt((vs22) => vs22.label)]),
-                                        e('span', { class: 'count' }, [dt((vs22) => vs22.count)]),
-                                    ]);
-                                },
-                                '_id',
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         );

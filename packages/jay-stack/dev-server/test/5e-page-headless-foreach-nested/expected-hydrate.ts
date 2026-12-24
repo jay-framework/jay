@@ -58,6 +58,13 @@ export function hydrate(rootElement, options) {
     const [refManager, [refAddButton]] = ReferencesManager.for(options, ['addButton'], [], [], [], {
         items: itemsRefManager,
     });
+    const create_S0_0_2_1 = (vs1) =>
+        e('div', {}, [
+            e('div', { class: 'card' }, [
+                e('strong', {}, [dt((vs12) => vs12.name)]),
+                childComp(_HeadlessWidget1, (vs12) => ({ itemId: vs12._id }), refWidgetAr0()),
+            ]),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptElement('S0/0', {}, [
@@ -76,18 +83,7 @@ export function hydrate(rootElement, options) {
                                 refWidgetAr0(),
                             ),
                         ],
-                        (vs1) => {
-                            return e('div', {}, [
-                                e('div', { class: 'card' }, [
-                                    e('strong', {}, [dt((vs12) => vs12.name)]),
-                                    childComp(
-                                        _HeadlessWidget1,
-                                        (vs12) => ({ itemId: vs12._id }),
-                                        refWidgetAr0(),
-                                    ),
-                                ]),
-                            ]);
-                        },
+                        create_S0_0_2_1,
                     ),
                 ]),
                 adoptElement('S0/0/3', {}, [], refAddButton()),

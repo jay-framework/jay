@@ -1,4 +1,4 @@
-import { SourceFileBindingResolver } from './source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
 

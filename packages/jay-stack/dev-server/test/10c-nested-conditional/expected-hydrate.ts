@@ -23,6 +23,15 @@ export function hydrate(rootElement, options) {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         items: itemsRefManager,
     });
+    const create_S1_1 = () => e('span', { class: 'badge' }, ['Active']);
+    const create_S1_2 = () => e('span', { class: 'badge-off' }, ['Inactive']);
+    const create_S0_0_1 = (vs1) =>
+        de('div', { class: 'item' }, [
+            e('span', { class: 'name' }, [dt((vs12) => vs12.name)]),
+            c((vs12) => vs12.isActive, create_S1_1),
+            c((vs12) => !vs12.isActive, create_S1_2),
+            e('button', {}, ['Toggle'], refToggleButton()),
+        ]);
     const render = (viewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -37,32 +46,19 @@ export function hydrate(rootElement, options) {
                             hydrateConditional(
                                 (vs12) => vs12.isActive,
                                 () => adoptElement('S1/1', {}, []),
-                                () => e('span', { class: 'badge' }, ['Active']),
+                                create_S1_1,
                                 'S1/1',
                             ),
                             hydrateConditional(
                                 (vs12) => !vs12.isActive,
                                 () => adoptElement('S1/2', {}, []),
-                                () => e('span', { class: 'badge-off' }, ['Inactive']),
+                                create_S1_2,
                                 'S1/2',
                             ),
                             adoptElement('S1/3', {}, [], refToggleButton()),
                         ]),
                     ],
-                    (vs1) => {
-                        return de('div', { class: 'item' }, [
-                            e('span', { class: 'name' }, [dt((vs12) => vs12.name)]),
-                            c(
-                                (vs12) => vs12.isActive,
-                                () => e('span', { class: 'badge' }, ['Active']),
-                            ),
-                            c(
-                                (vs12) => !vs12.isActive,
-                                () => e('span', { class: 'badge-off' }, ['Inactive']),
-                            ),
-                            e('button', {}, ['Toggle'], refToggleButton()),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         );

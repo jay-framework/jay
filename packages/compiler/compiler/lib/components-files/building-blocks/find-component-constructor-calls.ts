@@ -1,15 +1,15 @@
-import { SourceFileBindingResolver } from '../basic-analyzers/source-file-binding-resolver';
+import {
+    SourceFileBindingResolver,
+    flattenVariable,
+    isImportModuleVariableRoot,
+    isIdentifierOrPropertyAccessExpression,
+} from '@jay-framework/compiler-shared-typescript';
 import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
 
 const { isCallExpression, isIdentifier, isStringLiteral, isVariableStatement, forEachChild } =
     tsBridge;
-import {
-    flattenVariable,
-    isImportModuleVariableRoot,
-} from '../basic-analyzers/name-binding-resolver';
 import { JAY_COMPONENT } from '@jay-framework/compiler-shared';
-import { isIdentifierOrPropertyAccessExpression } from '../basic-analyzers/typescript-extras';
 
 export enum FindComponentConstructorType {
     makeJayComponent = 'makeJayComponent',

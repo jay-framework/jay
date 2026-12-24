@@ -5,7 +5,7 @@ import {
     findComponentConstructorCallsBlock,
     FindComponentConstructorType,
 } from '../../../lib/components-files/building-blocks/find-component-constructor-calls';
-import { SourceFileBindingResolver } from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import { MAKE_JAY_TSX_COMPONENT } from '@jay-framework/compiler-shared';
 
 describe('getBaseElementName', () => {

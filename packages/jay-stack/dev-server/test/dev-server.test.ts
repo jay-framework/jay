@@ -1,6 +1,10 @@
 import { DevServerOptions, mkDevServer } from '../lib';
-import { generateFrozenPageHtml } from '@jay-framework/stack-server-build';
+import {
+    buildPageReloadHmrScript,
+    generateFrozenPageHtml,
+} from '@jay-framework/stack-server-build';
 import { JayRollupConfig } from '@jay-framework/vite-plugin';
+import { prettifyHtml } from '@jay-framework/compiler-shared';
 import path from 'path';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -248,13 +252,17 @@ target.appendChild(wrapped.element.dom);
             fixtureDir,
             'page',
             undefined,
-            { injectDevHmr: true },
+            { injectDevHmr: true, routePattern: '/' },
         );
 
-        expect(rawHtml).toContain('<script type="module">');
-        expect(rawHtml).toContain("import.meta.hot.on('jay:page-reload'");
-        expect(rawHtml).not.toContain('/@vite/client');
-        expect(rawHtml).toContain('Hello World');
+        const [body] = /<body>[\s\S]*<\/body>/.exec(rawHtml)!;
+        expect(prettifyHtml(body)).toEqual(
+            prettifyHtml(`<body>
+    <div id="target"><div jay-coordinate="S0/0"><h1>Hello World</h1><p>This is a simple page without any code file</p></div></div>
+    <script type="module">${buildPageReloadHmrScript('/')}
+    </script>
+  </body>`),
+        );
 
         await devServer.viteServer.close();
     });
@@ -273,7 +281,10 @@ target.appendChild(wrapped.element.dom);
         expect(html).toContain('Hello World');
         expect(html).not.toContain('makeCompositeJayComponent');
         expect(html).not.toContain('wrapWithAutomation');
-        expect(proxyScript).toContain("import.meta.hot.on('jay:page-reload'");
+        const [, listener] = /import\.meta\.hot = [^;]*;([\s\S]*?)(?:\n\/\/# source|$)/.exec(
+            proxyScript,
+        )!;
+        expect(listener.trim()).toEqual(buildPageReloadHmrScript('/').trim());
     });
 
     it('should serve the template html lang in SSR and frozen pages (DL#277)', async () => {

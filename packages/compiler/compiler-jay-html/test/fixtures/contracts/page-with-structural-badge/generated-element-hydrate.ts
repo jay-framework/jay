@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicAttribute as da,
@@ -16,7 +17,12 @@ import {
     classNames as cx,
 } from '@jay-framework/runtime';
 import { makePassthroughHeadlessInstanceComponent } from '@jay-framework/stack-client-runtime';
-import { BadgeRefs, Status, BadgeInteractiveViewState } from './badge/badge.jay-contract';
+import {
+    BadgeViewState,
+    BadgeRefs,
+    Status,
+    BadgeInteractiveViewState,
+} from './badge/badge.jay-contract';
 
 export interface PageWithStructuralBadgeViewState {
     pageTitle: string;
@@ -62,6 +68,14 @@ function _headlessBadge0HydrateRender(
     options?: RenderElementOptions,
 ): _HeadlessBadge0ElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S1_0_0 = (): BaseJayElement<BadgeViewState> =>
+        e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']);
+    const create_S1_0_1 = (): BaseJayElement<BadgeViewState> =>
+        e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']);
+    const create_S1_0_2 = (): BaseJayElement<BadgeViewState> =>
+        e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']);
+    const create_S1_0_5 = (): BaseJayElement<BadgeViewState> =>
+        e('span', { class: 'badge-star' }, ['FEATURED']);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptDynamicElement(
@@ -80,19 +94,19 @@ function _headlessBadge0HydrateRender(
                     hydrateConditional(
                         (vs) => vs.status === Status.success,
                         () => adoptElement('S1/0/0', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--success' }, ['[OK]']),
+                        create_S1_0_0,
                         'S1/0/0',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.warning,
                         () => adoptElement('S1/0/1', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--warning' }, ['[!]']),
+                        create_S1_0_1,
                         'S1/0/1',
                     ),
                     hydrateConditional(
                         (vs) => vs.status === Status.error,
                         () => adoptElement('S1/0/2', {}, []),
-                        () => e('span', { class: 'badge-icon badge-icon--error' }, ['[X]']),
+                        create_S1_0_2,
                         'S1/0/2',
                     ),
                     adoptText((vs) => vs.label, 'S1/0/3'),
@@ -100,7 +114,7 @@ function _headlessBadge0HydrateRender(
                     hydrateConditional(
                         (vs) => vs.featured,
                         () => adoptElement('S1/0/5', {}, []),
-                        () => e('span', { class: 'badge-star' }, ['FEATURED']),
+                        create_S1_0_5,
                         'S1/0/5',
                     ),
                 ],

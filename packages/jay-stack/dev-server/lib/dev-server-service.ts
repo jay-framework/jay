@@ -11,6 +11,7 @@ import { createJayService } from '@jay-framework/fullstack-component';
 import type { JayRollupConfig } from '@jay-framework/rollup-plugin';
 import type { FreezeStore } from './freeze';
 import type { DevServerRoute } from './dev-server';
+import type { RouteTable } from './route-table';
 import { getLogger } from '@jay-framework/logger';
 import { runLoadParams } from '@jay-framework/stack-server-runtime';
 import { loadPageParts } from '@jay-framework/stack-server-build';
@@ -21,6 +22,7 @@ import type {
     Unregister,
 } from './dev-server-hooks';
 import { listPageVariants, type PageVariantInfo } from './page-variants';
+import { ensureWorkbenchDir } from './workbench';
 
 /**
  * Service marker for DevServerService.
@@ -42,8 +44,6 @@ export interface RouteInfo {
     pageVariants?: PageVariantInfo[];
 }
 
-export type DevServerRouteRegistrar = (routes: DevServerRoute[]) => void;
-
 export class DevServerService {
     constructor(
         private routes: DevServerRoute[],
@@ -52,7 +52,7 @@ export class DevServerService {
         private projectBase: string,
         private jayRollupConfig: JayRollupConfig,
         private _freezeStore?: FreezeStore,
-        private rescanRoutes?: () => Promise<DevServerRoute[]>,
+        private routeTable?: Pick<RouteTable, 'rescan' | 'onChanged'>,
         private hooks?: DevServerHooks,
     ) {}
 
@@ -81,32 +81,33 @@ export class DevServerService {
         return this.hooks;
     }
 
-    private routeRegistrar?: DevServerRouteRegistrar;
-
     get freezeStore(): FreezeStore | undefined {
         return this._freezeStore;
     }
 
-    /** Register new route handlers with Express (or another HTTP layer). */
-    attachRouteRegistrar(registrar: DevServerRouteRegistrar): void {
-        this.routeRegistrar = registrar;
+    /**
+     * Creates `<project root>/.jay-workbench/<name>/` if missing and returns its absolute path (DL#281).
+     * For editor tools that save design state; the folder is committed to git, next to the freezes.
+     * `name` is a single folder name.
+     */
+    ensureWorkbenchDir(name: string): Promise<string> {
+        return ensureWorkbenchDir(this.projectBase, name);
     }
 
     /**
-     * Rescan the pages directory for new routes and register any that were
-     * added since dev-server startup (e.g. after AIditor Add Page).
+     * Called after a rescan changed the page routes, before open pages reload (DL#283). `routes` from
+     * `mkDevServer` is updated in place: read it for the new list, in priority order.
+     */
+    onRoutesChanged(listener: () => void): void {
+        this.routeTable?.onChanged(listener);
+    }
+
+    /**
+     * Rescan the pages folder for added, changed and removed pages. The dev server does this by itself
+     * when files change (DL#283); call it to use a page right after writing it. Rejects if the scan fails.
      */
     async refreshRoutes(): Promise<RouteInfo[]> {
-        if (!this.rescanRoutes) {
-            return this.listRoutes();
-        }
-        const added = await this.rescanRoutes();
-        if (added.length > 0 && this.routeRegistrar) {
-            this.routeRegistrar(added);
-            getLogger().info(
-                `[Routes] Registered ${added.length} new route(s): ${added.map((r) => r.fsRoute.rawRoute).join(', ')}`,
-            );
-        }
+        await this.routeTable?.rescan();
         return this.listRoutes();
     }
 

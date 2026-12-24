@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -143,6 +144,16 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         products: productsRefManager,
     });
+    const create_S0_0_1 = (
+        vs1: ProductOfPageWithHeadlessInForeachViewState,
+    ): BaseJayElement<ProductOfPageWithHeadlessInForeachViewState> =>
+        e('div', { class: 'grid' }, [
+            childComp(
+                _HeadlessProductCard1,
+                (vs1: ProductOfPageWithHeadlessInForeachViewState) => ({ productId: vs1._id }),
+                refProductCardAr0(),
+            ),
+        ]);
     const render = (viewState: PageWithHeadlessInForeachViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -161,17 +172,7 @@ export function hydrate(
                             refProductCardAr0(),
                         ),
                     ],
-                    (vs1: ProductOfPageWithHeadlessInForeachViewState) => {
-                        return e('div', { class: 'grid' }, [
-                            childComp(
-                                _HeadlessProductCard1,
-                                (vs1: ProductOfPageWithHeadlessInForeachViewState) => ({
-                                    productId: vs1._id,
-                                }),
-                                refProductCardAr0(),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         ) as PageWithHeadlessInForeachElement;

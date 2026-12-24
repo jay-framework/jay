@@ -98,6 +98,7 @@ import {
 } from './jay-html-compiler-shared';
 import { renderBridge, renderSandboxRoot } from './jay-html-compiler-bridge';
 import { renderHydrate } from './jay-html-compiler-hydrate';
+import { HoistedCreates } from './hoisted-creates';
 
 export interface RecursiveRegionInfo {
     refName: string;
@@ -142,6 +143,8 @@ export interface RenderContext {
     headlessInstanceDefs: HeadlessInstanceDefinition[]; // Accumulator for inline template definitions
     headlessInstanceCounter: { count: number }; // Shared counter for unique naming
     coordinateCounters: Map<string, number>;
+    /** DL#282: create callbacks declared in the function being emitted; hydrate target only. */
+    hoistedCreates?: HoistedCreates;
 }
 
 function renderFunctionDeclaration(preRenderType: string): string {
@@ -600,7 +603,19 @@ export function renderChildCompRef(
     return new RenderFragment(`${constName}()`, Imports.for(), [], refs);
 }
 
-export function renderNode(node: Node, context: RenderContext): RenderFragment {
+/**
+ * DL#282: render an element ignoring its own `if` / `forEach` directive — the body of a create
+ * callback, exactly as the enclosing `c(...)` / `forEach(...)` would render it.
+ */
+export function renderElementBody(element: HTMLElement, context: RenderContext): RenderFragment {
+    return renderNode(element, context, true);
+}
+
+export function renderNode(
+    node: Node,
+    context: RenderContext,
+    ignoreDirectives: boolean = false,
+): RenderFragment {
     let { variables, importedSandboxedSymbols, indent, importerMode } = context;
 
     function de(
@@ -806,9 +821,14 @@ export function renderNode(node: Node, context: RenderContext): RenderFragment {
         return result;
     }
 
-    function c(renderedCondition: RenderFragment, childElement: RenderFragment) {
+    function c(
+        renderedCondition: RenderFragment,
+        childElement: RenderFragment,
+        hoistedCreate?: string,
+    ) {
+        const create = hoistedCreate ?? `\n() => ${childElement.rendered}\n${indent.firstLine}`;
         return new RenderFragment(
-            `${indent.firstLine}c(${renderedCondition.rendered},\n() => ${childElement.rendered}\n${indent.firstLine})`,
+            `${indent.firstLine}c(${renderedCondition.rendered}, ${create})`,
             Imports.merge(childElement.imports, renderedCondition.imports).plus(Import.conditional),
             [...renderedCondition.validations, ...childElement.validations],
             mergeRefsTrees(renderedCondition.refs, childElement.refs),
@@ -824,6 +844,7 @@ export function renderNode(node: Node, context: RenderContext): RenderFragment {
         collectionVariables: Variables,
         trackBy: string,
         childElement: RenderFragment,
+        hoistedCreate?: string,
     ) {
         // DL#193 Capability A: if the item body binds `{$parent.…}` (parentDepth > 0), this
         // forEach is the scope it climbs *out of* — emit `dependsOnParent: true` so the runtime
@@ -835,9 +856,12 @@ export function renderNode(node: Node, context: RenderContext): RenderFragment {
             renderedForEach.parentDepth,
             Math.max(0, childElement.parentDepth - 1),
         );
+        const create =
+            hoistedCreate ??
+            `(${collectionVariables.currentVar}: ${collectionVariables.currentType.name}) => {
+${indent.curr}return ${childElement.rendered}}`;
         return new RenderFragment(
-            `${indent.firstLine}forEach(${renderedForEach.rendered}, (${collectionVariables.currentVar}: ${collectionVariables.currentType.name}) => {
-${indent.curr}return ${childElement.rendered}}, '${trackBy}'${dependsOnParent ? ', true' : ''})`,
+            `${indent.firstLine}forEach(${renderedForEach.rendered}, ${create}, '${trackBy}'${dependsOnParent ? ', true' : ''})`,
             childElement.imports.plus(Import.forEach),
             [...renderedForEach.validations, ...childElement.validations],
             childElement.refs,
@@ -977,6 +1001,8 @@ ${indent.curr}return ${childElement.rendered}}, '${trackBy}'${dependsOnParent ? 
                 // Pass headless contract names through so nested headless instances
                 // inside headfull FS component templates can be detected (DL#123)
                 headlessContractNames: newContext.headlessContractNames,
+                // DL#282: this template is its own function; the page's hoisted consts are out of scope.
+                hoistedCreates: undefined,
             };
 
             const renderedChildren = childNodes
@@ -1220,6 +1246,8 @@ ${componentDefCode}`;
         );
     }
 
+    if (ignoreDirectives) return renderHtmlElement(node as HTMLElement, context);
+
     if (node.nodeType === NodeType.ELEMENT_NODE && (node as HTMLElement).tagName === 'STYLE') {
         const css = escapeForJsString((node as HTMLElement).text);
         return new RenderFragment(
@@ -1362,7 +1390,11 @@ ${componentDefCode}`;
                     isInsideGuard: true, // Mark that we're inside a guard
                 });
                 let renderedCondition = parseCondition(condition, variables);
-                return c(renderedCondition, childElement);
+                return c(
+                    renderedCondition,
+                    childElement,
+                    context.hoistedCreates?.find(htmlElement, childElement.rendered),
+                );
             } else if (isForEach(htmlElement)) {
                 const forEach = htmlElement.getAttribute('forEach');
                 const trackBy = htmlElement.getAttribute('trackBy');
@@ -1398,7 +1430,13 @@ ${componentDefCode}`;
                 let childElement = renderHtmlElement(htmlElement, newContext);
                 return nestRefs(
                     forEachAccessPath,
-                    renderForEach(forEachFragment, forEachVariables, trackBy, childElement),
+                    renderForEach(
+                        forEachFragment,
+                        forEachVariables,
+                        trackBy,
+                        childElement,
+                        context.hoistedCreates?.find(htmlElement, childElement.rendered),
+                    ),
                 );
             } else if (checkAsync(htmlElement).isAsync) {
                 const asyncDirective = checkAsync(htmlElement);
@@ -1955,6 +1993,9 @@ export function generateElementBridgeFile(jayFile: JayHtmlSourceFile): string {
         .join('\n\n');
 }
 
+const isReferenced = (identifier: string, code: string) =>
+    new RegExp(`\\b${identifier}\\b`).test(code);
+
 export function generateElementHydrateFile(
     jayFile: JayHtmlSourceFile,
     importerMode: MainRuntimeModes,
@@ -2029,9 +2070,10 @@ export function generateElementHydrateFile(
         );
         const dropNames = new Set<string>();
         for (const headless of structuralHeadless) {
-            // The bare contract ViewState is never referenced in the hydrate output; the childComp
-            // uses InteractiveViewState instead.
-            dropNames.add(headless.rootType.name);
+            // The childComp uses InteractiveViewState, so the bare contract ViewState is usually not
+            // referenced in the hydrate output. A hoisted create const is typed by it (DL#282).
+            if (!isReferenced(headless.rootType.name, renderedHydrate.rendered))
+                dropNames.add(headless.rootType.name);
         }
         // Never drop a name a non-structural headless import still relies on.
         for (const headless of (jayFile.headlessImports ?? []).filter((h) => !h.structural)) {

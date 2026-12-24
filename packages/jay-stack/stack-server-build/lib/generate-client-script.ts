@@ -46,8 +46,11 @@ export interface GenerateClientScriptOptions {
      * so that AI/automation tools can see the complete page state.
      */
     slowViewState?: object;
-    /** Route pattern (e.g., /products/kitan{/:category}) for freeze entries */
+    /** Route pattern (e.g., /products/kitan{/:category}) for freeze entries and targeted reload */
     routePattern?: string;
+    /** Reload on every `jay:page-reload`, whatever its routes (DL#280). Set for error pages: they
+     *  show in place of another page, and must reload when that page is fixed. */
+    reloadOnAnyPage?: boolean;
     /** Project-relative path of the page's jay-html (DL#219) — reported by the source-editing
      *  inspector as the file the matched `lines` live in. */
     sourceFile?: string;
@@ -181,16 +184,18 @@ function baseWithoutTrailingSlash(baseUrlPath: string | undefined): string {
 }
 
 /**
- * Dev-only: subscribe to jay:page-reload and reload when route prefix matches.
+ * Dev-only: subscribe to jay:page-reload and reload when this page's route pattern is listed
+ * (DL#280), or on every event with `reloadOnAnyPage`.
  * Logs every page reload (Jay's and Vite's own full-reload) with its cause to the browser console.
  */
-export function buildPageReloadHmrScript(): string {
+export function buildPageReloadHmrScript(routePattern: string, reloadOnAnyPage = false): string {
+    const isAffected = reloadOnAnyPage
+        ? 'true'
+        : `data.routePatterns.includes(${JSON.stringify(routePattern)})`;
     return `
       if (import.meta.hot) {
         import.meta.hot.on('jay:page-reload', (data) => {
-          const prefix = data.routePrefix;
-          const pathname = window.location.pathname;
-          if (pathname === prefix || pathname.startsWith(prefix + '/')) {
+          if (${isAffected}) {
             console.info('[jay] page reload', data);
             window.location.reload();
           }
@@ -212,9 +217,13 @@ function buildFreezeScript(
     routePattern?: string,
     sourceFile?: string,
     baseUrlPath?: string,
+    reloadOnAnyPage?: boolean,
 ): string {
     const freezeUrl = `${baseWithoutTrailingSlash(baseUrlPath)}/_jay/freeze`;
     const routePatternLiteral = routePattern ? `'${routePattern}'` : 'undefined';
+    const pageReloadScript = routePattern
+        ? `      // Targeted page reload (DL#280)${buildPageReloadHmrScript(routePattern, reloadOnAnyPage)}`
+        : '';
     const sourceFileLiteral = sourceFile ? JSON.stringify(sourceFile) : 'undefined';
     return `
       // Page Freeze (DL#127, DL#128 iframe addendum)
@@ -427,8 +436,7 @@ function buildFreezeScript(
         });
       }
 
-      // Targeted page reload: only reload if this page matches the changed route prefix
-${buildPageReloadHmrScript()}`;
+${pageReloadScript}`;
 }
 
 /**
@@ -453,6 +461,7 @@ export function buildAutomationWrap(
         options.routePattern,
         options.sourceFile,
         options.baseUrlPath,
+        options.reloadOnAnyPage,
     );
 
     if (hasSlowViewState) {

@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -146,6 +147,16 @@ export function hydrate(
     const [refManager, []] = ReferencesManager.for(options, [], [], [], [], {
         cards: cardsRefManager,
     });
+    const create_S0_0_1 = (
+        vs1: CardOfPageWithCodedRegionForeachViewState,
+    ): BaseJayElement<CardOfPageWithCodedRegionForeachViewState> =>
+        e('div', { class: 'cards' }, [
+            childComp(
+                _HeadlessCard1,
+                (vs1: CardOfPageWithCodedRegionForeachViewState) => ({ heading: vs1.title }),
+                refRichCards(),
+            ),
+        ]);
     const render = (viewState: PageWithCodedRegionForeachViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -164,17 +175,7 @@ export function hydrate(
                             refRichCards(),
                         ),
                     ],
-                    (vs1: CardOfPageWithCodedRegionForeachViewState) => {
-                        return e('div', { class: 'cards' }, [
-                            childComp(
-                                _HeadlessCard1,
-                                (vs1: CardOfPageWithCodedRegionForeachViewState) => ({
-                                    heading: vs1.title,
-                                }),
-                                refRichCards(),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         ) as PageWithCodedRegionForeachElement;

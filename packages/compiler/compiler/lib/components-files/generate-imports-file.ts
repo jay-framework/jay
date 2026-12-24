@@ -1,6 +1,9 @@
-import { extractImportedModules, isRelativeImport } from './ts-utils/extract-imports';
+import {
+    extractImportedModules,
+    isRelativeImport,
+    createTsSourceFileFromSource,
+} from '@jay-framework/compiler-shared-typescript';
 import { JAY_QUERY_WORKER_TRUSTED } from '@jay-framework/compiler-shared';
-import { createTsSourceFileFromSource } from './building-blocks/create-ts-source-file-from-source';
 import { CompilerSourceFile } from '@jay-framework/compiler-shared';
 
 export function generateImportsFileFromTsSource(filename: string, source: string): string {

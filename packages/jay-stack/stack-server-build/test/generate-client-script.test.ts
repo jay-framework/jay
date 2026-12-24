@@ -34,12 +34,43 @@ function createPluginInitInfo(
     return { name, importPath, initExport };
 }
 
-describe('buildPageReloadHmrScript', () => {
-    it('should emit the jay:page-reload listener', () => {
-        const script = buildPageReloadHmrScript();
-        expect(script).toContain("import.meta.hot.on('jay:page-reload'");
-        expect(script).toContain('window.location.reload()');
-        expect(script).toContain("pathname.startsWith(prefix + '/')");
+describe('buildPageReloadHmrScript (DL#280)', () => {
+    const prettify = (script: string) => formatHtml(`<script type="module">${script}</script>`);
+
+    it('should reload only when the page route pattern is listed', () => {
+        const script = buildPageReloadHmrScript('/products{/:category}');
+        expect(prettify(script)).toEqual(
+            prettify(`
+            if (import.meta.hot) {
+                import.meta.hot.on('jay:page-reload', (data) => {
+                    if (data.routePatterns.includes("/products{/:category}")) {
+                        console.info('[jay] page reload', data);
+                        window.location.reload();
+                    }
+                });
+                import.meta.hot.on('vite:beforeFullReload', (payload) => {
+                    console.info('[jay] vite full-reload', payload);
+                });
+            }`),
+        );
+    });
+
+    it('should reload on every event with reloadOnAnyPage', () => {
+        const script = buildPageReloadHmrScript('/_errors/404', true);
+        expect(prettify(script)).toEqual(
+            prettify(`
+            if (import.meta.hot) {
+                import.meta.hot.on('jay:page-reload', (data) => {
+                    if (true) {
+                        console.info('[jay] page reload', data);
+                        window.location.reload();
+                    }
+                });
+                import.meta.hot.on('vite:beforeFullReload', (payload) => {
+                    console.info('[jay] vite full-reload', payload);
+                });
+            }`),
+        );
     });
 });
 

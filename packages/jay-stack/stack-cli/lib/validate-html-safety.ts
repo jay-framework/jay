@@ -1,30 +1,26 @@
 /**
- * DL#242 — html-safety validate rules.
+ * DL#242 — html-safety validate rules on the jay-html. Raw HTML sinks in component code are `html/raw-sink`
+ * in `component-code-checks.ts`.
  *
  * - `HTML-CONTENT-TRUST` (warning): a jay-html text binding resolves to an `html-content` contract tag.
- * - `RAW-HTML-SINK` (warning): a raw HTML DOM sink in the component `.ts` beside the jay-html.
  * - `INLINE-EVENT-HANDLER` (error): an `on*` attribute on an HTML/SVG element.
  * - `JAVASCRIPT-URL` (error): a static URL attribute with a `javascript:`, `vbscript:` or `data:text/html` URL.
  *
  * Every message starts with its rule id and names the agent-kit guide.
  */
 import path from 'path';
-import fs from 'fs';
 import type { HTMLElement } from 'node-html-parser';
 import type { Contract, ContractTag, JayHtmlSourceFile } from '@jay-framework/compiler-jay-html';
 import { camelCase, isHtmlContentType } from '@jay-framework/compiler-shared';
 import { resolveContractLinks } from './validate';
 
-/** Runs all four rules for one jay-html file: warnings and errors by severity. */
+/** Runs the three rules for one jay-html file: warnings and errors by severity. */
 export function checkHtmlSafety(
     jayHtml: JayHtmlSourceFile,
     jayHtmlPath: string,
 ): { warnings: string[]; errors: string[] } {
     return {
-        warnings: [
-            ...checkHtmlContentTrust(jayHtml, path.dirname(jayHtmlPath)),
-            ...checkRawHtmlSinks(jayHtmlPath),
-        ],
+        warnings: checkHtmlContentTrust(jayHtml, path.dirname(jayHtmlPath)),
         errors: [...checkInlineEventHandlers(jayHtml), ...checkJavascriptUrls(jayHtml)],
     };
 }
@@ -106,50 +102,6 @@ export function checkJavascriptUrls(jayHtml: JayHtmlSourceFile): string[] {
 function scriptUrlScheme(value: string): string | undefined {
     const normalized = value.replace(/[\t\n\r]/g, '').toLowerCase();
     return SCRIPT_URL_SCHEMES.find((scheme) => normalized.startsWith(scheme));
-}
-
-const RAW_HTML_SINKS: Array<{ sink: string; pattern: RegExp }> = [
-    { sink: 'innerHTML =', pattern: /\.innerHTML\s*=(?!=)/ },
-    { sink: 'outerHTML =', pattern: /\.outerHTML\s*=(?!=)/ },
-    { sink: 'insertAdjacentHTML(', pattern: /\.insertAdjacentHTML\s*\(/ },
-    { sink: 'document.write(', pattern: /\bdocument\.write(ln)?\s*\(/ },
-];
-
-/** `// jay-validations: RAW-HTML-SINK <reason>` — the reason is required. */
-const SINK_SUPPRESSION = /\/\/\s*jay-validations:\s*RAW-HTML-SINK\s+\S/;
-
-/**
- * Plain line scan of the component `.ts` beside the jay-html (same lookup as the direct-DOM check). It does
- * not skip comments or strings, so false positives are suppressed with the comment.
- */
-export function checkRawHtmlSinks(jayHtmlPath: string): string[] {
-    const componentPath = findComponentFile(jayHtmlPath);
-    if (!componentPath) return [];
-    const fileName = path.basename(componentPath);
-    const lines = fs.readFileSync(componentPath, 'utf-8').split('\n');
-    const warnings: string[] = [];
-    lines.forEach((line, index) => {
-        const found = RAW_HTML_SINKS.find(({ pattern }) => pattern.test(line));
-        if (!found || isSinkSuppressed(line, lines[index - 1])) return;
-        warnings.push(
-            `RAW-HTML-SINK: Raw HTML sink "${found.sink}" at ${fileName}:${index + 1}. ` +
-                `Use a text binding, or an html-content tag with data sanitized at the source. ` +
-                `Suppress with // jay-validations: RAW-HTML-SINK <reason> on the same or preceding line. ${GUIDE}`,
-        );
-    });
-    return warnings;
-}
-
-function isSinkSuppressed(line: string, previousLine: string | undefined): boolean {
-    return SINK_SUPPRESSION.test(line) || SINK_SUPPRESSION.test(previousLine ?? '');
-}
-
-function findComponentFile(jayHtmlPath: string): string | undefined {
-    const dirname = path.dirname(jayHtmlPath);
-    const basename = path.basename(jayHtmlPath, '.jay-html');
-    return [path.join(dirname, `${basename}.ts`), path.join(dirname, 'page.ts')].find((p) =>
-        fs.existsSync(p),
-    );
 }
 
 // --- shared helpers ---

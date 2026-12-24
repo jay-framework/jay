@@ -18,4 +18,3 @@ export * from './validator-utils';
 export * from './coordinates';
 export * from './case-utils';
 export * from './source-masking';
-export * from '@jay-framework/typescript-bridge';

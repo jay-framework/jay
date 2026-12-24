@@ -7,13 +7,15 @@ const { SyntaxKind, transform, isStringLiteral, isInterfaceDeclaration, isImport
 import { astToCode, codeToAst } from './ts-utils/ts-compiler-utils';
 import { mkTransformer, SourceFileTransformerContext } from './ts-utils/mk-transformer';
 import { findMakeJayComponentImport } from './building-blocks/find-make-jay-component-import';
-import { getImportName } from './ts-utils/extract-imports';
+import {
+    getImportName,
+    SourceFileBindingResolver,
+} from '@jay-framework/compiler-shared-typescript';
 import { MAKE_JAY_COMPONENT } from '@jay-framework/compiler-shared';
 import { findComponentConstructorsBlock } from './building-blocks/find-component-constructors';
 import { findEventHandlersBlock } from './building-blocks/find-event-handler-functions';
 import { CompiledPattern } from './basic-analyzers/compile-function-split-patterns';
 import { analyzeEventHandlers } from './building-blocks/analyze-event-handlers';
-import { SourceFileBindingResolver } from './basic-analyzers/source-file-binding-resolver';
 import { SourceFileStatementAnalyzer } from './basic-analyzers/scoped-source-file-statement-analyzer';
 import {
     findComponentConstructorCallsBlock,

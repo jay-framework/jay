@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { scanProductionPluginRoutes } from '@jay-framework/production-build';
-import type { JayRoute } from '@jay-framework/stack-route-scanner';
+import { mergeProductionRoutes, scanProductionPluginRoutes } from '@jay-framework/production-build';
+import { createRoute, type JayRoute } from '@jay-framework/stack-route-scanner';
 
 /**
  * DL#241 — a dev-only project page must not shadow a plugin's production route in the build.
@@ -69,5 +69,32 @@ describe('scanProductionPluginRoutes', () => {
         ]);
 
         expect(pluginRoutes).toEqual([]);
+    });
+});
+
+/**
+ * Bug (DL#283): the build listed plugin routes after all project routes, unsorted, and the server
+ * takes the first match — so a root `[slug]` project page answered for a plugin's `/settings`.
+ */
+describe('mergeProductionRoutes', () => {
+    const route = (rawRoute: string, folder: string, devOnly?: boolean): JayRoute =>
+        createRoute(rawRoute, `/${folder}${rawRoute}/page.jay-html`, '', undefined, { devOnly });
+
+    it('orders plugin and project routes by priority, project first on a tie, without dev-only ones', () => {
+        const merged = mergeProductionRoutes(
+            [route('/about', 'pages'), route('/[slug]', 'pages'), route('/draft', 'pages', true)],
+            [
+                route('/[page]', 'plugin'),
+                route('/settings', 'plugin'),
+                route('/ed', 'plugin', true),
+            ],
+        );
+
+        expect(merged.map((r) => r.jayHtmlPath)).toEqual([
+            '/pages/about/page.jay-html',
+            '/plugin/settings/page.jay-html',
+            '/pages/[slug]/page.jay-html',
+            '/plugin/[page]/page.jay-html',
+        ]);
     });
 });

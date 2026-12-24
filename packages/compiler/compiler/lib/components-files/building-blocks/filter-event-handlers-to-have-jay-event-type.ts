@@ -6,7 +6,7 @@ const { isTypeReferenceNode } = tsBridge;
 import {
     ImportFromModuleResolvedType,
     SourceFileBindingResolver,
-} from '../basic-analyzers/source-file-binding-resolver';
+} from '@jay-framework/compiler-shared-typescript';
 export function isFirstParamJayEvent(
     eventHandler: ts.FunctionLikeDeclarationBase,
     bindingResolver: SourceFileBindingResolver,

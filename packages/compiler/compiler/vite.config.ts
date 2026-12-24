@@ -22,6 +22,8 @@ export default defineConfig({
                 '@jay-framework/runtime',
                 '@jay-framework/secure',
                 '@jay-framework/compiler-shared',
+                '@jay-framework/compiler-shared-typescript',
+                '@jay-framework/typescript-bridge',
                 '@jay-framework/compiler-analyze-exported-types',
                 '@jay-framework/compiler-jay-html',
                 'typescript',

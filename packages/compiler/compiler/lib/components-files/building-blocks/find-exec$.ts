@@ -1,12 +1,12 @@
-import { SourceFileBindingResolver } from '../basic-analyzers/source-file-binding-resolver';
+import {
+    SourceFileBindingResolver,
+    flattenVariable,
+    isImportModuleVariableRoot,
+} from '@jay-framework/compiler-shared-typescript';
 import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
 
 const { isCallExpression, isIdentifier, isStringLiteral, forEachChild } = tsBridge;
-import {
-    flattenVariable,
-    isImportModuleVariableRoot,
-} from '../basic-analyzers/name-binding-resolver';
 
 export function findExec$(bindingResolver: SourceFileBindingResolver, sourceFile: ts.SourceFile) {
     const foundExec$: ts.CallExpression[] = [];

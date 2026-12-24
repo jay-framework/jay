@@ -1,0 +1,20 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    marked: boolean
+    label: string
+    points:
+    -   id: string
+        x: string
+    </script>
+</head>
+<body>
+<div>
+    <svg viewBox="0 0 10 10">
+        <g if="marked"><path d="M0 0"/><text>{label}</text></g>
+        <circle forEach="points" trackBy="id" cx="{x}" cy="1" r="1"/>
+    </svg>
+</div>
+</body>
+</html>

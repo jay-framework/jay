@@ -6,11 +6,14 @@ import {
     JayRoutes,
     routeToExpressRoute,
     scanRoutes,
+    sortRoutesByPriority,
     createRoute,
 } from '@jay-framework/stack-route-scanner';
 import {
     PAGE_VARIANT_QUERY_PARAM,
+    isPageTemplate,
     listPageVariants,
+    PAGE_JAY_HTML,
     pageContractPathOf,
     routeForPageVariant,
     type ServedRoute,
@@ -31,6 +34,7 @@ import type {
     Redirect3xx,
     ServerError5xx,
 } from '@jay-framework/fullstack-component';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
@@ -105,6 +109,8 @@ import { DevServerService, DEV_SERVER_SERVICE } from './dev-server-service';
 import { registerService } from '@jay-framework/stack-server-runtime';
 import { logPageReloads } from './hot-reload-log';
 import { pluginClientDeps } from './plugin-client-deps';
+import { RouteTable, type RouteScan } from './route-table';
+import { HeldReloads } from './held-reloads';
 
 /**
  * Percent-encode `[`/`]` in the path of asset URLs (`href`/`src`) in served HTML.
@@ -181,30 +187,33 @@ async function writeDebugPage(
 /** Callback to register linked files for watching. Set by setupSlowRenderCacheInvalidation. */
 let _watchLinkedFiles: (files: string[], route?: JayRoute) => void = () => {};
 
-async function initRoutes(pagesBaseFolder: string): Promise<JayRoutes> {
-    // DL#218 — error pages are consumed separately (Phase 5); initRoutes yields navigable routes only.
-    const { routes } = await scanRoutes(pagesBaseFolder, {
-        jayHtmlFilename: 'page.jay-html',
-        compFilename: 'page.ts',
-    });
-    return routes;
-}
-
 /**
- * Scan the reserved top-level error-page folders (DL#218) into a `token → JayRoute` map. The
- * synthetic route path (`/_errors/<token>`) is never registered for navigation — it only carries
- * the jay-html/page.ts locations so the dev render pipeline can compile the page on the fly.
+ * One scan of the pages folder and the plugins (DL#283): navigable routes in priority order, plus
+ * the reserved error pages (DL#218). An error page's route path (`/_errors/<token>`) is never
+ * registered for navigation; it only carries the jay-html/page.ts locations, so the dev render
+ * pipeline can compile the page on the fly.
  */
-async function initErrorPages(pagesBaseFolder: string): Promise<Map<string, JayRoute>> {
-    const { errorPages } = await scanRoutes(pagesBaseFolder, {
+async function scanAllRoutes(options: DefaultedDevServerOptions): Promise<RouteScan> {
+    const { pagesRootFolder, projectRootFolder, buildFolder } = options;
+    const { routes, errorPages } = await scanRoutes(pagesRootFolder, {
         jayHtmlFilename: 'page.jay-html',
         compFilename: 'page.ts',
     });
-    const map = new Map<string, JayRoute>();
-    for (const ep of errorPages) {
-        map.set(ep.token, createRoute(`/_errors/${ep.token}`, ep.jayHtmlPath, ep.compPath));
-    }
-    return map;
+    // Pre-rendered cache files are not routes, even when the build folder is inside the pages root
+    // (e.g., in tests).
+    const projectRoutes = routes.filter((route) => !route.jayHtmlPath.startsWith(buildFolder));
+    // Project routes take precedence over plugin routes at the same path (DL#130), and come first
+    // on equal priority.
+    const pluginRoutes = await scanPluginRoutes(projectRootFolder, projectRoutes);
+    return {
+        routes: sortRoutesByPriority([...projectRoutes, ...pluginRoutes]),
+        errorRoutes: new Map(
+            errorPages.map(({ token, jayHtmlPath, compPath }) => [
+                token,
+                createRoute(`/_errors/${token}`, jayHtmlPath, compPath),
+            ]),
+        ),
+    };
 }
 
 /**
@@ -1335,15 +1344,38 @@ async function handleClientOnlyRequest(
     await writeDebugPage(options, url, pageHtml);
 
     const viteStart = Date.now();
-    const compiledPageHtml = encodeBracketsInAssetUrls(
-        await vite.transformIndexHtml(url?.split('?')[0] || '/', pageHtml),
-    );
+    const compiledPageHtml = await transformPageHtml(vite, url, pageHtml);
     timing?.recordViteClient(Date.now() - viteStart);
 
     res.status(200)
         .set({ 'Content-Type': 'text/html' })
         .send(injectActionSeedScript(compiledPageHtml));
     timing?.end();
+}
+
+/**
+ * The path Vite keys a page's inline scripts by. A live page, its frozen view and its variants
+ * differ only in the query, so a URL with a query gets a key of its own (DL#280) — hashed, since a
+ * query can be longer than a file name may be (DL#229).
+ */
+function inlineScriptsPath(url: string): string {
+    const [pagePath, query] = url.split(/\?(.*)/s);
+    if (!query) return pagePath || '/';
+    const hash = createHash('sha256').update(query).digest('hex').slice(0, 16);
+    return `${pagePath || '/'}__jay_${hash}.html`;
+}
+
+/**
+ * Runs a page through Vite's HTML transform. The cached inline scripts are dropped first, so the
+ * page runs the scripts of this render and not those of the previous one.
+ */
+async function transformPageHtml(vite: ViteDevServer, url: string, html: string): Promise<string> {
+    for (const [id, mod] of vite.moduleGraph.idToModuleMap) {
+        if (id.includes('html-proxy')) {
+            vite.moduleGraph.invalidateModule(mod);
+        }
+    }
+    return encodeBracketsInAssetUrls(await vite.transformIndexHtml(inlineScriptsPath(url), html));
 }
 
 /**
@@ -1379,6 +1411,9 @@ async function sendResponse(
     // DL#219: project-relative path of the page's jay-html, so the inspector can report which file
     // the matched `lines` live in (the agent edits this file).
     const sourceFile = path.relative(options.projectRootFolder!, sourceJayHtmlPath);
+
+    // DL#280: an error page shows in place of another page, so it reloads when any page changes.
+    const isErrorPage = statusCode >= 400;
 
     // DL#265 — every error response varies on Accept (JSON clients get a JSON body); with markdown
     // on, setMarkdownTwinHeaders below sets it.
@@ -1449,6 +1484,7 @@ async function sendResponse(
                 routePattern,
                 sourceFile,
                 baseUrlPath: options.publicBaseUrlPath,
+                reloadOnAnyPage: isErrorPage,
             },
             undefined,
             headTags,
@@ -1474,6 +1510,7 @@ async function sendResponse(
                 routePattern,
                 sourceFile,
                 baseUrlPath: options.publicBaseUrlPath,
+                reloadOnAnyPage: isErrorPage,
             },
         );
     }
@@ -1481,18 +1518,8 @@ async function sendResponse(
     // Save generated page to build/debug for debugging — verbose-only, best-effort (DL#229).
     await writeDebugPage(options, url, pageHtml);
 
-    // Invalidate cached html-proxy modules so Vite re-extracts inline scripts.
-    // Without this, Vite serves stale script content after SSR/client mode changes.
-    for (const [id, mod] of vite.moduleGraph.idToModuleMap) {
-        if (id.includes('html-proxy')) {
-            vite.moduleGraph.invalidateModule(mod);
-        }
-    }
-
     const viteStart = Date.now();
-    const compiledPageHtml = encodeBracketsInAssetUrls(
-        await vite.transformIndexHtml(url?.split('?')[0] || '/', pageHtml),
-    );
+    const compiledPageHtml = await transformPageHtml(vite, url, pageHtml);
     timing?.recordViteClient(Date.now() - viteStart);
 
     res.status(statusCode)
@@ -1560,7 +1587,9 @@ async function handleFrozenRequest(
             sourceDir,
             format,
             entry.name,
-            injectDevHmr ? { injectDevHmr: true } : undefined,
+            injectDevHmr
+                ? { injectDevHmr: true, routePattern: routeToExpressRoute(route) }
+                : undefined,
         );
 
         const headers: Record<string, string> = { 'Content-Type': 'text/html' };
@@ -1569,9 +1598,7 @@ async function handleFrozenRequest(
         }
 
         if (injectDevHmr) {
-            const compiledHtml = encodeBracketsInAssetUrls(
-                await vite.transformIndexHtml(url?.split('?')[0] || '/', html),
-            );
+            const compiledHtml = await transformPageHtml(vite, url, html);
             res.status(200).set(headers).send(compiledHtml);
         } else {
             res.status(200).set(headers).send(html);
@@ -1755,15 +1782,14 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     const { publicBaseUrlPath, pagesRootFolder, projectRootFolder, buildFolder, jayRollupConfig } =
         options;
 
-    // Clean build folder on startup, preserving freezes/.
+    // Clean build folder on startup.
     // Server elements, CSS files, and pre-rendered cache all live here and go
     // stale when package code or jay-html templates change between restarts.
-    // Frozen ViewState snapshots (build/dev/freezes/) are preserved across restarts.
+    // Page freezes are safe: they live in .jay-workbench/ (DL#281).
     if (buildFolder) {
         try {
             const entries = await fs.readdir(buildFolder).catch(() => []);
             for (const entry of entries) {
-                if (entry === 'freezes') continue;
                 await fs.rm(path.join(buildFolder, entry), { recursive: true, force: true });
             }
         } catch {
@@ -1823,21 +1849,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     // Set up action router for /_jay/actions/* endpoints
     setupActionRouter(vite, buildFolder!, options.actionBodyLimitBytes, options.actionPollAfterMs);
 
-    // Scan routes, excluding any page files found inside the build folder.
-    // This prevents pre-rendered cache files from being picked up as additional routes
-    // when the build folder is inside the pages root (e.g., in tests).
-    const projectRoutes: JayRoutes = await initRoutes(pagesRootFolder);
-    const filteredProjectRoutes = buildFolder
-        ? projectRoutes.filter((route) => !route.jayHtmlPath.startsWith(buildFolder))
-        : projectRoutes;
-
-    // DL#218 — reserved top-level status folders (pages/404, pages/5xx, …). Not navigable routes;
-    // compiled on demand by the dev error renderer, resolved by status (exact → family).
-    const errorRoutes = await initErrorPages(pagesRootFolder);
-
-    // Scan plugin routes and merge — project routes take precedence (DL#130)
-    const pluginRoutes = await scanPluginRoutes(projectRootFolder, filteredProjectRoutes);
-    const routes = [...filteredProjectRoutes, ...pluginRoutes];
+    const initialScan = await scanAllRoutes(options);
     const slowlyPhase = new DevSlowlyChangingPhase();
 
     // Create pre-rendered jay-html cache
@@ -1845,83 +1857,21 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     const slowRenderCacheDir = path.join(buildFolder!, 'pre-rendered');
     const slowRenderCache = new SlowRenderCache(slowRenderCacheDir, pagesRootFolder);
 
-    // Set up file watching for slow render cache invalidation.
-    // Sets _watchLinkedFiles callback for registering CSS/component files after SSR.
-    _watchLinkedFiles = setupSlowRenderCacheInvalidation(
-        vite,
-        slowRenderCache,
-        pagesRootFolder,
-        projectRootFolder,
-        publicBaseUrlPath,
-    );
-
     // Get init info for embedding in generated pages
     const projectInit = lifecycleManager.getProjectInit() ?? undefined;
     const pluginsWithInit = lifecycleManager.getPluginsWithInit();
     const pluginClientInits = preparePluginClientInits(pluginsWithInit);
 
-    // Install the dev error renderer (DL#218) now that render dependencies exist. The request
-    // handlers and the exception catch reach it via the module-level `_renderDevErrorPage`.
-    _renderDevErrorPage = (res, info) =>
-        renderDevErrorPage(
-            vite,
-            options,
-            errorRoutes,
-            projectInit,
-            pluginsWithInit,
-            pluginClientInits,
-            res,
-            info,
-        );
-
     // Set up page freeze (DL#127)
-    const freezeStore = buildFolder ? new FreezeStore(buildFolder) : undefined;
-    if (freezeStore) {
-        setupFreezeEndpoint(vite, freezeStore);
-    }
+    const freezeStore = new FreezeStore(projectRootFolder);
+    setupFreezeEndpoint(vite, freezeStore);
 
-    const devServerRoutes: DevServerRoute[] = routes.map((route: JayRoute) =>
-        mkRoute(
-            route,
-            vite,
-            slowlyPhase,
-            options,
-            slowRenderCache,
-            freezeStore,
-            projectInit,
-            pluginsWithInit,
-            pluginClientInits,
-        ),
-    );
-
-    async function rescanAndMergeNewRoutes(): Promise<DevServerRoute[]> {
-        const projectRoutes: JayRoutes = await initRoutes(options.pagesRootFolder);
-        const filteredProjectRoutes = options.buildFolder
-            ? projectRoutes.filter((route) => !route.jayHtmlPath.startsWith(options.buildFolder!))
-            : projectRoutes;
-        const pluginRoutes = await scanPluginRoutes(
-            options.projectRootFolder,
-            filteredProjectRoutes,
-        );
-        const scannedJayRoutes = [...filteredProjectRoutes, ...pluginRoutes];
-        const scannedRawRoutes = new Set(scannedJayRoutes.map((r) => r.rawRoute));
-
-        for (let i = devServerRoutes.length - 1; i >= 0; i--) {
-            const route = devServerRoutes[i]!;
-            const fsPath = route.fsRoute.jayHtmlPath;
-            const stillOnDisk =
-                scannedRawRoutes.has(route.fsRoute.rawRoute) && fsSync.existsSync(fsPath);
-            if (!stillOnDisk) {
-                devServerRoutes.splice(i, 1);
-            }
-        }
-
-        const existingRawRoutes = new Set(devServerRoutes.map((r) => r.fsRoute.rawRoute));
-        const added: DevServerRoute[] = [];
-        for (const jayRoute of scannedJayRoutes) {
-            if (existingRawRoutes.has(jayRoute.rawRoute)) continue;
-            const devRoute = mkRoute(
-                jayRoute,
+    const routeTable = new RouteTable(initialScan, {
+        pagesRootFolder,
+        scan: () => scanAllRoutes(options),
+        toDevServerRoute: (route) =>
+            mkRoute(
+                route,
                 vite,
                 slowlyPhase,
                 options,
@@ -1930,22 +1880,47 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
                 projectInit,
                 pluginsWithInit,
                 pluginClientInits,
-            );
-            devServerRoutes.push(devRoute);
-            existingRawRoutes.add(jayRoute.rawRoute);
-            added.push(devRoute);
-        }
-        return added;
-    }
+            ),
+        reloadPages: (routePatterns, triggeredBy) => reloads.reload(routePatterns, triggeredBy),
+    });
+    const reloads = new HeldReloads(
+        (routePatterns, triggeredBy) => sendPageReload(vite, routePatterns, triggeredBy),
+        () => routeTable.rescan(),
+    );
+
+    // Set up file watching for slow render cache invalidation.
+    // Sets _watchLinkedFiles callback for registering CSS/component files after SSR.
+    _watchLinkedFiles = setupSlowRenderCacheInvalidation(
+        vite,
+        slowRenderCache,
+        pagesRootFolder,
+        buildFolder,
+        () => routeTable.allRoutes(),
+        reloads,
+    );
+
+    // Install the dev error renderer (DL#218) now that render dependencies exist. The request
+    // handlers and the exception catch reach it via the module-level `_renderDevErrorPage`.
+    _renderDevErrorPage = (res, info) =>
+        renderDevErrorPage(
+            vite,
+            options,
+            routeTable.errorRoutes,
+            projectInit,
+            pluginsWithInit,
+            pluginClientInits,
+            res,
+            info,
+        );
 
     const service = new DevServerService(
-        devServerRoutes,
+        routeTable.routes,
         vite,
         options.pagesRootFolder,
         options.projectRootFolder,
         options.jayRollupConfig,
         freezeStore,
-        rescanAndMergeNewRoutes,
+        routeTable,
         hooks,
     );
 
@@ -1955,7 +1930,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     return {
         server: vite.middlewares,
         viteServer: vite,
-        routes: devServerRoutes,
+        routes: routeTable.routes,
         lifecycleManager,
         freezeStore,
         service,
@@ -2121,45 +2096,32 @@ function getRouteDir(route: JayRoute): string {
     return route.rawRoute.replace(/^\//, '') || 'index';
 }
 
-function getRoutePrefix(jayHtmlPath: string, pagesRootFolder: string): string {
-    const rel = path.relative(pagesRootFolder, path.dirname(jayHtmlPath));
-    const segments = rel.split(path.sep).filter(Boolean);
-    // Keep segments up to (but not including) the first dynamic one
-    const staticSegments: string[] = [];
-    for (const seg of segments) {
-        if (seg.startsWith('[')) break;
-        staticSegments.push(seg);
+/**
+ * The routes to reload when a file in the pages folder changes (DL#280). A page template —
+ * `page.jay-html` or a page variant — affects its own folder's route. Any other `.jay-html` or
+ * `.jay-contract` has no route of its own, so it affects every page in or below its folder.
+ */
+function routesForPageFile(routes: JayRoute[], filePath: string): JayRoute[] {
+    const folder = path.dirname(filePath);
+    if (isPageTemplate(filePath)) {
+        const pagePath = path.join(folder, PAGE_JAY_HTML);
+        return routes.filter((route) => route.jayHtmlPath === pagePath);
     }
-    return '/' + staticSegments.join('/');
+    return routes.filter((route) => route.jayHtmlPath.startsWith(folder + path.sep));
 }
 
-/**
- * Prefixes a route prefix with the dev server base (DL#276 B2), so the client's
- * `location.pathname` match works under a base: `/_target/` + `/demo` → `/_target/demo`,
- * `/_target/` + `/` → `/_target`, `/` + `/demo` → `/demo`.
- */
-function joinBase(publicBaseUrlPath: string, routePrefix: string): string {
-    const base = publicBaseUrlPath.replace(/\/+$/, '');
-    if (!base) return routePrefix;
-    return routePrefix === '/' ? base : base + routePrefix;
-}
-
-/**
- * Send a targeted page reload via Vite custom HMR event.
- * Only pages whose pathname starts with the route prefix will reload.
- */
-function sendPageReload(
-    vite: ViteDevServer,
-    jayHtmlPath: string,
-    pagesRootFolder: string,
-    publicBaseUrlPath: string,
-    triggeredBy: string,
-): void {
-    const routePrefix = joinBase(publicBaseUrlPath, getRoutePrefix(jayHtmlPath, pagesRootFolder));
+/** Reloads the open pages served by the given route patterns, via a Vite custom HMR event (DL#280). */
+function sendPageReload(vite: ViteDevServer, routePatterns: string[], triggeredBy: string): void {
+    if (routePatterns.length === 0) {
+        getLogger().info(
+            `[HotReload] ${triggeredBy} changed; no route serves it, nothing to reload`,
+        );
+        return;
+    }
     vite.ws.send({
         type: 'custom',
         event: 'jay:page-reload',
-        data: { routePrefix, triggeredBy },
+        data: { routePatterns, triggeredBy },
     });
 }
 
@@ -2167,15 +2129,16 @@ function setupSlowRenderCacheInvalidation(
     vite: ViteDevServer,
     cache: SlowRenderCache,
     pagesRootFolder: string,
-    projectRootFolder: string,
-    publicBaseUrlPath: string,
+    buildFolder: string,
+    liveRoutes: () => JayRoute[],
+    reloads: HeldReloads,
 ): (files: string[], route?: JayRoute) => void {
     // Track watched files (CSS, component jay-html) to avoid re-adding.
     // Vite's root is pagesRootFolder (e.g., src/pages/), so files outside it
     // (src/styles/, src/components/) are invisible to the watcher unless
     // explicitly added with absolute paths.
     const watchedFiles = new Set<string>();
-    // Reverse map: linked file → routes that use it (for targeted reload)
+    // Reverse map: linked file → patterns of the routes that use it (for targeted reload)
     const fileToRoutes = new Map<string, Set<string>>();
 
     /**
@@ -2183,18 +2146,16 @@ function setupSlowRenderCacheInvalidation(
      * so we watch exactly the files referenced by jay-html pages.
      */
     const watchLinkedFiles = (files: string[], route?: JayRoute) => {
-        const routePrefix = route
-            ? joinBase(publicBaseUrlPath, getRoutePrefix(route.jayHtmlPath, pagesRootFolder))
-            : undefined;
+        const routePattern = route && routeToExpressRoute(route);
         for (const file of files) {
             if (!watchedFiles.has(file)) {
                 watchedFiles.add(file);
                 vite.watcher.add(file);
                 getLogger().info(`[SlowRender] Watching: ${file}`);
             }
-            if (routePrefix) {
+            if (routePattern) {
                 if (!fileToRoutes.has(file)) fileToRoutes.set(file, new Set());
-                fileToRoutes.get(file)!.add(routePrefix);
+                fileToRoutes.get(file)!.add(routePattern);
             }
         }
     };
@@ -2202,10 +2163,10 @@ function setupSlowRenderCacheInvalidation(
     // A file replaced by delete + recreate arrives as `unlink` + `add`, not `change` — always on
     // macOS (fsevents), and elsewhere when the gap exceeds chokidar's atomic window (DL#251).
     vite.watcher.on('change', invalidateForWatchedFile);
-    vite.watcher.on('add', invalidateForWatchedFile);
+    vite.watcher.on('add', invalidateForAddedOrRemovedFile);
     vite.watcher.on('unlink', (removedPath) => {
         keepLinkedFileWatched(removedPath);
-        invalidateForWatchedFile(removedPath);
+        invalidateForAddedOrRemovedFile(removedPath);
     });
 
     return watchLinkedFiles;
@@ -2218,6 +2179,14 @@ function setupSlowRenderCacheInvalidation(
         if (watchedFiles.has(removedPath)) vite.watcher.add(removedPath);
     }
 
+    /** Holds the reload until the routes are up to date with the pages folder (DL#283). */
+    function invalidateForAddedOrRemovedFile(filePath: string) {
+        const invalidation = invalidateForWatchedFile(filePath);
+        const inPagesFolder =
+            filePath.startsWith(pagesRootFolder + path.sep) && !filePath.startsWith(buildFolder);
+        if (inPagesFolder) reloads.fileAddedOrRemoved(filePath, invalidation);
+    }
+
     /** A page's slow render cache, plus its page variants' (DL#278): they share page.ts and the contract. */
     async function invalidatePageAndVariants(jayHtmlPath: string): Promise<void> {
         await cache.invalidate(jayHtmlPath);
@@ -2225,12 +2194,17 @@ function setupSlowRenderCacheInvalidation(
             await cache.invalidate(variant.jayHtmlPath);
     }
 
+    function reloadPagesOf(pageFile: string, triggeredBy: string) {
+        const routes = routesForPageFile(liveRoutes(), pageFile);
+        reloads.reload(routes.map(routeToExpressRoute), triggeredBy);
+    }
+
     function logInvalidationFailure(error: unknown) {
         getLogger().error(`[SlowRender] Cache invalidation failed: ${error}`);
     }
 
     /** Invalidates caches and reloads affected pages when a source file is changed, added or removed. */
-    function invalidateForWatchedFile(changedPath: string) {
+    async function invalidateForWatchedFile(changedPath: string): Promise<void> {
         // Perf (DL#224): a change to a .ts / .d.ts / .jay-contract can alter a component's analyzed
         // exported types — directly, or transitively via an imported type. The analyzeExportedTypes
         // cache keys on the analyzed file's own mtime, which catches a direct edit but not a transitive
@@ -2253,49 +2227,35 @@ function setupSlowRenderCacheInvalidation(
         // are injected into pages. Both require cache invalidation on change.
         if (watchedFiles.has(changedPath)) {
             clearServerElementCache();
-            cache
+            return cache
                 .clear()
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache cleared (linked file changed: ${changedPath})`,
                     );
                     // Send targeted reload for routes that use this file
-                    const routes = fileToRoutes.get(changedPath);
-                    if (routes && routes.size > 0) {
-                        for (const routePrefix of routes) {
-                            vite.ws.send({
-                                type: 'custom',
-                                event: 'jay:page-reload',
-                                data: { routePrefix, triggeredBy: changedPath },
-                            });
-                        }
+                    const routePatterns = fileToRoutes.get(changedPath);
+                    if (routePatterns) {
+                        reloads.reload([...routePatterns], changedPath);
                     } else {
                         vite.ws.send({ type: 'full-reload', triggeredBy: changedPath });
                     }
                 })
                 .catch(logInvalidationFailure);
-            return;
         }
 
         // Page jay-html files inside the pages folder
         if (changedPath.endsWith('.jay-html') && changedPath.startsWith(pagesRootFolder)) {
             clearServerElementCache();
-            cache
+            return cache
                 .clear()
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
                     );
-                    sendPageReload(
-                        vite,
-                        changedPath,
-                        pagesRootFolder,
-                        publicBaseUrlPath,
-                        changedPath,
-                    );
+                    reloadPagesOf(changedPath, changedPath);
                 })
                 .catch(logInvalidationFailure);
-            return;
         }
 
         // Only process remaining file types in the pages folder
@@ -2309,21 +2269,14 @@ function setupSlowRenderCacheInvalidation(
             const dir = path.dirname(changedPath);
             const jayHtmlPath = path.join(dir, 'page.jay-html');
             clearServerElementCache();
-            invalidatePageAndVariants(jayHtmlPath)
+            return invalidatePageAndVariants(jayHtmlPath)
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
                     );
-                    sendPageReload(
-                        vite,
-                        jayHtmlPath,
-                        pagesRootFolder,
-                        publicBaseUrlPath,
-                        changedPath,
-                    );
+                    reloadPagesOf(jayHtmlPath, changedPath);
                 })
                 .catch(logInvalidationFailure);
-            return;
         }
 
         // Invalidate cache for contract changes
@@ -2331,21 +2284,14 @@ function setupSlowRenderCacheInvalidation(
             // The jay-html has the same name as the contract
             const jayHtmlPath = changedPath.replace('.jay-contract', '.jay-html');
             clearServerElementCache();
-            invalidatePageAndVariants(jayHtmlPath)
+            return invalidatePageAndVariants(jayHtmlPath)
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,
                     );
-                    sendPageReload(
-                        vite,
-                        jayHtmlPath,
-                        pagesRootFolder,
-                        publicBaseUrlPath,
-                        changedPath,
-                    );
+                    reloadPagesOf(jayHtmlPath, changedPath);
                 })
                 .catch(logInvalidationFailure);
-            return;
         }
     }
 }

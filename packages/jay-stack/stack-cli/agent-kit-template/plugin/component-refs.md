@@ -85,6 +85,19 @@ const target = refs.itemButton.find((viewState, coordinate) =>
 );
 ```
 
+A ref inside `forEach` is a collection, not a single element: it has `map`, `find` and event handlers (`onclick`, …), but no `exec$`. Run `exec$` on the items that `map` / `find` return:
+
+```typescript
+// Incorrect — exec$ does not exist on a collection ref (type error; undefined at runtime)
+refs.itemButton.exec$((el) => el.focus());
+
+// Correct
+refs.itemButton.map((item) => item.exec$((el) => el.blur()));
+refs.itemButton.find((vs) => vs.id === selectedId)?.exec$((el) => el.focus());
+```
+
+To read the DOM after a signal change, wait for the update to flush. A signal set inside a Jay event handler is applied when the handler returns. A signal set elsewhere (a `fetch` callback, a timer, after an `await`) is applied by an auto-batch scheduled with `setTimeout(0)`, so wait with `setTimeout(..., 0)`; a microtask (`await Promise.resolve()`, `queueMicrotask`) runs before that update.
+
 ## Element Types
 
 Common element types for interactive tags:

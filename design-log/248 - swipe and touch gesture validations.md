@@ -402,3 +402,5 @@ An independent pre-merge review found these. Each behaviour bug got a red reprod
 | Final review (nit): duplicate shared-`page.ts` changelog bullets; index still said `SWIPE-TOUCH-LISTENER`             | Bullets merged into the "Internal" one; index says `swipe-touch-listener`                                                                                                                                                                                                                                                                                                       | —                                                                                                                                                                   |
 
 Known limits: descendant selector forms are not matched to their plain selector; `checkDirectDocumentAccess` still scans unmasked lines (out of scope); a bare sibling button counts as a prev/next control.
+
+↩️ Reversed by DL#284: the `jay-gesture: allow` code comment is replaced by `// jay-allow: <prefix>/<rule>`, one mechanism for all component-code warnings.

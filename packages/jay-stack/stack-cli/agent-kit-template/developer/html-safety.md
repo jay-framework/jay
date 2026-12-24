@@ -67,18 +67,17 @@ escaped.
 ## No raw HTML sinks in component code
 
 Do not write `el.innerHTML = …`, `el.outerHTML = …`, `insertAdjacentHTML(…)` or `document.write(…)` in
-`page.ts` or component `.ts` files. Render through the jay-html: a text binding for text, an html-content tag
-(sanitized at the source) for markup. `validate` warns `RAW-HTML-SINK`. For a real exception (constant
+`page.ts`, component `.ts` files or the files they import. Render through the jay-html: a text binding for text, an html-content tag
+(sanitized at the source) for markup. `validate` warns `html/raw-sink`. For a real exception (constant
 markup, already-sanitized output), suppress the one line with a reason:
 
 ```ts
-// jay-validations: RAW-HTML-SINK markup is a build-time constant, no user data
+// jay-allow: html/raw-sink -- markup is a build-time constant, no user data
 container.innerHTML = ICON_SVG;
 ```
 
-The comment goes on the same line or the line above, and the **reason is required**: without one the comment
-is ignored. The check is a plain line scan, so it can also fire inside a comment or string; suppress those
-the same way.
+The comment goes on the same line or the line above, and the **reason is required**: without one the warning
+stays. See [Suppressing code warnings](component-refs.md#suppressing-code-warnings).
 
 ## No inline event handlers
 
@@ -106,7 +105,7 @@ const safeUrl = (url: string) => (/^(https?:|mailto:|\/|#)/i.test(url.trim()) ? 
 | Rule                   | Severity | Suppress                                                                    |
 | ---------------------- | -------- | --------------------------------------------------------------------------- |
 | `HTML-CONTENT-TRUST`   | warning  | `jay-stack: allow-html-content: [path]`, or `jay-validations` on the import |
-| `RAW-HTML-SINK`        | warning  | `// jay-validations: RAW-HTML-SINK <reason>` (same or preceding line)       |
+| `html/raw-sink`        | warning  | `// jay-allow: html/raw-sink -- <reason>` (same line or the line above)     |
 | `INLINE-EVENT-HANDLER` | error    | `jay-stack: allow-inline-handler: ["<element>@<attr>"]`                     |
 | `JAVASCRIPT-URL`       | error    | `jay-stack: allow-javascript-url: ["<exact value>"]`                        |
 

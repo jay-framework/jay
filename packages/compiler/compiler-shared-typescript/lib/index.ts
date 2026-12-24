@@ -1,0 +1,15 @@
+export * from './binding/name-binding-resolver';
+export * from './binding/source-file-binding-resolver';
+export * from './binding/flattened-access-chain-utils';
+export * from './binding/typescript-extras';
+export * from './parse/create-ts-source-file-from-source';
+export * from './parse/extract-imports';
+export * from './parse/function-like';
+export * from './sources/comments';
+export * from './sources/component-file';
+export * from './sources/parsed-source';
+export * from './sources/source-file-cache';
+export * from './sources/suppressions';
+export * from './code-scan/access';
+export * from './code-scan/interactive-constructors';
+import './validation-context';

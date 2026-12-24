@@ -12,7 +12,7 @@ import type { JayRoute } from '@jay-framework/stack-route-scanner';
 /** Query param that selects a page variant in the dev server. */
 export const PAGE_VARIANT_QUERY_PARAM = '_jay_page_variant';
 
-const PAGE_JAY_HTML = 'page.jay-html';
+export const PAGE_JAY_HTML = 'page.jay-html';
 const VARIANT_NAME = '[a-z0-9][a-z0-9-]*';
 /** A valid page variant name: `b` in `page.b.jay-html`. `jay-stack validate` checks file names against it. */
 export const PAGE_VARIANT_NAME_PATTERN = new RegExp(`^${VARIANT_NAME}$`);
@@ -29,6 +29,15 @@ export interface PageVariantInfo {
  * `pageContractPath` is the default page's contract, which the variant shares.
  */
 export type ServedRoute = JayRoute & { pageContractPath?: string };
+
+/**
+ * True for `page.jay-html` and `page.<name>.jay-html`. Checks the name only: a removed variant file
+ * still belongs to its folder's route (DL#280).
+ */
+export function isPageTemplate(filePath: string): boolean {
+    const fileName = path.basename(filePath);
+    return fileName === PAGE_JAY_HTML || VARIANT_FILE_PATTERN.test(fileName);
+}
 
 /** Only project pages (`page.jay-html` under the pages root) have variants; plugin routes do not. */
 export function hasPageVariants(jayHtmlPath: string, pagesRootFolder: string): boolean {

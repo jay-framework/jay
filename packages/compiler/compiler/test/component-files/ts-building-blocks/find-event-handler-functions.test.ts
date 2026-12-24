@@ -7,7 +7,7 @@ import {
     findComponentConstructorCallsBlock,
     FindComponentConstructorType,
 } from '../../../lib/components-files/building-blocks/find-component-constructor-calls';
-import { SourceFileBindingResolver } from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 
 describe('findEventHandlersBlock', () => {
     function findEventHandlerFunctions(sourceFile: ts.SourceFile) {
@@ -48,6 +48,27 @@ describe('findEventHandlersBlock', () => {
             'refs.adderButton.onclick(() => setCount(count() + 1));',
         );
         expect(foundFunctions[1].handlerIndex).toBe(1);
+    });
+
+    it.each([
+        'refs.adderButton!',
+        'refs!.adderButton',
+        '(refs satisfies CounterElementRefs).adderButton',
+    ])('defined on %s', async (ref) => {
+        const sourceFile = createTsSourceFile(`
+            import { makeJayComponent, Props } from '@jay-framework/component';
+            import { CounterElementRefs, render } from './generated-element';
+
+            function CounterComponent({ initialValue }: Props<CounterProps>, refs: CounterElementRefs) {
+              ${ref}.onclick(() => setCount(count() + 1));
+            }
+            export const Counter = makeJayComponent(render, CounterComponent);`);
+        const foundFunctions = findEventHandlerFunctions(sourceFile);
+        expect(foundFunctions).toHaveLength(1);
+        expect(astToCode(foundFunctions[0].eventHandler)).toBe('() => setCount(count() + 1)');
+        expect(astToCode(foundFunctions[0].eventHandlerCallStatement)).toBe(
+            `${ref}.onclick(() => setCount(count() + 1));`,
+        );
     });
 
     it('defined as inline arrow functions based on ref object and variable bindings', async () => {

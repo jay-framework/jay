@@ -6,7 +6,6 @@ import {
     checkHtmlContentTrust,
     checkInlineEventHandlers,
     checkJavascriptUrls,
-    checkRawHtmlSinks,
 } from '../lib/validate-html-safety';
 import { validateJayFiles } from '../lib/validate';
 
@@ -37,14 +36,6 @@ function trustWarning(tagPath: string, element: string): string {
         `Bind only trusted markup, or sanitize it at the source on the server, then add it to ` +
         `jay-stack: { allow-html-content: ["${tagPath}"] } in this page's application/jay-validations script, ` +
         `or add jay-validations="HTML-CONTENT-TRUST" on the headless import. ${GUIDE}`
-    );
-}
-
-function sinkWarning(sink: string, line: number): string {
-    return (
-        `RAW-HTML-SINK: Raw HTML sink "${sink}" at page.ts:${line}. ` +
-        `Use a text binding, or an html-content tag with data sanitized at the source. ` +
-        `Suppress with // jay-validations: RAW-HTML-SINK <reason> on the same or preceding line. ${GUIDE}`
     );
 }
 
@@ -135,33 +126,6 @@ describe('HTML-CONTENT-TRUST — page contract and tag spelling', () => {
     });
 });
 
-describe('RAW-HTML-SINK', () => {
-    const sinkPage = (dir: string) => path.join(fixturesDir, dir, 'page.jay-html');
-
-    it('warns RAW-HTML-SINK for innerHTML assignment in page.ts', () => {
-        expect(checkRawHtmlSinks(sinkPage('sink-warn'))).toEqual([
-            sinkWarning('innerHTML =', 2),
-            sinkWarning('outerHTML =', 3),
-            sinkWarning('insertAdjacentHTML(', 4),
-            sinkWarning('document.write(', 5),
-        ]);
-    });
-
-    it('suppresses RAW-HTML-SINK via a preceding-line comment with a reason', () => {
-        expect(checkRawHtmlSinks(sinkPage('sink-preceding-comment'))).toEqual([]);
-    });
-
-    it('suppresses RAW-HTML-SINK via a same-line comment with a reason', () => {
-        expect(checkRawHtmlSinks(sinkPage('sink-same-line-comment'))).toEqual([]);
-    });
-
-    it('ignores a RAW-HTML-SINK comment without a reason', () => {
-        expect(checkRawHtmlSinks(sinkPage('sink-comment-no-reason'))).toEqual([
-            sinkWarning('innerHTML =', 3),
-        ]);
-    });
-});
-
 describe('INLINE-EVENT-HANDLER', () => {
     it('errors INLINE-EVENT-HANDLER for onload on inline svg and onclick in jay-html', async () => {
         const jayHtml = await parsePage('inline-handlers.jay-html');
@@ -204,13 +168,13 @@ describe('JAVASCRIPT-URL', () => {
 });
 
 describe('validateJayFiles wires the html-safety rules', () => {
-    it('reports HTML-CONTENT-TRUST and RAW-HTML-SINK as warnings and the other rules as errors', async () => {
+    it('reports HTML-CONTENT-TRUST and html/raw-sink as warnings and the other rules as errors', async () => {
         const result = await validateJayFiles({ path: fixturesDir, projectRoot: fixturesDir });
         const ruleOf = (message: string) => message.split(':')[0];
-        const warningRules = new Set(result.warnings.map((w) => ruleOf(w.message)));
+        const warningRules = new Set(result.warnings.map((w) => w.rule ?? ruleOf(w.message)));
         const errorRules = new Set(result.errors.map((e) => ruleOf(e.message)));
         expect([...errorRules].sort()).toEqual(['INLINE-EVENT-HANDLER', 'JAVASCRIPT-URL']);
         expect(warningRules.has('HTML-CONTENT-TRUST')).toBe(true);
-        expect(warningRules.has('RAW-HTML-SINK')).toBe(true);
+        expect(warningRules.has('html/raw-sink')).toBe(true);
     });
 });

@@ -11,9 +11,9 @@ Suppress a warning for one page only when the pattern is deliberate:
 </script>
 ```
 
-Keys: `allow-snap-overscroll`, `allow-snap-blocked`, `allow-carousel-keyboard`. The TS rule uses `// jay-gesture: allow` on the same line.
+Keys: `allow-snap-overscroll`, `allow-snap-blocked`, `allow-carousel-keyboard`. The code rule uses `// jay-allow: gesture/swipe-touch-listener` on the same line or the line above.
 
-## 1. Let the browser do the physics — scroll snap, not touch listeners (`swipe-touch-listener`)
+## 1. Let the browser do the physics — scroll snap, not touch listeners (`gesture/swipe-touch-listener`)
 
 A swipe built from `touchstart`/`touchmove`/`touchend` (or `pointermove`) with JS physics runs on the main thread, fights the browser's own scrolling, and breaks for keyboard and trackpad users. A scroll-snap row gets momentum, snapping and accessibility for free.
 

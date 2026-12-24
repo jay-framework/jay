@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -44,19 +45,23 @@ export function hydrate(
     options?: RenderElementOptions,
 ): ConditionsElementPreRender {
     const [refManager, []] = ReferencesManager.for(options, [], [], [], []);
+    const create_S0_0_0 = (): BaseJayElement<ConditionsViewState> =>
+        e('div', { style: { cssText: 'color:red' } }, [dt((vs) => vs.text1)]);
+    const create_S0_0_1 = (): BaseJayElement<ConditionsViewState> =>
+        e('div', { style: { cssText: 'color:green' } }, [dt((vs) => vs.text2)]);
     const render = (viewState: ConditionsViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
                 hydrateConditional(
                     (vs) => vs.cond,
                     () => adoptText((vs) => vs.text1, 'S0/0/0'),
-                    () => e('div', { style: { cssText: 'color:red' } }, [dt((vs) => vs.text1)]),
+                    create_S0_0_0,
                     'S0/0/0',
                 ),
                 hydrateConditional(
                     (vs) => !vs.cond,
                     () => adoptText((vs) => vs.text2, 'S0/0/1'),
-                    () => e('div', { style: { cssText: 'color:green' } }, [dt((vs) => vs.text2)]),
+                    create_S0_0_1,
                     'S0/0/1',
                 ),
             ]),

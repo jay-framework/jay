@@ -1,7 +1,7 @@
 import { createTsSourceFile } from '../../test-utils/ts-source-utils';
 import { printStatementWithoutChildStatements } from '../../test-utils/ts-compiler-test-utils';
 import { SourceFileStatementDependencies } from '../../../lib/components-files/basic-analyzers/source-file-statement-dependencies';
-import { SourceFileBindingResolver } from '../../../lib/components-files/basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import { prettify } from '@jay-framework/compiler-shared';
 
 interface PrintedStatement {

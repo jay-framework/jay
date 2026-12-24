@@ -5,7 +5,7 @@ import {
     analyzeEventHandlerByPatternBlock,
 } from './analyze-event-handler-by-pattern';
 import { analyzeEventHandlerCallStatement$Block } from './analyze-event-handler-call$';
-import { SourceFileBindingResolver } from '../basic-analyzers/source-file-binding-resolver';
+import { SourceFileBindingResolver } from '@jay-framework/compiler-shared-typescript';
 import { SourceFileStatementAnalyzer } from '../basic-analyzers/scoped-source-file-statement-analyzer';
 import { FunctionRepositoryBuilder } from './function-repository-builder';
 

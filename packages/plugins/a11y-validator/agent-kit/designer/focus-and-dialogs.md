@@ -190,11 +190,11 @@ A fully transparent caret colour: `caret-color` or the `caret` shorthand set to 
 
 The component `.ts` next to the jay-html (`<name>.ts`, else `page.ts`) calls `.focus()` in `refs.x.exec$((el) => el.focus())` or `refs.x.find(…)?.exec$(…)`, and the element with `ref="x"` cannot take focus: an `<h2>`, `<div>`, `<span>`, an `<a>` without `href`, a statically `disabled` control. `focus()` then does nothing, and focus stays where it was or falls to `<body>`. Fix: `tabindex="-1"` on the element (see **Moving and restoring focus**). Silent when the `tabindex` is bound (`tabindex="{t}"`), when the same callback sets `el.tabIndex` or `setAttribute('tabindex', …)`, on a component tag, on a ref inside a `<jay:…>` instance (it has its own refs), and on a ref of a headless import key. Not detected: refs under another name than `refs`, the element passed to a helper, `map(…)` on collection refs, and focus calls in headless plugin code.
 
-### `body-style-overflow` (reported by `jay-stack validate` on `page.ts`)
+### `dom/body-style-overflow` (reported by `jay-stack validate` on component code)
 
-`document.body.style.overflow` (also `overflowX` / `overflowY`, `style['overflow']`, `style.setProperty('overflow' | 'overflow-x' | 'overflow-y', …)`), on `body` or `documentElement`, in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-dom: allow` on the same line.
+`document.body.style.overflow` (also `overflowX` / `overflowY`, `style['overflow']`, `style.setProperty('overflow' | 'overflow-x' | 'overflow-y', …)`), on `body` or `documentElement`, in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-allow: dom/body-style-overflow` on the same line or the line above.
 
-The scan is a line-level text match. It does **not** detect `Object.assign(document.body.style, …)`, or toggling a class that sets `overflow` — those still break the same way, so do not use them either.
+The check follows aliases (`const { style } = document.body`) and covers the files a component imports by relative path. It does **not** detect `Object.assign(document.body.style, …)`, or toggling a class that sets `overflow` — those still break the same way, so do not use them either.
 
 ## Known limits of the CSS checks
 

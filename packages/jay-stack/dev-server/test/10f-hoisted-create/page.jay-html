@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract">
+    </script>
+</head>
+<body>
+    <div>
+        <button class="toggle-panel" ref="togglePanel">Panel</button>
+        <div class="panel" if="panelOpen">
+            <button class="toggle-list" ref="toggleList">List</button>
+            <ul if="listOpen">
+                <li forEach="items" trackBy="_id">
+                    <button ref="select">{name}</button>
+                    <b if="selected">{name} in {$parent.title}</b>
+                </li>
+            </ul>
+            <svg viewBox="0 0 10 10"><g if="listOpen"><path d="M0 0L9 9"/></g></svg>
+        </div>
+    </div>
+</body>
+</html>

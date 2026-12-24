@@ -1,0 +1,51 @@
+{
+  "name": "@jay-framework/compiler-shared-typescript",
+  "version": "0.26.14",
+  "type": "module",
+  "description": "Shared TypeScript analysis: parsing, name binding resolution and import extraction",
+  "license": "Apache-2.0",
+  "homepage": "https://jay-framework.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jay-framework/jay.git",
+    "directory": "packages/compiler/compiler-shared-typescript"
+  },
+  "bugs": "https://github.com/jay-framework/jay/issues",
+  "keywords": [
+    "jay",
+    "jay-stack"
+  ],
+  "main": "dist/index.js",
+  "directories": {
+    "lib": "lib"
+  },
+  "files": [
+    "dist",
+    "readme.md"
+  ],
+  "scripts": {
+    "build": "npm run build:js && npm run build:types",
+    "build:watch": "npm run build:js -- --watch & npm run build:types -- --watch",
+    "build:js": "vite build",
+    "build:types": "tsup lib/index.ts --dts-only --format esm",
+    "build:check-types": "tsc",
+    "clean": "rimraf dist",
+    "confirm": "npm run clean && npm run build && npm run build:check-types && npm run test",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "author": "",
+  "dependencies": {
+    "@jay-framework/compiler-shared": "workspace:^",
+    "@jay-framework/typescript-bridge": "workspace:^",
+    "typescript": "^5.3.3"
+  },
+  "devDependencies": {
+    "@jay-framework/dev-environment": "workspace:^",
+    "@types/node": "^20.11.5",
+    "rimraf": "^5.0.5",
+    "tsup": "^8.0.1",
+    "vite": "^6.4.4",
+    "vitest": "^4.1.11"
+  }
+}

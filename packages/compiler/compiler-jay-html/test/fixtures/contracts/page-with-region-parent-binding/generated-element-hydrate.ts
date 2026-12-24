@@ -1,4 +1,5 @@
 import {
+    BaseJayElement,
     JayElement,
     element as e,
     dynamicText as dt,
@@ -85,6 +86,12 @@ function _headlessGallery0HydrateRender(
     options?: RenderElementOptions,
 ): _HeadlessGallery0ElementPreRender {
     const [refManager, [refNext]] = ReferencesManager.for(options, ['next'], [], [], []);
+    const create_S1_0_0_2 = (): BaseJayElement<GalleryViewState> =>
+        e('span', { class: 'sale' }, ['On sale']);
+    const create_S1_0_0_3 = (
+        vs1: ImageOfPageWithRegionParentBindingViewState,
+    ): BaseJayElement<ImageOfPageWithRegionParentBindingViewState> =>
+        e('img', { src: da((vs1) => vs1.url) }, []);
     const render = (viewState) =>
         ConstructContext.withHydrationChildContext(viewState, refManager, () =>
             adoptElement('S1/0', {}, [
@@ -111,7 +118,7 @@ function _headlessGallery0HydrateRender(
                             (vs: GalleryViewState, _p1: PageWithRegionParentBindingViewState) =>
                                 _p1.onSale,
                             () => adoptElement('S1/0/0/2', {}, []),
-                            () => e('span', { class: 'sale' }, ['On sale']),
+                            create_S1_0_0_2,
                             'S1/0/0/2',
                         ),
                         hydrateForEach(
@@ -122,9 +129,7 @@ function _headlessGallery0HydrateRender(
                             (vs1: ImageOfPageWithRegionParentBindingViewState) => [
                                 adoptElement('S1/0/0/3', { src: da((vs1) => vs1.url) }, []),
                             ],
-                            (vs1: ImageOfPageWithRegionParentBindingViewState) => {
-                                return e('img', { src: da((vs1) => vs1.url) }, []);
-                            },
+                            create_S1_0_0_3,
                         ),
                         adoptElement('S1/0/0/4', {}, [], refNext()),
                     ],
@@ -213,6 +218,16 @@ export function hydrate(
     const [refManager, [refGallery]] = ReferencesManager.for(options, [], [], ['gallery'], [], {
         variants: variantsRefManager,
     });
+    const create_S0_0_1 = (
+        vs1: VariantOfPageWithRegionParentBindingViewState,
+    ): BaseJayElement<VariantOfPageWithRegionParentBindingViewState> =>
+        e('section', {}, [
+            childComp(
+                _HeadlessGallery2,
+                (vs1: VariantOfPageWithRegionParentBindingViewState) => ({ __parentContext: vs1 }),
+                refGalleryAr0(),
+            ),
+        ]);
     const render = (viewState: PageWithRegionParentBindingViewState) =>
         ConstructContext.withHydrationRootContext(viewState, refManager, rootElement, () =>
             adoptDynamicElement('S0/0', {}, [
@@ -237,17 +252,7 @@ export function hydrate(
                             refGalleryAr0(),
                         ),
                     ],
-                    (vs1: VariantOfPageWithRegionParentBindingViewState) => {
-                        return e('section', {}, [
-                            childComp(
-                                _HeadlessGallery2,
-                                (vs1: VariantOfPageWithRegionParentBindingViewState) => ({
-                                    __parentContext: vs1,
-                                }),
-                                refGalleryAr0(),
-                            ),
-                        ]);
-                    },
+                    create_S0_0_1,
                 ),
             ]),
         ) as PageWithRegionParentBindingElement;
