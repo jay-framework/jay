@@ -205,3 +205,7 @@ refs.listHeading.exec$((el) => el.focus());
 - **Fix:** `refElements` skips an element with a `<jay:…>` ancestor. Native custom elements (`<my-widget>`) are not skipped: refs inside them are page refs.
 - **Tests:** new fixture `headless-instance`, failing before the fix; `a11y-validator` 456/456 passing.
 - **Claims falsified:** none; the case was missing from the design.
+
+### Moved to the parsed code (DL#284, 2026-12-24)
+
+↩️ Reversed by DL#284: TL;DR 4 ("No TypeScript AST"). `jay-stack validate` now gives validators the parsed component code in `ctx.code`, so the rule no longer reads the file or scans masked text. This also replaces the literal `refs.` match of Q3 and the copied `findComponentFile`. Results are in DL#284, "PR 3".

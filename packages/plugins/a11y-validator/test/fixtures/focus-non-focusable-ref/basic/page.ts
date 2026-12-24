@@ -1,5 +1,5 @@
-// Fixture for DL#279: never compiled, only scanned as text.
-export function interactive(props: any, refs: any) {
+import { makeJayStackComponent } from '@jay-framework/fullstack-component';
+function interactive(props: any, refs: any) {
     refs.deleteButton.onclick(() => {
         refs.listHeading.exec$((el) => el.focus());
     });
@@ -31,3 +31,4 @@ export function interactive(props: any, refs: any) {
     refs.missingRef.exec$((el) => el.focus());
     return text;
 }
+export const page = makeJayStackComponent().withProps().withInteractive(interactive);

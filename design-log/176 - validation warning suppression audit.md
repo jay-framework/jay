@@ -107,3 +107,7 @@ Every warning that has `jay-validations` suppression should mention it in the su
 ## Addendum (DL#274)
 
 New intentional-suppression row: `Image has both fetchpriority="high" and loading="lazy"` | seo | `allow-lazy-fetchpriority` | Rare deliberate pairing; the warning message names the key, per Phase 4.
+
+## Addendum (DL#284)
+
+Warnings in component code have their own suppression: `// jay-allow: <prefix>/<rule>[, …] [-- reason]`, on the line or the line above. `jay-stack validate` applies it to built-in and plugin findings that carry `rule` and `location`, and adds the hint to the message. As here, only warnings can be suppressed. `jay-validations` stays the mechanism for jay-html warnings.

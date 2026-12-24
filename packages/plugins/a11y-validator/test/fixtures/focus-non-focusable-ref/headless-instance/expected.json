@@ -1,9 +1,14 @@
 [
   {
     "severity": "warning",
-    "message": "<h2 ref=\"subtitle\"> cannot take focus: .focus() on refs.subtitle at page.ts:4 does nothing.",
+    "message": ".focus() on refs.subtitle does nothing: <h2 ref=\"subtitle\"> in headless-instance/page.jay-html cannot take focus.",
     "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
     "element": "<h2>",
-    "attribute": "ref"
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "headless-instance/page.ts",
+      "line": 4
+    }
   }
 ]

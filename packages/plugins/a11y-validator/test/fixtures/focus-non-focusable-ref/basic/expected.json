@@ -1,44 +1,74 @@
 [
   {
     "severity": "warning",
-    "message": "<h2 ref=\"listHeading\"> cannot take focus: .focus() on refs.listHeading at page.ts:4 does nothing.",
+    "message": ".focus() on refs.listHeading does nothing: <h2 ref=\"listHeading\"> in basic/page.jay-html cannot take focus.",
     "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
     "element": "<h2>",
-    "attribute": "ref"
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "basic/page.ts",
+      "line": 4
+    }
   },
   {
     "severity": "warning",
-    "message": "<h2 ref=\"step-heading\"> cannot take focus: .focus() on refs.stepHeading at page.ts:17 does nothing.",
+    "message": ".focus() on refs.stepHeading does nothing: <h2 ref=\"step-heading\"> in basic/page.jay-html cannot take focus.",
     "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
     "element": "<h2>",
-    "attribute": "ref"
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "basic/page.ts",
+      "line": 17
+    }
   },
   {
     "severity": "warning",
-    "message": "<h3 ref=\"lineItems.heading\"> cannot take focus: .focus() on refs.lineItems.heading at page.ts:18 does nothing.",
+    "message": ".focus() on refs.lineItems.heading does nothing: <h3 ref=\"lineItems.heading\"> in basic/page.jay-html cannot take focus.",
     "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
     "element": "<h3>",
-    "attribute": "ref"
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "basic/page.ts",
+      "line": 18
+    }
   },
   {
     "severity": "warning",
-    "message": "<span ref=\"rowLabel\"> cannot take focus: .focus() on refs.rowLabel at page.ts:19 does nothing.",
+    "message": ".focus() on refs.rowLabel does nothing: <span ref=\"rowLabel\"> in basic/page.jay-html cannot take focus.",
     "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
     "element": "<span>",
-    "attribute": "ref"
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "basic/page.ts",
+      "line": 19
+    }
   },
   {
     "severity": "warning",
-    "message": "<p ref=\"withOptions\"> cannot take focus: .focus() on refs.withOptions at page.ts:27 does nothing.",
+    "message": ".focus() on refs.withOptions does nothing: <p ref=\"withOptions\"> in basic/page.jay-html cannot take focus.",
     "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
     "element": "<p>",
-    "attribute": "ref"
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "basic/page.ts",
+      "line": 27
+    }
   },
   {
     "severity": "warning",
-    "message": "<p ref=\"functionForm\"> cannot take focus: .focus() on refs.functionForm at page.ts:28 does nothing.",
+    "message": ".focus() on refs.functionForm does nothing: <p ref=\"functionForm\"> in basic/page.jay-html cannot take focus.",
     "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
     "element": "<p>",
-    "attribute": "ref"
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "basic/page.ts",
+      "line": 29
+    }
   }
 ]

@@ -152,3 +152,7 @@ These are common accessibility/SEO concerns that can't be validated from jay-htm
 
 - New a11y rule — **focus-non-focusable-ref** | warning | element with `ref` | the component `.ts` calls `.focus()` in `refs.x.exec$(…)` (or `refs.x.find(…)?.exec$(…)`) and `ref="x"` cannot take focus (no `tabindex`, not natively focusable). Reads the component `.ts` (`<name>.ts`, else `page.ts`). Suppress with `a11y: { allow-focus-non-focusable-ref: true }`. This makes one part of **Focus management** above statically checkable.
 - **outline-none-unconditional** (inline `style`) now judges focusability with the shared `canTakeFocus`: it also fires on `summary`, `contenteditable`, `iframe` and media with `controls`, and no longer on a static `disabled` control or an invalid `tabindex`.
+
+## Addendum (DL#284)
+
+- Rules on component code (direct `document` access, scroll lock, touch listeners, INP, raw HTML sinks, `focus-non-focusable-ref`) now read the parsed code, not text. They are reported at the code file and line, and suppressed with `// jay-allow: <prefix>/<rule>`. `focus-non-focusable-ref` also keeps its page-level key.

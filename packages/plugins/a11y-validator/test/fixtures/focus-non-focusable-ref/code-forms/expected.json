@@ -1,0 +1,98 @@
+[
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.a does nothing: <h2 ref=\"a\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 6
+    }
+  },
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.b does nothing: <h2 ref=\"b\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 7
+    }
+  },
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.c does nothing: <h2 ref=\"c\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 9
+    }
+  },
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.d does nothing: <h2 ref=\"d\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 11
+    }
+  },
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.e does nothing: <h2 ref=\"e\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 33
+    }
+  },
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.f does nothing: <h2 ref=\"f\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 14
+    }
+  },
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.g does nothing: <h2 ref=\"g\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 19
+    }
+  },
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.h does nothing: <h2 ref=\"h\"> in code-forms/page.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "code-forms/page.ts",
+      "line": 37
+    }
+  }
+]

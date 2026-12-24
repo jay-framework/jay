@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **New warning `focus-non-focusable-ref` (DL#279):** the component calls `.focus()` on a ref whose element
+  cannot take focus (no `tabindex`, not natively focusable). Reported at the code line; suppress with
+  `// jay-allow: a11y/focus-non-focusable-ref` or `a11y: { allow-focus-non-focusable-ref: true }`.
+- **`outline-none-unconditional`** (inline `style`) also fires on `summary`, `contenteditable`, `iframe` and media
+  with `controls`, and no longer on a disabled control or an invalid `tabindex` (DL#279).
+- **New peer dependencies (DL#284):** `@jay-framework/compiler-shared-typescript`, `@jay-framework/typescript-bridge`.
 - **Docs (DL#284):** `focus-and-dialogs.md` and `swipe-gestures.md` use the new `// jay-allow: <rule>` comment.
 - **`adjacent-duplicate-text` reads `aria-hidden` like `aria-hidden-focusable` (DL#267 follow-up).**
   `aria-hidden="TRUE"` or `aria-hidden=" true "` now hides the element's text, so it no longer causes

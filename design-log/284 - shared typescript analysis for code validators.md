@@ -1,6 +1,6 @@
 # Design Log #284 — Shared TypeScript analysis for code validators
 
-**Status:** [Implemented: 1–6] — approved 2026-12-23 (Q1–Q12 answered)
+**Status:** [Implemented] — approved 2026-12-23 (Q1–Q12 answered)
 **Owner packages:** new `packages/compiler/compiler-shared-typescript`; `compiler`, `compiler-shared`, `compiler-jay-stack`, `stack-cli`, `a11y-validator`
 
 ## Decisions for the Implementer (TL;DR)
@@ -424,3 +424,28 @@ document.querySelector('main'); // jay-dom: allow
 **Known limits:** a constructor imported from another file is not scanned for INP (as before). A `jay-allow` in a `{/* … */}` JSX comment covers only its own line.
 
 **Claims falsified:** PR 1's "all 46 packages type-check" did not hold for the workspace command (above). "Six checks read component JS/TS": there is a seventh code marker, `// jay-action: allow-get-request` (DL#234), in `plugin-validator`'s action scan. It reads action files, not component code, so it is left alone; the leftover-marker warning does not mention it.
+
+### PR 3: steps 7–8 (2026-12-24)
+
+Built on PR #266's branch.
+
+- **a11y:** `focus-call-rules.ts` reads `ctx.code.entry` with `interactiveConstructors`, `refAccess` and `isParam`. The file lookup, six regexes and paren matcher are gone. Findings carry `rule` and `location`.
+- **Docs:** new `plugin/code-validators.md`, linked from `INSTRUCTIONS.md` and `validation.md`; addenda in DL#147, DL#176 and DL#279.
+- **Tests:** a11y-validator 457/457, compiler-shared-typescript 229/229, stack-cli 365/365. All steps of `yarn confirm` pass (74 packages with tests). The example in `code-validators.md` was type-checked and run.
+- **Live run:** in `fake-shop`, a `.focus()` planted on a disabled button, through an alias, was reported at its line in `page.ts`; the same call under `jay-allow` and one on an enabled button were not.
+
+**Deviations and decisions**
+
+- **`resolveKnown` is now exported.** The rule needs it to accept a callback passed by name (`exec$(focusHeading)`), and other validators will need the same.
+- **The message names the jay-html, not the code line.** The finding is located in the code, but the fix goes in the jay-html, and one `page.ts` can serve several.
+- **Peer dependencies:** a11y-validator declares `compiler-shared-typescript` and `typescript-bridge` as peers, like `compiler-shared`, so that it uses the same TypeScript instance that parsed the code.
+- **Hint for a disabled control:** the rule suggested `tabindex="-1"`, which does not help a `disabled` control. It now says to enable it or focus another element.
+- **Merged, not rebased:** `main` was merged into PR #266's branch, to keep its author's commits.
+
+**Fixture differences (Verification 5, DL#279)**
+
+- The fixtures now give their function to a real builder. A function that is not an interactive constructor is not scanned.
+- A finding is at the `.focus()` call; before, at the start of the `refs…` expression. In `basic`, `functionForm` moves from line 28 to 29.
+- New in `code-forms`: refs under another name, `refs['x']`, destructured refs, an item held in a variable, a named callback and an element alias all fire. `tabIndex` set after `focus()` now fires. A shadowed element name, a reassigned ref and a `refs` outside a constructor do not.
+
+**Claims falsified:** DL#279 Q3 ("other names, destructuring and `refs[name]` are a documented miss") and its pre-mortem row "Element passed out of the callback (`exec$(focusFirst)`)" no longer hold for a literal key and for a function in the same file.
