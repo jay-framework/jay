@@ -13,8 +13,8 @@ import {
     matchRounded,
     matchTypographyProperty,
 } from '@jay-framework/design-system-validator/design-tokens';
-import type { HTMLElement } from 'node-html-parser';
-import { DesignDiff, findMarkedSubtree, parsePage, ParsedPage } from './regions.js';
+import { PartInstance } from '../changes/parts.js';
+import { DesignDiff, parsePage, ParsedPage, sameTag } from './regions.js';
 
 export type Verdict = 'pass' | 'fail' | 'unknown';
 
@@ -67,24 +67,37 @@ export function verifyFromTemplate(page: ParsedPage, templatesGlobs: string[]): 
 }
 
 /**
- * `sync` (DL#233 §6.5, DL#231 Q10): true iff the candidate region equals its current template source
- * (a re-flatten) — `diffBodies(templateBody, regionBody)` is empty. Reads the template from the
- * candidate on disk (`candidateRoot`).
+ * `sync` (DL#233 §6.5, DL#231 Q10): true iff every changed element of the part is a region that equals
+ * its current template source (a re-flatten) — `diffBodies(templateBody, regionBody)` is empty — and
+ * its tag kept its attributes. Reads the template from the candidate on disk.
  */
 export async function verifySync(
     candPage: ParsedPage,
-    section: string | undefined,
+    base: PartInstance[],
+    cand: PartInstance[],
     candidateRoot: string,
 ): Promise<boolean> {
-    if (!section) return false; // sync is attributed to a marked region
-    const regionEl = findMarkedSubtree(candPage.body, section);
-    if (!regionEl || !isRegionTag(regionEl)) return false;
+    if (base.length !== cand.length) return false;
+    const changed = cand
+        .map((c, i) => ({ before: base[i], after: c }))
+        .filter(({ before, after }) => before.structure !== after.structure);
+    if (changed.length === 0) return false;
 
+    for (const { before, after } of changed) {
+        if (!isRegionTag(after.element) || !sameTag(before.element, after.element)) return false;
+        if (!(await equalsTemplate(candPage, after.element, candidateRoot))) return false;
+    }
+    return true;
+}
+
+async function equalsTemplate(
+    candPage: ParsedPage,
+    regionEl: PartInstance['element'],
+    candidateRoot: string,
+): Promise<boolean> {
     // Provenance is keyed by the contract/region name (paramCase, no `jay:` prefix); the region
     // element's tag is `jay:<name>`.
     const regionName = (regionEl.tagName ?? '').toLowerCase().replace(/^jay:/, '');
-    if (!regionName) return false;
-
     const templatePath = candPage.provenance.get(regionName);
     if (!templatePath) return false;
 

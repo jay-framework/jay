@@ -8,7 +8,7 @@
       "ruleId": "edit:no",
       "selector": "src/pages/legal/**",
       "path": "src/pages/legal/page.jay-html",
-      "message": "content change on src/pages/legal/page.jay-html, but that part is frozen (edit: no)",
+      "message": "content change on src/pages/legal/page.jay-html, but that part is locked (edit: no)",
       "suggestion": "Revert the change, or request an edit from a role that owns this part",
       "role": "client"
     },

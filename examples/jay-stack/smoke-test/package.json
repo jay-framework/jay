@@ -15,6 +15,7 @@
     "test": "npm run test:smoke"
   },
   "dependencies": {
+    "@jay-framework/editing-policy": "workspace:^",
     "@jay-framework/fullstack-component": "workspace:^",
     "@jay-framework/jay-stack-cli": "workspace:^",
     "@jay-framework/markdown": "workspace:^",

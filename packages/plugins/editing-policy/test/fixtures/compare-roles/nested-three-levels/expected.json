@@ -1,0 +1,10 @@
+{
+  "middle": {
+    "disposition": "REVIEW",
+    "findings": []
+  },
+  "outer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

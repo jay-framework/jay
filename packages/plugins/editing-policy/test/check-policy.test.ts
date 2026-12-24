@@ -117,6 +117,17 @@ const CASES: Record<string, { ctx?: CheckPolicyContext; expected: ProjectValidat
             },
         ],
     },
+    'bad-role-name': {
+        expected: [
+            {
+                severity: 'error',
+                file: 'jay-policy.md',
+                message: 'Role name "Client_A" is not valid',
+                suggestion:
+                    'Use lowercase letters, digits and hyphens, starting with a letter, at most 36 characters',
+            },
+        ],
+    },
     'unknown-default-role': {
         expected: [
             {

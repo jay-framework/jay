@@ -1,0 +1,245 @@
+[
+  {
+    "roles": ["client"],
+    "file": "pages/page.jay-html",
+    "parts": ["legal", "contact"],
+    "expected": {
+      "rules": {
+        "content": "yes",
+        "design": "no",
+        "css": "no",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "decidedBy": {
+        "content": {
+          "role": "client",
+          "selector": "**/page.jay-html#contact"
+        },
+        "design": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "css": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "code": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "dependencies": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "config": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "create": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "delete": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "rename": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        },
+        "policy": {
+          "role": "client",
+          "selector": "pages/page.jay-html#legal"
+        }
+      },
+      "onViolation": "block"
+    }
+  },
+  {
+    "roles": ["client", "coder"],
+    "file": "pages/page.jay-html",
+    "parts": ["price"],
+    "expected": {
+      "rules": {
+        "content": "yes",
+        "design": "designSystemOnly",
+        "css": "no",
+        "code": "yes",
+        "dependencies": "yes",
+        "config": "no",
+        "create": "from-template",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "decidedBy": {
+        "content": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "design": {
+          "role": "client",
+          "selector": "**"
+        },
+        "code": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "dependencies": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "create": {
+          "role": "client",
+          "selector": "**"
+        }
+      },
+      "onViolation": "review"
+    }
+  },
+  {
+    "roles": ["coder"],
+    "file": "src/a.ts",
+    "parts": [],
+    "expected": {
+      "rules": {
+        "content": "yes",
+        "design": "no",
+        "css": "no",
+        "code": "yes",
+        "dependencies": "yes",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "direct"
+      },
+      "decidedBy": {
+        "content": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "code": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "dependencies": {
+          "role": "coder",
+          "selector": "**"
+        }
+      },
+      "onViolation": "block"
+    }
+  },
+  {
+    "roles": ["coder"],
+    "file": "package.json",
+    "parts": [],
+    "expected": {
+      "rules": {
+        "content": "yes",
+        "design": "no",
+        "css": "no",
+        "code": "yes",
+        "dependencies": "yes",
+        "config": "yes",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "decidedBy": {
+        "content": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "code": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "dependencies": {
+          "role": "coder",
+          "selector": "**"
+        },
+        "config": {
+          "role": "coder",
+          "selector": "package.json"
+        }
+      },
+      "onViolation": "block"
+    }
+  },
+  {
+    "roles": ["client", "admin"],
+    "file": "pages/page.jay-html",
+    "parts": ["legal"],
+    "expected": {
+      "rules": {
+        "content": "yes",
+        "design": "yes",
+        "css": "yes",
+        "code": "yes",
+        "dependencies": "yes",
+        "config": "yes",
+        "create": "yes",
+        "delete": "yes",
+        "rename": "yes",
+        "policy": "yes",
+        "publish": "direct"
+      },
+      "decidedBy": {
+        "content": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "design": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "css": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "code": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "dependencies": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "config": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "create": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "delete": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "rename": {
+          "role": "admin",
+          "selector": "**"
+        },
+        "policy": {
+          "role": "admin",
+          "selector": "**"
+        }
+      },
+      "onViolation": "review"
+    }
+  }
+]

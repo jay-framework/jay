@@ -2,6 +2,13 @@ import path from 'path';
 import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
 import { isRegionTag } from '@jay-framework/compiler-inline-composition';
 import type { HTMLElement } from 'node-html-parser';
+import {
+    chainKey,
+    collectPartGroups,
+    PartInstance,
+    POLICY_ATTR,
+    sharedMarkerNames,
+} from '../changes/parts.js';
 
 // DL#233: read jay-html with the COMPILER parser (parseJayFile), never raw node-html-parser — only it
 // understands <jay:X> region tags, `template=` provenance, and headless imports. Returns the parsed
@@ -46,14 +53,21 @@ export async function parsePage(
     return { body: val.body as HTMLElement, provenance };
 }
 
-const POLICY_ATTR = 'jay-policy';
-
-/** The first element carrying `jay-policy="<name>"` in a parsed body. */
-export function findMarkedSubtree(body: HTMLElement, name: string): HTMLElement | undefined {
-    for (const el of body.querySelectorAll('*')) {
-        if (el.getAttribute(POLICY_ATTR) === name) return el as unknown as HTMLElement;
-    }
-    return undefined;
+/**
+ * The elements a change is about, on both sides (DL#285 §5): the same part groups the classifier
+ * compared, found again in the compiler-parsed bodies. `chain` is the change's full baseline chain.
+ */
+export function partInstances(
+    base: ParsedPage,
+    cand: ParsedPage,
+    chain: string[],
+): { base: PartInstance[]; cand: PartInstance[] } {
+    const shared = sharedMarkerNames(base.body, cand.body);
+    const key = chainKey(chain.filter((name) => shared.has(name)));
+    return {
+        base: collectPartGroups(base.body, shared).get(key)?.instances ?? [],
+        cand: collectPartGroups(cand.body, shared).get(key)?.instances ?? [],
+    };
 }
 
 export interface ElementSig {
@@ -84,8 +98,40 @@ function elementSig(el: HTMLElement): ElementSig {
     return { isRegion: region, tag, classes, styles, key };
 }
 
-function collectElements(root: HTMLElement): HTMLElement[] {
-    return root.querySelectorAll('*') as unknown as HTMLElement[];
+/**
+ * Signatures of a part's elements, its own tag included, that one with all its attributes. A nested
+ * part counts as one element at its place: what is inside it is that part's own change.
+ */
+function partSignatures(instances: PartInstance[]): ElementSig[] {
+    return instances.flatMap(({ element: root, elements }) =>
+        elements.map(({ element, nestedPart }) => {
+            if (nestedPart === undefined) {
+                const sig = elementSig(element);
+                return element === root ? { ...sig, key: tagKey(element) } : sig;
+            }
+            return {
+                isRegion: isRegionTag(element),
+                tag: element.rawTagName?.toLowerCase() ?? '',
+                classes: [],
+                styles: [],
+                key: `part:${nestedPart}`,
+            };
+        }),
+    );
+}
+
+/** A tag with all its attributes except `jay-policy`. */
+function tagKey(el: HTMLElement): string {
+    const attrs = Object.entries(el.attributes)
+        .filter(([k]) => k.toLowerCase() !== POLICY_ATTR)
+        .map(([k, v]) => `${k.toLowerCase()}=${v}`)
+        .sort();
+    return JSON.stringify([el.rawTagName?.toLowerCase() ?? '', ...attrs]);
+}
+
+/** Do two elements have the same tag and attributes? */
+export function sameTag(a: HTMLElement, b: HTMLElement): boolean {
+    return tagKey(a) === tagKey(b);
 }
 
 export interface DesignDiff {
@@ -96,21 +142,19 @@ export interface DesignDiff {
 }
 
 /**
- * Multiset design diff over two parsed bodies (DL#233). Position-independent: an element is "added"
+ * Multiset design diff over the elements of one part (DL#233, scope per DL#285). Position-independent: an element is "added"
  * when the candidate has more of its signature than the baseline, "removed/changed" when fewer. A
  * re-theme (class edited) shows as one removed (old sig) + one added (new sig). Avoids NodePath
  * alignment (DL#231 noted that as fragile).
  */
-export function designDiff(baseBody: HTMLElement, candBody: HTMLElement): DesignDiff {
+export function designDiff(base: PartInstance[], cand: PartInstance[]): DesignDiff {
     const baseCounts = new Map<string, number>();
-    for (const el of collectElements(baseBody)) {
-        const k = elementSig(el).key;
+    for (const { key: k } of partSignatures(base)) {
         baseCounts.set(k, (baseCounts.get(k) ?? 0) + 1);
     }
 
     const added: ElementSig[] = [];
-    for (const el of collectElements(candBody)) {
-        const sig = elementSig(el);
+    for (const sig of partSignatures(cand)) {
         const n = baseCounts.get(sig.key) ?? 0;
         if (n > 0) baseCounts.set(sig.key, n - 1);
         else added.push(sig);

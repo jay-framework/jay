@@ -1,0 +1,49 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { describeRole, parsePolicy, PolicyToolError, ROLE_DESCRIPTION_MAX } from '../lib/api.js';
+
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const load = (file: string) => parsePolicy(fs.readFileSync(path.join(fixtures, file), 'utf-8'));
+const main = load('compare/policies/main.md');
+const big = load('permissions/big.md');
+
+describe('describeRole (DL#285 §7)', () => {
+    it.each([
+        [
+            'designer',
+            'content, design, css, create, policy: yes; code, dependencies, config, delete, rename: no; publish: direct; except jay-policy.md policy: no',
+        ],
+        [
+            'client',
+            'content: yes; design: design-system only; create: from template only; css, code, dependencies, config, delete, rename, policy: no; publish: review; except src/components/templates/** locked, src/pages/legal/** locked',
+        ],
+        ['admin', 'full access; publish: direct'],
+    ])('%s', (role, expected) => {
+        expect(describeRole(main, role)).toBe(expected);
+    });
+
+    it('counts the exceptions that do not fit and never cuts one', () => {
+        const text = describeRole(big, 'big');
+        expect(text.length).toBeLessThanOrEqual(ROLE_DESCRIPTION_MAX);
+        const shown = text.match(/section-\d\d\/with-a-long-folder-name\/\*\* locked/g)!.length;
+        expect(text.match(/, and (\d+) more$/)?.[1]).toBe(String(40 - shown));
+    });
+
+    it('says how many exceptions there are when none fits', () => {
+        expect(describeRole(big, 'huge')).toBe(
+            'content: yes; design, css, create, code, dependencies, config, delete, rename, policy: no; publish: direct; and 1 exception',
+        );
+    });
+
+    it.each(['empty', 'locked'])('leaves out publish when nothing is allowed: %s', (role) => {
+        expect(describeRole(big, role)).toBe(
+            'content, design, css, create, code, dependencies, config, delete, rename, policy: no',
+        );
+    });
+
+    it('rejects an unknown role', () => {
+        expect(() => describeRole(main, 'ghost')).toThrow(PolicyToolError);
+    });
+});

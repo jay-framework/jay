@@ -1,0 +1,14 @@
+name: Page
+tags:
+  - tag: items
+    type: sub-contract
+    phase: fast+interactive
+    repeated: true
+    trackBy: _id
+    tags:
+      - tag: _id
+        type: data
+        dataType: string
+      - tag: label
+        type: data
+        dataType: string

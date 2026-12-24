@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { parsePage, designDiff } from '../lib/semantic/regions.js';
+import { parsePage, designDiff, partInstances } from '../lib/semantic/regions.js';
 import { verifyDesignSystemOnly, verifyFromTemplate } from '../lib/semantic/verify.js';
 import type { DesignTokens } from '@jay-framework/design-system-validator/design-tokens';
 import type { DesignDiff } from '../lib/semantic/regions.js';
@@ -80,7 +80,8 @@ describe('parsePage + designDiff + verifyFromTemplate (DL#233)', () => {
             root,
         );
         expect(base && cand).toBeTruthy();
-        const diff = designDiff(base!.body, cand!.body);
+        const parts = partInstances(base!, cand!, []);
+        const diff = designDiff(parts.base, parts.cand);
         expect(diff.removedOrChanged).toBe(0);
         expect(diff.added.some((e) => e.tag === 'span')).toBe(true);
     });
@@ -89,7 +90,8 @@ describe('parsePage + designDiff + verifyFromTemplate (DL#233)', () => {
         const { root, rel } = tmpPage(PAGE('<h3 class="a">X</h3>'));
         const base = await parsePage(PAGE('<h3 class="a">X</h3>'), rel, root);
         const cand = await parsePage(PAGE('<h3 class="a b">X</h3>'), rel, root);
-        const diff = designDiff(base!.body, cand!.body);
+        const parts = partInstances(base!, cand!, []);
+        const diff = designDiff(parts.base, parts.cand);
         expect(diff.removedOrChanged).toBeGreaterThan(0);
     });
 

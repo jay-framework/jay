@@ -31,7 +31,7 @@ roles:
         }
     - selector: 'src/pages/legal/**' # a more specific selector wins per rule
       rules: { edit: no, onViolation: block }
-    - selector: 'src/components/templates/**' # templates are the designer's — frozen for the client
+    - selector: 'src/components/templates/**' # templates are the designer's — locked for the client
       rules: { edit: no, onViolation: block }
     - selector: 'src/pages/page.jay-html#pricing-card' # a jay-policy-marked part (see the designer guide)
       rules: { design: no, content: yes }
@@ -60,15 +60,24 @@ governed too** (a component's `.jay-html`/`.ts`/`.css` is judged by the selector
 | `create` / `delete` / `rename` | yes / no (`create` also `from-template`) | File/page/section lifecycle                                                                                                                    |
 | `overrideRoute`                | any / from-template / no                 | Page folders overriding a plugin route                                                                                                         |
 | `policy`                       | yes / no                                 | `jay-policy` markers and the policy file (default **no**)                                                                                      |
-| `edit`                         | no                                       | Freezes a selector entirely                                                                                                                    |
+| `edit`                         | no                                       | Locks a selector entirely                                                                                                                      |
 | `publish`                      | direct / review                          | Publish directly or route to the admin                                                                                                         |
 | `onViolation`                  | review / block                           | Disposition when a rule is violated                                                                                                            |
 
-**Resolution:** per rule, the most specific matching selector decides (`#name` > more literal path
-segments > globs); equal specificity → the stricter value. A rule no matching selector sets is
+**Role names** are lowercase letters, digits and hyphens, start with a letter and have at most 36 characters
+(`validate` reports others), so a list of roles can be joined with commas.
+
+**Resolution:** per rule, the nearest matching selector decides: a `#name` of the element's own part, then of
+the part around it, and last the selectors without `#name`. At the same level, more literal path segments win
+over globs; equal specificity → the stricter value. So a part inside a locked part (`edit: no`) is locked, and
+its own selector opens only the rules it sets. A rule no matching selector sets is
 **denied** for non-admin roles (fail-closed). Across rules, the strictest `onViolation` wins.
 `designSystemOnly`, `create: from-template`, and a re-flatten (`sync`) are verified against the real
 tree (tokens / `template=` provenance); anything unprovable stays a `review`, never auto-published.
+
+**Several roles:** a user may hold more than one. A change passes if **any** of the roles allows it, and
+publishes directly if a role that allows it has `publish: direct` (the default). If none allows it, the result
+is `block` only if all of them say `block`. Across changes, the strictest result wins.
 
 ## Validating the policy file
 
@@ -87,7 +96,7 @@ job) checks out the baseline and candidate into two directories and passes them 
 editing-policy compare \
   --baseline <dir> \        # the tree to compare against (e.g. main)
   --candidate <dir> \       # the proposed tree
-  --role <name> \           # required unless the policy sets defaultRole
+  --role <name> \           # repeat for a user with several roles; required unless the policy sets defaultRole
   [--policy <file>] \       # default: <baseline>/jay-policy.md
   [--validated] \           # assert the candidate passed `jay-stack validate` (for correctness.validate)
   [--json]                  # default output: a markdown report
@@ -95,12 +104,12 @@ editing-policy compare \
 
 Exit codes mirror the disposition — wire them into the job:
 
-| Exit | Disposition | Meaning                                                |
-| ---- | ----------- | ------------------------------------------------------ |
-| `0`  | PUBLISH     | no findings — publish directly                         |
-| `10` | REVIEW      | route to the admin (findings and/or `publish: review`) |
-| `11` | BLOCK       | a `block` violation — do not publish                   |
-| `1`  | —           | tool error (unknown role, missing policy, bad args)    |
+| Exit | Disposition | Meaning                                                      |
+| ---- | ----------- | ------------------------------------------------------------ |
+| `0`  | PUBLISH     | no findings — publish directly                               |
+| `10` | REVIEW      | route to the admin (findings and/or `publish: review`)       |
+| `11` | BLOCK       | a `block` violation — do not publish                         |
+| `1`  | —           | tool error (unknown or empty role, missing policy, bad args) |
 
 The markdown report (disposition, findings with suggestions, change summary) is written for an agent:
 paste it back to the authoring agent as its fix task. Use `--json` (`{ disposition, findings, changes,
@@ -113,3 +122,36 @@ git worktree add /tmp/head "$CANDIDATE_SHA"
 editing-policy compare --baseline /tmp/base --candidate /tmp/head --role "$ROLE" --json > verdict.json
 case $? in 0) publish ;; 10) request_review ;; 11) block ;; *) fail ;; esac
 ```
+
+## Asking what a role may change (for an editor)
+
+`@jay-framework/editing-policy/api` answers without a candidate. It runs in Node, so call it on the editor's
+server.
+
+```ts
+import {
+  parsePolicy,
+  permissionsAt,
+  permissionMap,
+  describeRole,
+} from '@jay-framework/editing-policy/api';
+
+const policy = parsePolicy(baselinePolicyText); // the published version, never the working copy
+const roles = ['client', 'designer'];
+
+// one element: `file` and `node.policy` come from the source-editing inspector
+permissionsAt(policy, roles, file, node.policy);
+// → { rules: { content: 'yes', design: 'no', …, publish: 'review' }, decidedBy: { content: { role, selector } }, onViolation }
+
+// all parts of a page: [{ parts: [], rules, onViolation }, { parts: ['price'], … }]
+permissionMap(policy, roles, file, source);
+
+// one line for a role picker, at most 450 characters
+describeRole(policy, 'client');
+```
+
+- `design: 'designSystemOnly'` and `create: 'from-template'` depend on the edit itself; only `compare` can tell.
+- `publish` is `direct` only if every kind of edit that is allowed there publishes directly.
+- **The editor's server decides which roles a user has.** Never take roles from the browser, and never read the
+  policy from the working copy: a user could then loosen their own rules.
+- The answers are advice for a UI. `compare` is the gate.

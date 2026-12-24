@@ -1,0 +1,20 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+    <h1 title="attr-file">text-file</h1>
+    <p>Price <span jay-policy="price" title="attr-price">text-price</span></p>
+    <!-- <p jay-policy="commented">not a part</p> -->
+    <section jay-policy="legal">
+        <h2 title="attr-legal">text-legal</h2>
+        <p jay-policy="contact" title="attr-legal-contact">text-legal-contact</p>
+        <p jay-policy="note" title="attr-legal-note">text-legal-note</p>
+        <p jay-policy="note">again</p>
+    </section>
+    <p jay-policy="note" title="attr-note">text-note</p>
+</body>
+</html>

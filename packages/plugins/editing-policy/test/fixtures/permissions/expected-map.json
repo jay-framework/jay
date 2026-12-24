@@ -1,0 +1,210 @@
+{
+  "client": [
+    {
+      "parts": [],
+      "rules": {
+        "content": "yes",
+        "design": "designSystemOnly",
+        "css": "no",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "from-template",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "review"
+    },
+    {
+      "parts": ["price"],
+      "rules": {
+        "content": "no",
+        "design": "designSystemOnly",
+        "css": "no",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "from-template",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "review"
+    },
+    {
+      "parts": ["legal"],
+      "rules": {
+        "content": "no",
+        "design": "no",
+        "css": "no",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "block"
+    },
+    {
+      "parts": ["legal", "contact"],
+      "rules": {
+        "content": "yes",
+        "design": "no",
+        "css": "no",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "block"
+    },
+    {
+      "parts": ["legal", "note"],
+      "rules": {
+        "content": "no",
+        "design": "no",
+        "css": "no",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "block"
+    },
+    {
+      "parts": ["note"],
+      "rules": {
+        "content": "yes",
+        "design": "designSystemOnly",
+        "css": "no",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "from-template",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "review"
+    }
+  ],
+  "client,stylist": [
+    {
+      "parts": [],
+      "rules": {
+        "content": "yes",
+        "design": "yes",
+        "css": "yes",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "from-template",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "review"
+    },
+    {
+      "parts": ["price"],
+      "rules": {
+        "content": "no",
+        "design": "yes",
+        "css": "yes",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "from-template",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "direct"
+      },
+      "onViolation": "review"
+    },
+    {
+      "parts": ["legal"],
+      "rules": {
+        "content": "no",
+        "design": "yes",
+        "css": "yes",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "direct"
+      },
+      "onViolation": "review"
+    },
+    {
+      "parts": ["legal", "contact"],
+      "rules": {
+        "content": "yes",
+        "design": "yes",
+        "css": "yes",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "review"
+    },
+    {
+      "parts": ["legal", "note"],
+      "rules": {
+        "content": "no",
+        "design": "yes",
+        "css": "yes",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "no",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "direct"
+      },
+      "onViolation": "review"
+    },
+    {
+      "parts": ["note"],
+      "rules": {
+        "content": "yes",
+        "design": "yes",
+        "css": "yes",
+        "code": "no",
+        "dependencies": "no",
+        "config": "no",
+        "create": "from-template",
+        "delete": "no",
+        "rename": "no",
+        "policy": "no",
+        "publish": "review"
+      },
+      "onViolation": "review"
+    }
+  ]
+}

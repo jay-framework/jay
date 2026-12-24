@@ -1,0 +1,14 @@
+{
+  "client": {
+    "disposition": "BLOCK",
+    "findings": [
+      {
+        "severity": "block",
+        "ruleId": "edit:no",
+        "at": "page.jay-html#note",
+        "role": "client",
+        "selector": "page.jay-html#legal"
+      }
+    ]
+  }
+}

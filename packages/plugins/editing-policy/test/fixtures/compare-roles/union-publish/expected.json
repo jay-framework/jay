@@ -1,0 +1,22 @@
+{
+  "writer": {
+    "disposition": "REVIEW",
+    "findings": []
+  },
+  "editor": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "writer,editor": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "unset": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "writer,unset": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

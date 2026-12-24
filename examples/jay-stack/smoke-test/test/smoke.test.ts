@@ -932,6 +932,178 @@ function registerFreezeTests(getServer: () => SmokeTestServer) {
 // the SSR-injected seed, the 202 + ticket poll for value/query, and NDJSON stream segments.
 // =========================================================================
 
+/** DL#285 — the editing-policy demo: queries as dev-only actions, and the panel in what-is-this.html. */
+function registerPolicyTests(getServer: () => SmokeTestServer) {
+    const FILE = 'src/pages/policy/page.jay-html';
+
+    async function callAction(name: string, input: object) {
+        const response = await fetch(`${getServer().url}/_jay/actions/${name}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(input),
+        });
+        return response.json();
+    }
+
+    describe('/policy — editing policy (DL#285)', () => {
+        it('renders without policy attributes of the author', async () => {
+            const { status, body } = await fetchPage(getServer().url, '/policy/');
+            expect(status).toBe(200);
+            expect(body).toMatch(/Card: Starter/);
+            expect(body).toMatch(/Second item/);
+            expect(body.match(/ jay-policy=/g)).toBeNull();
+        });
+
+        it('policy.roles lists the roles with a description', async () => {
+            const { data } = await callAction('policy.roles', {});
+            expect(data.defaultRole).toBe('client');
+            expect(data.roles.map((r: any) => r.name)).toEqual([
+                'client',
+                'copywriter',
+                'stylist',
+                'developer',
+            ]);
+            expect(data.roles[2].description).toBe(
+                'design and css: yes; content, create, code, dependencies, config, delete, rename, policy: no; publish: direct',
+            );
+        });
+
+        it('policy.map — content/design/publish per part, for one role and for a union', async () => {
+            const summary = async (...roles: string[]) => {
+                const { data } = await callAction('policy.map', { roles, file: FILE });
+                return Object.fromEntries(
+                    data.entries.map(({ parts, rules, onViolation }: any) => [
+                        parts.join('>') || 'file',
+                        [rules.content, rules.design, rules.publish, onViolation].join(' '),
+                    ]),
+                );
+            };
+            const everywhere = (value: string) => ({
+                file: value,
+                price: value,
+                'pricing-card': value,
+                legal: value,
+                'legal>legal-contact': value,
+                'legal>legal-date': value,
+                note: value,
+                item: value,
+            });
+            expect(await summary('client')).toEqual({
+                file: 'yes designSystemOnly review review',
+                price: 'no designSystemOnly review review',
+                'pricing-card': 'yes no review review',
+                legal: 'no no review block',
+                'legal>legal-contact': 'yes no review block',
+                'legal>legal-date': 'no no review block',
+                note: 'yes designSystemOnly review review',
+                item: 'yes designSystemOnly review review',
+            });
+            expect(await summary('copywriter')).toEqual(everywhere('yes no review review'));
+            expect(await summary('stylist')).toEqual(everywhere('no yes direct review'));
+            // Text still needs review, so an edit here does not always publish directly.
+            expect(await summary('copywriter', 'stylist')).toEqual(
+                everywhere('yes yes review review'),
+            );
+        });
+
+        it('policy.at names the role and selector behind a rule', async () => {
+            const { data } = await callAction('policy.at', {
+                roles: ['client', 'stylist'],
+                file: FILE,
+                parts: ['legal', 'legal-contact'],
+            });
+            expect(data.decidedBy.content).toEqual({
+                role: 'client',
+                selector: `${FILE}#legal-contact`,
+            });
+            expect(data.decidedBy.design).toEqual({ role: 'stylist', selector: '**' });
+        });
+
+        it('policy.map reads only jay-html files of the project', async () => {
+            for (const file of ['package.json', '../../../package.json', '/etc/hosts']) {
+                const result = await callAction('policy.map', { roles: ['client'], file });
+                expect([file, result.success]).toEqual([file, false]);
+            }
+        });
+
+        it('what-is-this.html shows the parts, the rules and one box per part', async () => {
+            const browser = await chromium.launch();
+            try {
+                const page = await browser.newPage({ viewport: { width: 1400, height: 1100 } });
+                const problems: string[] = [];
+                page.on('pageerror', (e) => problems.push(e.message));
+                await page.goto(`${getServer().url}/what-is-this.html`);
+                await page.waitForSelector('#roles input');
+                await page.selectOption('#preset', '/policy');
+                const frame = page.frameLocator('#frame');
+                await frame.locator('.item').first().waitFor();
+                await page.waitForLoadState('networkidle');
+
+                const partsAt = async (selector: string, position?: { x: number; y: number }) => {
+                    const box = (await frame.locator(selector).first().boundingBox())!;
+                    const { x, y } = position ?? { x: box.width / 2, y: box.height / 2 };
+                    await page.mouse.move(box.x + x, box.y + y);
+                    await page.waitForTimeout(400);
+                    return page
+                        .locator('#permissions .row')
+                        .evaluateAll((rows) =>
+                            rows.slice(0, 2).map((r) => r.querySelector('.v')!.textContent),
+                        );
+                };
+                expect(await partsAt('.price')).toEqual(['price', `no — client, ${FILE}#price`]);
+                expect(await partsAt('.price-line', { x: 5, y: 8 })).toEqual([
+                    'none — the rules of the file',
+                    'yes — client, **',
+                ]);
+                expect(await partsAt('.legal-date')).toEqual([
+                    'legal › legal-date',
+                    `no — client, ${FILE}#legal`,
+                ]);
+
+                await page.check('#tintOn');
+                await page.waitForSelector('#tints .tint');
+                const tints = () =>
+                    page
+                        .locator('#tints .tint')
+                        .evaluateAll((els) =>
+                            els.map((el) => [
+                                (el as HTMLElement).dataset.part,
+                                el.className.replace('tint ', ''),
+                            ]),
+                        );
+                expect(await tints()).toEqual([
+                    ['', 'conditional'],
+                    ['price', 'conditional'],
+                    ['pricing-card', 'conditional'],
+                    ['legal', 'locked'],
+                    ['legal legal-contact', 'conditional'],
+                    ['legal legal-date', 'locked'],
+                    ['note', 'conditional'],
+                    ['note', 'conditional'],
+                    ['item', 'conditional'],
+                    ['item', 'conditional'],
+                ]);
+
+                await page.check('#roles input[value=copywriter]');
+                await page.check('#roles input[value=stylist]');
+                await page.waitForTimeout(400);
+                expect((await tints()).map(([, color]) => color)).toEqual(
+                    Array(10).fill('editable'),
+                );
+                if (process.env.POLICY_SCREENSHOT) {
+                    await page.uncheck('#roles input[value=copywriter]');
+                    await page.uncheck('#roles input[value=stylist]');
+                    await partsAt('.legal-contact');
+                    await page.screenshot({ path: process.env.POLICY_SCREENSHOT });
+                }
+                expect(problems).toEqual([]);
+            } finally {
+                await browser.close();
+            }
+        }, 60000);
+    });
+}
+
 function registerDeferredPollingTests(getServer: () => SmokeTestServer) {
     describe('DL#239 — long-running actions', () => {
         const base = () => getServer().url;
@@ -1140,6 +1312,7 @@ describe('Smoke Test', () => {
         registerPreformattedTests(() => server);
         registerPageVariantTests(() => server);
         registerFreezeTests(() => server);
+        registerPolicyTests(() => server);
 
         it('health check responds', async () => {
             const response = await fetch(`${server.url}/_jay/health`);
@@ -1673,6 +1846,31 @@ describe('Smoke Test', () => {
             expect(body).toMatch(/Async Data Test/);
         });
 
+        it('/policy — renders, without the dev-only policy actions and their module (DL#285)', async () => {
+            const { status, body } = await fetchPage(server.url, '/policy/');
+            expect(status).toBe(200);
+            expect(body).toMatch(/Card: Starter/);
+            expect(body.match(/jay-(dev-)?policy=/g)).toBeNull();
+            for (const name of ['policy.roles', 'policy.at', 'policy.map']) {
+                const response = await fetch(`${server.url}/_jay/actions/${name}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: '{}',
+                });
+                expect([name, response.status]).toEqual([name, 404]);
+            }
+            const built = fs
+                .readdirSync(path.join(PROJECT_ROOT, 'build'), { recursive: true })
+                .map(String)
+                .filter((f) => /\.(m?js|cjs)$/.test(f))
+                .filter((f) =>
+                    /policy\.map|permissionMap/.test(
+                        fs.readFileSync(path.join(PROJECT_ROOT, 'build', f), 'utf-8'),
+                    ),
+                );
+            expect(built).toEqual([]);
+        });
+
         it('/foreach — forEach rendering', async () => {
             const { status, body } = await fetchPage(server.url, '/foreach/');
             expect(status).toBe(200);
@@ -1969,7 +2167,8 @@ async function runValidateCli(fixtureDir: string): Promise<{ code: number | null
         proc.on('exit', (code) => {
             clearTimeout(timeout);
             // Extract the JSON object from surrounding tool chatter.
-            const start = stdout.indexOf('{');
+            // The object starts on its own line; the chatter itself may contain a `{`.
+            const start = stdout.search(/^\{$/m);
             const end = stdout.lastIndexOf('}');
             let result: any = undefined;
             if (start >= 0 && end > start) {
@@ -2045,6 +2244,21 @@ describe('DL#196 — region drift validation via the CLI', () => {
                     'Or, if these children are a content slot, mark the node jay-content in ' +
                     'the template "../components/card/card.jay-html" so consumer edits are expected.',
             );
+        },
+        BUILD_TIMEOUT,
+    );
+});
+
+describe('DL#285 — jay-policy.md via the CLI', () => {
+    it(
+        'validate reports nothing about the policy file',
+        async () => {
+            const { code, result } = await runValidateCli(PROJECT_ROOT);
+            expect(code).toBe(0);
+            const about = [...result.errors, ...result.warnings].filter(
+                (f: any) => f.file === 'jay-policy.md',
+            );
+            expect(about).toEqual([]);
         },
         BUILD_TIMEOUT,
     );

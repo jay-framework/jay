@@ -5,6 +5,7 @@ import {
     injectDevMarkers,
     DEV_SRC_ATTR,
     DEV_ITEM_ATTR,
+    DEV_POLICY_ATTR,
 } from '../../lib/jay-target/inject-dev-markers';
 import { isDirectiveAttribute } from '../../lib/jay-target/jay-html-compiler-shared';
 
@@ -280,6 +281,48 @@ describe('injectDevMarkers', () => {
         it('dev markers are not directive attributes', () => {
             expect(isDirectiveAttribute(DEV_SRC_ATTR)).toBe(false);
             expect(isDirectiveAttribute(DEV_ITEM_ATTR)).toBe(false);
+        });
+    });
+
+    describe('jay-dev-policy (DL#285)', () => {
+        /** Every element under <body> as `tag: chain`, in document order. */
+        function policies(...body: string[]): string[] {
+            const out = injectDevMarkers(doc('<html>', ...body, '</html>'));
+            return bodyOf(out)
+                .querySelectorAll('*')
+                .map((el) => `${el.rawTagName}: ${el.getAttribute(DEV_POLICY_ATTR) ?? '-'}`);
+        }
+
+        it('stamps the part chain, outermost first, on every element inside a part', () => {
+            expect(
+                policies(
+                    '<body>',
+                    '<h1>t</h1>',
+                    '<section jay-policy="legal">',
+                    '  <h2>Terms</h2>',
+                    '  <p jay-policy="contact"><b>mail</b></p>',
+                    '</section>',
+                    '</body>',
+                ),
+            ).toEqual([
+                'h1: -',
+                'section: legal',
+                'h2: legal',
+                'p: legal contact',
+                'b: legal contact',
+            ]);
+        });
+
+        it('does not stamp a region tag; its children carry the name', () => {
+            expect(
+                policies('<body><jay:card jay-policy="card"><div>x</div></jay:card></body>'),
+            ).toEqual(['jay:card: -', 'div: card']);
+        });
+
+        it('starts from a name on <body> and URL-encodes names', () => {
+            expect(policies('<body jay-policy="a b"><p jay-policy="{x}">1</p></body>')).toEqual([
+                'p: a%20b %7Bx%7D',
+            ]);
         });
     });
 });

@@ -10,6 +10,9 @@
  * - `jay-dev-item="{<trackBy>}"` — a BOUND attribute on every `forEach` item root, so the
  *   compiler emits the live record id per item and keeps it current on list updates.
  *
+ * - `jay-dev-policy="outer inner"` — the `jay-policy` parts around the element, outermost first, on
+ *   every element inside a part (DL#285).
+ *
  * Line offsets are taken against the original source here (not the slow-render re-serialized
  * markup), so the line values stay faithful to the author's file.
  *
@@ -34,6 +37,9 @@ export const DEV_REGION_PROPS_ATTR = 'jay-dev-region-props';
  *  the region root is a shared element (the scope-anchor wrapper, or a ref-less region's single
  *  child), so the region's source lives in its own attribute to avoid a dedicated DOM level. */
 export const DEV_REGION_SRC_ATTR = 'jay-dev-region-src';
+/** Names of the `jay-policy` parts around an element and its own, outermost first (DL#285). Each name
+ *  is URL-encoded (a raw `{` would be parsed as a binding) and they are joined with spaces. */
+export const DEV_POLICY_ATTR = 'jay-dev-policy';
 
 /** Region-tag attributes that are directives, not data props — excluded from the props snapshot. */
 const REGION_NON_PROP_ATTRS = new Set([
@@ -62,15 +68,22 @@ export function injectDevMarkers(jayHtml: string): string {
     if (!body) return jayHtml;
 
     const lineStarts = computeLineStarts(jayHtml);
+    const bodyParts = withOwnPart(body, []);
     for (const child of body.childNodes) {
         if (child.nodeType === NodeType.ELEMENT_NODE) {
-            markElement(child as HTMLElement, lineStarts);
+            markElement(child as HTMLElement, lineStarts, bodyParts);
         }
     }
     return root.toString();
 }
 
-function markElement(element: HTMLElement, lineStarts: number[]): void {
+/** The part chain of an element: the parts around it plus its own `jay-policy` name, if any. */
+function withOwnPart(element: HTMLElement, around: string[]): string[] {
+    const name = element.getAttribute('jay-policy');
+    return name ? [...around, encodeURIComponent(name)] : around;
+}
+
+function markElement(element: HTMLElement, lineStarts: number[], partsAround: string[]): void {
     // `range` is [startOffset, endOffset) in the source string; endOffset is one past the
     // element's last character, so use endOffset - 1 for the closing line.
     const [start, end] = element.range;
@@ -109,9 +122,15 @@ function markElement(element: HTMLElement, lineStarts: number[]): void {
         }
     }
 
+    // Not on a `<jay:NAME>` tag, where it would become a component prop: its children carry the name.
+    const parts = withOwnPart(element, partsAround);
+    if (parts.length > 0 && !tagName.startsWith('jay:') && !element.getAttribute(DEV_POLICY_ATTR)) {
+        element.setAttribute(DEV_POLICY_ATTR, parts.join(' '));
+    }
+
     for (const child of element.childNodes) {
         if (child.nodeType === NodeType.ELEMENT_NODE) {
-            markElement(child as HTMLElement, lineStarts);
+            markElement(child as HTMLElement, lineStarts, parts);
         }
     }
 }

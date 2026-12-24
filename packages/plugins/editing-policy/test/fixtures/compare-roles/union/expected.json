@@ -1,0 +1,67 @@
+{
+  "writer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "page.jay-html",
+        "role": "writer"
+      }
+    ]
+  },
+  "stylist": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:unset",
+        "at": "page.jay-html",
+        "role": "stylist"
+      }
+    ]
+  },
+  "writer,stylist": {
+    "disposition": "REVIEW",
+    "findings": []
+  },
+  "stylist,writer": {
+    "disposition": "REVIEW",
+    "findings": []
+  },
+  "viewer": {
+    "disposition": "BLOCK",
+    "findings": [
+      {
+        "severity": "block",
+        "ruleId": "content:no",
+        "at": "page.jay-html",
+        "role": "viewer",
+        "selector": "**"
+      },
+      {
+        "severity": "block",
+        "ruleId": "design:no",
+        "at": "page.jay-html",
+        "role": "viewer",
+        "selector": "**"
+      }
+    ]
+  },
+  "viewer,stylist": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:no",
+        "at": "page.jay-html",
+        "role": "viewer",
+        "selector": "**"
+      }
+    ]
+  },
+  "writer,admin": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

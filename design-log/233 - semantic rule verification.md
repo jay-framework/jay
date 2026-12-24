@@ -180,3 +180,5 @@ Tests: editing-policy **79/79**; build + `validate-plugin` pass (serve entry sta
 - **Report line ranges** (DL#231 §13): findings/changes on a `jay-policy`-marked part carry `lines:[start,end]` (node-html-parser `.range`), shown in the report; file-level changes have none.
 - **Verdict-accurate messages:** a surviving `designSystemOnly`/`from-template` finding is reworded by the upgrade pass to what the verifier actually found — `fail` → "is not design-system-only (re-themes/restructures an existing element or uses a non-token value)" / "is not built from a template"; `unknown` → "could not be confirmed …"; verification not run (no roots / unparsable page) → the conservative "cannot be auto-verified". (Needs the candidate page to parse — a page with no `<head>`/data script yields `unknown`.)
 ```
+
+⚠️ Depends on a corrected claim: section attribution in DL#231 §6.1, see the Correction at the end of DL#231. The verifiers here also look only at the first element with a `jay-policy` name; DL#285 Design §5 covers both.

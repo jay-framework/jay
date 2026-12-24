@@ -1,0 +1,36 @@
+<html>
+<head>
+  <title>Editing Policy Test</title>
+  <script type="application/jay-headless"
+          contract="../../components/card/card.jay-contract"></script>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+  <style>
+    .page { padding: 16px; font: 16px/1.6 sans-serif; }
+    .card, .legal { margin: 16px 0; padding: 12px 16px; border: 1px solid #ccc; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <!-- DL#285 — one part per kind of policy; the rules are in /jay-policy.md. Unmarked elements follow
+       the rules of the file. -->
+  <div class="page">
+    <h1>Editing Policy Test</h1>
+    <p class="intro">Open this page in <a href="/what-is-this.html">What is this?</a> to see who may change what.</p>
+    <p class="price-line">Price <span class="price" jay-policy="price">9</span></p>
+    <jay:card heading="Starter" jay-policy="pricing-card">
+      <div class="card">
+        <h3>Card: {heading}</h3>
+      </div>
+    </jay:card>
+    <section class="legal" jay-policy="legal">
+      <h2>Terms</h2>
+      <p class="legal-contact" jay-policy="legal-contact">Questions? Write to legal@example.com.</p>
+      <p class="legal-date" jay-policy="legal-date">Valid from 1 January.</p>
+    </section>
+    <p class="note" jay-policy="note">First note.</p>
+    <p class="note" jay-policy="note">Second note, with the same part name.</p>
+    <ul>
+      <li class="item" forEach="items" trackBy="_id" jay-policy="item">{label}</li>
+    </ul>
+  </div>
+</body>
+</html>

@@ -21,7 +21,8 @@ Or, without editing `.jay`, the env override `JAY_DEV_SERVER_SOURCE_EDITING=on` 
 [configuration.md](configuration.md)).
 
 When on, the dev server injects `jay-dev-*` markers into rendered pages (`jay-dev-src` line ranges on every
-element, `jay-dev-item` on `forEach` roots, `jay-dev-region*` on region roots). Off by default — the markers
+element, `jay-dev-item` on `forEach` roots, `jay-dev-region*` on region roots, `jay-dev-policy` on elements inside a
+`jay-policy` part). Off by default — the markers
 change rendered output, so enable only for source-editing sessions, never in production.
 
 ## 2. Open a page in embed mode
@@ -50,6 +51,7 @@ Send a point or a rectangle (iframe-relative CSS pixels); receive the resolved s
   route, routePattern,  // derive route params from these
   node: {               // the element actually hit / chosen; null if nothing marked
     lines: { from, to },    // 1-based line range in `file`
+    policy: string[],       // jay-policy parts around the element, outermost first; [] = none
     tag,                    // e.g. 'li', 'span'
     html,                   // one-level HTML of the element (open tag + authored attrs + inline text;
                             //   grandchildren elided) — the single content field
@@ -64,6 +66,28 @@ Send a point or a rectangle (iframe-relative CSS pixels); receive the resolved s
 
 **`inspectRect`** (drag selection) uses the rect rule: among marked elements the box encloses (overlap over
 the element's own area ≥ 0.8), the **largest** is chosen; if none, it falls back to the box center.
+
+### Editing policy: what may the user change here?
+
+If the project has a `jay-policy.md`, pass `file` and `node.policy` to `permissionsAt` of
+`@jay-framework/editing-policy/api` **on the editor's server**, with the user's roles and the policy of the
+published version. Neither the dev server nor the page knows roles; the editor's server matches the user to
+them. Never accept roles from the browser.
+
+To color a whole page, ask for the boxes of all parts and match them with `permissionMap` by part chain:
+
+```
+// parent → iframe
+{ type: 'jay:inspectParts', requestId }
+
+// iframe → parent
+{ type: 'jay:inspectPartsResult', requestId, file, route, routePattern,
+  parts: [ { policy: string[], rect: { x, y, width, height } } ] }  // document order; inner parts come later
+```
+
+A part that repeats (`forEach`, or the same name twice) gives one box each. The list is a snapshot in
+viewport pixels: ask again after a scroll, a resize or a reload. The page area outside all boxes follows the
+entry of `permissionMap` whose `parts` is empty.
 
 ## 4. Decide how to edit (the decision rule)
 
@@ -80,11 +104,6 @@ the element's own area ≥ 0.8), the **largest** is chosen; if none, it falls ba
 
 The inspector returns **locators, not resolved bindings** — it stays client-only, and the agent reads the
 jay-html + agent-kit to resolve. (The dev server does not resolve contracts; see DL#219 §2.)
-
-## 5. Try it
-
-The smoke-test example ships a live harness: run `yarn dev` in `examples/jay-stack/smoke-test` and open
-`http://localhost:3300/what-is-this.html` — hover/drag over any page and watch the `jay:inspectResult`.
 
 ---
 

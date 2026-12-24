@@ -168,6 +168,47 @@
         white-space: pre-wrap;
         word-break: break-word;
       }
+      .roles label {
+        display: block;
+        padding: 3px 0;
+      }
+      .roles .about {
+        display: block;
+        margin-left: 22px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .permissions {
+        margin: 10px 0 14px;
+      }
+      .permissions .k {
+        min-width: 104px;
+      }
+      .tint {
+        position: absolute;
+        pointer-events: none;
+        border: 2px solid var(--tint);
+        background: color-mix(in srgb, var(--tint) 12%, transparent);
+      }
+      .tint span {
+        position: absolute;
+        right: -2px;
+        bottom: 100%; /* above the box, so that it does not cover a small part */
+        padding: 0 5px;
+        background: var(--tint);
+        color: #fff;
+        font-size: 11px;
+        line-height: 15px;
+      }
+      .editable {
+        --tint: #1f8a4c;
+      }
+      .conditional {
+        --tint: #a86400;
+      }
+      .locked {
+        --tint: #c0392b;
+      }
       .hint {
         color: var(--muted);
         font-size: 12px;
@@ -213,6 +254,7 @@
         <option value="/nested">nested</option>
         <option value="/nested-composition">nested-composition</option>
         <option value="/phases">phases</option>
+        <option value="/policy">policy — editing policy (DL#285)</option>
         <option value="/public-assets">public-assets</option>
         <option value="/throw-error">throw-error</option>
         <option value="/404">404</option>
@@ -229,12 +271,17 @@
         <input type="checkbox" id="liveOn" checked />
         <label for="liveOn">Live hover</label>
       </span>
+      <span class="toggle">
+        <input type="checkbox" id="tintOn" />
+        <label for="tintOn">Show permissions</label>
+      </span>
     </div>
 
     <main>
       <div class="stage">
         <iframe id="frame" title="inspected page"></iframe>
         <div class="overlay" id="overlay">
+          <div id="tints"></div>
           <div class="hl" id="hl"></div>
           <div class="sel" id="sel"></div>
         </div>
@@ -242,6 +289,16 @@
       <div class="result">
         <h2>What is this?</h2>
         <div class="summary" id="summary"></div>
+        <h2>Permissions</h2>
+        <div class="roles" id="roles"></div>
+        <div class="summary permissions" id="permissions"></div>
+        <p class="hint">
+          Several roles together may do what any of them may do. No role means the policy's default
+          role. <em>Show permissions</em> colors the page: green = text and design are editable, red
+          = locked, amber = in between. This is a demo: here the roles come from the browser and the
+          rules from the working copy of <code>jay-policy.md</code>. An editor's server must know
+          the user's roles itself and read the policy of the published version.
+        </p>
         <h2>Raw inspectResult</h2>
         <pre id="json">Move the pointer over the page…</pre>
         <p class="hint">
@@ -263,6 +320,11 @@
       const inspectOn = document.getElementById('inspectOn');
       const liveOn = document.getElementById('liveOn');
 
+      const tintOn = document.getElementById('tintOn');
+      const tintsEl = document.getElementById('tints');
+      const rolesEl = document.getElementById('roles');
+      const permissionsEl = document.getElementById('permissions');
+
       let requestSeq = 0;
       let lastRequestId = 0;
 
@@ -273,6 +335,9 @@
         hideHighlight();
         jsonEl.textContent = 'Loading ' + path + ' …';
         summaryEl.innerHTML = '';
+        permissionsEl.innerHTML = '';
+        tintsEl.replaceChildren();
+        lastNode = null;
       }
 
       function send(message) {
@@ -297,6 +362,138 @@
         hl.style.top = rect.y + 'px';
         hl.style.width = rect.width + 'px';
         hl.style.height = rect.height + 'px';
+      }
+
+      // ---- permissions (DL#285) --------------------------------------------------------
+      const RULES = [
+        'content',
+        'design',
+        'css',
+        'code',
+        'dependencies',
+        'config',
+        'create',
+        'delete',
+        'rename',
+        'policy',
+      ];
+      let lastNode = null; // { file, policy } of the last inspected element
+      let permissionsSeq = 0;
+      let partsRequestId = 0;
+
+      async function callAction(name, input) {
+        const response = await fetch('/_jay/actions/' + name, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const result = await response.json();
+        if (!result.success) throw new Error((result.error && result.error.message) || name);
+        return result.data;
+      }
+
+      function selectedRoles() {
+        return [...rolesEl.querySelectorAll('input:checked')].map((input) => input.value);
+      }
+
+      async function loadRoles() {
+        const { roles, defaultRole } = await callAction('policy.roles', {});
+        rolesEl.replaceChildren(
+          ...roles.map(({ name, description }) => {
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.value = name;
+            input.checked = name === defaultRole;
+            input.addEventListener('change', () => {
+              showPermissions();
+              refreshTints();
+            });
+            const about = document.createElement('span');
+            about.className = 'about';
+            about.textContent = description;
+            label.append(input, ' ' + name, about);
+            return label;
+          }),
+        );
+      }
+
+      async function showPermissions() {
+        const seq = ++permissionsSeq;
+        if (!lastNode) {
+          permissionsEl.innerHTML = '';
+          return;
+        }
+        const { file, policy } = lastNode;
+        let html;
+        try {
+          const at = await callAction('policy.at', { roles: selectedRoles(), file, parts: policy });
+          html =
+            row('parts', policy.join(' › ') || 'none — the rules of the file') +
+            RULES.map((rule) => {
+              const by = at.decidedBy[rule];
+              return row(rule, at.rules[rule] + (by ? ' — ' + by.role + ', ' + by.selector : ''));
+            }).join('') +
+            row('publish', at.rules.publish) +
+            row('onViolation', at.onViolation);
+        } catch (e) {
+          html = row('error', e.message);
+        }
+        if (seq === permissionsSeq) permissionsEl.innerHTML = html;
+      }
+
+      function refreshTints() {
+        partsRequestId = ++requestSeq;
+        if (!tintOn.checked || !frame.contentWindow) {
+          tintsEl.replaceChildren();
+          return;
+        }
+        frame.contentWindow.postMessage(
+          { type: 'jay:inspectParts', requestId: partsRequestId },
+          '*',
+        );
+      }
+
+      function tintClass(rules) {
+        const edits = [rules.content, rules.design, rules.css];
+        if (edits.every((value) => value === 'no')) return 'locked';
+        return rules.content === 'yes' && rules.design === 'yes' ? 'editable' : 'conditional';
+      }
+
+      function tintBox(entry, rect) {
+        const box = document.createElement('div');
+        box.className = 'tint ' + tintClass(entry.rules);
+        box.dataset.part = entry.parts.join(' ');
+        if (rect) {
+          box.style.left = rect.x + 'px';
+          box.style.top = rect.y + 'px';
+          box.style.width = rect.width + 'px';
+          box.style.height = rect.height + 'px';
+          const name = document.createElement('span');
+          name.textContent = entry.parts[entry.parts.length - 1];
+          box.append(name);
+        } else {
+          box.style.inset = '0';
+        }
+        return box;
+      }
+
+      async function showTints({ requestId, file, parts }) {
+        if (requestId !== partsRequestId) return;
+        let boxes = [];
+        try {
+          const { entries } = await callAction('policy.map', { roles: selectedRoles(), file });
+          const byParts = new Map(entries.map((entry) => [JSON.stringify(entry.parts), entry]));
+          boxes = [
+            tintBox(byParts.get('[]')),
+            ...parts
+              .filter((part) => byParts.has(JSON.stringify(part.policy)))
+              .map((part) => tintBox(byParts.get(JSON.stringify(part.policy)), part.rect)),
+          ];
+        } catch (e) {
+          permissionsEl.innerHTML = row('error', e.message);
+        }
+        if (requestId === partsRequestId) tintsEl.replaceChildren(...boxes);
       }
 
       // ---- pointer → inspect requests -------------------------------------------------
@@ -414,11 +611,17 @@
 
       window.addEventListener('message', (e) => {
         const d = e.data;
-        if (!d || d.type !== 'jay:inspectResult') return;
+        if (!d || e.source !== frame.contentWindow) return;
+        if (d.type === 'jay:route') return refreshTints(); // a page has loaded
+        if (d.type === 'jay:inspectPartsResult') return showTints(d);
+        if (d.type !== 'jay:inspectResult') return;
         if (d.requestId && d.requestId !== lastRequestId) return; // ignore stale replies
         jsonEl.textContent = JSON.stringify(d, null, 2);
         renderSummary(d);
         showHighlight(d.node && d.node.rect);
+        const before = JSON.stringify(lastNode);
+        lastNode = d.node ? { file: d.file, policy: d.node.policy } : null;
+        if (JSON.stringify(lastNode) !== before) showPermissions();
       });
 
       // ---- controls --------------------------------------------------------------------
@@ -435,7 +638,11 @@
       inspectOn.addEventListener('change', () => {
         overlay.classList.toggle('off', !inspectOn.checked);
         hideHighlight();
+        refreshTints(); // the page may have been scrolled meanwhile
       });
+      tintOn.addEventListener('change', refreshTints);
+      window.addEventListener('resize', refreshTints);
+      loadRoles().catch((e) => (rolesEl.textContent = 'Permissions unavailable: ' + e.message));
 
       loadPage(pathEl.value);
     </script>
