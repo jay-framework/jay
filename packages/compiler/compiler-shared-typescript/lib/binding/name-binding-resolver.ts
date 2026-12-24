@@ -352,41 +352,44 @@ export class NameBindingResolver {
             return this.resolvePropertyAccessChain(expression.expression);
         } else if (isObjectLiteralExpression(expression)) {
             return {
-                properties: expression.properties.map((property) => {
-                    if (
-                        isPropertyAssignment(property) &&
-                        (isStringLiteral(property.name) || isIdentifier(property.name))
-                    ) {
-                        if (isIdentifier(property.initializer))
-                            return {
-                                name: property.name.text,
-                                assignedFrom: this.resolveIdentifier(property.initializer),
-                            };
-                        else if (isObjectLiteralExpression(property.initializer)) {
-                            let nestedProperty = this.resolvePropertyAccessChain(
-                                property.initializer,
-                            );
-                            nestedProperty.name = property.name.text;
-                            return nestedProperty;
-                        } else if (
-                            isArrowFunction(property.initializer) ||
-                            isFunctionExpression(property.initializer)
+                // A method, accessor, spread, or computed or numeric key gets no entry: its value is not known.
+                properties: expression.properties
+                    .map((property) => {
+                        if (
+                            isPropertyAssignment(property) &&
+                            (isStringLiteral(property.name) || isIdentifier(property.name))
                         ) {
+                            if (isIdentifier(property.initializer))
+                                return {
+                                    name: property.name.text,
+                                    assignedFrom: this.resolveIdentifier(property.initializer),
+                                };
+                            else if (isObjectLiteralExpression(property.initializer)) {
+                                let nestedProperty = this.resolvePropertyAccessChain(
+                                    property.initializer,
+                                );
+                                nestedProperty.name = property.name.text;
+                                return nestedProperty;
+                            } else if (
+                                isArrowFunction(property.initializer) ||
+                                isFunctionExpression(property.initializer)
+                            ) {
+                                return {
+                                    name: property.name.text,
+                                    root: mkFunctionVariableRoot(property.initializer),
+                                };
+                            } else
+                                return {
+                                    name: property.name.text,
+                                    root: mkLiteralVariableRoot(property.initializer),
+                                };
+                        } else if (isShorthandPropertyAssignment(property))
                             return {
                                 name: property.name.text,
-                                root: mkFunctionVariableRoot(property.initializer),
+                                assignedFrom: this.resolveIdentifier(property.name),
                             };
-                        } else
-                            return {
-                                name: property.name.text,
-                                root: mkLiteralVariableRoot(property.initializer),
-                            };
-                    } else if (isShorthandPropertyAssignment(property))
-                        return {
-                            name: property.name.text,
-                            assignedFrom: this.resolveIdentifier(property.name),
-                        };
-                }),
+                    })
+                    .filter((property) => !!property),
             };
         } else if (isArrowFunction(expression) || isFunctionExpression(expression)) {
             return { root: mkFunctionVariableRoot(expression) };

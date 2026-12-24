@@ -449,3 +449,9 @@ Built on PR #266's branch.
 - New in `code-forms`: refs under another name, `refs['x']`, destructured refs, an item held in a variable, a named callback and an element alias all fire. `tabIndex` set after `focus()` now fires. A shadowed element name, a reassigned ref and a `refs` outside a constructor do not.
 
 **Claims falsified:** DL#279 Q3 ("other names, destructuring and `refs[name]` are a documented miss") and its pre-mortem row "Element passed out of the callback (`exec$(focusFirst)`)" no longer hold for a literal key and for a function in the same file.
+
+### Follow-up: object literals (2026-12-24)
+
+- **Bug:** `flattenVariable` threw "Cannot read properties of undefined (reading 'name')" for `const api = { load() {} }; api.load();`, and for a spread, accessor, computed or numeric key. `resolvePropertyAccessChain` put `undefined` in `properties` for each of them. The bug is older than this DL, but `interactiveConstructors` resolves every call in the file, so one such call made `jay-stack validate` fail for the page.
+- **Fix:** these members get no entry in `properties`, so their value is unknown and gives no finding.
+- **Known limit:** a property before a spread (`{ d: document, ...rest }`) still resolves to its own value, although the spread can replace it.

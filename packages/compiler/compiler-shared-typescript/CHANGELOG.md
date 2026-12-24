@@ -11,5 +11,7 @@
   `@jay-framework/compiler`, which no longer exports them.
 - `Variable.reassigned` marks variables assigned after their declaration. `flattenVariable` ignores it.
 - `SourceFileBindingResolver.explain` accepts any expression. `x!` and `x satisfies T` resolve like `x`.
+- An object literal with a method, accessor, spread, or computed or numeric key no longer makes `flattenVariable`
+  throw. It failed `jay-stack validate` for the page and stopped the client/server split of the file.
 - Catch variables and destructured `for…of` variables are bound in their own scope; they used to resolve
   to an outer or global name.
