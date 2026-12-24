@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Docs (DL#284):** new plugin guide `code-validators.md`: validators that check component code with `ctx.code`.
 - **Breaking (DL#284):** one suppression comment for warnings in component code:
   `// jay-allow: <prefix>/<rule>[, …] [-- reason]`, on the line or the line above. It replaces
   `jay-dom: allow`, `jay-gesture: allow`, `jay-inp: allow` and `jay-validations: RAW-HTML-SINK`, which no

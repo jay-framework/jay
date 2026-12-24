@@ -55,6 +55,7 @@ The plugin participates in four CLI commands, each running different hooks:
 | [seo-guide.md](seo-guide.md)                           | SEO head tags: title, meta, OG, canonical via phaseOutput                    |
 | [commands-guide.md](commands-guide.md)                 | makeCliCommand, .jay-command files, CONSOLE_CONTEXT, jay-stack run           |
 | [validation.md](validation.md)                         | jay-stack validate-plugin, writing custom jay-html validators                |
+| [code-validators.md](code-validators.md)               | Validators that check component TypeScript / JavaScript (`ctx.code`)         |
 | [setup-guide.md](setup-guide.md)                       | Setup handlers, agent-kit handlers, references generation                    |
 | [add-menu-guide.md](add-menu-guide.md)                 | AIditor add-menu items: schema, interaction, browse, presentation            |
 | [aiditor-settings-guide.md](aiditor-settings-guide.md) | AIditor Project settings tabs: template, materialization, devOnly route      |

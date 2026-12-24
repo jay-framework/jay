@@ -37,7 +37,9 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@jay-framework/compiler-shared": "workspace:^"
+    "@jay-framework/compiler-shared": "workspace:^",
+    "@jay-framework/compiler-shared-typescript": "workspace:^",
+    "@jay-framework/typescript-bridge": "workspace:^"
   },
   "dependencies": {
     "postcss": "^8.5.6",
@@ -45,8 +47,10 @@
   },
   "devDependencies": {
     "@jay-framework/compiler-shared": "workspace:^",
+    "@jay-framework/compiler-shared-typescript": "workspace:^",
     "@jay-framework/dev-environment": "workspace:^",
     "@jay-framework/jay-stack-cli": "workspace:^",
+    "@jay-framework/typescript-bridge": "workspace:^",
     "@types/node": "^22.15.21",
     "node-html-parser": "^6.1.0",
     "rimraf": "^5.0.5",

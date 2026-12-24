@@ -21,6 +21,7 @@ import {
 } from '../css/selectors.js';
 import {
     allElements,
+    canTakeFocus,
     hasAncestor,
     hasAttribute,
     isDynamicAttribute,
@@ -28,9 +29,11 @@ import {
     tagOf,
 } from '../dom.js';
 import { checkCaretHidden } from './caret-rules.js';
+import { checkFocusOnNonFocusableRef } from './focus-call-rules.js';
 
 /**
- * DL#244 — keyboard focus, inert and dialogs. Five warnings (plus DL#271 `caret-hidden`); each is suppressible per page with
+ * DL#244 — keyboard focus, inert and dialogs. Five warnings (plus DL#271 `caret-hidden` and DL#279
+ * `focus-non-focusable-ref`); each is suppressible per page with
  * `a11y: { allow-<rule-id>: true }` in `<script type="application/jay-validations">`.
  */
 
@@ -57,6 +60,7 @@ export function checkFocusAndDialogs(ctx: JayHtmlValidationContext): JayHtmlVali
     checkOutlineWithoutFocusVisible(rules, report);
     checkOutlineNoneUnconditional(rules, report);
     checkCaretHidden(rules, elements, report);
+    checkFocusOnNonFocusableRef(ctx, elements, report);
     return findings;
 }
 
@@ -150,17 +154,10 @@ function checkAutofocus(elements: any[], report: Report): void {
 
 // --- outline-none-unconditional (b): inline style ------------------------------------------
 
-function isFocusableByDefault(el: any): boolean {
-    const tag = tagOf(el);
-    if (hasAttribute(el, 'tabindex')) return true;
-    if (tag === 'a') return hasAttribute(el, 'href');
-    return isFormElement(el);
-}
-
 function checkInlineOutline(elements: any[], report: Report): void {
     for (const el of elements) {
         const style = staticAttribute(el, 'style');
-        if (!style || !isFocusableByDefault(el)) continue;
+        if (!style || !canTakeFocus(el)) continue;
         if (!removesOutline(parseInlineStyle(style))) continue;
         const tag = tagOf(el);
         report('outline-none-unconditional', {

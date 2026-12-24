@@ -1,0 +1,11 @@
+<section>
+    <h1 ref="title" tabindex="-1">Page</h1>
+    <h2 ref="subtitle">Subtitle</h2>
+    <jay:card>
+        <h2 ref="title">Card</h2>
+        <div><p ref="subtitle">Nested in the card</p></div>
+    </jay:card>
+    <div forEach="items" trackBy="id">
+        <jay:card><h3 ref="note">Card in a list</h3></jay:card>
+    </div>
+</section>

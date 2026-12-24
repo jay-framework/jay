@@ -1,4 +1,5 @@
 import path from 'path';
+import { stripVTControlCharacters } from 'util';
 import { parseSource, SourceFileCache } from '@jay-framework/compiler-shared-typescript';
 import { getLogger, setLogger } from '@jay-framework/logger';
 import { checkSuppressionComments, reportedFinding } from '../lib/code-findings';
@@ -112,7 +113,7 @@ describe('printJayValidationResult', () => {
         const logger = getLogger();
         setLogger({
             ...logger,
-            important: (line: string) => void lines.push(line),
+            important: (line: string) => void lines.push(stripVTControlCharacters(line)),
         } as typeof logger);
         try {
             const result = await validateJayFiles({

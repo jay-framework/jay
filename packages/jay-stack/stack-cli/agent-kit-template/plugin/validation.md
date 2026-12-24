@@ -188,6 +188,7 @@ export const validate: JayHtmlValidatorFn = (ctx) => {
   // ctx.headlessImports — headless components used in this file
   //   .providedHeadTags — head tags the component declares in plugin.yaml
   // ctx.projectRoot — absolute project root path
+  // ctx.code — the component's parsed TypeScript / JavaScript (see code-validators.md)
 
   return findings;
 };
@@ -200,12 +201,15 @@ Each finding has:
 - `suggestion` — how to fix it (shown to agents and developers)
 - `element` — (optional) which element
 - `attribute` — (optional) which attribute
+- `rule`, `location` — (optional) for a finding in component code: its rule name, and the file and line
 
 ### Validator Utilities
 
 - **`parseTemplateParts(value)`** — split `"{url}/v1/fit/w_300/file.jpg"` into binding and static parts (import from `@jay-framework/compiler-jay-html`)
 - **`walkElements(root, ctx, visitor)`** — depth-first traversal tracking data scope through `forEach` and `<jay:component>` boundaries (import from `@jay-framework/compiler-shared`)
 - **`resolveBinding(path, scope)`** — resolve a binding path to its contract tag (including `meta`) (import from `@jay-framework/compiler-shared`)
+
+To check component code, use `ctx.code` and the helpers in [code-validators.md](code-validators.md).
 
 ### Contract Tag `meta`
 

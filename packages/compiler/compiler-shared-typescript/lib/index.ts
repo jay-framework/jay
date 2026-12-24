@@ -11,5 +11,6 @@ export * from './sources/parsed-source';
 export * from './sources/source-file-cache';
 export * from './sources/suppressions';
 export * from './code-scan/access';
+export * from './code-scan/resolve-known';
 export * from './code-scan/interactive-constructors';
 import './validation-context';

@@ -1,0 +1,22 @@
+<div>
+    <h2 ref="listHeading">Tasks</h2>
+    <h2 ref="readyHeading" tabindex="-1">Ready</h2>
+    <h2 ref="tabIndexInCallback">Set in the callback</h2>
+    <h2 ref="setAttributeInCallback">Set with setAttribute</h2>
+    <h2 ref="boundTabindex" tabindex="{headingTabindex}">Bound tabindex</h2>
+    <jay:task-card ref="card"></jay:task-card>
+    <h2 ref="step-heading">Kebab-case ref</h2>
+    <section>
+        <h3 ref="lineItems.heading">Dotted ref</h3>
+    </section>
+    <ul>
+        <li forEach="rows" trackBy="id"><span ref="rowLabel">{label}</span></li>
+    </ul>
+    <ul>
+        <li forEach="others" trackBy="id"><span ref="mappedLabel">{label}</span></li>
+    </ul>
+    <p ref="commentedOut">Only in a comment and a string</p>
+    <p ref="otherTarget">Focus goes to another element</p>
+    <p ref="withOptions">focus with options</p>
+    <p ref="functionForm">function callback</p>
+</div>

@@ -924,3 +924,27 @@ describe('DL#271 caret-hidden', () => {
         expect(await caretFindings(ctx)).toEqual([]);
     });
 });
+
+describe('DL#279 inline outline uses the shared canTakeFocus', () => {
+    it('fires on elements that can take focus and were missed before', async () => {
+        const cases: Array<[string, string]> = [
+            ['<details><summary style="outline: none">More</summary>x</details>', '<summary>'],
+            ['<div contenteditable style="outline: none">x</div>', '<div>'],
+            ['<iframe src="/f" title="f" style="outline: none"></iframe>', '<iframe>'],
+            ['<video controls style="outline: none"></video>', '<video>'],
+        ];
+        for (const [html, element] of cases) {
+            const found = await findingsFor(makeContext(html), 'outline-none-unconditional');
+            expect(found.map((f) => f.element)).toEqual([element]);
+        }
+    });
+
+    it('does not fire on a disabled control or an invalid tabindex', async () => {
+        for (const html of [
+            '<button disabled style="outline: none">Go</button>',
+            '<div tabindex="abc" style="outline: none">x</div>',
+        ]) {
+            expect(await findingsFor(makeContext(html), 'outline-none-unconditional')).toEqual([]);
+        }
+    });
+});

@@ -1,0 +1,14 @@
+[
+  {
+    "severity": "warning",
+    "message": ".focus() on refs.title does nothing: <h2 ref=\"title\"> in named-component/widget.jay-html cannot take focus.",
+    "suggestion": "Add tabindex=\"-1\" to the element: it can then take focus from code and stays out of the Tab order. Suppress with a11y: { allow-focus-non-focusable-ref: true }.\nSee: agent-kit/designer/focus-and-dialogs.md",
+    "element": "<h2>",
+    "attribute": "ref",
+    "rule": "a11y/focus-non-focusable-ref",
+    "location": {
+      "file": "named-component/widget.ts",
+      "line": 3
+    }
+  }
+]

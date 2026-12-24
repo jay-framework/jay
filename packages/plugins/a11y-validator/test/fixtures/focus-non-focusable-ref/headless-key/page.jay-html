@@ -1,0 +1,4 @@
+<div>
+    <h2 ref="product.title">Product</h2>
+    <h2 ref="summary.title">Order summary</h2>
+</div>

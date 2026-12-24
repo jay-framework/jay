@@ -112,6 +112,24 @@ export function isKeyboardReachable(el: any): boolean {
     const tabindex = staticAttribute(el, 'tabindex');
     if (tabindex !== undefined && /^\s*-\d+\s*$/.test(tabindex)) return false;
     if (tabindex !== undefined && /^\s*\d+\s*$/.test(tabindex)) return true;
+    return isNativelyFocusable(el, tag);
+}
+
+/**
+ * Can take focus from code (`el.focus()`), in the Tab order or not, judged on the element alone
+ * (DL#279). Unlike {@link isKeyboardReachable}, `tabindex="-1"` counts: it is the usual way to make a
+ * heading a focus target. A bound `tabindex` counts too; an invalid one (`"abc"`) does not.
+ */
+export function canTakeFocus(el: any): boolean {
+    if (isFormControl(el) && isStaticallyDisabled(el)) return false;
+    if (isDynamicAttribute(el, 'tabindex')) return true;
+    const tabindex = staticAttribute(el, 'tabindex');
+    if (tabindex !== undefined && /^\s*-?\d+\s*$/.test(tabindex)) return true;
+    return isNativelyFocusable(el, tagOf(el));
+}
+
+/** Focusable without a `tabindex`: links, enabled controls, `summary`, editing hosts, media controls, `iframe`. */
+function isNativelyFocusable(el: any, tag: string): boolean {
     if ((tag === 'a' || tag === 'area') && hasAttribute(el, 'href')) return true;
     if (isFormControl(el)) return true;
     if (tag === 'summary') return isDetailsSummary(el);
