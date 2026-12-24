@@ -4,6 +4,7 @@
  * (error pages reload on every event). Real dev server, real browser, several tabs open at once.
  */
 
+import path from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import {
@@ -15,6 +16,7 @@ import {
     openTab,
     quiet,
     reloadedSince,
+    reloadsTriggeredBy,
     SETUP_TIMEOUT_MS,
     startServer,
     stopServer,
@@ -83,7 +85,7 @@ describe('targeted page reload (DL#280)', () => {
             'should reload only the tabs of the affected routes when %s changes',
             async (file, patterns, reloaded) => {
                 const before = loadsOf(tabs);
-                server.sentRoutePatterns.length = 0;
+                server.sentReloads.length = 0;
 
                 touch(server, file);
 
@@ -92,7 +94,7 @@ describe('targeted page reload (DL#280)', () => {
                 await eventually(() => expect(reloadedSince(before, tabs)).toEqual(expected));
                 await quiet();
                 expect(reloadedSince(before, tabs)).toEqual(expected);
-                expect(server.sentRoutePatterns.map((sent) => [...sent].sort())).toEqual([
+                expect(reloadsTriggeredBy(server, path.join(server.projectDir, file))).toEqual([
                     patterns,
                 ]);
                 expect(new URL(tabs[SHOP_B].page.url()).search).toBe('?_jay_page_variant=b');

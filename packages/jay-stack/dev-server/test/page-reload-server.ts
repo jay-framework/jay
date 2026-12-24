@@ -23,8 +23,17 @@ export interface RunningServer {
     httpServer: http.Server;
     baseUrl: string;
     projectDir: string;
-    sentRoutePatterns: string[][];
+    sentReloads: SentReload[];
 }
+
+/** A `jay:page-reload` the server sent: the files or steps that caused it, and the routes it reloads. */
+export interface SentReload {
+    triggers: string[];
+    routePatterns: string[];
+}
+
+/** The trigger of a reload sent after a route rescan (DL#283). */
+export const ROUTE_RESCAN = 'route rescan';
 
 /** `loads` counts Vite client connections: one per page load, so a reload adds one. */
 export interface Tab {
@@ -80,6 +89,16 @@ export function touch(server: RunningServer, file: string): void {
     edit(server, file, (source) => source + '\n');
 }
 
+/**
+ * The route patterns, sorted, of each reload any of `triggers` caused. Leaves out reloads the test did
+ * not cause: the watcher can report a fixture file copied at startup well after the server is up.
+ */
+export function reloadsTriggeredBy(server: RunningServer, ...triggers: string[]): string[][] {
+    return server.sentReloads
+        .filter((reload) => reload.triggers.some((trigger) => triggers.includes(trigger)))
+        .map((reload) => [...reload.routePatterns].sort());
+}
+
 export function eventually(assertion: () => void | Promise<void>): Promise<void> {
     return vi.waitFor(assertion, { timeout: SETTLE_TIMEOUT_MS, interval: 50 });
 }
@@ -105,12 +124,15 @@ export async function startServer(base: string, disableSSR: boolean): Promise<Ru
         } as JayRollupConfig,
         httpServer,
     });
-    const sentRoutePatterns: string[][] = [];
+    const sentReloads: SentReload[] = [];
     const { ws } = devServer.viteServer;
     const send = ws.send.bind(ws) as (...args: unknown[]) => void;
     ws.send = ((...args: any[]) => {
-        if (args[0]?.event === 'jay:page-reload')
-            sentRoutePatterns.push(args[0].data.routePatterns);
+        if (args[0]?.event === 'jay:page-reload') {
+            const { routePatterns, triggeredBy } = args[0].data;
+            // Held reloads are sent as one, their triggers joined (DL#283).
+            sentReloads.push({ triggers: triggeredBy.split(', '), routePatterns });
+        }
         send(...args);
     }) as typeof ws.send;
 
@@ -122,9 +144,9 @@ export async function startServer(base: string, disableSSR: boolean): Promise<Ru
     const { port } = httpServer.address() as net.AddressInfo;
     await quiet(); // the watcher's initial scan, so an edit is reported as `change`
     // Reloads the initial scan triggered (e.g. for the freshly copied error pages) are not the test's.
-    sentRoutePatterns.length = 0;
+    sentReloads.length = 0;
     const baseUrl = `http://localhost:${port}${base}`;
-    return { devServer, httpServer, baseUrl, projectDir, sentRoutePatterns };
+    return { devServer, httpServer, baseUrl, projectDir, sentReloads };
 }
 
 export async function stopServer(server: RunningServer | undefined): Promise<void> {

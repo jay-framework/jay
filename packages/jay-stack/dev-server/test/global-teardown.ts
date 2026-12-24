@@ -16,4 +16,18 @@ export function teardown() {
             rmSync(resolve(testDir, entry.name, generated), { recursive: true, force: true });
         }
     }
+    removeProjectCopies(testDir);
+    removeProjectCopies(resolve(testDir, 'fixtures'));
+}
+
+/**
+ * Tests that edit a project run on a `tmp-*` copy of its fixture, made next to it so its tsconfig and
+ * workspace packages still resolve. A test removes its copy when it stops the server; a run that
+ * fails during setup, or is killed, leaves it behind.
+ */
+function removeProjectCopies(dir: string) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name.startsWith('tmp-'))
+            rmSync(resolve(dir, entry.name), { recursive: true, force: true });
+    }
 }
