@@ -111,3 +111,42 @@ describe('the queries agree with compare', () => {
         });
     }
 });
+
+describe('publish and onViolation, against compare', () => {
+    const read = (name: string) => fs.readFileSync(path.join(dir, 'contract', name), 'utf-8');
+    const contract = parsePolicy(read('policy.md'));
+    const compareTo = (candidate: string, roles: string[]) =>
+        comparePolicy({
+            baseline: singleFileTree(read('page.jay-html')),
+            candidate: singleFileTree(read(candidate)),
+            role: roles,
+            policy: contract,
+            policyContent: '',
+        });
+
+    it('publish counts a marker added in a jay-html file as an edit of that file', async () => {
+        const results = [];
+        for (const roles of [['writer'], ['writer', 'marker']]) {
+            const { disposition } = await compareTo('page-marked.jay-html', roles);
+            results.push({
+                roles,
+                publish: permissionsAt(contract, roles, PAGE).rules.publish,
+                disposition,
+            });
+        }
+        expect(results).toEqual([
+            { roles: ['writer'], publish: 'direct', disposition: 'REVIEW' },
+            { roles: ['writer', 'marker'], publish: 'review', disposition: 'REVIEW' },
+        ]);
+    });
+
+    it('a conditional value that fails is review, whatever onViolation says', async () => {
+        const { rules, onViolation } = permissionsAt(contract, ['guarded'], PAGE);
+        const { findings } = await compareTo('page-restyled.jay-html', ['guarded']);
+        expect({
+            design: rules.design,
+            onViolation,
+            severities: findings.map((f) => f.severity),
+        }).toEqual({ design: 'designSystemOnly', onViolation: 'block', severities: ['review'] });
+    });
+});

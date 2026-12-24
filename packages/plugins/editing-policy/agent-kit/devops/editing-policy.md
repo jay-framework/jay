@@ -151,7 +151,12 @@ describeRole(policy, 'client');
 ```
 
 - `design: 'designSystemOnly'` and `create: 'from-template'` depend on the edit itself; only `compare` can tell.
-- `publish` is `direct` only if every kind of edit that is allowed there publishes directly.
+- `publish` is `direct` only if every kind of edit that is allowed there publishes directly. In a `.jay-html` file
+  that includes `policy`, since adding or removing a `jay-policy` marker is a `policy` change. When one role allows an
+  edit with `publish: review` and another allows it only conditionally with `publish: direct`, the answer is `review`,
+  but `compare` publishes a verified edit directly.
+- `onViolation` is what happens to an edit a `no` rule denies. A conditional value that fails verification is
+  always `review`.
 - **The editor's server decides which roles a user has.** Never take roles from the browser, and never read the
   policy from the working copy: a user could then loosen their own rules.
 - The answers are advice for a UI. `compare` is the gate.

@@ -1,4 +1,4 @@
-import { ADMIN_ROLE, PolicyFile } from '../policy/schema.js';
+import { ADMIN_ROLE, EDIT_RULES, EditRule, PolicyFile } from '../policy/schema.js';
 import { resolveRoles, Roles } from '../policy/roles.js';
 import { ChangeTarget } from '../policy/selector.js';
 import {
@@ -15,25 +15,17 @@ import { partChains } from '../changes/parts.js';
 // Advice for a UI — `comparePolicy` decides.
 
 /** The rules a query reports. `overrideRoute` is left out: `compare` never enforces it. */
-const RULES = [
-    'content',
-    'design',
-    'css',
-    'code',
-    'dependencies',
-    'config',
-    'create',
-    'delete',
-    'rename',
-    'policy',
-] as const;
-export type Rule = (typeof RULES)[number];
+export type Rule = EditRule;
 
 type YesNo = 'yes' | 'no';
 export type EffectiveRules = Record<Exclude<Rule, 'design' | 'create'>, YesNo> & {
     design: YesNo | 'designSystemOnly';
     create: YesNo | 'from-template';
-    /** `direct` only when every kind of edit allowed here publishes directly. */
+    /**
+     * `direct` only when every kind of edit allowed here has a role that allows it and publishes
+     * directly. A role that allows a kind only conditionally counts only if no role allows it outright:
+     * `compare` may still publish a verified edit directly through that role.
+     */
     publish: 'direct' | 'review';
 };
 
@@ -41,6 +33,10 @@ export interface Permissions {
     rules: EffectiveRules;
     /** The role and selector behind each rule. No key = no selector sets it (denied by default). */
     decidedBy: Partial<Record<Rule, { role: string; selector: string }>>;
+    /**
+     * What `compare` does with an edit a `no` rule denies. A conditional value (`designSystemOnly`,
+     * `from-template`) that fails verification is always `review`.
+     */
     onViolation: 'review' | 'block';
 }
 
@@ -48,6 +44,7 @@ export interface PartPermissions {
     /** `jay-policy` names, outermost first; `[]` = the file outside any part. */
     parts: string[];
     rules: EffectiveRules;
+    /** As {@link Permissions.onViolation}. */
     onViolation: 'review' | 'block';
 }
 
@@ -83,11 +80,11 @@ function effectiveValue(rule: Rule, { value }: ResolvedRule): string {
 
 const ADMIN_PERMISSIONS = (): Permissions => ({
     rules: {
-        ...(Object.fromEntries(RULES.map((r) => [r, 'yes'])) as Record<Rule, 'yes'>),
+        ...(Object.fromEntries(EDIT_RULES.map((r) => [r, 'yes'])) as Record<Rule, 'yes'>),
         publish: 'direct',
     },
     decidedBy: Object.fromEntries(
-        RULES.map((r) => [r, { role: ADMIN_ROLE, selector: '**' }]),
+        EDIT_RULES.map((r) => [r, { role: ADMIN_ROLE, selector: '**' }]),
     ) as Permissions['decidedBy'],
     onViolation: 'review',
 });
@@ -110,7 +107,7 @@ function evaluate(set: CompiledRoleSet, file: string, parts: string[]): Permissi
     const rules: Partial<Record<Rule, string>> = {};
     const decidedBy: Permissions['decidedBy'] = {};
     const publishesDirectly = new Set<Rule>();
-    for (const rule of RULES) {
+    for (const rule of EDIT_RULES) {
         const perRole = answers.map((a) => {
             const resolved = resolveGoverningRule(a.compiled, target, rule);
             return { ...a, selector: resolved.selector, value: effectiveValue(rule, resolved) };

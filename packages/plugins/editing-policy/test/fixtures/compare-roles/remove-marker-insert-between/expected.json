@@ -1,0 +1,14 @@
+{
+  "client": {
+    "disposition": "BLOCK",
+    "findings": [
+      {
+        "severity": "block",
+        "ruleId": "content:no",
+        "at": "page.jay-html#x",
+        "role": "client",
+        "selector": "page.jay-html#x"
+      }
+    ]
+  }
+}

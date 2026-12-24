@@ -263,6 +263,7 @@ describe('source-editing inspector — policy parts (DL#285)', () => {
                 ['card'],
                 ['item'],
                 ['item'],
+                ['contents'],
             ]);
             expect(r.parts.filter((p) => p.rect.width <= 0 || p.rect.height <= 0)).toEqual([]);
             expect(r.file).toBe((await inspectElement(page, 'h1')).file);

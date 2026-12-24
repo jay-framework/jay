@@ -20,6 +20,24 @@ export const RULE_NAMES = [
 export type RuleName = (typeof RULE_NAMES)[number];
 
 /**
+ * The rules that allow or deny a kind of edit, in the order they are reported (DL#285). Leaves out
+ * `overrideRoute` (`compare` never enforces it) and the modifiers `edit`, `publish` and `onViolation`.
+ */
+export const EDIT_RULES = [
+    'content',
+    'design',
+    'css',
+    'create',
+    'code',
+    'dependencies',
+    'config',
+    'delete',
+    'rename',
+    'policy',
+] as const satisfies readonly RuleName[];
+export type EditRule = (typeof EDIT_RULES)[number];
+
+/**
  * Allowed values per rule. YAML 1.2 parses bare `yes`/`no` as the strings `"yes"`/`"no"`; booleans
  * (`true`/`false`) are normalised to `"yes"`/`"no"` by the parser so every value here is a string.
  */

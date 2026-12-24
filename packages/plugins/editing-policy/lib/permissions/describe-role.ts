@@ -1,22 +1,9 @@
-import { ADMIN_ROLE, PolicyFile, RuleSet } from '../policy/schema.js';
+import { ADMIN_ROLE, EDIT_RULES, EditRule, PolicyFile, RuleSet } from '../policy/schema.js';
 import { assertKnownRole } from '../policy/roles.js';
 import { compileRole } from '../compare/resolve.js';
 
 /** The longest description. Fits a 500-character field together with a short prefix (DL#285). */
 export const ROLE_DESCRIPTION_MAX = 450;
-
-const RULES = [
-    'content',
-    'design',
-    'css',
-    'create',
-    'code',
-    'dependencies',
-    'config',
-    'delete',
-    'rename',
-    'policy',
-] as const;
 
 const VALUE_TEXT: Record<string, string> = {
     yes: 'yes',
@@ -51,15 +38,15 @@ export function describeRole(policy: PolicyFile, role: string): string {
         c.selector.pathGlob === '**' && c.selector.section === undefined;
     const base: RuleSet = compiled.find(isBase)?.rules ?? {};
 
-    const valueOf = (rule: (typeof RULES)[number]) => {
+    const valueOf = (rule: EditRule) => {
         const value = base.edit === 'no' ? 'no' : (base[rule] ?? 'no');
         return Object.keys(VALUE_TEXT).includes(value) ? value : 'no';
     };
     const clauses = Object.keys(VALUE_TEXT).flatMap((value) => {
-        const names = RULES.filter((r) => valueOf(r) === value);
+        const names = EDIT_RULES.filter((r) => valueOf(r) === value);
         return names.length > 0 ? [`${list(names)}: ${VALUE_TEXT[value]}`] : [];
     });
-    if (RULES.some((r) => valueOf(r) !== 'no')) {
+    if (EDIT_RULES.some((r) => valueOf(r) !== 'no')) {
         clauses.push(`publish: ${base.publish === 'review' ? 'review' : 'direct'}`);
     }
 

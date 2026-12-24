@@ -319,6 +319,21 @@ describe('injectDevMarkers', () => {
             ).toEqual(['jay:card: -', 'div: card']);
         });
 
+        it('leaves jay-policy out of the props of a region tag', () => {
+            const out = injectDevMarkers(
+                doc(
+                    '<html>',
+                    '<body><jay:card jay-policy="card" itemId="7"></jay:card></body>',
+                    '</html>',
+                ),
+            );
+            const card = bodyOf(out).querySelector('jay\\:card')!;
+            const props = JSON.parse(
+                decodeURIComponent(card.getAttribute('jay-dev-region-props')!),
+            );
+            expect(props).toEqual({ itemId: '7' });
+        });
+
         it('starts from a name on <body> and URL-encodes names', () => {
             expect(policies('<body jay-policy="a b"><p jay-policy="{x}">1</p></body>')).toEqual([
                 'p: a%20b %7Bx%7D',

@@ -484,3 +484,65 @@ All six phases are implemented (2026-12-24).
 
 - Verification criterion 1, "every existing golden is unchanged": false for the one message above.
 - The other ⚠️ claim, that elements inside a headfull component fall under the enclosing part of the page, is still not run.
+
+### Review fixes (2026-12-24)
+
+These came from a code review of PR #277. Each fix has a test that fails on the code before it.
+
+**One tree for the classifier and the verifiers.** Before, the classifier found parts in a raw `node-html-parser` parse of the whole document. The DL#233 verifiers found them again in the compiler's `<body>` (`partInstances`) and matched the two by chain key. Now:
+
+- `parts.ts` `parseJayHtml` parses with the compiler's options (`blockTextElements: { script, noscript, style }`, ✅ `jay-html-parser.ts:1400`). The classifier uses it.
+- Each content, design or CSS change carries the instances of its part group (`partEvidence(change)` in `classify-jay-html.ts`). This is a `WeakMap` beside the change, so `--json` output keeps its shape.
+- The verifier uses that evidence. `partInstances` is gone. With no evidence the result is "not proven", never an empty diff. `parsePage` is still used for `template=` provenance (sync, from-template).
+- Effect: a design change outside `<body>`, such as a class on `<html>`, used to give an empty diff in the compiler body. `designSystemOnly` passed it and it published. It now fails (fixture `compare-roles/outside-body`). The review's `<body jay-policy>` scenario did **not** reproduce: the chain filter fell back to the file group (fixture `body-marker` passes before and after).
+
+**Attribution to removed markers, narrowed** (refines Design §5, "if there are several, one change each"). A group holding a marker that the candidate removed was judged under every full chain. So an edit outside `x` was also judged by `x`'s rules. Now each text, structure and CSS entry records the full chain it belongs to (`PartToken.owner`). For a group with several full chains, the entries are aligned by LCS:
+
+- a removed or replaced entry counts for its own chain;
+- a pure insertion counts for the chains on both sides of it (fixture `remove-marker-insert-between`);
+- above 4M alignment cells, every chain counts.
+
+An edit of what was inside `x` is still judged by `x` (`remove-marker-edit-inside`, BLOCK). An edit beside it is not (`remove-marker-edit-outside`, PUBLISH).
+
+**Queries.**
+
+- `editRulesFor('.jay-html')` now includes `policy`, because the classifier reports an added or removed marker as `policy`. `publish` counts it.
+- One list of edit rules, `EDIT_RULES` in `schema.ts`, used by `permissions.ts` and `describe-role.ts`. `what-is-this.html` keeps its own copy, since it is a static page.
+- The contract for `publish` and `onViolation` with conditional values is now written in the types and the devops guide:
+  - `onViolation` covers `no` rules; a failed conditional value is always `review`.
+  - `publish` is `review` when a role allows outright with `review` and another allows only conditionally with `direct`.
+  - Neither answer can be exact without the edit. Tests in `permissions.test.ts` (`contract/`) pin both against `compare`.
+
+**Inspector.**
+
+- `jay-policy` is excluded from `jay-dev-region-props`, so a marker on `<jay:…>` is no longer reported as a prop.
+- `jay:inspectParts` gives a part whose root has no box of its own (`display: contents`) the box around its children, instead of dropping it. It still leaves out parts with nothing drawn (`display: none`).
+
+**`designSystemOnly` sees every attribute** (fixes "Found and not fixed here" above). `elementSig` keys an element on its tag and all its attributes (classes and inline styles still normalized), not only class and style. A changed `href` on an existing element is now a removed and an added element, so the check fails (fixture `compare-roles/existing-attribute`, REVIEW; PUBLISH before). Adding a bare element still passes (`added-element`, PUBLISH). The marked tag no longer needs its own signature in `partSignatures`.
+
+**Smaller cleanups.**
+
+- `tagSignature` in `parts.ts` replaces the copy in `regions.ts`.
+- `sharedMarkerNames` takes the collected markers, so the classifier walks each document for markers once.
+- `compareChains` sorts the chain arrays instead of parsing JSON keys.
+
+**Not changed:**
+
+- **`describeRole` with no `**` selector.** It says "…: no; except src/** …". That is accurate: outside the selectors nothing is allowed.
+- **One box per root of a region with several roots.** This is as designed in §4.
+- **`resolveRoles` called a second time by the CLI header.** It is cheap, and returning the roles would change the `--json` shape.
+
+| Tests                | Result                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `editing-policy`     | 197/197                                                                                |
+| `compiler-jay-html`  | 957 passed, 4 skipped, 1 expected failure                                              |
+| `stack-server-build` | 70/70                                                                                  |
+| `dev-server`         | 967/968; `route-rescan` failed once in the full run, then passed 9/9 three times alone |
+| smoke test           | 176/176                                                                                |
+
+⚠️ **Correction (Design §4, step 3):** "`content` / `design` / `css` for `.jay-html`" left out `policy`, which the classifier emits for marker changes. It is now `content`, `design`, `css` and `policy`.
+
+**Claims falsified:**
+
+- Design §4 step 3, corrected above.
+- Design §5, "if there are several, one change each": this judged edits beside a removed marker under that marker's rules. It is now narrowed as described above.

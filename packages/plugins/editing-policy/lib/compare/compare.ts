@@ -6,7 +6,8 @@ import { classifyChanges } from '../changes/classify.js';
 import { Change, Tree } from '../changes/types.js';
 import { CompareResult, Disposition, Finding } from './types.js';
 import { CompiledRule, compileRole, decide, Decision, resolveRule } from './resolve.js';
-import { designDiff, parsePage, ParsedPage, partInstances } from '../semantic/regions.js';
+import { designDiff, parsePage, ParsedPage } from '../semantic/regions.js';
+import { partEvidence } from '../changes/classify-jay-html.js';
 import {
     verifyDesignSystemOnly,
     verifyFromTemplate,
@@ -301,26 +302,19 @@ function createVerifier(input: ComparePolicyInput): Verifier {
         const { path } = change;
 
         if (path.endsWith('.jay-html') && decision.ruleId.startsWith('design:')) {
-            const base = await parseCached('base', baselineRoot, baseline, path);
+            // The classifier's own part instances (DL#285 §5). None found → nothing to prove.
+            const parts = partEvidence(change);
             const cand = await parseCached('cand', candidateRoot, candidate, path);
-            if (!base || !cand) return { proven: false };
-            const chain = change.section ? [...(change.within ?? []), change.section] : [];
-            const instances = partInstances(base, cand, chain);
+            if (!parts || !cand) return { proven: false };
 
             // sync — a re-flatten of a marked region beats any design-rule finding (DL#231 Q10)
-            if (
-                change.section &&
-                (await verifySync(cand, instances.base, instances.cand, candidateRoot))
-            )
+            if (change.section && (await verifySync(cand, parts.base, parts.cand, candidateRoot)))
                 return { proven: true };
 
             // designSystemOnly — additive + token-only
             if (decision.ruleId.endsWith(':designSystemOnly')) {
                 const tokens = findDesignMd(path, candidateRoot)?.tokens;
-                const verdict = verifyDesignSystemOnly(
-                    designDiff(instances.base, instances.cand),
-                    tokens,
-                );
+                const verdict = verifyDesignSystemOnly(designDiff(parts.base, parts.cand), tokens);
                 return verdict === 'pass'
                     ? { proven: true }
                     : { proven: false, message: designSystemOnlyMessage(where(change), verdict) };

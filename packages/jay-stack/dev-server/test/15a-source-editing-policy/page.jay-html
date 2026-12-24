@@ -26,6 +26,7 @@
         <ul>
             <li forEach="items" trackBy="_id" jay-policy="item">{name}</li>
         </ul>
+        <div jay-policy="contents" style="display: contents"><p class="in-contents">Inside</p></div>
         <p jay-policy="hidden" style="display: none">Not shown</p>
     </div>
 </body>

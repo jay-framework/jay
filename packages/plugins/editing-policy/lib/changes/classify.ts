@@ -72,7 +72,8 @@ export function classifyModifiedFile(path: string, base: string, cand: string): 
 /** The rules that decide an edit to a file of this type (DL#231 §6.1). Assets are not governed. */
 export function editRulesFor(path: string): RuleName[] {
     if (path === POLICY_FILE) return ['policy'];
-    if (path.endsWith('.jay-html')) return ['content', 'design', 'css'];
+    // Adding or removing a `jay-policy` marker is a `policy` change (classify-jay-html.ts).
+    if (path.endsWith('.jay-html')) return ['content', 'design', 'css', 'policy'];
     if (path === 'package.json') return ['dependencies', 'config'];
     if (LOCKFILES.has(basename(path))) return ['dependencies'];
     if (CODE_EXT.has(ext(path))) return ['code'];

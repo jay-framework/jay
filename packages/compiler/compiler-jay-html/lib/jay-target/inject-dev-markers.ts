@@ -48,6 +48,7 @@ const REGION_NON_PROP_ATTRS = new Set([
     'foreach',
     'trackby',
     'key',
+    'jay-policy', // an editing-policy marker (DL#231), not a prop
     DEV_SRC_ATTR,
     DEV_ITEM_ATTR,
     DEV_REGION_ATTR,
