@@ -198,3 +198,11 @@ Skipping Vite's update also skips its module invalidation: on `change` Vite inva
 ### Claims falsified
 
 - DL#280 (Background, Q4): "Vite's own update for page files is suppressed" held for edits only, not for added or removed files.
+
+### Finding: reloads from the fixture copy itself
+
+Under the full monorepo `yarn test`, `route-rescan.test.ts` saw `['/_errors/5xx']` before the expected `['/_errors/404']`, in a test that touched only `404/`. The tests copy the fixture and start the watcher right after, then wait `QUIET_MS` (500ms). Under load, the watcher reported a fixture file after that wait, and the server reloaded its route. The tests passed when run on their own (3/3).
+
+Clearing the recorded reloads once the server is up (`startServer`, v0.26.14) misses an event that arrives after the clear. The tests now record each reload's `triggeredBy` (held reloads join theirs with `, `), and assert only on reloads the test caused: `reloadsTriggeredBy(server, ...)` with `route rescan` or the path the test touched (`test/page-reload-server.ts`). A late fixture event that lands inside a held batch shares its trigger and is not filtered. That needs the event to arrive within the batch's settle window, and has not been seen. `route-rescan.test.ts` + `page-reload.test.ts`: 37/37.
+
+A run that fails in `startServer` after copying the fixture leaves its `tmp-*` copy behind, since `stopServer` never gets the server. `test/global-teardown.ts` now also removes every `tmp-*` folder in `test/` and `test/fixtures/` at the end of the run.

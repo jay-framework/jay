@@ -11,6 +11,8 @@ import {
     eventually,
     openTab,
     quiet,
+    reloadsTriggeredBy,
+    ROUTE_RESCAN,
     SETUP_TIMEOUT_MS,
     startServer,
     stopServer,
@@ -65,7 +67,7 @@ describe('route rescan (DL#283)', () => {
             await eventually(() => expect(root.loads).toBe(2));
             await quiet();
             expect([about.loads, root.loads, plugin.loads]).toEqual([2, 2, 1]);
-            expect(sentPatterns()).toEqual([[...PROJECT_PATTERNS, '/about'].sort()]);
+            expect(rescanReloads()).toEqual([[...PROJECT_PATTERNS, '/about'].sort()]);
         },
         TEST_TIMEOUT_MS,
     );
@@ -80,7 +82,7 @@ describe('route rescan (DL#283)', () => {
             await eventually(async () => expect(await statusOf('docs/intro')).toBe(200));
             await quiet();
             const tab = await open('docs/intro');
-            server.sentRoutePatterns.length = 0;
+            server.sentReloads.length = 0;
 
             fs.rmSync(path.join(pagesDir(), 'docs'), { recursive: true });
 
@@ -88,7 +90,7 @@ describe('route rescan (DL#283)', () => {
             await quiet();
             expect(tab.loads).toBe(2);
             expect(await statusOf('docs/intro')).toBe(404);
-            expect(sentPatterns()).toEqual([[...PROJECT_PATTERNS, '/docs/intro'].sort()]);
+            expect(rescanReloads()).toEqual([[...PROJECT_PATTERNS, '/docs/intro'].sort()]);
         },
         TEST_TIMEOUT_MS,
     );
@@ -139,9 +141,9 @@ describe('route rescan (DL#283)', () => {
             watcher.emit('unlink', page);
             watcher.emit('add', page);
 
-            await eventually(() => expect(sentPatterns()).toEqual([['/shop']]));
+            await eventually(() => expect(reloadsTriggeredBy(server, page)).toEqual([['/shop']]));
             await quiet();
-            expect(sentPatterns()).toEqual([['/shop']]);
+            expect(reloadsTriggeredBy(server, page, ROUTE_RESCAN)).toEqual([['/shop']]);
         },
         TEST_TIMEOUT_MS,
     );
@@ -189,13 +191,13 @@ describe('route rescan (DL#283)', () => {
             fs.rmSync(notFound, { recursive: true });
             await eventually(async () => expect(await headingAt('no/such')).toBeUndefined());
             expect(await statusOf('no/such')).toBe(404);
-            await eventually(() => expect(sentPatterns()).toEqual([['/_errors/404']]));
+            await eventually(() => expect(rescanReloads()).toEqual([['/_errors/404']]));
 
             fs.mkdirSync(notFound);
             fs.writeFileSync(path.join(notFound, 'page.jay-html'), source);
             await eventually(async () => expect(await headingAt('no/such')).toBe('Not Found'));
             await quiet();
-            expect(sentPatterns()).toEqual([['/_errors/404'], ['/_errors/404']]);
+            expect(rescanReloads()).toEqual([['/_errors/404'], ['/_errors/404']]);
 
             const tab = await open('no/such');
             fs.mkdirSync(path.join(pagesDir(), 'no'));
@@ -244,7 +246,7 @@ describe('route rescan (DL#283)', () => {
         return response.status;
     }
 
-    function sentPatterns(): string[][] {
-        return server.sentRoutePatterns.map((patterns) => [...patterns].sort());
+    function rescanReloads(): string[][] {
+        return reloadsTriggeredBy(server, ROUTE_RESCAN);
     }
 });
