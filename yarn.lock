@@ -3105,6 +3105,7 @@ __metadata:
     prettier: "npm:^3.6.2"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
+    typescript: "npm:^5.3.3"
     vite: "npm:^6.4.4"
     vitest: "npm:^4.1.11"
   languageName: unknown
@@ -3387,6 +3388,7 @@ __metadata:
     "@jay-framework/compiler-inline-composition": "workspace:^"
     "@jay-framework/compiler-jay-html": "workspace:^"
     "@jay-framework/compiler-shared": "workspace:^"
+    "@jay-framework/compiler-shared-typescript": "workspace:^"
     "@jay-framework/dev-environment": "workspace:^"
     "@jay-framework/dev-server": "workspace:^"
     "@jay-framework/fullstack-component": "workspace:^"
@@ -3397,6 +3399,7 @@ __metadata:
     "@jay-framework/stack-route-scanner": "workspace:^"
     "@jay-framework/stack-server-build": "workspace:^"
     "@jay-framework/stack-server-runtime": "workspace:^"
+    "@jay-framework/typescript-bridge": "workspace:^"
     "@types/express": "npm:^5.0.2"
     "@types/node": "npm:^22.15.21"
     chalk: "npm:^4.1.2"

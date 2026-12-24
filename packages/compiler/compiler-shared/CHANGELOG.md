@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **New (DL#284):** `JayHtmlValidationFinding.rule` and `.location` (`CodeLocation`), for a finding in component
+  code. A warning with both can be suppressed with `// jay-allow: <rule>`.
 - **Breaking (DL#284):** no longer re-exports `@jay-framework/typescript-bridge` and has no TypeScript
   dependency. Import `ts` / `tsBridge` from `@jay-framework/typescript-bridge`.
 - **New (DL#277):** `JayHtmlHeadMeta.lang`, kept by `servedHeadMeta`.

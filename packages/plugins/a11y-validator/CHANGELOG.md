@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Docs (DL#284):** `focus-and-dialogs.md` and `swipe-gestures.md` use the new `// jay-allow: <rule>` comment.
 - **`adjacent-duplicate-text` reads `aria-hidden` like `aria-hidden-focusable` (DL#267 follow-up).**
   `aria-hidden="TRUE"` or `aria-hidden=" true "` now hides the element's text, so it no longer causes
   a false "identical text" warning.

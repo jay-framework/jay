@@ -1,11 +1,26 @@
 import { TemplatePart } from './validator-utils';
 
+/** A place in component code, as opposed to the jay-html. */
+export interface CodeLocation {
+    /** Project-relative path of the `.ts` / `.js` file. */
+    file: string;
+    /** 1-based. */
+    line: number;
+}
+
 export interface JayHtmlValidationFinding {
     severity: 'error' | 'warning';
     message: string;
     suggestion?: string;
     element?: string;
     attribute?: string;
+    /** `<prefix>/<rule>`, e.g. `a11y/focus-non-focusable-ref`. */
+    rule?: string;
+    /**
+     * Set when the finding is in component code. With `rule`, a `// jay-allow: <rule>` comment at the
+     * location suppresses the finding if it is a warning (DL#284).
+     */
+    location?: CodeLocation;
 }
 
 export interface JayHtmlHeadMeta {

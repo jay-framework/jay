@@ -10,6 +10,7 @@ const {
     isPropertyAccessExpression,
     isElementAccessExpression,
     isStringLiteral,
+    isStringLiteralLike,
     isParenthesizedExpression,
     isAsExpression,
     isSatisfiesExpression,
@@ -335,7 +336,7 @@ export class NameBindingResolver {
             return { accessedFrom: identifiersFromObject, accessedByProperty: name };
         } else if (
             isElementAccessExpression(expression) &&
-            isStringLiteral(expression.argumentExpression)
+            isStringLiteralLike(expression.argumentExpression)
         ) {
             const name = expression.argumentExpression.text;
             const identifiersFromObject = this.resolvePropertyAccessChain(expression.expression);

@@ -231,3 +231,5 @@ One `yarn confirm` run on the branch tip (`ca5e2f01`) failed 10/811 dev-server t
 - **Validation:** four core rules + the generate-schema warning, as designed.
 - **Agent-kit:** `developer/html-safety.md` is the target of every message; contract guides carry the trust note.
 - **Not added:** a rule for bound URL attributes (noise, as designed).
+
+↩️ Reversed by DL#284: the `RAW-HTML-SINK` marker code comment is replaced by `// jay-allow: <prefix>/<rule>`, one mechanism for all component-code warnings. The rule is now `html/raw-sink`; a reason is still required.

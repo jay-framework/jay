@@ -1,6 +1,6 @@
 # Design Log #284 — Shared TypeScript analysis for code validators
 
-**Status:** [Implemented: 1–2] — approved 2026-12-23 (Q1–Q12 answered)
+**Status:** [Implemented: 1–6] — approved 2026-12-23 (Q1–Q12 answered)
 **Owner packages:** new `packages/compiler/compiler-shared-typescript`; `compiler`, `compiler-shared`, `compiler-jay-stack`, `stack-cli`, `a11y-validator`
 
 ## Decisions for the Implementer (TL;DR)
@@ -395,3 +395,32 @@ document.querySelector('main'); // jay-dom: allow
 - **Known limit (kept):** an alias inside a function declared above its source (`function f() { const q = d; … } const d = document;`) resolves to a global named `d`, because initializers are resolved in file order. For validators this is a miss, not a false finding.
 - **Compiler tests added in review:** 10 cases for the effect on the main/sandbox split: `!` / `satisfies` in handler reads, calls and ref registrations, and catch / loop variables that shadow a global pattern. All 10 fail on the old resolver. compiler is now 167/167, and `yarn confirm` passed (run by the reviewer, before these tests).
 - **Claims falsified:** "Five checks read component JS/TS" (six, Q10); "the compiler's results do not change" (corrected in Trade-offs before implementation).
+
+### PR 2: steps 3–6 (2026-12-23)
+
+- **Sources:** `sources/` (`SourceFileCache`, `parseSource` → `ParsedSource`, import walk, comments, suppressions) and `code-scan/` (the four helpers over one `resolveKnown`, which answers "unknown" for a reassigned variable or a missing root).
+- **stack-cli:** `component-code-checks.ts` (document access, scroll lock, touch, raw sinks), `inp-responsiveness.ts` (about 330 → 66 lines), `code-findings.ts` (central filter, hint, leftover and malformed markers). `component-source.ts` and all masked-line code are deleted.
+- **Tests:** compiler-shared-typescript 229/229, stack-cli 365/365, compiler-shared 140/140 (the `maskSource` tests moved there). The full build, the workspace type check and all 74 packages with tests pass.
+- **Live run (Verification 7):** `fake-shop`, `smoke-test` and `design-system-demo` give the same findings as before (compared as sorted JSON). In `fake-shop`, one violation per rule planted in `page.ts` and in an imported `planted.js` were all reported at the right file and line, except INP in the helper (Q8).
+
+**Deviations and decisions**
+
+- **Report shape:** a code finding is reported with `file` = the code file plus new `line` and `rule` fields, printed as `file:line`. Before, `file` was the jay-html and the message began with `page.ts:12 —`. The jay-html path would be wrong for a helper shared by pages.
+- **`suppressions` is `Map<line, Suppression[]>`** (`rule`, `reason?`), not `Map<line, Set<rule>>`: `html/raw-sink` needs the reason (Q10). `ParsedSource` also exposes `comments`, which the marker warnings read.
+- **`.withInteractive(…)` is traced to the `makeJayStackComponent` import** (PR 2 review; first matched by method name). The resolver follows a builder held in variables. A builder imported from another file, or returned by a local function, is unknown, so it is skipped. Compared with matching by name over the repo's 290 files that use either API, only two of `full-stack-component`'s own test files differ (they import from `../../lib`). Fixtures that declared the builder locally now import it.
+- **Type-only imports are not followed;** they bring in no code.
+- **One finding per rule and line** for the per-file checks, as before. INP still reports each call.
+- **A finding is located at the accessed name,** so in a chain over several lines the comment goes next to `.ontouchend(…)`, not at the start of the chain.
+- **Added:** `innerHTML +=` and `document.writeln(` are raw sinks. ``style[`overflow`]`` still counts, so the resolver now reads template-literal keys without substitutions.
+
+**Fixture differences (Verification 5)**
+
+- DL#242: a sink in a comment or string no longer fires.
+- DL#248: messages name `addEventListener('touchmove')` in one form, whatever the quotes; the `[swipe-touch-listener]` prefix is the `rule` field.
+- DL#249: `window.confirm(` is reported as `confirm(`; generic arrow constructors are now scanned; `x.setTimeout(…, 0)` on another object is not.
+
+**Bug from PR 1, fixed here:** `compiler-shared` lost `typescript` entirely, but its `build:check-types` script runs `tsc`, so the workspace type check failed with "command not found". It is now a dev dependency; the published package still has none.
+
+**Known limits:** a constructor imported from another file is not scanned for INP (as before). A `jay-allow` in a `{/* … */}` JSX comment covers only its own line.
+
+**Claims falsified:** PR 1's "all 46 packages type-check" did not hold for the workspace command (above). "Six checks read component JS/TS": there is a seventh code marker, `// jay-action: allow-get-request` (DL#234), in `plugin-validator`'s action scan. It reads action files, not component code, so it is left alone; the leftover-marker warning does not mention it.

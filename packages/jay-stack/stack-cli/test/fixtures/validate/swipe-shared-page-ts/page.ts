@@ -3,5 +3,5 @@ function Page(props, refs) {
     refs.card.addEventListener('touchmove', () => {});
     return { render: () => ({}) };
 }
-export const page = makeJayStackComponent().withInteractive(Page);
-declare function makeJayStackComponent(): any;
+export const page = makeJayStackComponent().withProps().withInteractive(Page);
+import { makeJayStackComponent } from '@jay-framework/fullstack-component';

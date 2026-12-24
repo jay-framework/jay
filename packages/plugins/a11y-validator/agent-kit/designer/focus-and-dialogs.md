@@ -186,11 +186,11 @@ For a deliberate skip target (a `tabindex="-1"` heading that should take focus o
 
 A fully transparent caret colour: `caret-color` or the `caret` shorthand set to `transparent`, a hex colour with zero alpha (`#0000`, `#ffffff00`), or a colour function with alpha `0` / `0%` (`rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`), or a `color-mix()` that is all `transparent`. A `var(--x)` counts when any definition of `--x` in the page CSS is transparent (one theme is enough). Selectors that never show a caret (`button`, `select`, `a`, `img`, `option`, `input[type=checkbox|radio|range|…]`) are skipped; an inline `style` fires only on a text field or an element that contains one. Fix: remove it. If the widget draws its own caret (a code editor), keep a visible `:focus-visible` ring and suppress with `a11y: { allow-caret-hidden: true }`.
 
-### `body-style-overflow` (reported by `jay-stack validate` on `page.ts`)
+### `dom/body-style-overflow` (reported by `jay-stack validate` on component code)
 
-`document.body.style.overflow` (also `overflowX` / `overflowY`, `style['overflow']`, `style.setProperty('overflow' | 'overflow-x' | 'overflow-y', …)`), on `body` or `documentElement`, in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-dom: allow` on the same line.
+`document.body.style.overflow` (also `overflowX` / `overflowY`, `style['overflow']`, `style.setProperty('overflow' | 'overflow-x' | 'overflow-y', …)`), on `body` or `documentElement`, in a component. Fix: CSS `html:has(dialog:modal) { overflow: hidden }` (see **Scroll lock**). Suppress with `// jay-allow: dom/body-style-overflow` on the same line or the line above.
 
-The scan is a line-level text match. It does **not** detect `Object.assign(document.body.style, …)`, or toggling a class that sets `overflow` — those still break the same way, so do not use them either.
+The check follows aliases (`const { style } = document.body`) and covers the files a component imports by relative path. It does **not** detect `Object.assign(document.body.style, …)`, or toggling a class that sets `overflow` — those still break the same way, so do not use them either.
 
 ## Known limits of the CSS checks
 
