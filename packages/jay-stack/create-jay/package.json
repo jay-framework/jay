@@ -1,6 +1,6 @@
 {
   "name": "create-jay",
-  "version": "0.26.15",
+  "version": "0.26.16",
   "type": "module",
   "description": "Create a new Jay Stack project",
   "license": "Apache-2.0",
