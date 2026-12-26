@@ -98,6 +98,12 @@ Jay Stack owns the DOM lifecycle. In `page.ts`, plugins, and headfull components
 
 Cursor rule: `.cursor/rules/jay-dom-refs.mdc`. Skill: `.cursor/skills/jay-dom-refs/SKILL.md`. Agent kit: `packages/jay-stack/stack-cli/agent-kit-template/developer/component-refs.md`.
 
+### Reactive Is Forward-Only
+
+`packages/runtime/reactive` is forward-only by design: reactions run in creation order, at most once per flush. A reaction that writes a value read by an earlier reaction (or by itself) does not re-trigger it — the write is dropped for that flush and warned (`[jay reactive] reaction #i was re-triggered by reaction #j`). Never add a backward flush or re-run earlier reactions: a reaction that updates the value it reacts to would trigger itself again, creating a cycle. Changes to the update order need a design log and maintainer approval.
+
+Details: `packages/runtime/reactive/readme.md` (Reaction ordering). App-developer side: `packages/jay-stack/stack-cli/agent-kit-template/developer/component-state.md`.
+
 ### Component Types
 
 - **Headfull** (jay-html + component): Has both UI and logic
