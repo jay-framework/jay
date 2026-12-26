@@ -194,6 +194,9 @@ between paired reactives (when the reader's reactive is not mid-flush) is not re
 Why: one forward pass per flush guarantees a flush terminates even when reactions form a cycle
 (`setB(a() + 1)` / `setA(b() + 1)`, or `setN(n() + 1)`).
 
+This is a framework invariant, not a gap to fix: do not add a backward flush or re-run earlier reactions. Changes to
+the update order need a design log and maintainer approval.
+
 ```typescript
 // ❌ reaction 0 reads b; reaction 1, created later, sets b - reaction 0 keeps the stale value
 reactive.createReaction(() => render(b()));
