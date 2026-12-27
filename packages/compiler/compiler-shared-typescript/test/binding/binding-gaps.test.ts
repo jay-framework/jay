@@ -58,8 +58,27 @@ describe('SourceFileBindingResolver object literals', () => {
         ['a spread', 'const o = { ...props }; probe(o.save);', ['save']],
         ['a getter', 'const o = { get x() { return 1; } }; probe(o.x);', ['x']],
         ['a computed key', 'const o = { [key]: 1 }; probe(o.x);', ['x']],
-        ['a numeric key', 'const o = { 0: refs }; probe(o.x);', ['x']],
         ['the object itself', 'const o = { load() {} }; probe(o);', []],
+        [
+            'a property before a spread',
+            'const o = { r: refs, ...props }; probe(o.r.h);',
+            ['r', 'h'],
+        ],
+        [
+            'a property before a computed key',
+            'const o = { r: refs, [key]: 1 }; probe(o.r.h);',
+            ['r', 'h'],
+        ],
+        [
+            'a property replaced by a method',
+            'const o = { r: refs, r() {} }; probe(o.r.h);',
+            ['r', 'h'],
+        ],
+        [
+            'a property replaced by a getter',
+            'const o = { r: refs, get r() { return 1; } }; probe(o.r.h);',
+            ['r', 'h'],
+        ],
     ])('does not know the value of %s', (_, body, path) => {
         expect(resolve(inConstructor(body))).toEqual({ path, root: undefined });
     });
@@ -68,6 +87,14 @@ describe('SourceFileBindingResolver object literals', () => {
         expect(
             resolve(inConstructor('const o = { ...props, load() {}, r: refs }; probe(o.r.h);')),
         ).toEqual({ path: ['h'], root: 'param#1' });
+    });
+
+    it.each([
+        ['a duplicate key', 'const o = { r: props, r: refs }; probe(o.r.h);'],
+        ['a numeric key', "const o = { 0: refs }; probe(o['0'].h);"],
+        ['a property after a method of its name', 'const o = { r() {}, r: refs }; probe(o.r.h);'],
+    ])('resolves %s to its last value', (_, body) => {
+        expect(resolve(inConstructor(body))).toEqual({ path: ['h'], root: 'param#1' });
     });
 });
 
