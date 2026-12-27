@@ -1,4 +1,4 @@
-// The shapes from the customer report (DL#286): valid code that crashed `jay-stack validate`.
+// The shapes from the customer report (DL#288): valid code that crashed `jay-stack validate`.
 const RESTING = { brand: 'resting', offset: 0 };
 
 export function nextSlide(slides: number[]): number {

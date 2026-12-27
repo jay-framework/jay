@@ -1,4 +1,4 @@
-# 286 - validate crashes on for-loops and object spread
+# 288 - validate crashes on for-loops and object spread
 
 **Status:** [Implemented] (short bug-fix log, approved as short — no full review loop)
 
@@ -62,3 +62,9 @@ Neither an agent-kit guide nor a new validation: this is a crash in the validato
 - Claims falsified: none.
 - Feedback loop (jay-feedback), final: no validation (the user code was valid; the bug was in the validator). Agent-kit: `plugin/code-validators.md` now says spread properties are unknown and how a plugin validator crash names `file:line` (`analyzingNode`). The common-patterns fixture is the prevention for future syntax shapes.
 - Review round 1 (non-blocking): the "Feedback loop" section above predates the final decision; the final decision is the jay-feedback line above (agent-kit note added). Trade-off: `analyzingNode` adds a try/catch per visited node in the resolver; it costs nearly nothing when nothing throws. `CodeAnalysisError.cause` is a field, not `super(msg, { cause })`, because this package's TS lib has no `ErrorOptions`.
+
+## Rebase onto PR #276 (2026-12-27)
+
+- **Renumbered** from DL#286 to DL#288: `main` already had DL#286 (agent feedback loop speed and clean builds).
+- **Object literals now come from DL#284's follow-up (PR #276), not from this DL.** Both fixed the same `undefined` entries in `Variable.properties`; #276 merged first. Its resolver replaces this DL's `resolveObjectLiteralProperties`, and this DL's object-literal unit tests that it already covers were dropped. The customer repro (`{ ...RESTING }`), the `for (;;)` guard, `CodeAnalysisError` and the pattern fixtures are unchanged.
+- ⚠️ **Correction to Decision 2 / Design "Object literal":** "skip members we cannot name" let a method, accessor or computed key leave an earlier property of the same name in place (`{ r: refs, r() {} }` resolved `o.r` to `refs`), and a duplicate key resolved to its first value. With #276, members resolve in order: a later member of the same name replaces an earlier one, a method or accessor makes its name unknown, and a spread **or a computed key** makes every earlier property unknown. ✅ `binding-gaps.test.ts` ('SourceFileBindingResolver object literals').

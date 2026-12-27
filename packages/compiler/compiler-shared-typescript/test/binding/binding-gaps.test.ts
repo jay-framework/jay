@@ -193,11 +193,12 @@ describe('SourceFileBindingResolver reassignment', () => {
 
 /**
  * Bug: `jay-stack validate` crashed on valid code (customer report on 0.26.16; passed on 0.26.11).
- * Found in: design-log/286 - validate crashes on for-loops and object spread.md
- * Expected: the resolver handles `for (;;)` and object spread.
+ * Found in: design-log/288 - validate crashes on for-loops and object spread.md
+ * Expected: the resolver handles `for (;;)` and object spread. Object literal member order is
+ * covered by 'SourceFileBindingResolver object literals' above (DL#284).
  * Actual: "Cannot read properties of undefined (reading 'kind')" and "(reading 'name')".
  */
-describe('SourceFileBindingResolver crashes on valid code (DL#286)', () => {
+describe('SourceFileBindingResolver crashes on valid code (DL#288)', () => {
     it('should resolve inside a for loop with no initializer', () => {
         expect(resolve(inConstructor('for (;;) { probe(refs.h); break; }'))).toEqual({
             path: ['h'],
@@ -211,31 +212,6 @@ describe('SourceFileBindingResolver crashes on valid code (DL#286)', () => {
         ).toEqual({
             path: ['brand'],
             root: undefined,
-        });
-    });
-
-    it('should keep a property written after a spread', () => {
-        expect(resolve(inConstructor('const s = { ...props, r: refs }; probe(s.r.h)'))).toEqual({
-            path: ['h'],
-            root: 'param#1',
-        });
-    });
-
-    it('should treat a property written before a spread as unknown: the spread may override it', () => {
-        expect(resolve(inConstructor('const s = { r: refs, ...props }; probe(s.r.h)'))).toEqual({
-            path: ['r', 'h'],
-            root: undefined,
-        });
-    });
-
-    it.each([
-        ['a method', '{ m() {}, r: refs }'],
-        ['a getter', '{ get g() { return 1; }, r: refs }'],
-        ['a computed key', "{ ['k']: 1, r: refs }"],
-    ])('should skip %s and keep the other properties', (_, literal) => {
-        expect(resolve(inConstructor(`const s = ${literal}; probe(s.r.h)`))).toEqual({
-            path: ['h'],
-            root: 'param#1',
         });
     });
 });

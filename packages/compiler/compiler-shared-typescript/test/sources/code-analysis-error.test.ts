@@ -70,7 +70,7 @@ describe('analyzingNode', () => {
     });
 });
 
-describe('crash reports name the source file and line (DL#286)', () => {
+describe('crash reports name the source file and line (DL#288)', () => {
     const projectRoot = '/project';
     const source = parseSource('/project/src/util.ts', 'const a = 1;\n\nprobe(a);', projectRoot);
     const call = firstCall(source.sourceFile);

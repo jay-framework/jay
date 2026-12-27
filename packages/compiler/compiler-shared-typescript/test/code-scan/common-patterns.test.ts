@@ -19,7 +19,7 @@ function expressionsIn(sourceFile: ts.SourceFile): ts.Expression[] {
 }
 
 /**
- * Regression guard for DL#286: `jay-stack validate` crashed on `for (;;)` and object spread. Every
+ * Regression guard for DL#288: `jay-stack validate` crashed on `for (;;)` and object spread. Every
  * expression in the fixture is resolved the way the code validators do; none may throw.
  */
 describe('binding resolver on common JS/TS patterns', () => {

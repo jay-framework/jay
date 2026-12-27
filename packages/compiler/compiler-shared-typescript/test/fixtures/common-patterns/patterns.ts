@@ -1,5 +1,5 @@
 // Valid JS/TS shapes the binding resolver must survive: `jay-stack validate` runs it over every
-// component file and its relative imports (DL#286). Add a shape here when a new one crashes.
+// component file and its relative imports (DL#288). Add a shape here when a new one crashes.
 import defaultThing, { named as renamed, other } from './elsewhere';
 import * as everything from './everything';
 

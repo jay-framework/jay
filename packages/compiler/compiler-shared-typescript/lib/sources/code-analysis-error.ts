@@ -25,7 +25,7 @@ export function analyzingNode<T>(node: ts.Node, analyze: () => T): T {
 
 /**
  * Runs `check` on `source`. A crash is rethrown naming the file, and the line when the analysis knew
- * the node: `Code analysis failed at src/util.ts:12: <message>` (DL#286).
+ * the node: `Code analysis failed at src/util.ts:12: <message>` (DL#288).
  */
 export function locatingCrashes<T>(source: ParsedSource, check: () => T): T {
     try {
