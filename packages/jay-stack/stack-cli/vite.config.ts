@@ -17,6 +17,8 @@ export default defineConfig({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/plugin-validator',
+                '@jay-framework/compiler-inline-composition',
                 /^node:/,
                 '@jay-framework/component',
                 '@jay-framework/json-patch',

@@ -27,6 +27,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/stack-server-runtime',
                 '@jay-framework/component',
                 '@jay-framework/fullstack-component',
                 '@jay-framework/stack-client-runtime',

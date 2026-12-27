@@ -33,7 +33,7 @@ Session analytics over a month of agent work on jay (168 sessions) showed agents
 
 **Clean generation.** `writeDefinitionFile` (rollup-plugin) formats with `prettify`; `build:pegjs` runs prettier on its output (prettier added to compiler-jay-html devDependencies); `materializeContracts` formats the three index files with a new `prettifyDocument(code, 'yaml' | 'markdown')` (same options as `.prettierrc`).
 
-**Externalize stack-server-build.** `dev-server` and `stack-cli` declared `@jay-framework/stack-server-build` as a dependency but left it out of `rollupOptions.external`, so each inlined its own copy. `stack-cli` imports `dev-server`, so one CLI process held two copies of its module-level state (`serverModuleCache`, `markdownModuleCache` in `generate-ssr-response.ts`), and an edit to it needed three rebuilds. Both configs now list it as external.
+**Externalize stack-server-build.** `dev-server` and `stack-cli` declared `@jay-framework/stack-server-build` as a dependency but left it out of `rollupOptions.external`, so each inlined its own copy. `stack-cli` imports `dev-server`, so one CLI process held two copies of its module-level state (`serverModuleCache`, `markdownModuleCache` in `generate-ssr-response.ts`), and an edit to it needed three rebuilds. Both configs now list it as external. A check of every package (runtime `@jay-framework/*` imports in `lib/` that neither appear as imports in `dist/` nor are listed in `external`) found the same mistake elsewhere, now also externalized: dev-server ← compiler-jay-stack, view-state-merge; stack-cli ← plugin-validator, compiler-inline-composition; stack-server-build ← compiler-shared, ssr-runtime; stack-client-runtime ← runtime-automation, view-state-merge; runtime-automation ← view-state-merge (both are dev-server `JAY_RUNTIME_SINGLETONS`); a11y-validator ← typescript-bridge; agent-skills ← fullstack-component; gemini-agent ← logger. ui-kit ← stack-server-runtime is listed too, but there the import is type-only.
 
 **Analyzer notification.** `jayDefinitions` wraps each write in `writeAndNoteDefinitionFile`, which calls `noteExportedTypesFileChanged(path)` after writing.
 
@@ -69,5 +69,7 @@ Session analytics over a month of agent work on jay (168 sessions) showed agents
 - `yarn confirm:changed` on this branch (35 changed packages): build + type check + test in ~145s; full `build:check-types` 18s.
 
 - Externalizing stack-server-build: `dev-server/dist/index.js` 261KB → 161KB, `stack-cli/dist/index.js` 365KB → 311KB; both now import it and no longer define `serverModuleCache`. dev-server 968/968 (twice), stack-cli 365/365, smoke-test 176/176 (runs the `jay-stack-cli` bin for dev and build), fake-shop 9/9, design-system-demo 9/9.
+
+- After externalizing all of them: no package inlines a workspace dependency (check re-run: 0 remaining). dist sizes: stack-cli 312K → 208K, dev-server 184K → 124K, stack-client-runtime 84K → 60K, stack-server-build 152K → 136K. Full `yarn test` 74/74 (156s at load average ~49); `build:check-types` and `prettier --check .` clean.
 
 Claims falsified:Claims falsified: an earlier draft of this log attributed the extra reload seen in source mode to DL#266 late dependency discovery. `page-reload` reproduces it on `main` in default mode under load, so it is load sensitivity, not a source-mode effect.

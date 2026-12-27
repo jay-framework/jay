@@ -19,6 +19,8 @@ export default defineConfig({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/view-state-merge',
+                '@jay-framework/compiler-jay-stack',
                 /^node:/,
                 '@jay-framework/component',
                 '@jay-framework/json-patch',

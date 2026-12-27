@@ -22,6 +22,8 @@ export default defineConfig({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/runtime-automation',
+                '@jay-framework/view-state-merge',
                 '@jay-framework/component',
                 '@jay-framework/json-patch',
                 '@jay-framework/reactive',

@@ -27,6 +27,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/logger',
                 '@jay-framework/fullstack-component',
                 '@jay-framework/runtime',
                 '@jay-framework/runtime-automation',

@@ -14,7 +14,7 @@ export default defineConfig({
             formats: ['es'],
         },
         rollupOptions: {
-            external: ['@jay-framework/runtime'],
+            external: ['@jay-framework/view-state-merge', '@jay-framework/runtime'],
         },
     },
     test: {
