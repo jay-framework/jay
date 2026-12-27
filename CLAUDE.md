@@ -51,6 +51,8 @@ Hydration fixtures are split by theme across `test/hydration-{page,headless,head
 
 Before reporting done, run `yarn confirm:changed` (~2 min): metadata check, then build, type check and test of the packages changed since `origin/main`, then prettier on the changed files. It does not test dependents of what you changed. When you change something many packages rely on, run their suites too, or run the full `yarn confirm`.
 
+CI (`.github/workflows/ci.yml`, DL#288) runs the full check on every pull request in about 8 minutes: formatting and metadata, build, type check, and the unit, dev-server and example tests in parallel. Rely on it for the full suite: push, then wait with `gh pr checks <pr> --watch` (in the background), instead of running `yarn confirm` locally. To reproduce a failing group locally, run the command its job shows (e.g. `yarn workspace @jay-framework/dev-server test`).
+
 ### Running and stopping a dev server
 
 Start an example's dev server with `--test-mode` so it can be stopped cleanly. It picks a free port, so several worktrees can run at once. Read the URL from the `Dev Server: http://localhost:<port>` line. Stop it through its shutdown endpoint, not with `pkill -f`, which also kills dev servers in other worktrees. Details: `packages/jay-stack/stack-cli/agent-kit-template/designer/cli-commands.md` (Test mode endpoints).

@@ -45,6 +45,8 @@ export default defineConfig({
         // Tests start dev servers and browsers in hooks; under a loaded machine (yarn test runs
         // packages in parallel) that takes longer than vitest's 10s default.
         hookTimeout: 30000,
+        // A page's first visit compiles it; on a 4-core CI runner that alone can exceed 5s.
+        testTimeout: 15000,
         globalSetup: resolve(__dirname, 'test/global-teardown.ts'),
     },
 });
