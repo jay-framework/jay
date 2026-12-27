@@ -21,6 +21,7 @@ export default defineConfig({
             external: [
                 '@jay-framework/compiler-shared',
                 '@jay-framework/ssr-runtime',
+                '@jay-framework/view-state-merge',
                 '@jay-framework/component',
                 '@jay-framework/json-patch',
                 '@jay-framework/logger',
