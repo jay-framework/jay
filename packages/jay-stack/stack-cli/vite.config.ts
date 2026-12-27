@@ -27,6 +27,7 @@ export default defineConfig({
                 '@jay-framework/stack-route-scanner',
                 '@jay-framework/stack-client-runtime',
                 '@jay-framework/stack-server-runtime',
+                '@jay-framework/stack-server-build',
                 'vite',
                 '@jay-framework/rollup-plugin',
                 '@jay-framework/vite-plugin',

@@ -29,6 +29,7 @@ export default defineConfig({
                 '@jay-framework/stack-route-scanner',
                 '@jay-framework/stack-client-runtime',
                 '@jay-framework/stack-server-runtime',
+                '@jay-framework/stack-server-build',
                 '@jay-framework/compiler-shared',
                 '@jay-framework/compiler-jay-html',
                 'vite',

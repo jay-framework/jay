@@ -37,7 +37,7 @@ yarn vitest run test/<test-file>.test.ts
 Don't run the root `yarn build` (~3 min) or `yarn confirm` while iterating. A test imports its own package from `lib/`, but other `@jay-framework/*` packages from their built `dist/`, so an upstream edit is invisible until that package is rebuilt. Two ways around that:
 
 - **Source mode (preferred):** `JAY_TEST_FROM_SOURCE=1 yarn vitest run …` resolves runtime, compiler and jay-stack packages to `lib/` sources, including the browser and SSR code dev-server's inner Vite serves. No build needed. Plugins (`packages/plugins/*`) and bins run as child processes (`jay-cli`, `jay-stack-cli`) still load `dist/`. dev-server's reload-count tests (`page-reload`, `route-rescan`, `page-variants`) are timing sensitive and can fail under machine load in either mode; rerun a failure on its own before debugging it.
-- **Rebuild only what you edited:** `cd packages/<group>/<package> && yarn build:js` (~1s, skips types). `dev-server` and `stack-cli` bundle `stack-server-build`, so after editing it, rebuild those too before running anything through their `dist/` (examples, smoke test, CLI).
+- **Rebuild only what you edited:** `cd packages/<group>/<package> && yarn build:js` (~1s, skips types). Packages import their `@jay-framework/*` dependencies from `dist/` rather than bundling them, so the edited package is the only one to rebuild.
 
 Which suite to run (standalone wall-clock times):
 

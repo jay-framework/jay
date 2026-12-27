@@ -31,7 +31,9 @@ Session analytics over a month of agent work on jay (168 sessions) showed agents
 
 ## Design
 
-**Clean generation.** `writeDefinitionFile` (rollup-plugin) formats with `prettify`; `build:pegjs` runs prettier on its output (prettier added to compiler-jay-html devDependencies); `materializeContracts` formats the three index files with a new `prettifyDocument(code, 'yaml' | 'markdown')` (same options as `.prettierrc`). Note `dev-server` and `stack-cli` bundle `stack-server-build` — rebuild them after changing it.
+**Clean generation.** `writeDefinitionFile` (rollup-plugin) formats with `prettify`; `build:pegjs` runs prettier on its output (prettier added to compiler-jay-html devDependencies); `materializeContracts` formats the three index files with a new `prettifyDocument(code, 'yaml' | 'markdown')` (same options as `.prettierrc`).
+
+**Externalize stack-server-build.** `dev-server` and `stack-cli` declared `@jay-framework/stack-server-build` as a dependency but left it out of `rollupOptions.external`, so each inlined its own copy. `stack-cli` imports `dev-server`, so one CLI process held two copies of its module-level state (`serverModuleCache`, `markdownModuleCache` in `generate-ssr-response.ts`), and an edit to it needed three rebuilds. Both configs now list it as external.
 
 **Analyzer notification.** `jayDefinitions` wraps each write in `writeAndNoteDefinitionFile`, which calls `noteExportedTypesFileChanged(path)` after writing.
 
@@ -66,4 +68,6 @@ Session analytics over a month of agent work on jay (168 sessions) showed agents
 - `page-reload` fails 2 of 4 runs under artificial CPU load on unchanged `main` code (duplicate reload of the affected tab) — pre-existing, load sensitive in default mode too.
 - `yarn confirm:changed` on this branch (35 changed packages): build + type check + test in ~145s; full `build:check-types` 18s.
 
-Claims falsified: an earlier draft of this log attributed the extra reload seen in source mode to DL#266 late dependency discovery. `page-reload` reproduces it on `main` in default mode under load, so it is load sensitivity, not a source-mode effect.
+- Externalizing stack-server-build: `dev-server/dist/index.js` 261KB → 161KB, `stack-cli/dist/index.js` 365KB → 311KB; both now import it and no longer define `serverModuleCache`. dev-server 968/968 (twice), stack-cli 365/365, smoke-test 176/176 (runs the `jay-stack-cli` bin for dev and build), fake-shop 9/9, design-system-demo 9/9.
+
+Claims falsified:Claims falsified: an earlier draft of this log attributed the extra reload seen in source mode to DL#266 late dependency discovery. `page-reload` reproduces it on `main` in default mode under load, so it is load sensitivity, not a source-mode effect.
