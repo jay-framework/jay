@@ -63,6 +63,8 @@ import { PAGE_VARIANT_NAME_PATTERN } from '@jay-framework/dev-server';
 import { buildMaterialiseOptions } from './materialise-context';
 import {
     SourceFileCache,
+    locatingCrashes,
+    codeAnalysisLocation,
     type ComponentCode,
     type ParsedSource,
 } from '@jay-framework/compiler-shared-typescript';
@@ -1976,10 +1978,12 @@ function componentCodeScanner(
         [
             ...files
                 .filter((file) => firstTime(scannedFiles, file))
-                .flatMap((file) => [
-                    ...checkComponentFile(file, options),
-                    ...checkSuppressionComments(file),
-                ]),
+                .flatMap((file) =>
+                    locatingCrashes(file, () => [
+                        ...checkComponentFile(file, options),
+                        ...checkSuppressionComments(file),
+                    ]),
+                ),
             ...(firstTime(scannedEntries, entry) ? findInpWarnings(entry) : []),
         ]
             .map((finding) => reportedFinding(finding, sources))
@@ -2096,7 +2100,7 @@ async function runPluginValidators(
                 } catch (runErr: any) {
                     errors.push({
                         file: relativePath,
-                        message: `Validator "${source}" threw: ${runErr.message}`,
+                        message: `Validator "${source}" threw${codeAnalysisLocation(runErr, projectRoot)}: ${runErr.message}`,
                         stage: 'plugin',
                         source,
                     });

@@ -135,3 +135,21 @@ describe('printJayValidationResult', () => {
         ]);
     });
 });
+
+/**
+ * Bug: validate crashed on `for (;;)` and `{ ...spread }` in a file the page imports (customer
+ * report on 0.26.16; passed on 0.26.11).
+ * Found in: design-log/288 - validate crashes on for-loops and object spread.md
+ * Expected: valid code passes with no errors.
+ * Actual: "Cannot read properties of undefined (reading 'kind')" / "(reading 'name')" on the page.
+ */
+describe('validate on valid JS patterns (DL#288)', () => {
+    it('should pass a page whose helper uses for (;;) and object spread', async () => {
+        const projectRoot = path.resolve(__dirname, 'fixtures/validate/valid-js-patterns');
+        const { errors } = await validateJayFiles({
+            path: path.join(projectRoot, 'src/pages'),
+            projectRoot,
+        });
+        expect(errors).toEqual([]);
+    });
+});

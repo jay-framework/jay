@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix (DL#288):** `jay-stack validate` no longer crashes on valid code with `for (;;)` or object
+  spread in a component file or its imports. A crash in code analysis now names the source file and
+  line (`Code analysis failed at src/lib/carousel.ts:6: …`), also for plugin validators.
 - **Docs (DL#284):** new plugin guide `code-validators.md`: validators that check component code with `ctx.code`.
 - **Breaking (DL#284):** one suppression comment for warnings in component code:
   `// jay-allow: <prefix>/<rule>[, …] [-- reason]`, on the line or the line above. It replaces

@@ -190,3 +190,28 @@ describe('SourceFileBindingResolver reassignment', () => {
         });
     });
 });
+
+/**
+ * Bug: `jay-stack validate` crashed on valid code (customer report on 0.26.16; passed on 0.26.11).
+ * Found in: design-log/288 - validate crashes on for-loops and object spread.md
+ * Expected: the resolver handles `for (;;)` and object spread. Object literal member order is
+ * covered by 'SourceFileBindingResolver object literals' above (DL#284).
+ * Actual: "Cannot read properties of undefined (reading 'kind')" and "(reading 'name')".
+ */
+describe('SourceFileBindingResolver crashes on valid code (DL#288)', () => {
+    it('should resolve inside a for loop with no initializer', () => {
+        expect(resolve(inConstructor('for (;;) { probe(refs.h); break; }'))).toEqual({
+            path: ['h'],
+            root: 'param#1',
+        });
+    });
+
+    it('should treat a property read from a spread object as unknown', () => {
+        expect(
+            resolve('const RESTING = {}; const state = { ...RESTING }; probe(state.brand)'),
+        ).toEqual({
+            path: ['brand'],
+            root: undefined,
+        });
+    });
+});

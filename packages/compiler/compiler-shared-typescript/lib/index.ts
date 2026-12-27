@@ -5,6 +5,7 @@ export * from './binding/typescript-extras';
 export * from './parse/create-ts-source-file-from-source';
 export * from './parse/extract-imports';
 export * from './parse/function-like';
+export * from './sources/code-analysis-error';
 export * from './sources/comments';
 export * from './sources/component-file';
 export * from './sources/parsed-source';

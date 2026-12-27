@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix (DL#288):** the binding resolver no longer crashes on `for (;;)` (a loop with no initializer).
+- **New (DL#288):** `CodeAnalysisError`, `analyzingNode`, `locatingCrashes` and `codeAnalysisLocation`:
+  a crash while analysing code names the source file and line.
 - **New (DL#284):** `SourceFileCache` parses a component's file and its relative imports once per run;
   `ParsedSource` gives the text, syntax tree, binding resolver, comments and `jay-allow` suppressions.
 - **New (DL#284):** helpers for validators: `interactiveConstructors`, `refAccess`, `isGlobalAccess`, `isParam`, `resolveKnown`.
