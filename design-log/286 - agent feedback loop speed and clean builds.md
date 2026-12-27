@@ -67,7 +67,7 @@ Session analytics over a month of agent work on jay (168 sessions) showed agents
 - Smoke-test `yarn test:pages`: passes on current pages, fails listing an added unregistered page; ~0.1s.
 
 - Full `yarn test` (concurrency 4, hydration split, 30s dev-server hook timeout): 74/74 packages pass in 143s. Earlier runs at the same settings hit pre-existing load-sensitive failures in `page-variants` ("lists a variant created after startup") and, before the hook timeout, a `source-editing` `beforeAll` timeout. A clean build + full test run leaves `git status` without generated-file changes.
-- `page-reload` fails 2 of 4 runs under artificial CPU load on unchanged `main` code (duplicate reload of the affected tab) — pre-existing, load sensitive in default mode too.
+- `page-reload` fails 2 of 4 runs under artificial CPU load on unchanged `main` code (duplicate reload of the affected tab) — pre-existing, load sensitive in default mode too. ⚠️ Corrected by DL#287: a duplicate watcher event, fixed there with the other two flakes.
 - `yarn confirm:changed` on this branch (35 changed packages): build + type check + test in ~145s; full `build:check-types` 18s.
 
 - Externalizing stack-server-build: `dev-server/dist/index.js` 261KB → 161KB, `stack-cli/dist/index.js` 365KB → 311KB; both now import it and no longer define `serverModuleCache`. dev-server 968/968 (twice), stack-cli 365/365, smoke-test 176/176 (runs the `jay-stack-cli` bin for dev and build), fake-shop 9/9, design-system-demo 9/9.
