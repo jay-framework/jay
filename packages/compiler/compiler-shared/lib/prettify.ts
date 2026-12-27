@@ -24,6 +24,14 @@ ${code}`);
 }
 
 /**
+ * Formats generated YAML or Markdown the way the repo's `.prettierrc` does, so generated files that are
+ * committed (agent-kit indexes) come out already formatted and a dev-server run leaves no diff.
+ */
+export async function prettifyDocument(code: string, parser: 'yaml' | 'markdown'): Promise<string> {
+    return await prettier.format(code, { printWidth: 100, singleQuote: true, parser });
+}
+
+/**
  * Several `<script type="application/…">` bodies carry YAML whose indentation is significant: neither
  * the line-collapse below nor js-beautify preserves its nesting, and collapsing it can even yield
  * invalid YAML. Each such block is swapped out for a placeholder before formatting and restored

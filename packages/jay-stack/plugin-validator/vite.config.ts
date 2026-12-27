@@ -1,7 +1,9 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vite';
+import { testSourceResolve } from '../../../dev-environment/test-source-resolve';
 
 export default defineConfig({
+    resolve: testSourceResolve(),
     build: {
         minify: false,
         target: 'node20',

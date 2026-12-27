@@ -1,6 +1,8 @@
 import { Connect, ViteDevServer } from 'vite';
 import { createViteServer } from './vite-factory';
 import { createDevServerHooks } from './dev-server-hooks';
+import { RenderGate } from './render-gate';
+import { changedSinceLastEvent } from './watch-events';
 import {
     JayRoute,
     JayRoutes,
@@ -750,13 +752,14 @@ function mkRoute(
     slowlyPhase: SlowlyChangingPhase,
     options: DefaultedDevServerOptions,
     slowRenderCache: SlowRenderCache,
+    renderGate: RenderGate,
     freezeStore: FreezeStore | undefined,
     projectInit?: ProjectClientInitInfo,
     allPluginsWithInit: PluginWithInit[] = [],
     allPluginClientInits: PluginClientInitInfo[] = [],
 ): DevServerRoute {
     const routePath = routeToExpressRoute(route);
-    const handler = async (req: Request, res: Response) => {
+    const renderPage = async (req: Request, res: Response) => {
         // Start request timing
         const timing = getDevLogger()?.startRequest(req.method, req.path);
 
@@ -902,6 +905,7 @@ function mkRoute(
             timing?.end();
         }
     };
+    const handler = (req: Request, res: Response) => renderGate.render(() => renderPage(req, res));
     return { path: routePath, handler, fsRoute: route };
 }
 
@@ -1856,6 +1860,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     // Files are written to <buildFolder>/pre-rendered/
     const slowRenderCacheDir = path.join(buildFolder!, 'pre-rendered');
     const slowRenderCache = new SlowRenderCache(slowRenderCacheDir, pagesRootFolder);
+    const renderGate = new RenderGate();
 
     // Get init info for embedding in generated pages
     const projectInit = lifecycleManager.getProjectInit() ?? undefined;
@@ -1876,6 +1881,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
                 slowlyPhase,
                 options,
                 slowRenderCache,
+                renderGate,
                 freezeStore,
                 projectInit,
                 pluginsWithInit,
@@ -1893,6 +1899,7 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
     _watchLinkedFiles = setupSlowRenderCacheInvalidation(
         vite,
         slowRenderCache,
+        renderGate,
         pagesRootFolder,
         buildFolder,
         () => routeTable.allRoutes(),
@@ -1936,10 +1943,11 @@ export async function mkDevServer(rawOptions: DevServerOptions): Promise<DevServ
         service,
         errorPageHandler:
             (status: number): RequestHandler =>
-            async (req: Request, res: Response) => {
-                const url = (req.originalUrl || req.url || '/').split('?')[0];
-                await _renderDevErrorPage(res, { status, url });
-            },
+            (req: Request, res: Response) =>
+                renderGate.render(async () => {
+                    const url = (req.originalUrl || req.url || '/').split('?')[0];
+                    await _renderDevErrorPage(res, { status, url });
+                }),
     };
 }
 
@@ -1972,8 +1980,9 @@ function setupServiceHotReload(
     // Watch the init file for changes
     vite.watcher.add(initFilePath);
 
+    const changed = changedSinceLastEvent();
     vite.watcher.on('change', async (changedPath) => {
-        if (changedPath === initFilePath) {
+        if (changedPath === initFilePath && changed(changedPath)) {
             getLogger().info('[Services] lib/init.ts changed, reloading services...');
             try {
                 await lifecycleManager.reload();
@@ -2128,6 +2137,7 @@ function sendPageReload(vite: ViteDevServer, routePatterns: string[], triggeredB
 function setupSlowRenderCacheInvalidation(
     vite: ViteDevServer,
     cache: SlowRenderCache,
+    renderGate: RenderGate,
     pagesRootFolder: string,
     buildFolder: string,
     liveRoutes: () => JayRoute[],
@@ -2162,11 +2172,17 @@ function setupSlowRenderCacheInvalidation(
 
     // A file replaced by delete + recreate arrives as `unlink` + `add`, not `change` — always on
     // macOS (fsevents), and elsewhere when the gap exceeds chokidar's atomic window (DL#251).
-    vite.watcher.on('change', invalidateForWatchedFile);
-    vite.watcher.on('add', invalidateForAddedOrRemovedFile);
+    // A write can be reported more than once; act on each version of a file once (DL#287).
+    const changed = changedSinceLastEvent();
+    vite.watcher.on('change', (changedPath) => {
+        if (changed(changedPath)) void invalidateForWatchedFile(changedPath);
+    });
+    vite.watcher.on('add', (addedPath) => {
+        if (changed(addedPath)) invalidateForAddedOrRemovedFile(addedPath);
+    });
     vite.watcher.on('unlink', (removedPath) => {
         keepLinkedFileWatched(removedPath);
-        invalidateForAddedOrRemovedFile(removedPath);
+        if (changed(removedPath)) invalidateForAddedOrRemovedFile(removedPath);
     });
 
     return watchLinkedFiles;
@@ -2226,9 +2242,11 @@ function setupSlowRenderCacheInvalidation(
         // CSS content is inlined in the SSR output; component jay-html templates
         // are injected into pages. Both require cache invalidation on change.
         if (watchedFiles.has(changedPath)) {
-            clearServerElementCache();
-            return cache
-                .clear()
+            return renderGate
+                .invalidate(() => {
+                    clearServerElementCache();
+                    return cache.clear();
+                })
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache cleared (linked file changed: ${changedPath})`,
@@ -2246,9 +2264,11 @@ function setupSlowRenderCacheInvalidation(
 
         // Page jay-html files inside the pages folder
         if (changedPath.endsWith('.jay-html') && changedPath.startsWith(pagesRootFolder)) {
-            clearServerElementCache();
-            return cache
-                .clear()
+            return renderGate
+                .invalidate(() => {
+                    clearServerElementCache();
+                    return cache.clear();
+                })
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache cleared (jay-html changed: ${changedPath})`,
@@ -2268,8 +2288,11 @@ function setupSlowRenderCacheInvalidation(
             // The jay-html is in the same directory as page.ts
             const dir = path.dirname(changedPath);
             const jayHtmlPath = path.join(dir, 'page.jay-html');
-            clearServerElementCache();
-            return invalidatePageAndVariants(jayHtmlPath)
+            return renderGate
+                .invalidate(() => {
+                    clearServerElementCache();
+                    return invalidatePageAndVariants(jayHtmlPath);
+                })
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (page.ts changed)`,
@@ -2283,8 +2306,11 @@ function setupSlowRenderCacheInvalidation(
         if (changedPath.endsWith('.jay-contract')) {
             // The jay-html has the same name as the contract
             const jayHtmlPath = changedPath.replace('.jay-contract', '.jay-html');
-            clearServerElementCache();
-            return invalidatePageAndVariants(jayHtmlPath)
+            return renderGate
+                .invalidate(() => {
+                    clearServerElementCache();
+                    return invalidatePageAndVariants(jayHtmlPath);
+                })
                 .then(() => {
                     getLogger().info(
                         `[SlowRender] Cache invalidated for ${jayHtmlPath} (contract changed)`,

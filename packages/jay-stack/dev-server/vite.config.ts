@@ -1,7 +1,9 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vitest/config';
+import { testSourceResolve } from '../../../dev-environment/test-source-resolve';
 
 export default defineConfig({
+    resolve: testSourceResolve(),
     build: {
         minify: false,
         target: 'es2020',
@@ -17,6 +19,8 @@ export default defineConfig({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/view-state-merge',
+                '@jay-framework/compiler-jay-stack',
                 /^node:/,
                 '@jay-framework/component',
                 '@jay-framework/json-patch',
@@ -27,6 +31,7 @@ export default defineConfig({
                 '@jay-framework/stack-route-scanner',
                 '@jay-framework/stack-client-runtime',
                 '@jay-framework/stack-server-runtime',
+                '@jay-framework/stack-server-build',
                 '@jay-framework/compiler-shared',
                 '@jay-framework/compiler-jay-html',
                 'vite',
@@ -37,6 +42,9 @@ export default defineConfig({
     },
     test: {
         globals: true,
+        // Tests start dev servers and browsers in hooks; under a loaded machine (yarn test runs
+        // packages in parallel) that takes longer than vitest's 10s default.
+        hookTimeout: 30000,
         globalSetup: resolve(__dirname, 'test/global-teardown.ts'),
     },
 });

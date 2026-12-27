@@ -1,7 +1,9 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vitest/config';
+import { testSourceResolve } from '../../../dev-environment/test-source-resolve';
 
 export default defineConfig({
+    resolve: testSourceResolve(),
     build: {
         minify: false,
         target: 'es2020',
@@ -17,6 +19,9 @@ export default defineConfig({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/compiler-shared',
+                '@jay-framework/ssr-runtime',
+                '@jay-framework/view-state-merge',
                 '@jay-framework/component',
                 '@jay-framework/json-patch',
                 '@jay-framework/logger',

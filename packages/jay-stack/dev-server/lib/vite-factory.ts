@@ -26,6 +26,20 @@ export const JAY_RUNTIME_SINGLETONS = [
     '@jay-framework/json-patch',
 ];
 
+/**
+ * Monorepo tests run with `JAY_TEST_FROM_SOURCE=1` resolve `@jay-framework/*` to `lib/` sources
+ * (dev-environment/test-source-resolve.ts). That alias reaches this inner server through the
+ * environment, so browser and SSR code it serves comes from sources too. Unset outside those tests.
+ */
+function testSourceAlias(): Array<{ find: RegExp; replacement: string }> {
+    const serialized = process.env.JAY_SOURCE_ALIAS;
+    if (!serialized) return [];
+    return (JSON.parse(serialized) as Array<[string, string]>).map(([find, replacement]) => ({
+        find: new RegExp(find),
+        replacement,
+    }));
+}
+
 export interface CreateViteServerOptions {
     /** Project root directory */
     projectRoot: string;
@@ -124,6 +138,7 @@ export async function createViteServer(options: CreateViteServerOptions): Promis
         // resolve to a separate instance → duplicate createJayContext() → runtime crash.
         resolve: {
             dedupe: JAY_RUNTIME_SINGLETONS,
+            alias: testSourceAlias(),
         },
         // SSR configuration
         ssr: {

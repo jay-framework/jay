@@ -1,8 +1,10 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vitest/config';
 import { makeCliRunnable } from './scripts/make-cli-runnable';
+import { testSourceResolve } from '../../../dev-environment/test-source-resolve';
 
 export default defineConfig({
+    resolve: testSourceResolve(),
     build: {
         minify: false,
         target: 'es2020',
@@ -15,6 +17,8 @@ export default defineConfig({
         },
         rollupOptions: {
             external: [
+                '@jay-framework/plugin-validator',
+                '@jay-framework/compiler-inline-composition',
                 /^node:/,
                 '@jay-framework/component',
                 '@jay-framework/json-patch',
@@ -25,6 +29,7 @@ export default defineConfig({
                 '@jay-framework/stack-route-scanner',
                 '@jay-framework/stack-client-runtime',
                 '@jay-framework/stack-server-runtime',
+                '@jay-framework/stack-server-build',
                 'vite',
                 '@jay-framework/rollup-plugin',
                 '@jay-framework/vite-plugin',
