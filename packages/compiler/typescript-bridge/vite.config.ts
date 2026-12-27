@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
+import { testSourceResolve } from '../../../dev-environment/test-source-resolve';
 
 export default defineConfig({
+    resolve: testSourceResolve(),
     build: {
         lib: {
             entry: 'lib/index.ts',

@@ -18,6 +18,7 @@ import {
     type DynamicContractConfig,
     normalizeActionEntry,
     pluginStylePaths,
+    prettifyDocument,
 } from '@jay-framework/compiler-shared';
 import { createRequire } from 'module';
 import { type ScannedPlugin, scanPlugins } from '@jay-framework/stack-server-runtime';
@@ -663,12 +664,24 @@ export async function materializeContracts(
     // Write plugins-index.yaml to agent-kit/ root (parent of materialized-contracts/)
     const agentKitDir = path.dirname(outputDir);
     const pluginsIndexPath = path.join(agentKitDir, 'plugins-index.yaml');
-    fs.writeFileSync(pluginsIndexPath, YAML.stringify(pluginsIndex), 'utf-8');
+    fs.writeFileSync(
+        pluginsIndexPath,
+        await prettifyDocument(YAML.stringify(pluginsIndex), 'yaml'),
+        'utf-8',
+    );
 
     const designSystemIndexPath = path.join(agentKitDir, 'design-system-index.yaml');
-    fs.writeFileSync(designSystemIndexPath, YAML.stringify(designSystem), 'utf-8');
+    fs.writeFileSync(
+        designSystemIndexPath,
+        await prettifyDocument(YAML.stringify(designSystem), 'yaml'),
+        'utf-8',
+    );
     const addMenuPath = path.join(agentKitDir, 'design-system.md');
-    fs.writeFileSync(addMenuPath, renderAddMenu(designSystem), 'utf-8');
+    fs.writeFileSync(
+        addMenuPath,
+        await prettifyDocument(renderAddMenu(designSystem), 'markdown'),
+        'utf-8',
+    );
 
     if (verbose) {
         getLogger().info(`\n✅ Plugins index written to: ${pluginsIndexPath}`);

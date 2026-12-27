@@ -22,6 +22,7 @@ import {
     parseAction,
     compileAction,
     defaultContractResolver,
+    noteExportedTypesFileChanged,
     type JayImportResolver,
     type ContractResolver,
 } from '@jay-framework/compiler-jay-html';
@@ -75,6 +76,22 @@ function createContractResolver(
     };
 }
 
+/**
+ * Writes a generated definition file and tells the shared type analyzer about it. Sibling files are
+ * analyzed concurrently through one persistent LanguageService: one that reached this file before it was
+ * written cached it as missing, so without the version bump a later importer sees a stale, empty module.
+ */
+async function writeAndNoteDefinitionFile(
+    dirname: string,
+    filename: string,
+    source: string,
+    extension: string,
+): Promise<string> {
+    const generatedFilename = await writeDefinitionFile(dirname, filename, source, extension);
+    noteExportedTypesFileChanged(generatedFilename);
+    return generatedFilename;
+}
+
 export function jayDefinitions(projectRoot: string) {
     return {
         name: 'jay:definitions', // this name will show up in warnings and errors
@@ -125,7 +142,7 @@ export function jayDefinitions(projectRoot: string) {
                 const tsCode: string = checkValidationErrors(
                     generateElementDefinitionFile(parsedFile),
                 );
-                const generatedFilename = await writeDefinitionFile(
+                const generatedFilename = await writeAndNoteDefinitionFile(
                     dirname,
                     filename,
                     tsCode,
@@ -148,7 +165,7 @@ export function jayDefinitions(projectRoot: string) {
                 // Check validation errors before generating file
                 const validatedTsCode: string = checkValidationErrors(tsCode);
 
-                const generatedFilename = await writeDefinitionFile(
+                const generatedFilename = await writeAndNoteDefinitionFile(
                     dirname,
                     filename,
                     validatedTsCode,
@@ -169,7 +186,7 @@ export function jayDefinitions(projectRoot: string) {
 
                 const validatedTsCode: string = checkValidationErrors(tsCode);
 
-                const generatedFilename = await writeDefinitionFile(
+                const generatedFilename = await writeAndNoteDefinitionFile(
                     dirname,
                     filename,
                     validatedTsCode,

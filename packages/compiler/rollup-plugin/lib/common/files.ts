@@ -1,7 +1,12 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { PluginContext } from 'rollup';
-import { getBasePath, JAY_DTS_EXTENSION, JAY_EXTENSION } from '@jay-framework/compiler-shared';
+import {
+    getBasePath,
+    JAY_DTS_EXTENSION,
+    JAY_EXTENSION,
+    prettify,
+} from '@jay-framework/compiler-shared';
 import { mkdir, readFile } from 'node:fs/promises';
 import { writeFile } from 'fs/promises';
 import { getLogger } from '@jay-framework/logger';
@@ -30,7 +35,8 @@ export async function writeDefinitionFile(
     extension: string,
 ): Promise<string> {
     const name = path.resolve(dirname, `${filename}${extension}`);
-    await writeFile(name, source, { encoding: 'utf8', flag: 'w' });
+    // Definition files are often committed; write them already formatted so a build leaves no diff
+    await writeFile(name, await prettify(source), { encoding: 'utf8', flag: 'w' });
     return name;
 }
 

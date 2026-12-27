@@ -1,7 +1,9 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vitest/config';
+import { testSourceResolve } from '../../../dev-environment/test-source-resolve';
 
 export default defineConfig({
+    resolve: testSourceResolve(),
     build: {
         minify: false,
         target: 'es2020',
@@ -37,6 +39,9 @@ export default defineConfig({
     },
     test: {
         globals: true,
+        // Tests start dev servers and browsers in hooks; under a loaded machine (yarn test runs
+        // packages in parallel) that takes longer than vitest's 10s default.
+        hookTimeout: 30000,
         globalSetup: resolve(__dirname, 'test/global-teardown.ts'),
     },
 });

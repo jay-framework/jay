@@ -17,6 +17,7 @@ yarn build:watch          # Watch mode for all packages
 yarn build:check-types    # TypeScript type checking only
 yarn test                 # Run all tests (Vitest via wsrun)
 yarn confirm              # Full validation: rebuild + type check + test + format
+yarn confirm:changed      # Same, for packages changed since origin/main (see Fast test loop)
 yarn format               # Prettier + fix imports + trailing newlines
 yarn clean                # Remove dist directories
 yarn reinstall            # Full clean + yarn install + rebuild
@@ -30,6 +31,39 @@ To run a single test file:
 cd packages/<group>/<package>
 yarn vitest run test/<test-file>.test.ts
 ```
+
+### Fast test loop
+
+Don't run the root `yarn build` (~3 min) or `yarn confirm` while iterating. A test imports its own package from `lib/`, but other `@jay-framework/*` packages from their built `dist/`, so an upstream edit is invisible until that package is rebuilt. Two ways around that:
+
+- **Source mode (preferred):** `JAY_TEST_FROM_SOURCE=1 yarn vitest run …` resolves runtime, compiler and jay-stack packages to `lib/` sources, including the browser and SSR code dev-server's inner Vite serves. No build needed. Plugins (`packages/plugins/*`) and bins run as child processes (`jay-cli`, `jay-stack-cli`) still load `dist/`. dev-server's reload-count tests (`page-reload`, `route-rescan`, `page-variants`) are timing sensitive and can fail under machine load in either mode; rerun a failure on its own before debugging it.
+- **Rebuild only what you edited:** `cd packages/<group>/<package> && yarn build:js` (~1s, skips types). `dev-server` and `stack-cli` bundle `stack-server-build`, so after editing it, rebuild those too before running anything through their `dist/` (examples, smoke test, CLI).
+
+Which suite to run (standalone wall-clock times):
+
+| Change in                                                                                       | Run                                                                                                                                                          | Time |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| runtime, component, compiler, compiler-jay-html, rollup-plugin, stack-server-runtime, stack-cli | that package's `yarn vitest run`                                                                                                                             | 1–7s |
+| anything that affects SSR or hydration output                                                   | one hydration fixture: `cd packages/jay-stack/dev-server && JAY_TEST_FROM_SOURCE=1 yarn vitest run test/hydration-page.test.ts -t '4a. Phase-aware forEach'` | ~4s  |
+| dev-server                                                                                      | the relevant test file; the whole suite is ~40s                                                                                                              |      |
+
+Hydration fixtures are split by theme across `test/hydration-{page,headless,headfull,async}.test.ts` (shared harness in `hydration-harness.ts`). Regenerate compiler fixture snapshots with `UPDATE_FIXTURES=1`.
+
+Before reporting done, run `yarn confirm:changed` (~2 min): metadata check, then build, type check and test of the packages changed since `origin/main`, then prettier on the changed files. It does not test dependents of what you changed. When you change something many packages rely on, run their suites too, or run the full `yarn confirm`.
+
+### Running and stopping a dev server
+
+Start an example's dev server with `--test-mode` so it can be stopped cleanly. It picks a free port, so several worktrees can run at once. Read the URL from the `Dev Server: http://localhost:<port>` line. Stop it through its shutdown endpoint, not with `pkill -f`, which also kills dev servers in other worktrees. Details: `packages/jay-stack/stack-cli/agent-kit-template/designer/cli-commands.md` (Test mode endpoints).
+
+```bash
+yarn dev --test-mode            # or --timeout <seconds> to stop on its own
+curl -s http://localhost:<port>/_jay/health
+curl -X POST http://localhost:<port>/_jay/shutdown
+```
+
+### Smoke-test pages
+
+A new page in `examples/jay-stack/smoke-test/src/pages/` must be linked from the index page (`src/pages/page.jay-html`) and visited in `test/smoke.test.ts`. `yarn test:pages` in that example checks both in under a second.
 
 ## Monorepo Structure
 

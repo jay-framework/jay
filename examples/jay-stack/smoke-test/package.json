@@ -12,7 +12,8 @@
     "clean": "rimraf dist && rimraf build && rimraf -g 'src/**/*.d.ts'",
     "serve": "jay-stack-cli serve --port 4000",
     "test:smoke": "npx vitest run test/smoke.test.ts",
-    "test": "npm run test:smoke"
+    "test:pages": "npx vitest run test/pages-registered.test.ts",
+    "test": "npm run test:pages && npm run test:smoke"
   },
   "dependencies": {
     "@jay-framework/editing-policy": "workspace:^",

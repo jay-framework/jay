@@ -1,8 +1,10 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vitest/config';
 import { makeCliRunnable } from './scripts/make-cli-runnable';
+import { testSourceResolve } from '../../../dev-environment/test-source-resolve';
 
 export default defineConfig({
+    resolve: testSourceResolve(),
     build: {
         minify: false,
         target: 'es2020',
