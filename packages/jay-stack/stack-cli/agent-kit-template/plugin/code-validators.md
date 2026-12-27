@@ -42,7 +42,9 @@ There is no type checker: you see syntax and names, not types.
 | `isParam(source, node, param)`              | Is this the parameter `param`?                                                                                   |
 | `resolveKnown(source, node)`                | What an expression refers to: `root` (a function, import, parameter, global, …) and property `path`              |
 
-They follow aliases and destructuring. **Unknown means silent:** when a value is not certain, for example because the variable is assigned again, they answer `undefined` or `false`. Do the same in your own code, so that a warning is always worth reading.
+They follow aliases and destructuring. **Unknown means silent:** when a value is not certain, for example because the variable is assigned again, they answer `undefined` or `false`. Do the same in your own code, so that a warning is always worth reading. A property read from an object with a spread (`{ ...defaults }`) is unknown too, unless it is written after the spread.
+
+**Crashes name the code.** If your validator throws, `jay-stack validate` reports `Validator "<plugin>/<name>" threw at src/lib/file.ts:12: …` when the crash happened inside the helpers. To get the same for your own walk, wrap the work on a node in `analyzingNode(node, () => …)` from `@jay-framework/compiler-shared-typescript`. Validators run over every file the page imports, so expect any valid JS/TS shape.
 
 ## Example: no `alert()` in interactive code
 

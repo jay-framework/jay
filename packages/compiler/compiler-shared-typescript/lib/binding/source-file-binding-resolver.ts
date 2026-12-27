@@ -1,5 +1,6 @@
 import type * as ts from 'typescript';
 import tsBridge from '@jay-framework/typescript-bridge';
+import { analyzingNode } from '../sources/code-analysis-error';
 
 const {
     isIdentifier,
@@ -135,7 +136,8 @@ export class SourceFileBindingResolver {
             return node;
         };
 
-        const visitor = (node: ts.Node): ts.Node => {
+        const visitor = (node: ts.Node): ts.Node => analyzingNode(node, () => bindNode(node));
+        const bindNode = (node: ts.Node): ts.Node => {
             if (isFunctionDeclaration(node)) nbResolversQueue[0].addFunctionDeclaration(node);
 
             if (isVariableStatement(node)) nbResolversQueue[0].addVariableStatement(node);
@@ -145,7 +147,11 @@ export class SourceFileBindingResolver {
                 return doWithChildBindingResolver(node, () =>
                     nbResolversQueue[0].addFunctionParams(node),
                 );
-            } else if (isForStatement(node) && isVariableDeclarationList(node.initializer)) {
+            } else if (
+                isForStatement(node) &&
+                node.initializer &&
+                isVariableDeclarationList(node.initializer)
+            ) {
                 return doWithChildBindingResolver(node, () =>
                     nbResolversQueue[0].addVariableDeclarationList(
                         node.initializer as ts.VariableDeclarationList,
@@ -175,9 +181,12 @@ export class SourceFileBindingResolver {
 
     /** Runs after all names are bound: a function can assign a variable declared further down. */
     private markReassignedVariables(sourceFile: ts.SourceFile) {
-        findAssignedIdentifiers(sourceFile).forEach((identifier) => {
-            this.findBindingResolver(identifier).resolveIdentifier(identifier).reassigned = true;
-        });
+        findAssignedIdentifiers(sourceFile).forEach((identifier) =>
+            analyzingNode(identifier, () => {
+                this.findBindingResolver(identifier).resolveIdentifier(identifier).reassigned =
+                    true;
+            }),
+        );
     }
 
     findBindingResolver(node: ts.Node): NameBindingResolver {
@@ -187,7 +196,9 @@ export class SourceFileBindingResolver {
     }
 
     explain(expression: ts.Expression): Variable {
-        return this.findBindingResolver(expression).resolvePropertyAccessChain(expression);
+        return analyzingNode(expression, () =>
+            this.findBindingResolver(expression).resolvePropertyAccessChain(expression),
+        );
     }
 
     explainFlattenedVariableType(flattened: FlattenedAccessChain): ResolvedType {
