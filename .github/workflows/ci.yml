@@ -1,6 +1,7 @@
 name: CI
 
-# The same stages as `yarn confirm`, in check mode: nothing here may change a tracked file (DL#288).
+# The stages of `yarn confirm`, in check mode: nothing here may change a tracked file. The build runs
+# once; type check and the test groups run in parallel on its output (DL#288).
 
 on:
   pull_request:
@@ -22,12 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Enable Corepack
+        run: corepack enable
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-
-      - name: Enable Corepack
-        run: corepack enable
+          cache: yarn
 
       - name: Install dependencies
         run: yarn install --immutable
@@ -48,40 +50,101 @@ jobs:
             exit 1
           fi
 
-  verify:
-    name: Build and test
+  build:
+    name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
 
       - name: Enable Corepack
         run: corepack enable
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+
       - name: Install dependencies
         run: yarn install --immutable
-
-      - name: Install Chromium for Playwright
-        run: yarn workspace @jay-framework/dev-server exec playwright install --with-deps chromium
 
       - name: Build
         run: yarn build
 
-      - name: Type check
-        run: yarn build:check-types
-
-      - name: Test
-        run: yarn test
-
-      - name: Build and tests left the tree unchanged
+      - name: Build left the tree unchanged
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git status --porcelain
             git diff
-            echo "::error::Build or tests changed tracked files or left untracked ones. Generated files must be committed formatted, and tests must clean up."
+            echo "::error::The build changed tracked files. Generated files must be committed formatted."
+            exit 1
+          fi
+
+      # Every ignored file the build wrote (dist/, build/, generated definitions), without dependencies.
+      - name: Pack build output
+        run: |
+          git ls-files --others --ignored --exclude-standard --directory \
+            | grep -vE '(^|/)(node_modules|\.yarn)/' > build-output.txt
+          tar -czf build-output.tgz -T build-output.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: build-output.tgz
+          retention-days: 1
+
+  verify:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Type check
+            run: yarn build:check-types
+          - name: Unit tests
+            run: yarn wsrun -p '@jay-framework/*' -p 'create-jay' -x @jay-framework/dev-server -te --concurrency 4 --report test
+          - name: Dev server tests
+            browser: true
+            run: yarn workspace @jay-framework/dev-server test
+          - name: Example tests
+            browser: true
+            run: yarn wsrun -p 'example-jay-*' -te --concurrency 4 --report test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+
+      - name: Unpack build output
+        run: tar -xzf build-output.tgz && rm build-output.tgz
+
+      - name: Install Chromium for Playwright
+        if: matrix.browser
+        run: yarn workspace @jay-framework/dev-server exec playwright install --with-deps chromium
+
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
+      - name: Tests left the tree unchanged
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git diff
+            echo "::error::Tests changed tracked files or left untracked ones behind."
             exit 1
           fi
