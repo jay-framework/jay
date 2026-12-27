@@ -1,0 +1,87 @@
+name: CI
+
+# The same stages as `yarn confirm`, in check mode: nothing here may change a tracked file (DL#288).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Package metadata
+        run: yarn check:package-metadata
+
+      - name: Workspace dependencies are external
+        run: yarn check:externals
+
+      - name: Formatting
+        run: yarn prettier --check .
+
+      - name: Lockfile has no private registry URLs
+        run: |
+          if grep -nE '__archiveUrl|wixpress' yarn.lock; then
+            echo "::error file=yarn.lock::yarn.lock references a private registry. Run 'node scripts/clean-lockfile.mjs'."
+            exit 1
+          fi
+
+  verify:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install Chromium for Playwright
+        run: yarn workspace @jay-framework/dev-server exec playwright install --with-deps chromium
+
+      - name: Build
+        run: yarn build
+
+      - name: Type check
+        run: yarn build:check-types
+
+      - name: Test
+        run: yarn test
+
+      - name: Build and tests left the tree unchanged
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git diff
+            echo "::error::Build or tests changed tracked files or left untracked ones. Generated files must be committed formatted, and tests must clean up."
+            exit 1
+          fi
