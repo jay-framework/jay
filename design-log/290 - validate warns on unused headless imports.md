@@ -1,6 +1,6 @@
 # 290 - validate warns on unused headless imports
 
-**Status: [Design]**
+**Status: [Implemented] (live VCs pending QA)**
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -106,3 +106,15 @@ export function checkUnusedHeadlessImports(jayHtml: JayHtmlSourceFile): string[]
 ## Review history
 
 - **Round 1** (independent reviewer): READY, non-blocking findings. Addressed: Error-contract detection settled as `imp.contract === ERROR_CONTRACT` (✅ `pluginName` is unset on the Error branch); `contractAttr` parser field made mandatory with rebuild + consumer-test note; examples count clarified (59 total / 52 checked / 0 unused); `--compile-only` exclusion stated; V2 gained `as=`+`template=` and post-sync wrapper cases; V4 carried-import behaviour kept ⚠️ pending DL #289; cited code confirmed (`isRegionRuleSuppressed` 1512-1523, `jay-validations` parsing :688/:932, tag resolution :818/:823/:920, per-file loop 2215-2219/2284, `run-validate.ts:27-28`, `REGION-NOT-LINKED` page-only 2224-2229); `run-sync.ts:4` downgraded to weak evidence in favour of `:77-88`. The pre-existing duplicate #288 index entry is unrelated and left as is.
+
+## Implementation Results
+
+- **Phase 1:** `contractAttr` added to `JayHeadlessImports` and set unconditionally in the result object (the parser already rejects an import without `contract=` before that point, so the conditional spread was not needed). No exact-shape `headlessImports` assertion broke: compiler-jay-html 957 passed / 1 expected fail / 4 skipped.
+- **Phase 2:** `checkUnusedHeadlessImports` + call site in `validate.ts`, right after the tag-coverage block (after the `compileOnly` `continue`). Body walk uses `querySelectorAll('*')`; both sides of the tag comparison are lowercased.
+- **Tests:** `validate-unused-headless-import.test.ts` 17/17 — the 7 repro tests from c3946c249 with expectations unchanged (only the import line grew), plus V2: `forEach`, `if`, nested in another `<jay:X>`, mixed-case tag, `as=`+`template=` (used / unused), `<style>`-only use warns, Error contract skipped, wrapper kept after a real `syncPageContent` run, component template under `componentsBase` warns (temp project). stack-cli 383/383.
+- **V4 deviation:** DL #289 is not on this branch (open PR), so V4 is the hand-written equivalent (filled `template=` region with an inline nested `<jay:widget>` + both imports: silent; region deleted: both warn). The real carried-import path is not tested here; re-check after #289 merges.
+- **Gate:** `yarn confirm` — 6630 tests passed, 1 failed: smoke-test "production self-hosted /preformatted step 1" timed out (928 s) under the full parallel run; rerun alone 176/176. Format step clean.
+- **V5:** built CLI `jay-stack validate` in design-system-demo, fake-shop, mood-tracker-plugin, smoke-test: 0 `UNUSED-HEADLESS-IMPORT`.
+- **V6 (live):** pending QA.
+- **Docs:** validation-guide row + "Removing a component" scenario; example agent-kit copies refreshed by copying the template (this also carries earlier template wording, e.g. DL#284 suppression comments, that the copies had not picked up yet). CHANGELOG under `## Unreleased`.
+- **Claims falsified:** none.
