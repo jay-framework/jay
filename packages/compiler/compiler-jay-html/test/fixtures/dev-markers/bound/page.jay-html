@@ -7,6 +7,8 @@
     <p id="child">Hi <b id="in-child">{name}</b></p>
     <p id="entity">Write &#123;name&#125;</p>
     <p id="comment">Hi<!-- {name} --></p>
+    <p id="split-by-comment">{<!-- note -->name}</p>
+    <p id="split-by-element">{<b>name</b>}</p>
     <pre id="pre">{code}</pre>
     <ul><li id="item" forEach="items" trackBy="_id">{name}</li></ul>
     <ul><li id="literal-item" forEach="items" trackBy="_id">Item</li></ul>

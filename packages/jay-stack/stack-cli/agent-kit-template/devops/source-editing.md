@@ -95,19 +95,23 @@ entry of `permissionMap` whose `parts` is empty.
 
 ## 4. Decide how to edit (the decision rule)
 
-- **Static content** (no `contentFromBinding`, not inside a region): the text/attribute is authored in the
-  jay-html — edit `file` at `node.lines`.
-- **Partly bound element** (`node.bound`): its text when `bound.text`, and each attribute in
-  `bound.attributes`, come from data. Don't replace such a binding with the value you see on screen. What isn't
-  listed is authored in the jay-html, also inside a `forEach` or a `region`.
-- **Bound content** (`contentFromBinding`, or inside a `region`/`forEach` frame): the value comes from data,
-  not the markup. Read the binding at `node.lines` (e.g. `{post.content}`), then resolve its source:
-  - `stack` region frame → the `name` is the contract; map it via `agent-kit/plugins-index.yaml` to the
-    plugin's **editing guide** (see the plugin **source-editing** guide).
-  - `forEach` frame `itemId` identifies the record; route params (`route`/`routePattern`) identify the page
-    instance.
-  - Editing a bound value means editing its source (e.g. a markdown `.md` file, or a plugin's data via its
-    `devOnly` action), not the rendered markup.
+Decide per text or attribute that you want to change, not per element:
+
+- **It is bound** when `contentFromBinding` is set, or, for the element's text, `bound.text`, or, for an
+  attribute, its name is in `bound.attributes`. The value comes from data. Don't replace the binding with the
+  value you see on screen. Read the binding at `node.lines` (e.g. `{post.content}`), then resolve its source as
+  below.
+- **Otherwise it is authored** in the jay-html, also inside a `region` or a `forEach`: edit `file` at
+  `node.lines`. Inside a `forEach` the edit changes every item.
+
+The `stack` doesn't say whether something is bound. It helps to find the source of a bound value:
+
+- `stack` region frame → the `name` is the contract; map it via `agent-kit/plugins-index.yaml` to the
+  plugin's **editing guide** (see the plugin **source-editing** guide).
+- `forEach` frame `itemId` identifies the record; route params (`route`/`routePattern`) identify the page
+  instance.
+- Editing a bound value means editing its source (e.g. a markdown `.md` file, or a plugin's data via its
+  `devOnly` action), not the rendered markup.
 
 The inspector returns **locators, not resolved bindings** — it stays client-only, and the agent reads the
 jay-html + agent-kit to resolve. (The dev server does not resolve contracts; see DL#219 §2.)

@@ -121,3 +121,8 @@ All three steps are done.
 
 - Q3, Q4 and Q8: agreed.
 - Q6: such an element should say that it comes from a binding, with the mark that exists. It does: it has `contentFromBinding: true`, now also checked in the browser test. `node.bound` says the same in its own terms, so an editor that reads only `bound` doesn't offer to edit it.
+
+### Fixed in review (PR #287)
+
+- A comment inside a binding, `{<!-- note -->name}`, hid it: the compiler merges the text on both sides of a comment first (`mergeAdjacentTextNodes`, DL#243). The stamp now does too.
+- The guide's decision rule still called everything in a `forEach` or region bound. It now decides per text or attribute, by `bound` and `contentFromBinding`; the `stack` only helps to find the source.

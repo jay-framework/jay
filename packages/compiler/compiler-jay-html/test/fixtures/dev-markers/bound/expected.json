@@ -17,5 +17,7 @@
   "style": "style",
   "picture": "srcset",
   "video": "src",
-  "in-region": "#text"
+  "in-region": "#text",
+  "split-by-comment": "#text",
+  "split-by-element": null
 }

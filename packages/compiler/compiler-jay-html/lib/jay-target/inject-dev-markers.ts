@@ -92,11 +92,19 @@ function withOwnPart(element: HTMLElement, around: string[]): string[] {
 
 /** What comes from a binding on this element itself; what is in a child element is that child's own. */
 function boundParts(element: HTMLElement): string[] {
-    const hasBoundText = element.childNodes.some(
-        (n) => n.nodeType === NodeType.TEXT_NODE && hasBinding(n.rawText),
-    );
+    const hasBoundText = textRuns(element).some(hasBinding);
     const names = [...boundAttributes(element), ...boundSources(element)];
     return [...(hasBoundText ? ['#text'] : []), ...new Set(names)];
+}
+
+/** The texts between the child elements. Comments don't split a text: the compiler drops them first. */
+function textRuns(element: HTMLElement): string[] {
+    const runs = [''];
+    for (const child of element.childNodes) {
+        if (child.nodeType === NodeType.ELEMENT_NODE) runs.push('');
+        else if (child.nodeType === NodeType.TEXT_NODE) runs[runs.length - 1] += child.rawText;
+    }
+    return runs;
 }
 
 function boundAttributes(element: HTMLElement): string[] {
