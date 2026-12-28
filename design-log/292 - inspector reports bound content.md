@@ -116,3 +116,8 @@ All three steps are done.
 - **Inspector:** `__jayBound` in `generate-client-script.ts`; page `dev-server/test/15b-source-editing-bound` with slow, fast and interactive bindings, a `<picture>` and html-content, by point and by rect, without console messages. `source-editing.test.ts` 9/9.
 - **Deviations:** none.
 - **Claims falsified:** none.
+
+### Owner's answers (2026-12-28)
+
+- Q3, Q4 and Q8: agreed.
+- Q6: such an element should say that it comes from a binding, with the mark that exists. It does: it has `contentFromBinding: true`, now also checked in the browser test. `node.bound` says the same in its own terms, so an editor that reads only `bound` doesn't offer to edit it.

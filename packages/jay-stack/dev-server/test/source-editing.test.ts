@@ -338,6 +338,10 @@ describe('source-editing inspector — bound content (DL#292)', () => {
             expect(await answers('point', Object.keys(expected))).toEqual(expected);
             // A rect only chooses authored elements, so the generated heading gives its container.
             expect(await answers('rect', Object.keys(authored))).toEqual(authored);
+            const fromBinding = async (selector: string) =>
+                (await inspectElement(page, selector)).node?.contentFromBinding;
+            expect(await fromBinding('.article h2')).toBe(true);
+            expect(await fromBinding('.slow')).toBeUndefined();
             expect(problems).toEqual([]);
         } finally {
             await page.close(); // an open page would keep the server from closing
