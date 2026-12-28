@@ -123,12 +123,12 @@ export function checkUnusedHeadlessImports(jayHtml: JayHtmlSourceFile): string[]
 
 QA app: a copy of the sync QA app (local `test-plugin` with `test-widget`), a `dashboard` page that imports the widget, build under test `e0dd81cc3` (branch) vs main `9966ccf93`. `jay-stack validate` run for real in each state; each scenario has output, a rendered terminal screenshot and the commit under the workspace's `qa-evidence/unused-<scenario>/`.
 
-| Scenario | Build | Result |
-|---|---|---|
-| `unused-red-main`: widget removed from the body, import left in the head | main | no warning (the gap), exit 0 |
-| `unused-green-branch`: same page | branch | exactly 1 `UNUSED-HEADLESS-IMPORT` naming `<jay:test-widget>`, exit 0 |
-| `unused-cleared`: import removed | branch | no warning, exit 0 |
-| `unused-suppressed`: import kept with `jay-validations="UNUSED-HEADLESS-IMPORT"` | branch | no warning, exit 0 |
-| `unused-template`: design-system `header.jay-html` loses `<jay:test-widget>`, import kept | branch | exactly 1 warning on the template path, exit 0 |
+| Scenario                                                                                  | Build  | Result                                                                |
+| ----------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------- |
+| `unused-red-main`: widget removed from the body, import left in the head                  | main   | no warning (the gap), exit 0                                          |
+| `unused-green-branch`: same page                                                          | branch | exactly 1 `UNUSED-HEADLESS-IMPORT` naming `<jay:test-widget>`, exit 0 |
+| `unused-cleared`: import removed                                                          | branch | no warning, exit 0                                                    |
+| `unused-suppressed`: import kept with `jay-validations="UNUSED-HEADLESS-IMPORT"`          | branch | no warning, exit 0                                                    |
+| `unused-template`: design-system `header.jay-html` loses `<jay:test-widget>`, import kept | branch | exactly 1 warning on the template path, exit 0                        |
 
 Narrated demo: `jay-unused-import-warning-20261228.mp4` at the workspace root. Claims falsified: none.
