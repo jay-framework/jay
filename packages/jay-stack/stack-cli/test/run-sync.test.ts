@@ -282,7 +282,7 @@ describe('syncPageContent — nested headless imports of flattened templates', (
         const cart = importsForContract(result.content, 'cart-indicator');
         expect(cart).toHaveLength(1);
         expect(cart[0].getAttribute('plugin')).toEqual('@acme/cart');
-        expect(cart[0].textContent.trim()).toEqual('props:\n  size: small');
+        expect(cart[0].textContent.trim()).toEqual('size: small');
     });
 
     it('should re-base relative contract/template paths from the template folder to the page folder', async () => {

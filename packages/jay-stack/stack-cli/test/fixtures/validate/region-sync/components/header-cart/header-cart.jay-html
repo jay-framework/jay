@@ -2,8 +2,7 @@
 <head>
   <script type="application/jay-data" contract="./header-cart.jay-contract"></script>
   <script type="application/jay-headless" plugin="@acme/cart" contract="cart-indicator">
-props:
-  size: small
+size: small
   </script>
 </head>
 <body>
