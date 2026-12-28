@@ -1,0 +1,11 @@
+<html>
+<body>
+    <section jay-policy="hero">
+        <h2>Hi</h2>
+    </section>
+    <section jay-policy="other">
+        <h3>O</h3>
+    </section>
+
+</body>
+</html>

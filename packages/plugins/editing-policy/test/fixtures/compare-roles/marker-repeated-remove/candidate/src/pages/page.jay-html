@@ -1,0 +1,7 @@
+<html>
+<body>
+    <p jay-policy="card">A</p>
+    <p jay-policy="card">B</p>
+
+</body>
+</html>

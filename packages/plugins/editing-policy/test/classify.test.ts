@@ -184,6 +184,7 @@ describe('classifyChanges — per kind (DL#231 §6.3)', () => {
             {
                 kind: 'policy',
                 path: 'src/pages/page.jay-html',
+                marker: { action: 'added', part: [] },
                 section: 'price-note',
                 lines: [1, 1],
                 summary: 'jay-policy="price-note" marker added in src/pages/page.jay-html',

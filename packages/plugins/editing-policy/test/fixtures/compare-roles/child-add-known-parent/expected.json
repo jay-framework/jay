@@ -1,0 +1,29 @@
+{
+  "hero": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "box": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "box"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#box",
+        "role": "box"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#t",
+        "role": "box"
+      }
+    ]
+  }
+}

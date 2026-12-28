@@ -59,19 +59,26 @@ export interface Marker {
     name: string;
     /** The names of the parts around it, outermost first. */
     within: string[];
+    /** The marked element directly around it. */
+    parent?: Marker;
     element: HTMLElement;
 }
 
 /** Every marker in document order. */
 export function collectMarkers(root: HTMLElement): Marker[] {
     const markers: Marker[] = [];
-    const walk = (node: HTMLElement, within: string[]) => {
+    const walk = (node: HTMLElement, within: string[], parent?: Marker) => {
         for (const child of node.childNodes) {
             if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
             const el = child as HTMLElement;
             const name = markerName(el);
-            if (name) markers.push({ name, within, element: el });
-            walk(el, name ? [...within, name] : within);
+            if (!name) {
+                walk(el, within, parent);
+                continue;
+            }
+            const marker: Marker = { name, within, parent, element: el };
+            markers.push(marker);
+            walk(el, [...within, name], marker);
         }
     };
     walk(root, []);

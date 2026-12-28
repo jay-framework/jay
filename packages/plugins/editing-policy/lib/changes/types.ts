@@ -21,6 +21,12 @@ export interface Change {
      * denies too (DL#289 Q17, Q18).
      */
     formatting?: true;
+    /** For a `policy` change in a `.jay-html` file: what happened to the marker (DL#289 §4). */
+    marker?: {
+        action: 'added' | 'removed' | 'reordered';
+        /** The innermost part of the baseline that the marker is in; `[]` outside any part. */
+        part: string[];
+    };
     /** Short human-readable description. */
     summary: string;
 }

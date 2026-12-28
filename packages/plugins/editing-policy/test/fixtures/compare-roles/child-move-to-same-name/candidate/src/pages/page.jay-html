@@ -1,0 +1,12 @@
+<html>
+<body>
+    <section jay-policy="card">
+        <h2>T</h2>
+    </section>
+    <section jay-policy="card">
+        <h2>T</h2>
+        <p jay-policy="tagline">x</p>
+    </section>
+
+</body>
+</html>

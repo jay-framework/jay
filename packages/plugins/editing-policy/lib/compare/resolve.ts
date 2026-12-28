@@ -126,6 +126,49 @@ export function resolveGoverningRule(
     };
 }
 
+/**
+ * May `design: yes` add, remove or reorder this marker without `policy` (DL#289 §4)? Only inside a marked
+ * part, and only if the policy's own selectors for the marker's name are no way to escape a rule: they
+ * restrict nothing when it is removed, and give nothing extra when it is added.
+ */
+function designAllowsMarker(
+    compiled: CompiledRule[],
+    change: MarkerTarget,
+): ResolvedRule | undefined {
+    const { marker, path } = change;
+    if (!marker || marker.part.length === 0) return undefined;
+    const part: ChangeTarget = {
+        path,
+        section: marker.part[marker.part.length - 1],
+        within: marker.part.slice(0, -1),
+    };
+    const [atPart, atMarker] = [part, change].map((at) =>
+        resolveGoverningRule(compiled, at, 'design'),
+    );
+    if (atPart.value !== 'yes' || atMarker.value !== 'yes') return undefined;
+
+    const ownDepth = (change.within?.length ?? 0) + 1;
+    const own = compiled
+        .filter((rule) => selectorDepth(rule.selector, change) === ownDepth)
+        .flatMap((rule) => Object.entries(rule.rules))
+        .filter(([name]) => name !== 'onViolation');
+    const givesMore = ([name, value]: [string, string]) => {
+        const around =
+            name === 'publish'
+                ? (resolveRule(compiled, part, name).value ?? 'direct')
+                : (resolveGoverningRule(compiled, part, name).value ?? 'no');
+        return rank(name, value) < rank(name, around);
+    };
+    const escapes = {
+        removed: () => own.some(([name, value]) => rank(name, value) > 0),
+        added: () => own.some(givesMore),
+        reordered: () => false,
+    };
+    return escapes[marker.action]() ? undefined : atMarker;
+}
+
+type MarkerTarget = ChangeTarget & Pick<Change, 'marker'>;
+
 export interface Decision {
     allowed: boolean;
     /** The rule id that decided (e.g. `content`, `edit`, `create:from-template`, `unset`). */
@@ -158,6 +201,12 @@ export function decide(compiled: CompiledRule[], change: Change): Decision {
         ruleName,
         change.formatting,
     );
+    if (change.kind === 'policy' && value !== 'yes') {
+        const design = designAllowsMarker(compiled, change);
+        if (design) {
+            return { allowed: true, ruleId: 'design:yes', selector: design.selector, onViolation };
+        }
+    }
     if (value === undefined) {
         // fail-closed: no matching selector sets this rule
         return { allowed: false, ruleId: `${ruleName}:unset`, onViolation };

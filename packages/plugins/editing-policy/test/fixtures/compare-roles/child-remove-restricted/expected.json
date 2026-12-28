@@ -1,0 +1,24 @@
+{
+  "hero": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:no",
+        "at": "src/pages/page.jay-html#note",
+        "role": "hero",
+        "selector": "src/pages/page.jay-html#note"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#note",
+        "role": "hero"
+      }
+    ]
+  },
+  "page": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

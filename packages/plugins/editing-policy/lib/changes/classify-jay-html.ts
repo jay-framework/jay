@@ -3,6 +3,7 @@ import { align } from './align.js';
 import { contentAttributes } from './attributes.js';
 import { splitStructureChange, StructureChange, TokenCheck } from './content-edits.js';
 import { changedCss, CssEvidence } from './css.js';
+import { changedMarkers } from './markers.js';
 import { Change } from './types.js';
 import {
     chainKey,
@@ -205,30 +206,25 @@ export function classifyJayHtmlFile(
     const candMarkers = collectMarkers(cand);
     const shared = sharedMarkerNames(baseMarkers, candMarkers);
 
-    // policy: a `jay-policy` marker added or removed (a changed value is a remove + add, since the
+    // policy: a `jay-policy` marker added, removed or moved (a changed value is a remove + add, since the
     // value is the name). The parts around it decide too, but only those the baseline knows.
     const baseNames = new Set(baseMarkers.map((m) => m.name));
-    const markerChanges = new Map<string, Change>();
-    for (const { name, within } of baseMarkers) {
-        if (shared.has(name) || markerChanges.has(name)) continue;
-        markerChanges.set(name, {
+    const markerChanges = changedMarkers(baseMarkers, candMarkers, shared).sort((x, y) =>
+        compareChains(x.chain, y.chain),
+    );
+    for (const { chain, action, moved, part, marker } of markerChanges) {
+        const name = chain[chain.length - 1];
+        const did = { added: 'moved here', removed: 'moved away', reordered: 'reordered' };
+        const lines = action === 'removed' ? undefined : lineRange(candContent, marker.element);
+        changes.push({
             kind: 'policy',
             path,
-            ...location([...within, name]),
-            summary: `jay-policy="${name}" marker removed in ${path}`,
+            ...location(chain),
+            ...(lines && { lines }),
+            marker: { action, part },
+            summary: `jay-policy="${name}" marker ${moved ? did[action] : action} in ${path}`,
         });
     }
-    for (const { name, within, element } of candMarkers) {
-        if (baseNames.has(name) || markerChanges.has(name)) continue;
-        markerChanges.set(name, {
-            kind: 'policy',
-            path,
-            ...location([...within.filter((n) => baseNames.has(n)), name]),
-            lines: lineRange(candContent, element),
-            summary: `jay-policy="${name}" marker added in ${path}`,
-        });
-    }
-    for (const name of [...markerChanges.keys()].sort()) changes.push(markerChanges.get(name)!);
 
     // content/design per part. Both sides are split by the names they share, so an added or removed
     // marker alone does not look like an edit. A change is judged with the baseline's full chain

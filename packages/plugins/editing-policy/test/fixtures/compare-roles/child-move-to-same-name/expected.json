@@ -1,0 +1,24 @@
+{
+  "section": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "closed": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "src/pages/page.jay-html#card",
+        "role": "closed",
+        "selector": "src/pages/page.jay-html#card"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#tagline",
+        "role": "closed"
+      }
+    ]
+  }
+}
