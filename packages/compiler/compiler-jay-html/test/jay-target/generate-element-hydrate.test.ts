@@ -1,8 +1,36 @@
-import { prettify } from '@jay-framework/compiler-shared';
+import { checkValidationErrors, prettify } from '@jay-framework/compiler-shared';
 import {
+    readAndParseJayFile,
+    readFileAndGenerateElementFile,
     readFileAndGenerateElementHydrateFile,
     readFixtureElementHydrateFile,
 } from '../test-utils/file-utils';
+import { assignCoordinates } from '../../lib';
+// Imported after the package entry: loading this module first breaks the package's import cycle.
+import { renderHydrate } from '../../lib/jay-target/jay-html-compiler-hydrate';
+/**
+ * The hydrate walker's validations before `generateElementHydrateFile` collapses identical
+ * messages (DL#241) — the only place a duplicate report from the adopt and create bodies shows.
+ */
+async function hydrateWalkerValidations(folder: string): Promise<string[]> {
+    const jayFile = checkValidationErrors(await readAndParseJayFile(folder));
+    const headlessImports = jayFile.headlessImports?.filter((h) => !h.key) ?? [];
+    assignCoordinates(jayFile.body, {
+        headlessContractNames: new Set(headlessImports.map((h) => h.contractName)),
+    });
+    const { fragment } = renderHydrate(
+        jayFile.types,
+        jayFile.body,
+        jayFile.imports,
+        'Element',
+        'ElementPreRender',
+        'ElementRefs',
+        jayFile.headlessImports,
+        jayFile.contract,
+    );
+    return fragment.validations;
+}
+
 describe('generate jay-html element hydrate', () => {
     // DL#282 — each create body is declared once and referenced by the enclosing create bodies.
     describe('hoisted create callbacks (DL#282)', () => {
@@ -135,6 +163,91 @@ describe('generate jay-html element hydrate', () => {
             expect(hydrateFile.validations[0]).toMatch(
                 /^Failed to parse expression \[slowFlag ==\]/,
             );
+        });
+
+        /**
+         * Bug: the hydrate target dropped invalid attribute binding validations (Design Log #296).
+         * Expected: exactly one `Failed to parse expression` validation per invalid binding, on
+         *   every hydrate branch, never duplicated by the forEach / if create bodies.
+         * Actual (before #296): 0 — `renderDynamicAttributes` kept only fragments with a dynamic
+         *   import, and the walker filtered or rebuilt fragments without their validations.
+         */
+        describe('invalid attribute bindings (DL#296)', () => {
+            const titleStyleError = /^Failed to parse expression \[color: \{title \^= 'x'\}\]/;
+            const nameStyleError = /^Failed to parse expression \[color: \{name \^= 'x'\}\]/;
+
+            it.each([
+                ['a nested static element (!needsAdoption)', 'basics/invalid-style-binding-static'],
+                [
+                    'a root with a ref and static text (ref fallback)',
+                    'basics/invalid-style-binding-root-ref',
+                ],
+                ['a root with dynamic text (simple adoptText)', 'basics/invalid-style-binding'],
+                [
+                    'a nested element with dynamic text (simple adoptText)',
+                    'basics/invalid-style-binding-nested-text',
+                ],
+                [
+                    'a parent with an interactive forEach child (adoptDynamicElement)',
+                    'basics/invalid-style-binding-dynamic-children',
+                ],
+                [
+                    'an interactive conditional root (create body is the single source)',
+                    'basics/invalid-style-binding-interactive-condition',
+                ],
+                [
+                    'a non-interactive conditional child (guarded adoption)',
+                    'basics/invalid-style-binding-non-interactive-condition',
+                ],
+            ])('reports an invalid style binding once on %s', async (_name, folder) => {
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+                expect(hydrateFile.validations).toHaveLength(1);
+                expect(hydrateFile.validations[0]).toMatch(titleStyleError);
+            });
+
+            it('reports one validation per forEach item root (text and non-text)', async () => {
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                    'basics/invalid-style-binding-foreach',
+                );
+                expect(hydrateFile.validations).toHaveLength(2);
+                expect(hydrateFile.validations[0]).toMatch(
+                    /^Failed to parse expression \[color: \{name \^= 'x'\}\]/,
+                );
+                expect(hydrateFile.validations[1]).toMatch(
+                    /^Failed to parse expression \[color: \{name \^= 'y'\}\]/,
+                );
+            });
+
+            // The forEach / if create body is the single source for its subtree, so the adopt
+            // walk must not report the same binding again.
+            it.each([
+                ['forEach item roots', 'basics/invalid-style-binding-foreach', 2],
+                [
+                    'a nested element in a forEach item',
+                    'basics/invalid-style-binding-foreach-nested',
+                    1,
+                ],
+                [
+                    'an interactive conditional root',
+                    'basics/invalid-style-binding-interactive-condition',
+                    1,
+                ],
+            ])('does not duplicate the validation for %s', async (_name, folder, count) => {
+                expect(await hydrateWalkerValidations(folder)).toHaveLength(count);
+            });
+
+            it.each([
+                'basics/invalid-class-binding',
+                'basics/invalid-attribute-binding',
+                'basics/invalid-property-binding',
+                'basics/invalid-boolean-attribute-binding',
+                'basics/invalid-boolean-property-binding',
+            ])('reports the same validations as the element target for %s', async (folder) => {
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+                expect(elementFile.validations).toHaveLength(1);
+                expect(hydrateFile.validations).toEqual(elementFile.validations);
+            });
         });
 
         // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
