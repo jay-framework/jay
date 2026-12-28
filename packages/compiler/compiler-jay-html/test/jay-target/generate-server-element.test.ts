@@ -272,6 +272,7 @@ describe('generate jay-html server element', () => {
 
             it.each([
                 'server-unknown-field-text',
+                // Unquoted `{missing ? a}` on purpose: `{missing ? 'a' : ''}` is not class-expression grammar (DL#297 deviation 3).
                 'server-unknown-field-class',
                 'server-unknown-field-style',
                 'server-unknown-field-forEach-sole-text',

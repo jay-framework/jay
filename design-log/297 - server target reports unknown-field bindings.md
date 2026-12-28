@@ -1,6 +1,6 @@
 # 297 — Server target reports unknown-field bindings
 
-**Status:** [Implemented] (live VCs pending QA)
+**Status:** [Implemented] (live QA passed 2026-12-28: in the smoke-test example, a page with `{notInContract}` makes `jay-stack validate` report the element error plus `[SSR]` and `[Markdown]` errors for the same binding, listed 3 times until DL#294's dedupe lands)
 **Builds on:** Design Log #296 (per-file `ServerValidations` collector, Design → Extension), Design Log #253 (server invalid-binding parity), Design Log #193 (`$parent` server message)
 
 ## Decisions for the Implementer (TL;DR)
@@ -138,3 +138,5 @@ Write every test red first against the current lib (`git stash push -- packages/
 - TL;DR 5 ⚠️ (template-rule message matches the element target) and Q&A order ⚠️ — confirmed, not falsified.
 
 **Gate:** `yarn confirm` passed on the first run (exit 0; no dev-server timing flakes).
+
+**Live check (2026-12-28):** in the smoke-test example, a page with `{notInContract}` makes `jay-stack validate` report the element error plus `[SSR]` and `[Markdown]` errors for the same binding (3 entries until DL#294's dedupe lands).
