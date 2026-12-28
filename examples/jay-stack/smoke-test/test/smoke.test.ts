@@ -4,11 +4,7 @@ import { spawn, type ChildProcess } from 'child_process';
 import path from 'path';
 import * as fs from 'fs';
 import { permissionMap } from '@jay-framework/editing-policy/api';
-import {
-    describeRole,
-    parsePolicy,
-    permissionsAt,
-} from '@jay-framework/editing-policy/permissions';
+import { describeRole, permissionsAt } from '@jay-framework/editing-policy/permissions';
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const SERVER_STARTUP_TIMEOUT = 60000;
@@ -962,7 +958,7 @@ function registerPolicyTests(getServer: () => SmokeTestServer) {
 
         const policy = async () => {
             const { data } = await callAction('policy.file', {});
-            return parsePolicy(data.text);
+            return data.policy;
         };
 
         it('policy.file has the roles, and the library describes them', async () => {

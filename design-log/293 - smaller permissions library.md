@@ -1,13 +1,13 @@
 # Design Log #293 — A smaller permissions library
 
-**Status:** [Design] — waiting for the owner's review. Refines DL#291 §10.
+**Status:** [Design] — approved by the owner, 2026-12-28, with our build minified. Refines DL#291 §10.
 
 ## Decisions for the Implementer (TL;DR)
 
 1. **The browser library no longer parses.** `parsePolicy` and `PolicyParseError` leave `@jay-framework/editing-policy/permissions`, and `yaml` goes with them. Both stay in `./api`.
 2. **The server parses, and sends the `PolicyFile` as JSON.** `permissionsAt` and `describeRole` already take a `PolicyFile`, so their signatures don't change.
 3. **The smoke test's `policy.file` returns `{ policy }`** instead of `{ text }`.
-4. **`minify` stays off.** An app that bundles the library minifies it: 12.5 KB gzipped. Vite's `minify` would not reach that for a library (Q3).
+4. **Our build is minified (owner),** by a small plugin in `vite.permissions.config.ts` that uses Vite's `transformWithEsbuild`. Vite's own `minify` would leave 16.5 KB, not 12.5 (Q3).
 5. **The existing bundle test is the guard.** It lists the packages inside the bundle, so `yaml` can't come back unnoticed. `yaml` leaves that list.
 6. **`minimatch` stays** (Q4).
 
@@ -47,14 +47,14 @@ DL#291 §10 added a library that tells an editor in the browser what a user may 
 **A.** `PolicyParseError` can only come from `parsePolicy`, so it goes to the server with it. The server reports a policy that doesn't parse. `PolicyToolError` stays in the browser library: `permissionsAt` and `describeRole` throw it for an unknown role.
 
 **Q3. Turn on `minify` for our build?**
-**A. (proposed)** No. In a library's ES build, Vite keeps the whitespace whatever `minify` says (✅ `isEsLibBuild` in Vite 6.4.4), so it gives 16.5 KB and not 12.5 (✅ run). The app that bundles the library gets 12.5 KB either way, and a readable `dist` helps in debugging. Only a page that loads the file without a bundler pays 19.5 KB. The one we have is the smoke test's `what-is-this.html`, which runs only in development.
-Revisit if: a production page loads the file directly. Then minify with esbuild in a step of its own.
+**A. (owner)** Yes. The proposal was to leave it to the app that bundles the library, which gets 12.5 KB either way. Minified, the file is as small for a page that loads it directly.
+Vite's `minify` isn't enough: in a library's ES build it keeps the whitespace (✅ `isEsLibBuild` in Vite 6.4.4), which gives 16.5 KB (✅ run). It does so to keep the `/* @__PURE__ */` comments that help an app to drop unused code. So a plugin minifies the finished file with `transformWithEsbuild`, which Vite exports: no new dependency.
 
 **Q4. Replace `minimatch` too?**
-**A. (proposed)** No. It would give about 4 KB (✅ 3.5 KB without it, before adding a matcher). But `compare` must then use the same new matcher, or the editor and the publish check could disagree. That changes how policy authors' selectors match. The consumer doesn't ask for it.
+**A. (owner)** No. It would give about 4 KB (✅ 3.5 KB without it, before adding a matcher). But `compare` must then use the same new matcher, or the editor and the publish check could disagree. That changes how policy authors' selectors match. The consumer doesn't ask for it.
 
 **Q5. Should `policy.file` return the text as well?**
-**A. (proposed)** No. Nothing would read it. The markdown part is in `policy.body`.
+**A. (owner)** No. Nothing would read it. The markdown part is in `policy.body`.
 
 **Q6. The parsed policy now travels between server and browser. Can the two disagree?**
 **A.** Only if they run different versions of the package. So the guide says to use one version for both, and not to store the JSON: the source is the policy file.
@@ -82,7 +82,7 @@ flowchart LR
 - ✅ `lib/permissions-entry.ts` exports: `permissionsAt`, `describeRole`, `ROLE_DESCRIPTION_MAX`, `PolicyToolError` and the types.
 - ❌ Import `./api` in a browser. It brings in `fs` and the compiler (DL#291 §10).
 
-**Files:** `lib/permissions-entry.ts`; `test/permissions-entry.test.ts`; `agent-kit/devops/editing-policy.md`; in the smoke test `src/plugins/policy-inspector/tools.js`, `public/what-is-this.html` and `test/smoke.test.ts`. A comment in `vite.permissions.config.ts` says why `minify` is off.
+**Files:** `lib/permissions-entry.ts`; `test/permissions-entry.test.ts`; `agent-kit/devops/editing-policy.md`; in the smoke test `src/plugins/policy-inspector/tools.js`, `public/what-is-this.html` and `test/smoke.test.ts`. The plugin goes in `vite.permissions.config.ts`.
 
 This breaks callers that import `parsePolicy` from `./permissions`. The policy has no users except the examples (DL#291), so there is no transition.
 
@@ -91,11 +91,11 @@ This breaks callers that import `parsePolicy` from `./permissions`. The policy h
 1. The packages inside the bundle are `minimatch`, `brace-expansion`, `balanced-match` and our own code.
 2. For every query fixture, the browser library gives the same result with the JSON of the policy as `./api` does with the policy itself.
 3. The smoke test's `what-is-this.html` still lists the roles and shows permissions and tints.
-4. Minified by a consumer, the library is about 12.5 KB gzipped. Measured once and written in the results.
+4. The built file is at most 14 KB gzipped, checked by the bundle test. An app that uses only `permissionsAt` pays no more than that.
 
 ## Scope Pre-mortem
 
-- **A limit on the size itself:** not added. The list of packages catches what makes the library grow suddenly. Our own code is 3.5 KB.
+- **Debugging a minified file:** no source map is shipped. The source is in the repo; add a map when someone needs it.
 - **`yaml` in the server build:** unchanged.
 - **Checking the JSON in the browser:** not done. It comes from the same server that supplies the roles, and the result is only advice for the UI; `compare` decides.
 
@@ -107,5 +107,6 @@ This breaks callers that import `parsePolicy` from `./permissions`. The policy h
 
 ## Trade-offs
 
+- The shipped file isn't readable.
 - An editor needs a server that parses. It has one anyway, since the browser can't be trusted with the choice of policy and roles.
 - The shape of `PolicyFile` becomes something that server and browser share (Q6).

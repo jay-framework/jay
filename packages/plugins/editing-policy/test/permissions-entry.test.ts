@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { gzipSync } from 'zlib';
 import { build, Rollup } from 'vite';
 import * as api from '../lib/api.js';
 
@@ -29,7 +30,7 @@ function origin(id: string): string {
 }
 
 describe('the browser library (DL#291 §10)', () => {
-    it('is one file with only the policy engine, minimatch and yaml inside', async () => {
+    it('is one file with only the policy engine, minimatch inside', async () => {
         const { imports, dynamicImports, moduleIds } = await bundle();
         expect({ imports, dynamicImports }).toEqual({ imports: [], dynamicImports: [] });
         // A Node module would show up here as `__vite-browser-external`.
@@ -39,11 +40,15 @@ describe('the browser library (DL#291 §10)', () => {
             'brace-expansion',
             'lib',
             'minimatch',
-            'yaml',
         ]);
     });
 
-    it('gives the same results as ./api', async () => {
+    it('is minified', async () => {
+        const { code } = await bundle();
+        expect(gzipSync(code).length).toBeLessThan(14 * 1024);
+    });
+
+    it('gives the same results as ./api, with the policy sent as JSON', async () => {
         const { code } = await bundle();
         const lib: typeof import('../lib/permissions-entry.js') = await import(
             /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
@@ -56,14 +61,12 @@ describe('the browser library (DL#291 §10)', () => {
             const rows: Array<{ roles: string[]; file: string; parts: string[] }> = JSON.parse(
                 read(cases),
             );
-            const ask = ({ parsePolicy, permissionsAt, describeRole }: typeof lib) => {
-                const parsed = parsePolicy(read(policy));
-                return {
-                    at: rows.map((r) => permissionsAt(parsed, r.roles, r.file, r.parts)),
-                    roles: Object.keys(parsed.roles).map((r) => describeRole(parsed, r)),
-                };
-            };
-            expect(ask(lib)).toEqual(ask(api));
+            const parsed = api.parsePolicy(read(policy));
+            const ask = ({ permissionsAt, describeRole }: typeof lib, policy: api.PolicyFile) => ({
+                at: rows.map((r) => permissionsAt(policy, r.roles, r.file, r.parts)),
+                roles: Object.keys(policy.roles).map((r) => describeRole(policy, r)),
+            });
+            expect(ask(lib, JSON.parse(JSON.stringify(parsed)))).toEqual(ask(api, parsed));
         }
     });
 });

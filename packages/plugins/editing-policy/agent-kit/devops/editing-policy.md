@@ -162,17 +162,22 @@ case $? in 0) publish ;; 10) request_review ;; 11) block ;; *) fail ;; esac
 
 ## Asking what a role may change (for an editor)
 
-`@jay-framework/editing-policy/permissions` answers without a candidate. It is one file without imports, so it
-runs in a browser and in Node.
+`@jay-framework/editing-policy/permissions` answers without a candidate. It is one small file without imports,
+so it runs in a browser and in Node. It doesn't parse the policy file: the server does, and sends the result as JSON.
 
 ```ts
-import {
-  parsePolicy,
-  permissionsAt,
-  describeRole,
-} from '@jay-framework/editing-policy/permissions';
+// server
+import { parsePolicy } from '@jay-framework/editing-policy/api';
 
 const policy = parsePolicy(baselinePolicyText); // the published version, never the working copy
+```
+
+Use the same version of the package on both sides, and don't store the JSON: the policy file is the source.
+
+```ts
+// browser, with the `policy` that the server sent
+import { permissionsAt, describeRole } from '@jay-framework/editing-policy/permissions';
+
 const roles = ['client', 'designer'];
 
 // one element: `file` and `node.policy` come from the source-editing inspector

@@ -389,7 +389,7 @@
       async function loadRoles() {
         // Only the dev server has these, so the inspector must also work without them.
         library = await import('/@id/@jay-framework/editing-policy/permissions');
-        policyFile = library.parsePolicy((await callAction('policy.file', {})).text);
+        policyFile = (await callAction('policy.file', {})).policy;
         rolesEl.replaceChildren(
           ...Object.keys(policyFile.roles).map((name) => {
             const label = document.createElement('label');
