@@ -12,6 +12,8 @@
  *
  * - `jay-dev-policy="outer inner"` — the `jay-policy` parts around the element, outermost first, on
  *   every element inside a part (DL#285).
+ * - `jay-dev-bound="#text src"` — what comes from a binding on this element: `#text` for its own text, and
+ *   the names of its bound attributes (DL#292). Absent when nothing is bound.
  *
  * Line offsets are taken against the original source here (not the slow-render re-serialized
  * markup), so the line values stay faithful to the author's file.
@@ -24,6 +26,8 @@
  */
 
 import { HTMLElement, NodeType, parse } from 'node-html-parser';
+import { parseTemplateParts } from '../expressions/expression-compiler';
+import { isBooleanMapping, isDirectiveAttribute } from './jay-html-compiler-shared';
 
 export const DEV_SRC_ATTR = 'jay-dev-src';
 export const DEV_ITEM_ATTR = 'jay-dev-item';
@@ -40,6 +44,8 @@ export const DEV_REGION_SRC_ATTR = 'jay-dev-region-src';
 /** Names of the `jay-policy` parts around an element and its own, outermost first (DL#285). Each name
  *  is URL-encoded (a raw `{` would be parsed as a binding) and they are joined with spaces. */
 export const DEV_POLICY_ATTR = 'jay-dev-policy';
+/** Names of the bound attributes of an element, and `#text` for its own text (DL#292). */
+export const DEV_BOUND_ATTR = 'jay-dev-bound';
 
 /** Region-tag attributes that are directives, not data props — excluded from the props snapshot. */
 const REGION_NON_PROP_ATTRS = new Set([
@@ -84,6 +90,42 @@ function withOwnPart(element: HTMLElement, around: string[]): string[] {
     return name ? [...around, encodeURIComponent(name)] : around;
 }
 
+/** What comes from a binding on this element itself; what is in a child element is that child's own. */
+function boundParts(element: HTMLElement): string[] {
+    const hasBoundText = element.childNodes.some(
+        (n) => n.nodeType === NodeType.TEXT_NODE && hasBinding(n.rawText),
+    );
+    const names = [...boundAttributes(element), ...boundSources(element)];
+    return [...(hasBoundText ? ['#text'] : []), ...new Set(names)];
+}
+
+function boundAttributes(element: HTMLElement): string[] {
+    return Object.entries(element.attributes)
+        .map(([name, value]) => [name.toLowerCase(), value])
+        .filter(([name]) => !name.startsWith('jay-') && !isDirectiveAttribute(name))
+        .filter(([name, value]) => (isBooleanMapping(name) ? value !== '' : hasBinding(value)))
+        .map(([name]) => name);
+}
+
+/** The pointer hits the `<img>` or `<video>`, so it also reports the address its `<source>` elements bind. */
+function boundSources(element: HTMLElement): string[] {
+    const tag = element.rawTagName?.toLowerCase();
+    const parent = element.parentNode as HTMLElement | null;
+    const inPicture = tag === 'img' && parent?.rawTagName?.toLowerCase() === 'picture';
+    const holder = inPicture ? parent : tag === 'video' || tag === 'audio' ? element : undefined;
+    return (holder?.childNodes ?? [])
+        .filter((n): n is HTMLElement => n.nodeType === NodeType.ELEMENT_NODE)
+        .filter((el) => el.rawTagName.toLowerCase() === 'source')
+        .flatMap(boundAttributes)
+        .filter((name) => name === 'src' || name === 'srcset');
+}
+
+function hasBinding(value: string): boolean {
+    // A value that does not parse gives no array; compiling the page reports it.
+    const parts: unknown = parseTemplateParts(value);
+    return Array.isArray(parts) && parts.some((part) => part.kind === 'binding');
+}
+
 function markElement(element: HTMLElement, lineStarts: number[], partsAround: string[]): void {
     // `range` is [startOffset, endOffset) in the source string; endOffset is one past the
     // element's last character, so use endOffset - 1 for the closing line.
@@ -92,6 +134,13 @@ function markElement(element: HTMLElement, lineStarts: number[], partsAround: st
         const fromLine = offsetToLine(start, lineStarts);
         const toLine = offsetToLine(Math.max(start, end - 1), lineStarts);
         element.setAttribute(DEV_SRC_ATTR, `${fromLine}:${toLine}`);
+    }
+
+    // Not on a `<jay:NAME>` tag, where it would become a component prop.
+    const isRegion = (element.rawTagName || '').toLowerCase().startsWith('jay:');
+    const bound = isRegion ? [] : boundParts(element);
+    if (bound.length > 0 && !element.getAttribute(DEV_BOUND_ATTR)) {
+        element.setAttribute(DEV_BOUND_ATTR, bound.join(' '));
     }
 
     // A `forEach` element is itself the item root (see assign-coordinates). Bind the marker to

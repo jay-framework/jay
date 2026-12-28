@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **New (DL#292):** with `sourceEditing`, `jay:inspectResult` has `node.bound: { text, attributes }`: does the
+  element's own text come from a binding, and which of its attributes do.
 - **Breaking (DL#291):** `jay-stack validate` reports `SCRIPT-IN-BODY` (error) for a `<script>` in the `<body>`,
   also with `jay-script="allow"`. Move it to the `<head>`, with `async` or `defer`.
 - **Fix (DL#289):** `jay-stack sync` adds the headless imports a flattened template declares (plugin and

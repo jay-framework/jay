@@ -1,0 +1,21 @@
+{
+  "literal": null,
+  "text": "#text",
+  "mixed": "#text",
+  "parent-value": "#text",
+  "child": null,
+  "in-child": "#text",
+  "entity": null,
+  "comment": null,
+  "pre": "#text",
+  "item": "#text",
+  "literal-item": null,
+  "src": "src",
+  "in-url": "src alt",
+  "link": "href class",
+  "boolean": "#text disabled",
+  "style": "style",
+  "picture": "srcset",
+  "video": "src",
+  "in-region": "#text"
+}

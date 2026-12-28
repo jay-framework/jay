@@ -22,7 +22,7 @@ Or, without editing `.jay`, the env override `JAY_DEV_SERVER_SOURCE_EDITING=on` 
 
 When on, the dev server injects `jay-dev-*` markers into rendered pages (`jay-dev-src` line ranges on every
 element, `jay-dev-item` on `forEach` roots, `jay-dev-region*` on region roots, `jay-dev-policy` on elements inside a
-`jay-policy` part). Off by default — the markers
+`jay-policy` part, `jay-dev-bound` on elements with a binding). Off by default — the markers
 change rendered output, so enable only for source-editing sessions, never in production.
 
 ## 2. Open a page in embed mode
@@ -52,6 +52,10 @@ Send a point or a rectangle (iframe-relative CSS pixels); receive the resolved s
   node: {               // the element actually hit / chosen; null if nothing marked
     lines: { from, to },    // 1-based line range in `file`
     policy: string[],       // jay-policy parts around the element, outermost first; [] = none
+    bound: {                // what comes from a binding on this element itself, not its children
+      text: boolean,        //   its own text, e.g. <p>{description}</p> or <p>Price: {price}</p>
+      attributes: string[], //   names of its bound attributes, e.g. ['src', 'class']; [] = none
+    },
     tag,                    // e.g. 'li', 'span'
     html,                   // one-level HTML of the element (open tag + authored attrs + inline text;
                             //   grandchildren elided) — the single content field
@@ -93,6 +97,9 @@ entry of `permissionMap` whose `parts` is empty.
 
 - **Static content** (no `contentFromBinding`, not inside a region): the text/attribute is authored in the
   jay-html — edit `file` at `node.lines`.
+- **Partly bound element** (`node.bound`): its text when `bound.text`, and each attribute in
+  `bound.attributes`, come from data. Don't replace such a binding with the value you see on screen. What isn't
+  listed is authored in the jay-html, also inside a `forEach` or a `region`.
 - **Bound content** (`contentFromBinding`, or inside a `region`/`forEach` frame): the value comes from data,
   not the markup. Read the binding at `node.lines` (e.g. `{post.content}`), then resolve its source:
   - `stack` region frame → the `name` is the contract; map it via `agent-kit/plugins-index.yaml` to the

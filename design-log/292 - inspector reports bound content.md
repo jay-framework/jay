@@ -1,6 +1,6 @@
 # Design Log #292 — The inspector reports what is bound on an element
 
-**Status:** [Design] — approved by the owner, 2026-12-28. Extends DL#219 (inspector) and DL#285 (`node.policy`).
+**Status:** [Implemented] — approved by the owner, 2026-12-28. Extends DL#219 (inspector) and DL#285 (`node.policy`).
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -107,3 +107,12 @@ flowchart LR
 
 - One more attribute on bound elements, only with `sourceEditing`.
 - The editor maps names to icons itself, in return for one field that serves the agent too.
+
+## Implementation Results
+
+All three steps are done.
+
+- **Stamp:** `boundParts` in `inject-dev-markers.ts`; fixture `test/fixtures/dev-markers/bound` with 19 elements. `compiler-jay-html` 960 passed.
+- **Inspector:** `__jayBound` in `generate-client-script.ts`; page `dev-server/test/15b-source-editing-bound` with slow, fast and interactive bindings, a `<picture>` and html-content, by point and by rect, without console messages. `source-editing.test.ts` 9/9.
+- **Deviations:** none.
+- **Claims falsified:** none.

@@ -1,0 +1,42 @@
+name: Page
+tags:
+  - tag: slowText
+    type: data
+    dataType: string
+    phase: slow
+  - tag: fastText
+    type: data
+    dataType: string
+    phase: fast
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive
+  - tag: photo
+    type: data
+    dataType: string
+    phase: slow
+  - tag: photoName
+    type: data
+    dataType: string
+    phase: slow
+  - tag: isOff
+    type: data
+    dataType: boolean
+    phase: fast+interactive
+  - tag: article
+    type: data
+    dataType: html-content
+    phase: slow
+  - tag: items
+    type: sub-contract
+    repeated: true
+    phase: fast+interactive
+    trackBy: _id
+    tags:
+      - tag: _id
+        type: data
+        dataType: string
+      - tag: name
+        type: data
+        dataType: string
