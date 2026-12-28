@@ -84,7 +84,7 @@ page compiles) + 1 guard (no duplicate when the page already declares it).
 
 | Mechanism | What it shows | Reuse? |
 | --- | --- | --- |
-| `mergeScopeCss` (✅ `run-sync.ts:115`, doc comment `:98-114`) | sync already merges template-derived content (the `@scope` CSS) into the page `<head>` non-destructively and idempotently, leaving page-owned content alone | ✅ the precedent: head import merge follows the same "add what is missing, never rewrite what the page owns" rule, as a sibling function |
+| `mergeScopeCss` (✅ `run-sync.ts:111`, doc comment `:97-110`) | sync already merges template-derived content (the `@scope` CSS) into the page `<head>` non-destructively and idempotently, leaving page-owned content alone | ✅ the precedent: head import merge follows the same "add what is missing, never rewrite what the page owns" rule, as a sibling function |
 | Headfull import hoisting (docs, `jay-html.md`; legacy `application/jay-headfull`) | an older model where a child's imports were reached through the child file at compile time | ❌ that was the reference-based model DL#195/#196 retired; we keep the page standalone |
 | `materialise` purity (DL#196 §5) | engine gets `resolveTemplate`/`loadTemplate` injected; no I/O | ✅ kept: all new state lives in the injected closure |
 | `getJayHtmlImports` (`jay-html-parser.ts:1547-1553`) | returns `src` of `application/jay-headfull` scripts only, for rollup dependency tracking | ❌ wrong script type and no attributes/body; we need full headless import elements. Not extended (different consumer, different reason to change) |
