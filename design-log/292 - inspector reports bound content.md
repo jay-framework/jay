@@ -126,3 +126,10 @@ All three steps are done.
 
 - A comment inside a binding, `{<!-- note -->name}`, hid it: the compiler merges the text on both sides of a comment first (`mergeAdjacentTextNodes`, DL#243). The stamp now does too.
 - The guide's decision rule still called everything in a `forEach` or region bound. It now decides per text or attribute, by `bound` and `contentFromBinding`; the `stack` only helps to find the source.
+- **Bound or static is now the compiler's own answer.** `parseTemplateParts` was wrong for `class` and `style`, which have their own grammars: `class="{value == '{' ? active}"` and `style="content: '{'; width: {width}px"` came out static, and `style="content: '{literal}'"` bound. The stamp now asks `parseTextBinding`, `parseAttributeBinding` and `parseStyleDeclarations`, with variables of an unknown type. This replaces decision 5 and the "Stamp" paragraph of the design where they name `parseTemplateParts`.
+
+**Claims falsified** (this replaces "none" above):
+
+- Prior Art, `hasDynamicAttributeBindings`: "needs the page's variables, which don't exist here". The parsers tell bound from static with an unknown type too; only their validations need the real one.
+- Decision 5, `parseTemplateParts` returns what the compiler treats as a binding: not for `class` and `style`.
+- Decision 5 and Prior Art, `{..name}` is a binding: `parseTemplateParts` accepts it, but the compiler rejects it in text. The form is `{$parent.name}` (DL#193). The fixture uses that now.

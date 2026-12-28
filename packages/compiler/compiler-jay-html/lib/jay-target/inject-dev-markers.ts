@@ -26,8 +26,14 @@
  */
 
 import { HTMLElement, NodeType, parse } from 'node-html-parser';
-import { parseTemplateParts } from '../expressions/expression-compiler';
-import { isBooleanMapping, isDirectiveAttribute } from './jay-html-compiler-shared';
+import { Import, JayUnknown, RenderFragment } from '@jay-framework/compiler-shared';
+import { parseStyleDeclarations, Variables } from '../expressions/expression-compiler';
+import {
+    isBooleanMapping,
+    isDirectiveAttribute,
+    parseAttributeBinding,
+    parseTextBinding,
+} from './jay-html-compiler-shared';
 
 export const DEV_SRC_ATTR = 'jay-dev-src';
 export const DEV_ITEM_ATTR = 'jay-dev-item';
@@ -92,7 +98,7 @@ function withOwnPart(element: HTMLElement, around: string[]): string[] {
 
 /** What comes from a binding on this element itself; what is in a child element is that child's own. */
 function boundParts(element: HTMLElement): string[] {
-    const hasBoundText = textRuns(element).some(hasBinding);
+    const hasBoundText = textRuns(element).some(isBoundText);
     const names = [...boundAttributes(element), ...boundSources(element)];
     return [...(hasBoundText ? ['#text'] : []), ...new Set(names)];
 }
@@ -111,7 +117,7 @@ function boundAttributes(element: HTMLElement): string[] {
     return Object.entries(element.attributes)
         .map(([name, value]) => [name.toLowerCase(), value])
         .filter(([name]) => !name.startsWith('jay-') && !isDirectiveAttribute(name))
-        .filter(([name, value]) => (isBooleanMapping(name) ? value !== '' : hasBinding(value)))
+        .filter(([name, value]) => isBoundAttribute(name, value))
         .map(([name]) => name);
 }
 
@@ -128,10 +134,25 @@ function boundSources(element: HTMLElement): string[] {
         .filter((name) => name === 'src' || name === 'srcset');
 }
 
-function hasBinding(value: string): boolean {
-    // A value that does not parse gives no array; compiling the page reports it.
-    const parts: unknown = parseTemplateParts(value);
-    return Array.isArray(parts) && parts.some((part) => part.kind === 'binding');
+/**
+ * Bound or static is the compiler's own answer (DL#292): its parsers tell without the types of the page.
+ * A value that does not parse gets no meaningful answer; compiling the page reports it.
+ */
+const UNTYPED = new Variables(JayUnknown);
+const DYNAMIC = [Import.dynamicText, Import.dynamicAttribute, Import.dynamicProperty];
+
+function isDynamic(fragment: RenderFragment): boolean {
+    return DYNAMIC.some((dynamic) => fragment.imports.has(dynamic));
+}
+
+function isBoundText(text: string): boolean {
+    return isDynamic(parseTextBinding(text, UNTYPED));
+}
+
+function isBoundAttribute(name: string, value: string): boolean {
+    if (isBooleanMapping(name)) return value !== '';
+    if (name === 'style') return parseStyleDeclarations(value, UNTYPED).hasDynamic === true;
+    return isDynamic(parseAttributeBinding(name, value, UNTYPED));
 }
 
 function markElement(element: HTMLElement, lineStarts: number[], partsAround: string[]): void {

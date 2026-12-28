@@ -19,5 +19,9 @@
   "video": "src",
   "in-region": "#text",
   "split-by-comment": "#text",
-  "split-by-element": null
+  "class-quoted-brace": "class",
+  "class-literal": null,
+  "style-quoted-brace": "style",
+  "style-literal-brace": null,
+  "style-comment": null
 }
