@@ -657,16 +657,22 @@ function serverPlaceholderFor(startRule: ServerStartRule) {
     return new RenderFragment('');
 }
 
-/** DL#193 / DL#296: report a `$parent` binding and return the rule's whole placeholder. */
-function guardServerParentBinding<T>(
+/**
+ * DL#193 / DL#296 / DL#297: report a successful parse's own validations (e.g. an unknown field), or
+ * only the `$parent` message for a `$parent` binding, in one call per site. A `$parent` binding
+ * returns the rule's whole placeholder.
+ */
+function reportServerFragment<T>(
     fragment: RenderFragment,
     parsed: T,
     startRule: ServerStartRule,
     site: ServerBindingSite,
 ): T {
-    if (fragment.parentDepth === 0) return parsed;
-    site.validations.report(site, [UNSUPPORTED_TARGET_PARENT_MESSAGE]);
-    return serverPlaceholderFor(startRule) as T;
+    const isParentBinding = fragment.parentDepth > 0;
+    const messages = isParentBinding ? [UNSUPPORTED_TARGET_PARENT_MESSAGE] : fragment.validations;
+    // An empty report would still claim the site and hide a later real report for it.
+    if (messages.length > 0) site.validations.report(site, messages);
+    return isParentBinding ? (serverPlaceholderFor(startRule) as T) : parsed;
 }
 
 /**
@@ -708,7 +714,7 @@ export function parseServerTemplateExpression(
     site: ServerBindingSite,
 ): [RenderFragment, boolean] {
     const parsed = doServerParse(expression, 'template', elementParse, vars, site);
-    return guardServerParentBinding(parsed[0], parsed, 'template', site);
+    return reportServerFragment(parsed[0], parsed, 'template', site);
 }
 
 /** Server target only (DL#253 / DL#296): reports an invalid class binding to `site`. */
@@ -719,7 +725,7 @@ export function parseServerClassExpression(
 ): RenderFragment {
     const elementParse = () => parseClassExpression(expression, vars).validations;
     const parsed = doServerParse(expression, 'classExpression', elementParse, vars, site);
-    return guardServerParentBinding(parsed, parsed, 'classExpression', site);
+    return reportServerFragment(parsed, parsed, 'classExpression', site);
 }
 
 import type { TemplatePart } from '@jay-framework/compiler-shared';
@@ -761,7 +767,7 @@ export function parseServerTargetCondition(
     site: ServerBindingSite,
 ): RenderFragment {
     const parsed = doServerParse(expression, 'condition', elementParse, vars, site);
-    return guardServerParentBinding(parsed, parsed, 'condition', site);
+    return reportServerFragment(parsed, parsed, 'condition', site);
 }
 
 export function parseReactClassExpression(expression: string, vars: Variables): RenderFragment {

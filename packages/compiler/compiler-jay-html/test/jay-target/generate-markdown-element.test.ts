@@ -2,7 +2,11 @@ import ts from 'typescript';
 import { promises as fs } from 'node:fs';
 import { markdownOf, MarkdownBuilder, renderMarkdownBody } from '@jay-framework/ssr-runtime';
 import { prettify } from '@jay-framework/compiler-shared';
-import { fixtureFilePath, readFileAndGenerateMarkdownElementFile } from '../test-utils/file-utils';
+import {
+    fixtureFilePath,
+    readFileAndGenerateElementFile,
+    readFileAndGenerateMarkdownElementFile,
+} from '../test-utils/file-utils';
 
 /**
  * DL#257 — the markdown server target. Each fixture under `markdown-target/<case>/` has a
@@ -103,5 +107,51 @@ describe('markdown target reports every invalid binding (DL#296)', () => {
         );
         expect(file.validations).toHaveLength(2);
         expect(file.val).toEqual('');
+    });
+});
+
+/**
+ * Bug: the markdown target dropped unknown-field validations of a successful parse, except the
+ *   ones `renderOpen` threaded by hand.
+ * Found in: Design Log #297 (Problem).
+ * Expected: the element target's message, exactly once, and empty output.
+ * Actual (before DL#297): no message (or two for a kept attribute) and a rendered body.
+ */
+describe('markdown target reports unknown-field bindings (DL#297)', () => {
+    it.each([
+        'server-unknown-field-text',
+        'server-unknown-field-if-only',
+        'server-unknown-field-markdown-link',
+    ])('%s reports the element target message once', async (fixture) => {
+        const folder = `basics/${fixture}`;
+        const elementFile = await readFileAndGenerateElementFile(folder);
+        const file = await readFileAndGenerateMarkdownElementFile(folder, fixture);
+        expect(file.validations).toEqual(elementFile.validations);
+        expect(file.validations).toHaveLength(1);
+        expect(file.val).toEqual('');
+    });
+
+    /**
+     * Known gap (DL#297 Implementation Results): the markdown target drops attributes it does not
+     * keep (`data-x`) without parsing them, so no choke point sees the binding.
+     * Expected: the element target's message. Actual: none, and the file renders.
+     */
+    it.fails('reports an unknown field in an attribute markdown does not keep', async () => {
+        const folder = 'basics/server-unknown-field-binding';
+        const elementFile = await readFileAndGenerateElementFile(folder);
+        const file = await readFileAndGenerateMarkdownElementFile(
+            folder,
+            'server-unknown-field-binding',
+        );
+        expect(file.validations).toEqual(elementFile.validations);
+    });
+
+    it('reports nothing for a headless instance bound to valid fields', async () => {
+        const folder = 'contracts/page-with-headless-instance';
+        const file = await readFileAndGenerateMarkdownElementFile(
+            folder,
+            'page-with-headless-instance',
+        );
+        expect(file.validations).toEqual([]);
     });
 });

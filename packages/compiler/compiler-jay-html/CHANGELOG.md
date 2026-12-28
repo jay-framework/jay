@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix (DL#297):** the server and markdown targets report bindings to fields not in the contract,
+  with the element target's message; such files get empty output, like other invalid bindings.
 - **Fix (DL#296):** the server and markdown targets report every invalid binding in a file, not just
   the first, and keep validations found before it (e.g. an unknown field in an `if`). Each binding is
   reported once. The output stays empty while any is reported.
