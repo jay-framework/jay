@@ -1777,3 +1777,10 @@ be hand-migrated. No example page carries a CSS override marker, so all three mi
   block is overwritten to the canonical `:scope` coalesced block; the marked `two-cards-one-scoped` override is
   still preserved (8/8).
 - `stack-cli/test/validate.test.ts` + full suite (101/101); `design-system-demo` smoke (5/5).
+
+---
+
+↩️ Reversed by DL#289: the Phase 4h / Phase 5 decision that a **page must declare every nested import** of
+the templates it flattens. `jay-stack sync` now carries a flattened template's head headless imports into
+the page and resolves nested `template=` regions through them. The compiler-side rule (a flattened page's
+head must declare each `<jay:X>` it contains) stands.
