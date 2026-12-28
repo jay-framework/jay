@@ -1,7 +1,15 @@
 import fs from 'fs';
 import path from 'path';
+import { HTMLElement, NodeType } from 'node-html-parser';
 import { matchGlob } from '../glob.js';
-import { diffBodies, isRegionTag } from '@jay-framework/compiler-inline-composition';
+import {
+    CONTENT_MARKER,
+    isRegionTag,
+    LoadedTemplate,
+    materialise,
+    normalizeExpr,
+    parseInlineStyle,
+} from '@jay-framework/compiler-inline-composition';
 import {
     type DesignTokens,
     isColorProperty,
@@ -13,7 +21,7 @@ import {
     matchRounded,
     matchTypographyProperty,
 } from '@jay-framework/design-system-validator/design-tokens';
-import { PartInstance } from '../changes/parts.js';
+import { parseJayHtml, PartInstance, POLICY_ATTR } from '../changes/parts.js';
 import { DesignDiff, parsePage, ParsedPage, sameTag } from './regions.js';
 
 export type Verdict = 'pass' | 'fail' | 'unknown';
@@ -67,52 +75,88 @@ export function verifyFromTemplate(page: ParsedPage, templatesGlobs: string[]): 
 }
 
 /**
- * `sync` (DL#233 §6.5, DL#231 Q10): true iff every changed element of the part is a region that equals
- * its current template source (a re-flatten) — `diffBodies(templateBody, regionBody)` is empty — and
- * its tag kept its attributes. Reads the template from the candidate on disk.
+ * `sync` (DL#233 §6.5, DL#231 Q10): true iff every changed element of the part is a region, its tag kept
+ * its attributes, and its markup is what `jay-stack sync` writes when it re-flattens the baseline region.
+ * So only the overrides and slot content the baseline already had may differ from the template: marking
+ * a new restyle with `override` proves nothing. Reads the templates from the candidate on disk. Text is
+ * not compared, because it is a `content` change of its own.
  */
-export async function verifySync(
+export function verifySync(
     candPage: ParsedPage,
     base: PartInstance[],
     cand: PartInstance[],
     candidateRoot: string,
-): Promise<boolean> {
+): boolean {
     if (base.length !== cand.length) return false;
     const changed = cand
-        .map((c, i) => ({ before: base[i], after: c }))
-        .filter(({ before, after }) => before.structure !== after.structure);
+        .map((after, i) => ({ before: base[i], after }))
+        .filter(({ before, after }) => before.structure !== after.structure)
+        .map(({ before, after }) => ({ before: before.element, after: after.element }));
     if (changed.length === 0) return false;
 
-    for (const { before, after } of changed) {
-        if (!isRegionTag(after.element) || !sameTag(before.element, after.element)) return false;
-        if (!(await equalsTemplate(candPage, after.element, candidateRoot))) return false;
-    }
-    return true;
+    return changed.every(
+        ({ before, after }) =>
+            isRegionTag(after) &&
+            sameTag(before, after) &&
+            isReflatten(before, after, candPage, candidateRoot),
+    );
 }
 
-async function equalsTemplate(
+function isReflatten(
+    before: HTMLElement,
+    after: HTMLElement,
     candPage: ParsedPage,
-    regionEl: PartInstance['element'],
     candidateRoot: string,
-): Promise<boolean> {
-    // Provenance is keyed by the contract/region name (paramCase, no `jay:` prefix); the region
-    // element's tag is `jay:<name>`.
-    const regionName = (regionEl.tagName ?? '').toLowerCase().replace(/^jay:/, '');
-    const templatePath = candPage.provenance.get(regionName);
-    if (!templatePath) return false;
+): boolean {
+    // Without a template the region is left as it is, so it could only match itself.
+    if (!candPage.provenance.has(contractName(after))) return false;
 
-    let templateContent: string;
+    const { html, errors } = materialise(before.outerHTML, {
+        preserveOverrides: true,
+        resolveTemplate: (name) => candPage.provenance.get(name) ?? null,
+        loadTemplate: (templatePath) => loadTemplate(path.join(candidateRoot, templatePath)),
+    });
+    if (errors.length > 0) return false;
+    const expected = parseJayHtml(html).childNodes[0] as HTMLElement;
+    return JSON.stringify(markup(expected)) === JSON.stringify(markup(after));
+}
+
+/** Provenance is keyed by the contract name; the region's tag is `jay:<name>`. */
+function contractName(region: HTMLElement): string {
+    return (region.rawTagName ?? '').toLowerCase().replace(/^jay:/, '');
+}
+
+function loadTemplate(file: string): LoadedTemplate | null {
+    let content: string;
     try {
-        templateContent = fs.readFileSync(path.join(candidateRoot, templatePath), 'utf-8');
+        content = fs.readFileSync(file, 'utf-8');
     } catch {
-        return false;
+        return null;
     }
+    const body = parseJayHtml(content).querySelector('body');
+    return body && { body: body.innerHTML };
+}
 
-    const templatePage = await parsePage(templateContent, templatePath, candidateRoot);
-    if (!templatePage) return false;
+/** Never written by `sync`, or judged by `policy`. `override` and `page-scope` do count. */
+const NOT_COMPARED = new Set(['jc', CONTENT_MARKER, POLICY_ATTR]);
 
-    // A re-flatten: the region body has no drift from its current template source.
-    return diffBodies(templatePage.body, regionEl).length === 0;
+/** The elements below `parent` with their attributes, modulo formatting. CSS is a change of its own. */
+function markup(parent: HTMLElement): unknown[] {
+    return parent.childNodes
+        .filter((n): n is HTMLElement => n.nodeType === NodeType.ELEMENT_NODE)
+        .filter((el) => el.rawTagName?.toLowerCase() !== 'style')
+        .map((el) => {
+            const attributes = Object.entries(el.attributes)
+                .map(([name, value]) => [name.toLowerCase(), value])
+                .filter(([name]) => name !== 'style' && !NOT_COMPARED.has(name))
+                .map(([name, value]) => [name, normalizeExpr(value)])
+                .sort(([a], [b]) => a.localeCompare(b));
+            const style = [...parseInlineStyle(el.getAttribute('style'))].map(([prop, value]) => [
+                prop,
+                normalizeExpr(value),
+            ]);
+            return [el.rawTagName.toLowerCase(), attributes, style, markup(el)];
+        });
 }
 
 export { parsePage };

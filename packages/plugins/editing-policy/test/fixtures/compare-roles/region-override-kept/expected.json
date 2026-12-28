@@ -1,0 +1,10 @@
+{
+  "nodesign": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "dsonly": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

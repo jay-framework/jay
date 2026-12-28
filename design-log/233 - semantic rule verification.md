@@ -182,3 +182,7 @@ Tests: editing-policy **79/79**; build + `validate-plugin` pass (serve entry sta
 ```
 
 ⚠️ Depends on a corrected claim: section attribution in DL#231 §6.1, see the Correction at the end of DL#231. The verifiers here also look only at the first element with a `jay-policy` name; DL#285 Design §5 covers both.
+
+⚠️ **Correction (2026-12-28, found while writing DL#289): an empty `diffBodies(template, region)` does not prove a re-flatten** (decision 7, Q5, §6.5, criterion 3). `diffBodies` answers "is there drift the page did not declare?". It skips every facet the page marks with `override` or `page-scope`, everything in a `jay-content` slot, and the inside of nested regions. So a role with `design: no` could restyle an element in a marked region and add `override="class"`, and the change passed as a `sync` with `PUBLISH` (✅ run). Restyling inside a content slot or a nested region passed too (✅ run).
+
+`verifySync` now asks what `jay-stack sync` would write: `materialise(baselineRegion, { preserveOverrides: true })` with the candidate's templates, compared with the candidate region. The overrides and slot content of the baseline stay, new ones are a `design` change, and nested regions are compared too. Text is left out, because it is a `content` change of its own. Fixtures: `compare-roles/region-override-*`, `region-slot-*`, `region-nested-*`. A page's own additions to a slot (such as a new `<strong>`) are now a `design` change, as they are outside a region.
