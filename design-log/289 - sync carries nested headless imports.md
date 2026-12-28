@@ -418,11 +418,11 @@ local logo contract with `template=` and a local plugin contract; a page importi
 `template=`; a second page with one unused `plugin=` import). Red = `main` build (9966ccf93), green =
 this branch build (d9234722b). Each run: fresh copy, `jay-stack-cli sync`, `validate`, `dev`.
 
-| Scenario | Result |
-| --- | --- |
-| Red (main) | `sync` exit 0; `validate` fails with `<jay:logo>` and `<jay:test-widget> does not match any imported headless contract or headful component`; page head gained no import; dev server serves the header broken (nested parts render `undefined`, `+1` does nothing) |
+| Scenario       | Result                                                                                                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red (main)     | `sync` exit 0; `validate` fails with `<jay:logo>` and `<jay:test-widget> does not match any imported headless contract or headful component`; page head gained no import; dev server serves the header broken (nested parts render `undefined`, `+1` does nothing)                                                                    |
 | Green (branch) | page head gained the logo import (path re-based, `template=` kept) and the plugin import verbatim; `validate` passes for the page; header renders (logo, title, widget), `elementFromPoint` 5/5 inside the header, real click on `+1` goes 0 to 1; the page with the unused `plugin=` import returns 200 with no error in the dev log |
-| Idempotent | second `sync -v` reports both files already in sync; page sha1 and mtime unchanged |
+| Idempotent     | second `sync -v` reports both files already in sync; page sha1 and mtime unchanged                                                                                                                                                                                                                                                    |
 
 Note: on `main` the plain dev server does not stop with a compile error for this page shape (it renders
 the unresolved tags as `undefined`); the compile error shows in `validate`, in the dev-server startup
@@ -442,6 +442,7 @@ is not limited to one generated page. Every caller now gets carried imports:
 - `validate` does not run sync, but it shares the growing map for `checkRegionRecursion` (§3).
 
 Two consequences for those callers:
+
 1. **Unrequested page diffs.** After a `sync --all`, pages can gain head imports their authors did not
    write. This is the intended fix: without them those pages would fail to compile.
 2. **A batch sync can now stop on a page.** A tag conflict (same tag, different source) or an unreadable
