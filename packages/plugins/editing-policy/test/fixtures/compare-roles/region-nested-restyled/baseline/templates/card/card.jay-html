@@ -1,0 +1,10 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./card.jay-contract"></script>
+</head>
+<body>
+    <div class="card">
+        <jay:button heading="Go"></jay:button>
+    </div>
+</body>
+</html>

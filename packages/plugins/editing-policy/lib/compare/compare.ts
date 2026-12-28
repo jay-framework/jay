@@ -308,7 +308,7 @@ function createVerifier(input: ComparePolicyInput): Verifier {
             if (!parts || !cand) return { proven: false };
 
             // sync — a re-flatten of a marked region beats any design-rule finding (DL#231 Q10)
-            if (change.section && (await verifySync(cand, parts.base, parts.cand, candidateRoot)))
+            if (change.section && verifySync(cand, parts.base, parts.cand, candidateRoot))
                 return { proven: true };
 
             // designSystemOnly — additive + token-only
