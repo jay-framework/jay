@@ -592,6 +592,10 @@
             'bound content',
             node.contentFromBinding ? 'yes — edit at the binding source' : null,
           ) +
+          row(
+            'from data',
+            [...(node.bound.text ? ['text'] : []), ...node.bound.attributes].join(', '),
+          ) +
           row('forEach record', items) +
           row('region', regions) +
           row('enclosing scopes', (data.stack || []).length + ' (forEach/region only)');

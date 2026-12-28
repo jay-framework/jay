@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { describe, it, expect } from 'vitest';
 import { HTMLElement, NodeType, parse } from 'node-html-parser';
 import { prettifyHtml } from '@jay-framework/compiler-shared';
@@ -6,6 +8,7 @@ import {
     DEV_SRC_ATTR,
     DEV_ITEM_ATTR,
     DEV_POLICY_ATTR,
+    DEV_BOUND_ATTR,
 } from '../../lib/jay-target/inject-dev-markers';
 import { isDirectiveAttribute } from '../../lib/jay-target/jay-html-compiler-shared';
 
@@ -281,6 +284,28 @@ describe('injectDevMarkers', () => {
         it('dev markers are not directive attributes', () => {
             expect(isDirectiveAttribute(DEV_SRC_ATTR)).toBe(false);
             expect(isDirectiveAttribute(DEV_ITEM_ATTR)).toBe(false);
+        });
+    });
+
+    describe('jay-dev-bound (DL#292)', () => {
+        const fixture = (name: string) =>
+            fs.readFileSync(path.join(__dirname, '../fixtures/dev-markers/bound', name), 'utf-8');
+        const out = injectDevMarkers(fixture('page.jay-html'));
+
+        it('names the bound attributes of an element, and #text for its own text', () => {
+            const stamps = bodyOf(out)
+                .querySelectorAll('[id]')
+                .map((el) => [el.getAttribute('id'), el.getAttribute(DEV_BOUND_ATTR) ?? null]);
+            expect(Object.fromEntries(stamps)).toEqual(JSON.parse(fixture('expected.json')));
+        });
+
+        it('does not stamp a region tag, where it would be a prop', () => {
+            const card = bodyOf(out).querySelector('jay\\:card')!;
+            expect(card.getAttribute(DEV_BOUND_ATTR)).toBeUndefined();
+        });
+
+        it('is idempotent', () => {
+            expect(injectDevMarkers(out)).toBe(out);
         });
     });
 

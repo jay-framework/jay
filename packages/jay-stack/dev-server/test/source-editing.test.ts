@@ -19,6 +19,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
 const DIR = '5c-page-headless-foreach';
 const POLICY_DIR = '15a-source-editing-policy';
+const BOUND_DIR = '15b-source-editing-bound';
 
 interface InspectResult {
     file?: string;
@@ -27,6 +28,7 @@ interface InspectResult {
         lines: { from: number; to: number };
         tag: string;
         policy: string[];
+        bound: { text: boolean; attributes: string[] };
         html?: string;
         rect: { x: number; y: number; width: number; height: number };
         contentFromBinding?: boolean;
@@ -281,6 +283,79 @@ describe('source-editing inspector — policy parts (DL#285)', () => {
             await page.goto(`${fixture.url}/`, { waitUntil: 'networkidle' });
             await page.waitForSelector('h1');
             expect(await page.locator('[jay-dev-policy], [jay-policy]').count()).toBe(0);
+        } finally {
+            await page.close(); // an open page would keep the server from closing
+            await fixture.close();
+        }
+    }, 60000);
+});
+
+describe('source-editing inspector — bound content (DL#292)', () => {
+    let browser: Browser;
+
+    beforeAll(async () => {
+        browser = await chromium.launch();
+    }, 40000);
+
+    afterAll(async () => {
+        await browser?.close();
+    });
+
+    it('says what is bound on an element, in every phase', async () => {
+        const fixture = await serveFixture(BOUND_DIR, true);
+        const page = await browser.newPage();
+        try {
+            const problems: string[] = [];
+            page.on('console', (m) => {
+                if (['error', 'warning'].includes(m.type())) problems.push(m.text());
+            });
+            page.on('pageerror', (e) => problems.push(e.message));
+            await page.goto(`${fixture.url}/?_jay_embed`, { waitUntil: 'networkidle' });
+            await page.waitForSelector('[jay-dev-src]', { timeout: 10000 });
+            await page.waitForTimeout(300); // let hydration settle
+
+            const expected = {
+                h1: { text: false, attributes: [] },
+                '.slow': { text: true, attributes: [] },
+                '.fast': { text: true, attributes: [] },
+                '.interactive': { text: true, attributes: [] },
+                li: { text: true, attributes: [] },
+                '.photo': { text: false, attributes: ['src', 'alt'] },
+                '.in-picture': { text: false, attributes: ['srcset'] },
+                button: { text: false, attributes: ['disabled', 'title'] },
+                '.article h2': { text: true, attributes: ['id', 'class'] },
+            };
+            const answers = async (kind: 'point' | 'rect', selectors: string[]) => {
+                const found: Record<string, unknown> = {};
+                for (const selector of selectors) {
+                    found[selector] = (await inspectElement(page, selector, kind)).node?.bound;
+                }
+                return found;
+            };
+            const authored = Object.fromEntries(
+                Object.entries(expected).filter(([selector]) => selector !== '.article h2'),
+            );
+            expect(await answers('point', Object.keys(expected))).toEqual(expected);
+            // A rect only chooses authored elements, so the generated heading gives its container.
+            expect(await answers('rect', Object.keys(authored))).toEqual(authored);
+            const fromBinding = async (selector: string) =>
+                (await inspectElement(page, selector)).node?.contentFromBinding;
+            expect(await fromBinding('.article h2')).toBe(true);
+            expect(await fromBinding('.slow')).toBeUndefined();
+            expect(problems).toEqual([]);
+        } finally {
+            await page.close(); // an open page would keep the server from closing
+            await fixture.close();
+        }
+    }, 60000);
+
+    it('adds no marker without sourceEditing', async () => {
+        const fixture = await serveFixture(BOUND_DIR, false);
+        const page = await browser.newPage();
+        try {
+            await page.goto(`${fixture.url}/`, { waitUntil: 'networkidle' });
+            await page.waitForSelector('h1');
+            expect(await page.locator('[jay-dev-bound]').count()).toBe(0);
         } finally {
             await page.close(); // an open page would keep the server from closing
             await fixture.close();

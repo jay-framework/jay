@@ -1,0 +1,28 @@
+<html>
+<body>
+    <h1 id="literal">Hello</h1>
+    <p id="text">{description}</p>
+    <p id="mixed">Price: {price}</p>
+    <p id="parent-value">{$parent.name}</p>
+    <p id="child">Hi <b id="in-child">{name}</b></p>
+    <p id="entity">Write &#123;name&#125;</p>
+    <p id="comment">Hi<!-- {name} --></p>
+    <p id="split-by-comment">{<!-- note -->name}</p>
+    <i id="class-quoted-brace" class="{value == '{' ? active}">Hi</i>
+    <i id="class-literal" class="active big">Hi</i>
+    <i id="style-quoted-brace" style="content: '{'; width: {width}px">Hi</i>
+    <i id="style-literal-brace" style="content: '{literal}'">Hi</i>
+    <i id="style-comment" style="/* {width} */ color: red">Hi</i>
+    <pre id="pre">{code}</pre>
+    <ul><li id="item" forEach="items" trackBy="_id">{name}</li></ul>
+    <ul><li id="literal-item" forEach="items" trackBy="_id">Item</li></ul>
+    <img id="src" src="{url}" alt="A chair">
+    <img id="in-url" SRC="https://example.com/{id}.png?w=1&h=2" alt="{name}">
+    <a id="link" href="{url}" class="link {isActive ? active}" if="on" ref="more">More</a>
+    <button id="boolean" disabled="isOff" hidden>{label}</button>
+    <div id="style" style="width: {width}px">Bar</div>
+    <picture><source srcset="{large}"><img id="picture" src="/a.png" alt="A chair"></picture>
+    <video id="video" controls><source src="{movie}"></video>
+    <jay:card itemId="{id}">{heading}<i id="in-region">{heading}</i></jay:card>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract">
+    </script>
+</head>
+<body>
+    <div>
+        <h1>Bound</h1>
+        <p class="slow">{slowText}</p>
+        <p class="fast">{fastText}</p>
+        <p class="interactive">Count: {count}</p>
+        <ul>
+            <li forEach="items" trackBy="_id">{name}</li>
+        </ul>
+        <img class="photo" src="{photo}" alt="{photoName}" width="40" height="40">
+        <picture><source srcset="{photo}"><img class="in-picture" src="/none.png" alt="A chair" width="40" height="40"></picture>
+        <button disabled="isOff" title="{fastText}">Buy</button>
+        <div class="article">{article}</div>
+    </div>
+</body>
+</html>

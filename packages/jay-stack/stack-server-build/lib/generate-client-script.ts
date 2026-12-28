@@ -297,6 +297,16 @@ function buildFreezeScript(
         const s = el.getAttribute('jay-dev-policy');
         return s ? s.split(' ').map((n) => decodeURIComponent(n)) : [];
       }
+      // What comes from a binding on the element itself (DL#292). Generated markup has no marker and
+      // comes from a binding as a whole.
+      function __jayBound(el) {
+        if (!el.getAttribute('jay-dev-src')) {
+          const names = el.getAttributeNames().filter((n) => n.indexOf('jay-') !== 0);
+          return { text: true, attributes: names };
+        }
+        const names = (el.getAttribute('jay-dev-bound') || '').split(' ').filter(Boolean);
+        return { text: names.includes('#text'), attributes: names.filter((n) => n !== '#text') };
+      }
       // A significant enclosing frame: a forEach item root or a region boundary. Returns null for
       // plain wrapper elements (the agent reconstructs those from source via node.lines).
       function __jayFrame(el) {
@@ -369,6 +379,7 @@ function buildFreezeScript(
         const node = {
           lines: __jayLines(sourceEl),
           policy: __jayPolicy(sourceEl),
+          bound: __jayBound(el),
           tag: el.tagName ? el.tagName.toLowerCase() : '',
           html: __jayOneLevelHtml(el),
           rect: { x: r.x, y: r.y, width: r.width, height: r.height },

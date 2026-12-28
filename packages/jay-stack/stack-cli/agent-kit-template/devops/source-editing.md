@@ -22,7 +22,7 @@ Or, without editing `.jay`, the env override `JAY_DEV_SERVER_SOURCE_EDITING=on` 
 
 When on, the dev server injects `jay-dev-*` markers into rendered pages (`jay-dev-src` line ranges on every
 element, `jay-dev-item` on `forEach` roots, `jay-dev-region*` on region roots, `jay-dev-policy` on elements inside a
-`jay-policy` part). Off by default — the markers
+`jay-policy` part, `jay-dev-bound` on elements with a binding). Off by default — the markers
 change rendered output, so enable only for source-editing sessions, never in production.
 
 ## 2. Open a page in embed mode
@@ -52,6 +52,10 @@ Send a point or a rectangle (iframe-relative CSS pixels); receive the resolved s
   node: {               // the element actually hit / chosen; null if nothing marked
     lines: { from, to },    // 1-based line range in `file`
     policy: string[],       // jay-policy parts around the element, outermost first; [] = none
+    bound: {                // what comes from a binding on this element itself, not its children
+      text: boolean,        //   its own text, e.g. <p>{description}</p> or <p>Price: {price}</p>
+      attributes: string[], //   names of its bound attributes, e.g. ['src', 'class']; [] = none
+    },
     tag,                    // e.g. 'li', 'span'
     html,                   // one-level HTML of the element (open tag + authored attrs + inline text;
                             //   grandchildren elided) — the single content field
@@ -91,16 +95,23 @@ entry of `permissionMap` whose `parts` is empty.
 
 ## 4. Decide how to edit (the decision rule)
 
-- **Static content** (no `contentFromBinding`, not inside a region): the text/attribute is authored in the
-  jay-html — edit `file` at `node.lines`.
-- **Bound content** (`contentFromBinding`, or inside a `region`/`forEach` frame): the value comes from data,
-  not the markup. Read the binding at `node.lines` (e.g. `{post.content}`), then resolve its source:
-  - `stack` region frame → the `name` is the contract; map it via `agent-kit/plugins-index.yaml` to the
-    plugin's **editing guide** (see the plugin **source-editing** guide).
-  - `forEach` frame `itemId` identifies the record; route params (`route`/`routePattern`) identify the page
-    instance.
-  - Editing a bound value means editing its source (e.g. a markdown `.md` file, or a plugin's data via its
-    `devOnly` action), not the rendered markup.
+Decide per text or attribute that you want to change, not per element:
+
+- **It is bound** when `contentFromBinding` is set, or, for the element's text, `bound.text`, or, for an
+  attribute, its name is in `bound.attributes`. The value comes from data. Don't replace the binding with the
+  value you see on screen. Read the binding at `node.lines` (e.g. `{post.content}`), then resolve its source as
+  below.
+- **Otherwise it is authored** in the jay-html, also inside a `region` or a `forEach`: edit `file` at
+  `node.lines`. Inside a `forEach` the edit changes every item.
+
+The `stack` doesn't say whether something is bound. It helps to find the source of a bound value:
+
+- `stack` region frame → the `name` is the contract; map it via `agent-kit/plugins-index.yaml` to the
+  plugin's **editing guide** (see the plugin **source-editing** guide).
+- `forEach` frame `itemId` identifies the record; route params (`route`/`routePattern`) identify the page
+  instance.
+- Editing a bound value means editing its source (e.g. a markdown `.md` file, or a plugin's data via its
+  `devOnly` action), not the rendered markup.
 
 The inspector returns **locators, not resolved bindings** — it stays client-only, and the agent reads the
 jay-html + agent-kit to resolve. (The dev server does not resolve contracts; see DL#219 §2.)
