@@ -122,6 +122,66 @@ export interface ValidationError {
     rule?: string;
 }
 
+export interface TargetValidations {
+    element: string[];
+    ssr: string[];
+    markdown: string[];
+}
+
+export interface MergedValidation {
+    message: string;
+    fromElement: boolean;
+}
+
+/**
+ * Collapses identical messages across the element, SSR and Markdown targets (DL#294).
+ * An element message stays unprefixed; a message only other targets report is prefixed
+ * with them in fixed order, e.g. `[SSR, Markdown] msg`. Order is first occurrence.
+ */
+export function mergeTargetValidations(targets: TargetValidations): MergedValidation[] {
+    const reportersByMessage = new Map<string, Set<string>>();
+    const addAll = (target: string, messages: string[]) => {
+        for (const message of messages) {
+            const reporters = reportersByMessage.get(message) ?? new Set<string>();
+            reporters.add(target);
+            reportersByMessage.set(message, reporters);
+        }
+    };
+    addAll('element', targets.element);
+    addAll('SSR', targets.ssr);
+    addAll('Markdown', targets.markdown);
+    return [...reportersByMessage].map(([message, reporters]) =>
+        formatMergedValidation(message, reporters),
+    );
+}
+
+function formatMergedValidation(message: string, reporters: Set<string>): MergedValidation {
+    if (reporters.has('element')) return { message, fromElement: true };
+    return { message: `[${[...reporters].join(', ')}] ${message}`, fromElement: false };
+}
+
+function collectTargetValidations(
+    relativePath: string,
+    parsed: JayHtmlSourceFile,
+): ValidationError[] {
+    const merged = mergeTargetValidations({
+        element: generateElementFile(parsed, RuntimeMode.MainTrusted, GenerateTarget.jay)
+            .validations,
+        ssr: generateServerElementFile(parsed).validations,
+        markdown: generateMarkdownElementFile(parsed).validations,
+    });
+    return merged.map(({ message, fromElement }) => ({
+        file: relativePath,
+        message,
+        stage: 'generate',
+        ...(fromElement && { suggestion: unimportedTagSuggestion(message, parsed) }),
+    }));
+}
+
+function logFileResult(relativePath: string, failed: boolean): void {
+    getLogger().info(failed ? chalk.red(`❌ ${relativePath}`) : chalk.green(`✓ ${relativePath}`));
+}
+
 export interface ValidationWarning {
     file: string;
     message: string;
@@ -2284,43 +2344,10 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
             parsedFiles.push({ relativePath, parsed: parsedFile.val! });
 
             if (options.compileOnly) {
-                const generatedFile = generateElementFile(
-                    parsedFile.val!,
-                    RuntimeMode.MainTrusted,
-                    GenerateTarget.jay,
-                );
-                for (const validation of generatedFile.validations) {
-                    errors.push({
-                        file: relativePath,
-                        message: validation,
-                        stage: 'generate',
-                        suggestion: unimportedTagSuggestion(validation, parsedFile.val!),
-                    });
-                }
-                const serverElementFile = generateServerElementFile(parsedFile.val!);
-                for (const validation of serverElementFile.validations) {
-                    errors.push({
-                        file: relativePath,
-                        message: `[SSR] ${validation}`,
-                        stage: 'generate',
-                    });
-                }
-                const markdownElementFile = generateMarkdownElementFile(parsedFile.val!);
-                for (const validation of markdownElementFile.validations) {
-                    errors.push({
-                        file: relativePath,
-                        message: `[Markdown] ${validation}`,
-                        stage: 'generate',
-                    });
-                }
+                const targetErrors = collectTargetValidations(relativePath, parsedFile.val!);
+                errors.push(...targetErrors);
                 if (options.verbose) {
-                    const failed =
-                        generatedFile.validations.length > 0 ||
-                        serverElementFile.validations.length > 0 ||
-                        markdownElementFile.validations.length > 0;
-                    getLogger().info(
-                        failed ? chalk.red(`❌ ${relativePath}`) : chalk.green(`✓ ${relativePath}`),
-                    );
+                    logFileResult(relativePath, targetErrors.length > 0);
                 }
                 continue;
             }
@@ -2585,50 +2612,10 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                 warnings.push({ file: relativePath, message });
             }
 
-            // Try to generate the code (without writing to disk)
-            const generatedFile = generateElementFile(
-                parsedFile.val!,
-                RuntimeMode.MainTrusted,
-                GenerateTarget.jay,
-            );
-
-            if (generatedFile.validations.length > 0) {
-                for (const validation of generatedFile.validations) {
-                    errors.push({
-                        file: relativePath,
-                        message: validation,
-                        stage: 'generate',
-                        suggestion: unimportedTagSuggestion(validation, parsedFile.val!),
-                    });
-                }
-                if (options.verbose) {
-                    getLogger().info(chalk.red(`❌ ${relativePath}`));
-                }
-            } else if (options.verbose) {
-                getLogger().info(chalk.green(`✓ ${relativePath}`));
-            }
-
-            // Also validate server element compilation (SSR) —
-            // catches binding errors inside headless instance templates
-            const serverElementFile = generateServerElementFile(parsedFile.val!);
-            if (serverElementFile.validations.length > 0) {
-                for (const validation of serverElementFile.validations) {
-                    errors.push({
-                        file: relativePath,
-                        message: `[SSR] ${validation}`,
-                        stage: 'generate',
-                    });
-                }
-            }
-
-            // And the markdown twin target (DL#257) — same template, different emitter.
-            const markdownElementFile = generateMarkdownElementFile(parsedFile.val!);
-            for (const validation of markdownElementFile.validations) {
-                errors.push({
-                    file: relativePath,
-                    message: `[Markdown] ${validation}`,
-                    stage: 'generate',
-                });
+            const targetErrors = collectTargetValidations(relativePath, parsedFile.val!);
+            errors.push(...targetErrors);
+            if (options.verbose) {
+                logFileResult(relativePath, targetErrors.length > 0);
             }
         } catch (error: any) {
             errors.push({
