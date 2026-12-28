@@ -658,7 +658,11 @@ function renderServerElementAsString(
     // Determine coordinate
     let dynamicTextFragment: RenderFragment | null = null;
     if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
-        const [fragment, isDynamic] = parseServerText(childNodes[0], variables, context.validations);
+        const [fragment, isDynamic] = parseServerText(
+            childNodes[0],
+            variables,
+            context.validations,
+        );
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -911,7 +915,11 @@ function renderServerElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerText(childNodes[0], variables, context.validations);
+        const [fragment, isDynamic] = parseServerText(
+            childNodes[0],
+            variables,
+            context.validations,
+        );
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -968,7 +976,8 @@ function renderServerElementContent(
     const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
     const htmlContentFragment =
         htmlContentBindings.length > 0
-            ? (dynamicTextFragment ?? soleHtmlContentFragment(childNodes, variables, context.validations))
+            ? (dynamicTextFragment ??
+              soleHtmlContentFragment(childNodes, variables, context.validations))
             : null;
     if (htmlContentBindings.length > 0 && !htmlContentFragment) {
         return new RenderFragment('', Imports.none(), [

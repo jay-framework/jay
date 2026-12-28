@@ -14,13 +14,13 @@
 6. **File result unchanged in shape.** If the collector is non-empty, the file returns `new WithValidations('', [...rendered.validations, ...validations.messages])` — empty output, as today (DL#253 tests assert `val === ''`); this `val === ''` + validations return **remains**, only the source of the messages changes. Otherwise the file is rendered as today and returns `rendered.validations`.
 7. **Every parse site reports; the collector dedupes by source location.** The server parses one binding several times: a sole text child at the coordinate pre-parses ✅ `:649` (`renderServerElementAsString`), `:894` (`renderServerElementContent`), `:1121` (`soleHtmlContentFragment`) and then at the render (`:119` / `:583`); an attribute in the pre-scan `hasDynamicAttributeBindings` (✅ `:1173-1201`, called from `:659` and `:921`) and then in the render. All of them report into the one `context.validations`. `ServerValidations.report(site, messages)` keeps the messages only the **first** time it sees the location key `(site.node, site.part)` and drops later reports for the same key. The key is the parsed node-html-parser node object (the compiler walks one parsed tree per file — ✅ emulated probe: plain, `<pre>`, forEach and async-group cases each give 1 per binding; ✅ no clones: the server and markdown compilers never parse or clone nodes; the only parse is `jay-html-parser.ts` (load) and the only tree move is `assign-coordinates.ts:261`, which moves existing children with `appendChild` before the collector exists; headless-template, forEach and async probes give 1 report each — scratchpad `p296/zz-probe296-hl.test.ts`, `hl2.out`; headless `if` at `:401` not probed) plus a part name:
 
-   | Parse | `node` | `part` |
-   |---|---|---|
-   | text (`parseServerText`, both its internal parses `:1145`, `:1151`; reached from `:119`, `:583`, `:649`, `:894`, `:1121`) | the text node | `'text'` |
-   | attribute, class, style, property, boolean (`:473`, `:485`, `:503`, `:517`, `:535`, `:744`, `:761`, `:778`, `:795`, pre-scan `:1182`, `:1189`, `:1192`) | the element | lower-case attribute name |
-   | `if` (`:166`, `:401`) | the element | `'if'` |
-   | `data-jay-dynamic` (`:874`, and the pre-scan, which parses it as an ordinary attribute) | the sole text child if its trimmed text equals the trimmed attribute value, else the element | `'text'`, else `'data-jay-dynamic'` |
-   | markdown (`:220` text node `'text'`; `:253` element `'if'`; `:314` sole text child `'text'`; `:344` element + attribute name; `:544` element `'if'`) | as listed | as listed |
+   | Parse                                                                                                                                                   | `node`                                                                                       | `part`                              |
+   | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------- |
+   | text (`parseServerText`, both its internal parses `:1145`, `:1151`; reached from `:119`, `:583`, `:649`, `:894`, `:1121`)                               | the text node                                                                                | `'text'`                            |
+   | attribute, class, style, property, boolean (`:473`, `:485`, `:503`, `:517`, `:535`, `:744`, `:761`, `:778`, `:795`, pre-scan `:1182`, `:1189`, `:1192`) | the element                                                                                  | lower-case attribute name           |
+   | `if` (`:166`, `:401`)                                                                                                                                   | the element                                                                                  | `'if'`                              |
+   | `data-jay-dynamic` (`:874`, and the pre-scan, which parses it as an ordinary attribute)                                                                 | the sole text child if its trimmed text equals the trimmed attribute value, else the element | `'text'`, else `'data-jay-dynamic'` |
+   | markdown (`:220` text node `'text'`; `:253` element `'if'`; `:314` sole text child `'text'`; `:344` element + attribute name; `:544` element `'if'`)    | as listed                                                                                    | as listed                           |
 
    One helper, `dataJayDynamicSite(element, validations)`, computes the `data-jay-dynamic` key for both `:874` and the pre-scan, so the two never disagree. It must find the sole text child with the same `filterContentNodes(…, true)` filter as `:649` / `:894`, or the key would differ from the text pre-parse's. Edge case (existing, not new): the pre-parse at `:223` uses `forEachVariables`, so a scope-dependent message is built against the item scope; first report wins, as with today's throw. The `data-jay-dynamic` rule exists because the slow-render pass writes the attribute with the same binding as the element's text: when they are the same binding, the text and the attribute are one source location.
 
@@ -29,6 +29,7 @@
    The "non-empty throwaway means non-dynamic" rule of the previous revision is **removed**: there is no throwaway. The full-tuple `$parent` placeholder (decision 4) stays only to keep callers on static branches.
 
    **The attribute pre-scan reports too.** `hasDynamicAttributeBindings`' exported signature changes to `(element, variables, validations)` (✅ only callers are `:659` and `:921`; grep of `packages/` finds no other user). Behaviour change, intended: on an invalid attribute the pre-scan used to throw; it now reports (first, so its text is the listed one — same text as the render's, both built by `elementParseForAttribute`, ✅ `:1163-1171`), gets the placeholder and may return `false`. The element then renders on its static path; the render's report for the same key is dropped. ✅ No element is rendered twice (✅ `:1078`, `:1104`).
+
 8. **Markdown target is in scope.** It calls the same three choke points (✅ `jay-html-compiler-markdown.ts:220`, `:253`, `:314`, `:344`, `:544`) and has the same catch, so the signature change forces the edit anyway; leaving it on a throw would keep a second mechanism alive. Cost: one context field, one result check.
 9. **Out of scope:** `$parent` inside a server `forEach` (⚠️ reviewer probe: `$parent.title` compiles to `vs.title` with no report — separate bug, follow-up), unknown-field (non-parse) validations on server `w()` sites (follow-up PR; see Design → Extension), element-target `renderAttributes`/style validations, and `jay-stack validate` dedupe (sibling efforts).
 10. **Feedback loop: neither** (see last section). No version bumps. Tests use `toEqual` / `toHaveLength`, never `toContain`.
@@ -59,10 +60,10 @@ The element target compiles the same file and reports every error (♻️ DL#253
 
 - **Q: Why not return a fragment carrying the validation (the element model)?** A: The server `w()` sites drop fragment validations; a carried error would vanish exactly like unknown-field validations do today. That fix is the follow-up's, site by site. The collector works without touching any `w()` site.
 - **Q: Why a mutable collector instead of a pure return value?** A: The choke points are called from ~20 sites in two renderers; a side channel at the choke point is the only way to cover them all without editing each. It is scoped to one `generate…File` call, created there and read there — no global state.
-- **Q: Is the placeholder code ever emitted?** A: No. A non-empty collector means the file returns `''` (TL;DR 6). Placeholders only need to keep the *compiler* running: each one steers its callers into an existing static branch.
+- **Q: Is the placeholder code ever emitted?** A: No. A non-empty collector means the file returns `''` (TL;DR 6). Placeholders only need to keep the _compiler_ running: each one steers its callers into an existing static branch.
 - **Q: Could a placeholder make a later step throw?** A: ✅ No, for every probed shape (reviewer's emulated probe over the DL#253 invalid fixtures and the criteria cases; boolean attribute ✅ probed, see TL;DR 5). Static branches use the raw attribute text (`escapeStaticAttrForJs(attrValue)`, ✅ `:500`, `:514`). `if (false)` is a valid condition. A text placeholder `['', false]` makes `parseServerText` return early (✅ `:1150`). Criterion 5 keeps every DL#253 fixture green, including the existing `invalid-boolean-attribute-binding`.
 - **Q: Trace of the two-binding case?** A: `<span>{title ^= 'x'}</span><b class="{title ^= 'y'}">`: `<span>`'s sole text child: coordinate pre-parse at `:894` → `parseServerText(…, context.validations)` (✅ `:1141`) → `parseServerTemplateExpression(…, validations.at(textNode, 'text'))` (✅ `:1145`) → `doServerParse` catches `GrammarSyntaxError`, reports the element message under key `(textNode, 'text')`, returns `['', false]` → `parseServerText` returns early (✅ `:1150`) → `dynamicTextFragment` `null` → children loop → `renderServerNode` (`:119`) parses the same text node again → same key → dropped → rendering continues to `<b>` → class site (✅ `:503`) → `parseServerClassExpression` reports the second message, returns `RenderFragment('')` with no `Import.dynamicAttribute` → static class branch (✅ `:503-514`, uses raw attribute text) → render finishes → result check at ✅ `:1305` sees 2 messages and returns `WithValidations('', [...])`. The other sites branch the same way on `isDynamic` or on the fragment's imports: ✅ `:119` (text), `:485` (attribute), `:503` (class), `:473` (boolean), `:874` (`data-jay-dynamic`, a template parse whose failure leaves `dynamicTextFragment` `null`).
-- **Shared cause (why the previous revisions kept leaking).** Review rounds 2, 3 and 5 each found a case the per-call-site "reporting vs throwaway collector" table got wrong: sole text children double-reported by pre-parses (`:649`/`:894`/`:1121`); `data-jay-dynamic` parsed only at a pre-parse (`:874`); then the async string path, where `data-jay-dynamic` is parsed *only* by the pre-scan (`:659`) because `renderServerAttributesAsString` skips it (`:735`) — `<div><div when-loading="po1">L</div><div when-resolved="po1"><span data-jay-dynamic="{title ^= 'x'}">foo</span></div></div>` would have gone from 1 message to 0. The cause is one assumption: *that each binding has exactly one designated reporting parse, which every call site must know*. The parse topology (which pre-steps parse what, on which path) is not uniform, so any per-site table is a guess that the next path breaks. TL;DR 7 removes the assumption: every parse reports, and "once" is enforced where the messages land, by source location.
+- **Shared cause (why the previous revisions kept leaking).** Review rounds 2, 3 and 5 each found a case the per-call-site "reporting vs throwaway collector" table got wrong: sole text children double-reported by pre-parses (`:649`/`:894`/`:1121`); `data-jay-dynamic` parsed only at a pre-parse (`:874`); then the async string path, where `data-jay-dynamic` is parsed _only_ by the pre-scan (`:659`) because `renderServerAttributesAsString` skips it (`:735`) — `<div><div when-loading="po1">L</div><div when-resolved="po1"><span data-jay-dynamic="{title ^= 'x'}">foo</span></div></div>` would have gone from 1 message to 0. The cause is one assumption: _that each binding has exactly one designated reporting parse, which every call site must know_. The parse topology (which pre-steps parse what, on which path) is not uniform, so any per-site table is a guess that the next path breaks. TL;DR 7 removes the assumption: every parse reports, and "once" is enforced where the messages land, by source location.
 - **Q: Which wording does a `data-jay-dynamic` binding get?** A: The first parse's: `:874`'s text-style (`parseTextExpression`) on the sync path, the pre-scan's attribute-style on the async string path. It is not guaranteed to match the element target (✅ probe: element gives attribute-style for a static child, 2 messages for the same child); criterion 2 pins the server text with `toMatch` there.
 - **Q: Would the pre-scan and render report the same attribute twice?** A: Both report; the second report has the same key `(element, attribute)` and is dropped (TL;DR 7). Both build the message with `elementParseForAttribute` (✅ `:1163-1171`), so the text is identical either way (♻️ DL#253 Q&A on style: the pre-scan's message was already the reported one).
 - **Q: Does `parseServerText` double-report?** A: It is called 2–3 times per sole text child, so without dedupe two sole-text bindings give 4 (✅ reviewer's emulated probe). With the location key they give 2 (✅ emulated probe, see below). Markdown has no pre-parse and no duplicates (✅ probe); it uses the same keys anyway.
@@ -148,7 +149,7 @@ Decision (subtraction): `parseServerCondition` returns `doParse(expression, 'con
 - Replace the try/catch at `:1305-1318` with a plain call, then:
   ```ts
   if (context.validations.messages.length > 0)
-      return new WithValidations('', [...rendered.validations, ...context.validations.messages]);
+    return new WithValidations('', [...rendered.validations, ...context.validations.messages]);
   ```
 
 ### `jay-html-compiler-markdown.ts`
@@ -177,28 +178,28 @@ The unknown-field follow-up can report a successful parse's non-parse validation
 4. **Two invalid bindings in the markdown target**: new fixture `basics/invalid-two-text-bindings`: `<div><span>{title ^= 'x'}</span><b>{title ^= 'y'}</b></div>` through `generateMarkdownElementFile`. Assert validations `toHaveLength(2)` and `val === ''`. ✅ Probed: today it gives 1 message.
 5. **No regression:** all DL#253 tests stay green unchanged (one-error fixtures still give exactly the element's single message and `val === ''`); the existing `basics/invalid-boolean-attribute-binding` (`disabled="{title ==}"` → exactly the element's message, no throw) pins the `false` placeholder; plus the new fixture `basics/parent-binding-top-level`: `<div><span if="$parent.title">a</span></div>` on the server reports `[UNSUPPORTED_TARGET_PARENT_MESSAGE]` exactly once and `val === ''` (green before and after).
 6. **Two `$parent` bindings** in one server file report the message twice (one per binding).
-6a. **`$parent` in a sole text child is not lost at a pre-parse** (TL;DR 4 + 7): new fixture `basics/parent-binding-sole-text`: `<div><span>{$parent.title}</span></div>` → server `validations` `toEqual([UNSUPPORTED_TARGET_PARENT_MESSAGE])` (exactly 1), `val === ''`. Without the full-tuple placeholder this gives 0.
-6b. **`$parent` with the `data-jay-dynamic` same-child rule**: `<div><span data-jay-dynamic="{$parent.title}">{$parent.title}</span></div>` → exactly 1 message.
-6c. Existing DL#193 `$parent` server tests stay green unchanged: `renders $parent bindings inside a forEach on the server target (DL#193)` (✅ `generate-server-element.test.ts:288`) and the DL#241 ones (✅ `:346`, `:376`). ✅ grep: no existing server test asserts `UNSUPPORTED_TARGET_PARENT_MESSAGE` at top level, so criteria 5, 6, 6a, 6b are its first pins.
+   6a. **`$parent` in a sole text child is not lost at a pre-parse** (TL;DR 4 + 7): new fixture `basics/parent-binding-sole-text`: `<div><span>{$parent.title}</span></div>` → server `validations` `toEqual([UNSUPPORTED_TARGET_PARENT_MESSAGE])` (exactly 1), `val === ''`. Without the full-tuple placeholder this gives 0.
+   6b. **`$parent` with the `data-jay-dynamic` same-child rule**: `<div><span data-jay-dynamic="{$parent.title}">{$parent.title}</span></div>` → exactly 1 message.
+   6c. Existing DL#193 `$parent` server tests stay green unchanged: `renders $parent bindings inside a forEach on the server target (DL#193)` (✅ `generate-server-element.test.ts:288`) and the DL#241 ones (✅ `:346`, `:376`). ✅ grep: no existing server test asserts `UNSUPPORTED_TARGET_PARENT_MESSAGE` at top level, so criteria 5, 6, 6a, 6b are its first pins.
 7. **Pre-scan dedupe:** a single invalid attribute on an element that triggers `hasDynamicAttributeBindings` reports exactly one message (`toHaveLength(1)`) — covered by the existing `invalid-attribute-binding` test.
 8. **Hydrate unchanged:** removing the dead guard changes no hydrate test; the existing `hydrate-invalid-non-interactive-condition` test stays green. No new hydrate test (the guard was unreachable, so there is nothing to pin).
 9. `yarn confirm` green in jay.
 
 ## Scope Pre-mortem
 
-- *"The placeholder made the compiler crash on fixture X."* → Criterion 5 runs every invalid fixture; a crash there is a placeholder bug, fixed in `serverPlaceholderFor`, never by restoring the throw.
-- *"Hydrate `$parent` behaviour changed."* → The removed guard was unreachable (I1 probe); criterion 8.
-- *"The pre-scan now returns `false` on an invalid attribute."* → Intended (TL;DR 7): the element takes its static path and the render reports the message once; no element renders twice.
-- *"Messages duplicated."* → The collector keeps one report per source location (TL;DR 7, criteria 1–2); condition threading still carries only non-parse messages, which the collector never sees in this PR.
-- *"A binding was parsed only at a pre-step and its message vanished."* → Impossible by construction: every parse reports (criterion 2, async `data-jay-dynamic`).
-- *"A cloned node reported a binding twice."* → ✅ no clones (TL;DR 7: no parse/clone in the server or markdown compilers; headless-template, forEach and async probes give 1 each). Headless `if` (`:401`) is untested.
-- *"`<span>{$parent.title}</span>` inside `when-resolved` gave no message."* → Known, unchanged: 0 messages today and after (✅ emulated probe, both); the async string path does not reach the `$parent` guard for it. Out of scope, follow-up with the forEach `$parent` bug.
-- *"Scope creep into unknown-field reporting."* → Explicitly the follow-up; the existing "keeps rendering a file with an unknown-field binding" test must stay green unchanged.
-- *"Touched element-target style or validate dedupe."* → Not in this diff; sibling efforts.
-- *"A `$parent` message disappeared at a pre-parse."* → The pre-parse reports it under the text node's key (TL;DR 4, 7; criteria 6a, 6b).
-- *"A boolean attribute inside `when-resolved` was not reported."* → Known, unchanged: `renderServerAttributesAsString` skips non-empty boolean attributes there. Out of scope.
-- *"Children's bindings were not reported."* → Known, unchanged: structural early returns (html-content mixed with elements, a `validateForEachAccessor` failure) stop before the children. This PR reports all bindings it *parses*; it does not add parses.
-- *"Messages are not in strict document order."* → Parse order (see Q&A); e.g. headless instance `if` at `:401` comes after its children.
+- _"The placeholder made the compiler crash on fixture X."_ → Criterion 5 runs every invalid fixture; a crash there is a placeholder bug, fixed in `serverPlaceholderFor`, never by restoring the throw.
+- _"Hydrate `$parent` behaviour changed."_ → The removed guard was unreachable (I1 probe); criterion 8.
+- _"The pre-scan now returns `false` on an invalid attribute."_ → Intended (TL;DR 7): the element takes its static path and the render reports the message once; no element renders twice.
+- _"Messages duplicated."_ → The collector keeps one report per source location (TL;DR 7, criteria 1–2); condition threading still carries only non-parse messages, which the collector never sees in this PR.
+- _"A binding was parsed only at a pre-step and its message vanished."_ → Impossible by construction: every parse reports (criterion 2, async `data-jay-dynamic`).
+- _"A cloned node reported a binding twice."_ → ✅ no clones (TL;DR 7: no parse/clone in the server or markdown compilers; headless-template, forEach and async probes give 1 each). Headless `if` (`:401`) is untested.
+- _"`<span>{$parent.title}</span>` inside `when-resolved` gave no message."_ → Known, unchanged: 0 messages today and after (✅ emulated probe, both); the async string path does not reach the `$parent` guard for it. Out of scope, follow-up with the forEach `$parent` bug.
+- _"Scope creep into unknown-field reporting."_ → Explicitly the follow-up; the existing "keeps rendering a file with an unknown-field binding" test must stay green unchanged.
+- _"Touched element-target style or validate dedupe."_ → Not in this diff; sibling efforts.
+- _"A `$parent` message disappeared at a pre-parse."_ → The pre-parse reports it under the text node's key (TL;DR 4, 7; criteria 6a, 6b).
+- _"A boolean attribute inside `when-resolved` was not reported."_ → Known, unchanged: `renderServerAttributesAsString` skips non-empty boolean attributes there. Out of scope.
+- _"Children's bindings were not reported."_ → Known, unchanged: structural early returns (html-content mixed with elements, a `validateForEachAccessor` failure) stop before the children. This PR reports all bindings it _parses_; it does not add parses.
+- _"Messages are not in strict document order."_ → Parse order (see Q&A); e.g. headless instance `if` at `:401` comes after its children.
 
 ## Implementation Plan
 
@@ -213,19 +214,23 @@ The unknown-field follow-up can report a successful parse's non-parse validation
 ## Examples
 
 Before (server, `jay-stack validate`):
+
 ```
 [SSR] Failed to parse expression [{title ^= \'x\'}]: …
 ```
+
 After:
+
 ```
 [SSR] Failed to parse expression [{title ^= \'x\'}]: …
 [SSR] Failed to parse expression [title ^= 'y']: …
 ```
+
 (exact text = the element target's messages for the same bindings.)
 
 ## Trade-offs
 
-- **Order:** fragment-threaded validations come before collected ones, so an error located *before* a threaded warning is listed after it. Cheap and deterministic; true document order would need one channel, which the follow-up can give by moving non-parse validations into the collector too.
+- **Order:** fragment-threaded validations come before collected ones, so an error located _before_ a threaded warning is listed after it. Cheap and deterministic; true document order would need one channel, which the follow-up can give by moving non-parse validations into the collector too.
 - **Mutable side channel** vs pure fragments: chosen because the `w()` sites drop fragments; scoped to one file compile.
 - **Location-keyed dedupe vs a per-site "who reports" table:** the table was cheaper to state but needed every call site to know the parse topology, and failed three times (Q&A, Shared cause). The key costs one `WeakMap` per file and a `site` argument; no call site makes a choice. Parse count is unchanged.
 - **First report wins the text:** if a pre-parse and the render ever built different messages for one location, the pre-parse's text is listed. Today's throw had the same first-parse-wins behaviour (✅ probe: same texts).
@@ -240,6 +245,7 @@ After:
 ## Implementation Results
 
 **Deviations from the design**
+
 - `ServerBindingSite.node` is typed `object` (the node-html-parser node used as a `WeakMap`-style identity key) rather than a concrete node type, so text nodes and elements share one key type.
 - In the `hasDynamicAttributeBindings` pre-scan, the identical `PROPERTY` and generic attribute branches were merged into one; behaviour unchanged.
 - Markdown target, sole-text-child parse: reported under the sole child's key, or under the element's key when the child is not sole, so a pre-parse and the render parse share one location.
@@ -248,6 +254,7 @@ After:
 **Red-first evidence** (`git stash push -- packages/compiler/compiler-jay-html/lib`, new tests run against the old lib): 7 failed, each with exactly 1 message where more were expected — markdown `reports two invalid text bindings`; server `invalid-two-bindings`, `invalid-two-text-bindings-server`, `invalid-same-binding-two-places` (×2 tests), `unknown-field-before-invalid-binding`, `parent-binding-two-places`. The single-binding pins (criteria 2 one-message fixtures, data-jay-dynamic same-location, `parent-binding-top-level`/`sole-text`/`data-jay-dynamic-same-child`) were green before and after, as criteria 2, 5 and 6a–6b predict (the throw already gave exactly 1).
 
 **Test results**
+
 - `compiler-jay-html`: 978/978 passed (1 expected fail, 4 skipped, pre-existing), 32 files.
 - `yarn confirm`: 61 packages green; exit 1 on `@jay-framework/dev-server` only, which aborted the 12 packages after it. The failure is timing-related and unrelated to this change: a confirm run failed 30 s hook timeouts plus one hydrate fixture compare while another build ran on the machine; a standalone dev-server run failed a different test (`action-router-polling` "runs the handler once across a re-POST", 200 vs 202); both failing files pass alone (229/229). The aborted packages, run separately after a full build, all pass (jay-stack-cli 405, a11y-validator 457, design-system-validator 437, editing-policy 922, seo-validator 113).
 

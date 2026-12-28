@@ -98,7 +98,9 @@ describe('generate jay-html markdown element (DL#257)', () => {
  */
 describe('markdown target reports every invalid binding (DL#296)', () => {
     it('reports two invalid text bindings', async () => {
-        const file = await readFileAndGenerateMarkdownElementFile('basics/invalid-two-text-bindings');
+        const file = await readFileAndGenerateMarkdownElementFile(
+            'basics/invalid-two-text-bindings',
+        );
         expect(file.validations).toHaveLength(2);
         expect(file.val).toEqual('');
     });
