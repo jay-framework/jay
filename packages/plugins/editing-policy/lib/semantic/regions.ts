@@ -2,6 +2,7 @@ import path from 'path';
 import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
 import { isRegionTag } from '@jay-framework/compiler-inline-composition';
 import type { HTMLElement } from 'node-html-parser';
+import { isContentAttribute } from '../changes/attributes.js';
 import { PartInstance, POLICY_ATTR, tagSignature } from '../changes/parts.js';
 
 // DL#233: region `template=` provenance and template bodies come from the COMPILER parser
@@ -54,8 +55,8 @@ export interface ElementSig {
     styles: Array<[string, string]>;
     /**
      * Signature key for multiset matching: the tag and every attribute, with classes and inline styles
-     * normalized (text and jay-policy excluded). Any changed attribute of an existing element, `href`
-     * included, makes it a removed + added element (DL#233: additions only).
+     * normalized (text, content attributes and jay-policy excluded). Any other changed attribute of an
+     * existing element makes it a removed + added element (DL#233: additions only).
      */
     key: string;
 }
@@ -77,7 +78,10 @@ function elementSig(el: HTMLElement): ElementSig {
         .sort((a, b) => a[0].localeCompare(b[0]));
     const others = Object.entries(el.attributes)
         .map(([k, v]) => [k.toLowerCase(), v])
-        .filter(([k]) => k !== 'class' && k !== 'style' && k !== POLICY_ATTR)
+        .filter(
+            ([k]) =>
+                k !== 'class' && k !== 'style' && k !== POLICY_ATTR && !isContentAttribute(tag, k),
+        )
         .map(([k, v]) => `${k}=${v}`)
         .sort();
     const key = JSON.stringify([

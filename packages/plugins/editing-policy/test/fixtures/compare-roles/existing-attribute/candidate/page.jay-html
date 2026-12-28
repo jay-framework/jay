@@ -6,6 +6,6 @@ data:
     </script>
 </head>
 <body>
-    <a class="link" href="https://elsewhere.example">Terms</a>
+    <a class="link" target="_blank">Terms</a>
 </body>
 </html>

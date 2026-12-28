@@ -1,0 +1,18 @@
+{
+  "writer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "stylist": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:no",
+        "at": "src/pages/page.jay-html",
+        "role": "stylist",
+        "selector": "**"
+      }
+    ]
+  }
+}

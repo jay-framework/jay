@@ -1,0 +1,22 @@
+{
+  "hero": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "page": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "system": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:designSystemOnly",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "system",
+        "selector": "**"
+      }
+    ]
+  }
+}

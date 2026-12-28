@@ -1,0 +1,29 @@
+{
+  "offers": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/styles/theme.css",
+        "role": "offers"
+      }
+    ]
+  },
+  "site": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "closed": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "src/styles/theme.css",
+        "role": "closed",
+        "selector": "src/styles/**"
+      }
+    ]
+  }
+}

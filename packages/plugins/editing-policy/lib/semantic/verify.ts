@@ -21,6 +21,7 @@ import {
     matchRounded,
     matchTypographyProperty,
 } from '@jay-framework/design-system-validator/design-tokens';
+import { isContentAttribute } from '../changes/attributes.js';
 import { parseJayHtml, PartInstance, POLICY_ATTR } from '../changes/parts.js';
 import { DesignDiff, parsePage, ParsedPage, sameTag } from './regions.js';
 
@@ -78,8 +79,8 @@ export function verifyFromTemplate(page: ParsedPage, templatesGlobs: string[]): 
  * `sync` (DL#233 §6.5, DL#231 Q10): true iff every changed element of the part is a region, its tag kept
  * its attributes, and its markup is what `jay-stack sync` writes when it re-flattens the baseline region.
  * So only the overrides and slot content the baseline already had may differ from the template: marking
- * a new restyle with `override` proves nothing. Reads the templates from the candidate on disk. Text is
- * not compared, because it is a `content` change of its own.
+ * a new restyle with `override` proves nothing. Reads the templates from the candidate on disk. Text and
+ * content attributes are not compared, because they are a `content` change of their own.
  */
 export function verifySync(
     candPage: ParsedPage,
@@ -146,16 +147,18 @@ function markup(parent: HTMLElement): unknown[] {
         .filter((n): n is HTMLElement => n.nodeType === NodeType.ELEMENT_NODE)
         .filter((el) => el.rawTagName?.toLowerCase() !== 'style')
         .map((el) => {
+            const tag = el.rawTagName.toLowerCase();
             const attributes = Object.entries(el.attributes)
                 .map(([name, value]) => [name.toLowerCase(), value])
                 .filter(([name]) => name !== 'style' && !NOT_COMPARED.has(name))
+                .filter(([name]) => !isContentAttribute(tag, name))
                 .map(([name, value]) => [name, normalizeExpr(value)])
                 .sort(([a], [b]) => a.localeCompare(b));
             const style = [...parseInlineStyle(el.getAttribute('style'))].map(([prop, value]) => [
                 prop,
                 normalizeExpr(value),
             ]);
-            return [el.rawTagName.toLowerCase(), attributes, style, markup(el)];
+            return [tag, attributes, style, markup(el)];
         });
 }
 

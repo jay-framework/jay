@@ -1,0 +1,14 @@
+{
+  "offers": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "site": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "closed": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

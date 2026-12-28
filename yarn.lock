@@ -3288,6 +3288,7 @@ __metadata:
     "@types/node": "npm:^22.15.21"
     minimatch: "npm:^9.0.3"
     node-html-parser: "npm:^6.1.12"
+    postcss: "npm:^8.5.6"
     rimraf: "npm:^5.0.5"
     tsup: "npm:^8.0.1"
     typescript: "npm:^5.3.3"

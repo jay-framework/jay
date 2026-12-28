@@ -28,6 +28,7 @@ export default defineConfig({
                 /^@jay-framework\/design-system-validator\//,
                 'minimatch',
                 'node-html-parser',
+                'postcss',
                 'yaml',
                 'fs',
                 'path',

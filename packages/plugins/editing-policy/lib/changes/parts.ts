@@ -1,4 +1,5 @@
 import { HTMLElement, NodeType, parse as parseHtml } from 'node-html-parser';
+import { isContentAttribute } from './attributes.js';
 
 // The `jay-policy` parts of a `.jay-html` file (DL#285 Design §4–§5). A part is a marked element: its
 // own tag and its subtree, minus the parts nested in it. Its chain is the names of the parts around it
@@ -15,7 +16,7 @@ export function parseJayHtml(source: string): HTMLElement {
     return parseHtml(source, { blockTextElements: { script: true, noscript: true, style: true } });
 }
 
-/** One entry of a part's text, structure or CSS, with the full chain of the part it belongs to. */
+/** One entry of a part's text or structure, with the full chain of the part it belongs to. */
 export interface PartToken {
     value: string;
     /** {@link chainKey} of the full chain, which includes the names not used for grouping. */
@@ -28,14 +29,14 @@ export interface PartInstance {
     element: HTMLElement;
     /**
      * Every element of this part in document order: its own tag first (not for the file part), and the
-     * root of each nested part, which belongs to that part and only takes up a position here.
+     * root of each nested part, which belongs to that part and only takes up a position here. The
+     * entries of `tokens.structure` are in the same order.
      */
     elements: Array<{ element: HTMLElement; nestedPart?: string }>;
     text: string;
     structure: string;
-    css: string;
-    /** The entries behind `text`, `structure` and `css`, to tell which full chain changed. */
-    tokens: { text: PartToken[]; structure: PartToken[]; css: PartToken[] };
+    /** The entries behind `text` and `structure`, to tell which full chain changed. */
+    tokens: { text: PartToken[]; structure: PartToken[] };
 }
 
 export interface PartGroup {
@@ -87,29 +88,26 @@ export function partChains(source: string): string[][] {
     return [...chains.values()];
 }
 
-/** A tag with all its attributes except `jay-policy`, as a sortable string. */
+/** A tag with its attributes, except `jay-policy` and those that are `content`, as a sortable string. */
 export function tagSignature(el: HTMLElement): string {
+    const tag = el.rawTagName?.toLowerCase() ?? '';
     const attrs = Object.entries(el.attributes)
         .map(([k, v]) => [k.toLowerCase(), v])
-        .filter(([k]) => k !== POLICY_ATTR)
+        .filter(([k]) => k !== POLICY_ATTR && !isContentAttribute(tag, k))
         .map(([k, v]) => `${k}=${v}`)
         .sort();
-    return `${el.rawTagName?.toLowerCase() ?? ''}[${attrs.join(',')}]`;
+    return `${tag}[${attrs.join(',')}]`;
 }
 
 class InstanceBuilder {
     private text: PartToken[] = [];
     private structure: PartToken[] = [];
-    private css: PartToken[] = [];
     readonly elements: PartInstance['elements'] = [];
     constructor(private readonly root: HTMLElement) {}
 
     addText(raw: string, owner: string) {
         const t = raw.replace(/\s+/g, ' ').trim();
         if (t) this.text.push({ value: t, owner });
-    }
-    addStyleBlock(el: HTMLElement, owner: string) {
-        this.css.push({ value: el.rawText.replace(/\s+/g, ' ').trim(), owner });
     }
     addElement(el: HTMLElement, depth: number, owner: string) {
         this.elements.push({ element: el });
@@ -126,8 +124,7 @@ class InstanceBuilder {
             elements: this.elements,
             text: join(this.text),
             structure: join(this.structure),
-            css: join(this.css),
-            tokens: { text: this.text, structure: this.structure, css: this.css },
+            tokens: { text: this.text, structure: this.structure },
         };
     }
 }
@@ -187,10 +184,7 @@ export function collectPartGroups(root: HTMLElement, names: Set<string>): Map<st
                     noteFullChain(chain, elFull);
                 }
             }
-            if (el.rawTagName?.toLowerCase() === 'style') {
-                elOut.addStyleBlock(el, chainKey(elFull));
-                continue;
-            }
+            if (el.rawTagName?.toLowerCase() === 'style') continue; // css.ts
             elOut.addElement(el, elDepth, chainKey(elFull));
             walk(el, elDepth + 1, elChain, elFull, elOut);
         }
