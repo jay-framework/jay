@@ -427,3 +427,33 @@ this branch build (d9234722b). Each run: fresh copy, `jay-stack-cli sync`, `vali
 Note: on `main` the plain dev server does not stop with a compile error for this page shape (it renders
 the unresolved tags as `undefined`); the compile error shows in `validate`, in the dev-server startup
 validation log, and in the component-board path that first reported the bug.
+
+### Addendum — who runs `sync`, and what removal leaves behind (2026-12-28, PR review)
+
+Scope Pre-mortem gap, found in review: the log talked about `sync` without naming its callers. `sync`
+is not limited to one generated page. Every caller now gets carried imports:
+
+- `jay-stack sync <page>` / `jay-stack sync --all`, run by a developer or by an agent. The designer
+  agent-kit (`design-system-guide.md`, `contracts-and-plugins.md`, `cli-commands.md`) tells agents to
+  link a template with `template=` and run `jay-stack sync`.
+- Tools that run `jay-stack sync --all` after bringing in new design-system sources. Those runs now add
+  imports to **every** page that embeds a template with nested imports. These are additions only, and
+  only for tags that would otherwise fail to compile, so a second run adds nothing.
+- `validate` does not run sync, but it shares the growing map for `checkRegionRecursion` (§3).
+
+Two consequences for those callers:
+1. **Unrequested page diffs.** After a `sync --all`, pages can gain head imports their authors did not
+   write. This is the intended fix: without them those pages would fail to compile.
+2. **A batch sync can now stop on a page.** A tag conflict (same tag, different source) or an unreadable
+   local contract that the page imports is now a sync error, where sync used to carry on. Such a page
+   would fail to compile anyway, but a tool that judges `sync --all` by its exit code will now see the
+   failure at the sync step instead of at validate.
+
+**Removal (decision 6, restated for review).** Sync only adds imports. When a nested component leaves a
+template, or an agent removes a design-system element (its `<jay:X>` region and its `template=` import)
+from a page, the imports that sync carried in for it stay in the page head. ✅ They are harmless: an unused
+keyless local import compiles clean (review probe), and an unused `plugin=` import renders at SSR with no
+error (Live QA results above). They are clutter, not breakage. Cleaning them up needs to know which
+imports sync added, which this log chose not to track. If that becomes necessary, it is a follow-up:
+either a `validate` warning for headless imports that no `<jay:X>` in the page uses (safe, the author
+decides), or sync tracking which imports it added so it can remove them.
