@@ -122,6 +122,21 @@ export interface ValidationError {
     rule?: string;
 }
 
+export interface ValidationWarning {
+    file: string;
+    message: string;
+    source?: string;
+    suggestion?: string;
+    /** 1-based line, when `file` is a component code file (DL#284). */
+    line?: number;
+    /** `<prefix>/<rule>` of a finding in component code. */
+    rule?: string;
+}
+
+const ELEMENT_TARGET = 'element';
+const SSR_TARGET = 'SSR';
+const MARKDOWN_TARGET = 'Markdown';
+
 export interface TargetValidations {
     element: string[];
     ssr: string[];
@@ -147,16 +162,16 @@ export function mergeTargetValidations(targets: TargetValidations): MergedValida
             reportersByMessage.set(message, reporters);
         }
     };
-    addAll('element', targets.element);
-    addAll('SSR', targets.ssr);
-    addAll('Markdown', targets.markdown);
+    addAll(ELEMENT_TARGET, targets.element);
+    addAll(SSR_TARGET, targets.ssr);
+    addAll(MARKDOWN_TARGET, targets.markdown);
     return [...reportersByMessage].map(([message, reporters]) =>
         formatMergedValidation(message, reporters),
     );
 }
 
 function formatMergedValidation(message: string, reporters: Set<string>): MergedValidation {
-    if (reporters.has('element')) return { message, fromElement: true };
+    if (reporters.has(ELEMENT_TARGET)) return { message, fromElement: true };
     return { message: `[${[...reporters].join(', ')}] ${message}`, fromElement: false };
 }
 
@@ -180,17 +195,6 @@ function collectTargetValidations(
 
 function logFileResult(relativePath: string, failed: boolean): void {
     getLogger().info(failed ? chalk.red(`❌ ${relativePath}`) : chalk.green(`✓ ${relativePath}`));
-}
-
-export interface ValidationWarning {
-    file: string;
-    message: string;
-    source?: string;
-    suggestion?: string;
-    /** 1-based line, when `file` is a component code file (DL#284). */
-    line?: number;
-    /** `<prefix>/<rule>` of a finding in component code. */
-    rule?: string;
 }
 
 export interface ContractCoverage {

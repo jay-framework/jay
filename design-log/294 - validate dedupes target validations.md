@@ -1,6 +1,6 @@
 # 294 — `jay-stack validate` dedupes identical target validations
 
-**Status:** [Implemented] (live QA pending)
+**Status:** [Implemented]
 **Package:** `@jay-framework/stack-cli` (`validate` command only; no compiler change)
 
 ## Decisions for the Implementer (TL;DR)
@@ -131,4 +131,5 @@ SSR-only and SSR+Markdown-only findings: `[SSR] ...`, `[SSR, Markdown] ...`.
   - VC6 (verbose ❌ for an SSR-only file) has no dedicated test for the same reason; the logic is the shared `targetErrors.length > 0` check.
   - The formatter is exported (`mergeTargetValidations`, returning `{ message, fromElement }`) so it can be unit-tested.
 - **Claims falsified:** none. Observation: SSR currently reports only the first invalid binding per file (two-binding fixture) — the separate "SSR reports all invalid bindings" effort; this change dedupes correctly either way.
-- **Live QA:** pending.
+- **Live QA:** done on the fake-shop products page with `{name ^= 'x'}` injected. Before: the message reported 3× (unprefixed, `[SSR]`, `[Markdown]`), "3 error(s)". After (85666e520): 1× unprefixed, "1 error(s)". Evidence in the workspace `qa-evidence/fake-shop-bad-binding/` (before.txt, after.txt; not committed).
+- **Review round 1 nits:** helpers moved below `ValidationWarning`; reporter names are shared constants.
