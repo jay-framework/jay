@@ -1,6 +1,6 @@
 # 290 - validate warns on unused headless imports
 
-**Status: [Implemented] (live VCs pending QA)**
+**Status: [Implemented]**
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -115,6 +115,20 @@ export function checkUnusedHeadlessImports(jayHtml: JayHtmlSourceFile): string[]
 - **V4 deviation:** DL #289 is not on this branch (open PR), so V4 is the hand-written equivalent (filled `template=` region with an inline nested `<jay:widget>` + both imports: silent; region deleted: both warn). The real carried-import path is not tested here; re-check after #289 merges.
 - **Gate:** `yarn confirm` — 6630 tests passed, 1 failed: smoke-test "production self-hosted /preformatted step 1" timed out (928 s) under the full parallel run; rerun alone 176/176. Format step clean.
 - **V5:** built CLI `jay-stack validate` in design-system-demo, fake-shop, mood-tracker-plugin, smoke-test: 0 `UNUSED-HEADLESS-IMPORT`.
-- **V6 (live):** pending QA.
+- **V6 (live):** passed, see Live QA below.
 - **Docs:** validation-guide row + "Removing a component" scenario; example agent-kit copies refreshed by copying the template (this also carries earlier template wording, e.g. DL#284 suppression comments, that the copies had not picked up yet). CHANGELOG under `## Unreleased`.
 - **Claims falsified:** none.
+
+## Live QA (V6)
+
+QA app: a copy of the sync QA app (local `test-plugin` with `test-widget`), a `dashboard` page that imports the widget, build under test `e0dd81cc3` (branch) vs main `9966ccf93`. `jay-stack validate` run for real in each state; each scenario has output, a rendered terminal screenshot and the commit under the workspace's `qa-evidence/unused-<scenario>/`.
+
+| Scenario | Build | Result |
+|---|---|---|
+| `unused-red-main`: widget removed from the body, import left in the head | main | no warning (the gap), exit 0 |
+| `unused-green-branch`: same page | branch | exactly 1 `UNUSED-HEADLESS-IMPORT` naming `<jay:test-widget>`, exit 0 |
+| `unused-cleared`: import removed | branch | no warning, exit 0 |
+| `unused-suppressed`: import kept with `jay-validations="UNUSED-HEADLESS-IMPORT"` | branch | no warning, exit 0 |
+| `unused-template`: design-system `header.jay-html` loses `<jay:test-widget>`, import kept | branch | exactly 1 warning on the template path, exit 0 |
+
+Narrated demo: `jay-unused-import-warning-20261228.mp4` at the workspace root. Claims falsified: none.
