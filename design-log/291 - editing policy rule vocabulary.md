@@ -813,3 +813,12 @@ Then `yarn confirm:changed`.
 
 - **Renumbered from #289 to #291:** another log took 289 on `main` first.
 - **Known limit with DL#289:** `jay-stack sync` now also copies the headless imports of a template into the page. An import with `template=` passes `designSystemOnly` as before. A plugin import without `template=` goes to review, because the check doesn't compare it with the template it came from (`regions.ts`, `isRegionImport` ✅ read).
+
+### Follow-up: imports that `sync` carries (owner, 2026-12-28)
+
+`designSystemOnly` now accepts an added headless import when the template of a region on the page declares the same one, so the known limit above is gone. Same means: equal attributes, with relative paths counted from the project root, and equal props. An import with a `key` never counts, because `sync` doesn't carry it (DL#289 decision 5). `RegionCopies.carriedImports` reads the templates that comparing the regions already loaded.
+
+- Fixtures: `region-carried-imports`, `-had` (the page already has one of them), `-props`, `-path`, `-alone`. The first page is what `jay-stack sync` writes for the same input ✅ run.
+- Tests: `editing-policy` 909/909.
+- Owner decision: `validate` stays silent for a script in the `<head>` with `jay-script="allow"`.
+- Claims falsified: none.

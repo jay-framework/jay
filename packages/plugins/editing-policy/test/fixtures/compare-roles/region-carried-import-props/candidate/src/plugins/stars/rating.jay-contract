@@ -1,0 +1,5 @@
+name: rating
+tags:
+  - tag: value
+    type: data
+    dataType: string

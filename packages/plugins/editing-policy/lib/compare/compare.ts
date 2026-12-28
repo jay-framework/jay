@@ -413,7 +413,7 @@ function createVerifier(input: ComparePolicyInput): Verifier {
             // What the classifier found (DL#285 §5). Nothing found → nothing to prove.
             const cand = await parseCached('cand', candidateRoot, candidate, path);
             if (!cand) return { proven: false };
-            const copies = new RegionCopies(cand.provenance, candidateRoot);
+            const copies = new RegionCopies(cand.provenance, candidateRoot, path);
 
             // The CSS that regions bring, for `sync` and `designSystemOnly` alike (DL#291 §3)
             const rules = changedRules(change);
@@ -433,7 +433,14 @@ function createVerifier(input: ComparePolicyInput): Verifier {
             if (decision.ruleId.endsWith(':designSystemOnly')) {
                 const roots = new Set([...parts.base, ...parts.cand].map((i) => rootOf(i.element)));
                 const copied = new Set([...roots].flatMap((r) => [...copies.copiedElements(r)]));
-                const diff = designDiff(parts.base, parts.cand, copied, parts.contentElements);
+                const carried = new Set([...roots].flatMap((r) => [...copies.carriedImports(r)]));
+                const diff = designDiff(
+                    parts.base,
+                    parts.cand,
+                    copied,
+                    parts.contentElements,
+                    carried,
+                );
                 const verdict = verifyDesignSystemOnly(diff, pageTokens(candidate, path));
                 return verdict === 'pass'
                     ? { proven: true }

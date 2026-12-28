@@ -1,0 +1,14 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./box.jay-contract"></script>
+    <script type="application/jay-headless" contract="../card/card.jay-contract" template="../card/card.jay-html"></script>
+    <style>
+.box {
+    padding: 1rem;
+}
+    </style>
+</head>
+<body>
+    <section class="box"><jay:card ref="inner" heading="In"></jay:card></section>
+</body>
+</html>

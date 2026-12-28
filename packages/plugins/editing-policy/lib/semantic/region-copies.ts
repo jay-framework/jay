@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { parse as parseYaml } from 'yaml';
 import { HTMLElement, NodeType } from 'node-html-parser';
 import {
     CONTENT_MARKER,
@@ -35,17 +36,18 @@ function regionsIn(root: HTMLElement): HTMLElement[] {
 
 /** The regions of a page's candidate version, with their templates read from the candidate on disk. */
 export class RegionCopies {
-    private readonly templates = new Map<string, LoadedTemplate | null>();
+    private readonly templates = new Map<string, Template | null>();
 
     constructor(
         private readonly provenance: ParsedPage['provenance'],
         private readonly candidateRoot: string,
+        private readonly page: string,
     ) {}
 
-    private template(templatePath: string): LoadedTemplate | null {
+    private template(templatePath: string): Template | null {
         let template = this.templates.get(templatePath);
         if (template === undefined) {
-            template = loadTemplate(path.join(this.candidateRoot, templatePath));
+            template = loadTemplate(this.candidateRoot, templatePath);
             this.templates.set(templatePath, template);
         }
         return template;
@@ -92,6 +94,16 @@ export class RegionCopies {
             if (!copied.has(region) && this.isCopy(region)) addAll(region);
         }
         return copied;
+    }
+
+    /** The imports that `sync` copied from the templates of the regions into the page (DL#289). */
+    carriedImports(root: HTMLElement): Set<HTMLElement> {
+        // Comparing a region loads its template, and those of the regions in it.
+        regionsIn(root).forEach((region) => this.isCopy(region));
+        const declared = new Set([...this.templates.values()].flatMap((t) => t?.imports ?? []));
+        return new Set(
+            headlessImports(root).filter((el) => declared.has(importKey(el, this.page))),
+        );
     }
 
     /**
@@ -155,10 +167,42 @@ function hasStaticClass(el: HTMLElement, name: string): boolean {
     return (el.getAttribute('class') ?? '').split(/\s+/).includes(name);
 }
 
-function loadTemplate(file: string): LoadedTemplate | null {
+/** A template, with the keys of the imports that `sync` copies from it. */
+type Template = LoadedTemplate & { imports: string[] };
+
+/** `sync` doesn't copy an import with a `key`: it is data of the page, not a component. */
+function headlessImports(root: HTMLElement): HTMLElement[] {
+    return root
+        .querySelectorAll('script[type="application/jay-headless"]')
+        .filter((el) => !el.getAttribute('key'));
+}
+
+/** An import with its props. Relative paths count from the project root, so two files can be compared. */
+function importKey(el: HTMLElement, file: string): string {
+    const { plugin } = el.attributes;
+    const isPath = (name: string) =>
+        name === 'template' || name === 'src' || (name === 'contract' && !plugin);
+    const attributes = Object.entries(el.attributes)
+        .map(([name, value]) => [
+            name,
+            isPath(name) ? path.posix.join(path.posix.dirname(file), value) : value,
+        ])
+        .sort(([a], [b]) => a.localeCompare(b));
+    return JSON.stringify([attributes, importProps(el.rawText)]);
+}
+
+function importProps(text: string): unknown {
+    try {
+        return parseYaml(text) ?? null;
+    } catch {
+        return text;
+    }
+}
+
+function loadTemplate(projectRoot: string, templatePath: string): Template | null {
     let content: string;
     try {
-        content = fs.readFileSync(file, 'utf-8');
+        content = fs.readFileSync(path.join(projectRoot, templatePath), 'utf-8');
     } catch {
         return null;
     }
@@ -168,7 +212,13 @@ function loadTemplate(file: string): LoadedTemplate | null {
         .map((el) => el.rawText)
         .join('\n\n');
     const body = root.querySelector('body');
-    return body && { body: body.innerHTML, css: css.trim() ? css : undefined };
+    return (
+        body && {
+            body: body.innerHTML,
+            css: css.trim() ? css : undefined,
+            imports: headlessImports(root).map((el) => importKey(el, templatePath)),
+        }
+    );
 }
 
 /** Never written by `sync`, or judged by `policy`. `override` and `page-scope` do count. */

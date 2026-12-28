@@ -1,0 +1,30 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless" contract="../components/card/card.jay-contract" template="../components/card/card.jay-html"></script>
+    <script type="application/jay-headless" plugin="stars" contract="rating">
+size: small
+    </script>
+    <script type="application/jay-headless" contract="../components/other/badge.jay-contract"></script>
+    <style>
+        @scope (.promo) {
+            .card {
+                color: black;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Page</h1>
+    <jay:card ref="promo" heading="New">
+        <div class="card">
+            <h3 class="card-heading">{heading}</h3>
+            <jay:rating><b>{value}</b></jay:rating><jay:badge><i>{label}</i></jay:badge>
+        </div>
+    </jay:card>
+
+</body>
+</html>
