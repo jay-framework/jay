@@ -1,0 +1,13 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <link rel="stylesheet" href="https://elsewhere.example/a.css">
+</head>
+<body>
+    <h1>Page</h1>
+
+</body>
+</html>

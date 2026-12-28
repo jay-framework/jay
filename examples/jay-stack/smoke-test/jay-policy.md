@@ -16,22 +16,18 @@ roles:
   copywriter: # text only, with review
     - selector: '**'
       rules: { content: yes, publish: review }
-  stylist: # design only, publishes directly
+  stylist: # design, which includes text and CSS; publishes directly
     - selector: '**'
-      rules: { design: yes, css: yes, publish: direct }
+      rules: { design: yes, publish: direct }
   developer: # everything
     - selector: '**'
       rules:
         {
           content: yes,
           design: yes,
-          css: yes,
           code: yes,
-          dependencies: yes,
-          config: yes,
           create: yes,
           delete: yes,
-          rename: yes,
           policy: yes,
           publish: direct,
         }
@@ -45,5 +41,5 @@ Open `/what-is-this.html`, choose the page `/policy` and pick roles to see what 
 - **client** edits text and adds design-system elements. Prices, the pricing card's design and the
   legal section are not theirs; only the contact line in the legal section is open, for its text.
 - **copywriter** edits text everywhere, with review.
-- **stylist** changes design and CSS, and publishes directly.
+- **stylist** changes design, with the CSS and text it includes, and publishes directly.
 - **developer** may change everything.

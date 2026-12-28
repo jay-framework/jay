@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { comparePolicy, parsePolicy, permissionMap, permissionsAt } from '../lib/api.js';
-import type { Tree } from '../lib/changes/types.js';
+import { Tree, treeFromMap } from '../lib/changes/types.js';
 
 // DL#285 — the permission queries. The expectations are written by hand.
 
@@ -32,7 +32,8 @@ describe('permissionMap', () => {
     const expected: Record<string, unknown> = JSON.parse(read('expected-map.json'));
     for (const roles of Object.keys(expected)) {
         it(`page × ${roles}`, () => {
-            expect(permissionMap(policy, roles.split(','), PAGE, page)).toEqual(expected[roles]);
+            const map = permissionMap(policy, roles.split(','), PAGE, page);
+            expect(map.map(({ edits, ...rest }) => rest)).toEqual(expected[roles]);
         });
     }
 
@@ -64,7 +65,8 @@ describe('permissionsAt', () => {
         JSON.parse(read('expected-at.json'));
     for (const { roles, file, parts, expected } of cases) {
         it(`${roles.join(',')} × ${file}#${parts.join('>')}`, () => {
-            expect(permissionsAt(policy, roles, file, parts)).toEqual(expected);
+            const { edits, ...rest } = permissionsAt(policy, roles, file, parts);
+            expect(rest).toEqual(expected);
         });
     }
 
@@ -73,6 +75,22 @@ describe('permissionsAt', () => {
             permissionsAt(policy, ['client'], PAGE, []),
         );
     });
+});
+
+describe('edits (DL#291 §10)', () => {
+    const editsPolicy = parsePolicy(read('edits/policy.md'));
+    const rows: Array<{
+        why: string;
+        roles: string[];
+        file: string;
+        parts: string[];
+        edits: unknown;
+    }> = JSON.parse(read('edits/expected.json'));
+    for (const { why, roles, file, parts, edits } of rows) {
+        it(why, () => {
+            expect(permissionsAt(editsPolicy, roles, file, parts).edits).toEqual(edits);
+        });
+    }
 });
 
 describe('the queries agree with compare', () => {
@@ -109,6 +127,35 @@ describe('the queries agree with compare', () => {
                 }
             }
         });
+    }
+});
+
+describe('publish of a file that is not a page (DL#291, criterion 14)', () => {
+    const files = {
+        'package.json': ['{"a":1}', '{"a":2}'],
+        'yarn.lock': ['1', '2'],
+        'a.yaml': ['1', '2'],
+    };
+    const holds = parsePolicy(read('files-policy.md'));
+    for (const [file, [before, after]] of Object.entries(files)) {
+        it.each([[['owner']], [['reviewed']], [['reader']], [['reviewed', 'owner']]])(
+            `${file} × %s`,
+            async (roles) => {
+                const tree = (content: string) => treeFromMap({ [file]: content });
+                const { disposition, findings } = await comparePolicy({
+                    baseline: tree(before),
+                    candidate: tree(after),
+                    role: roles,
+                    policy: holds,
+                    policyContent: '',
+                });
+                const { rules } = permissionsAt(holds, roles, file);
+                expect({ code: rules.code, publish: rules.publish }).toEqual({
+                    code: findings.length > 0 ? 'no' : 'yes',
+                    publish: disposition === 'PUBLISH' ? 'direct' : 'review',
+                });
+            },
+        );
     }
 });
 

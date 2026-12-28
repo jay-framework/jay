@@ -6,4 +6,4 @@ roles:
       rules: { content: yes, design: designSystemOnly, publish: direct }
 ---
 
-Changing an attribute of an existing element, here `href`, is not design-system-only (DL#233: additions only).
+Changing an attribute of an existing element, here `target`, is not design-system-only (DL#233: additions only).

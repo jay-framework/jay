@@ -1,4 +1,10 @@
 import { HTMLElement } from 'node-html-parser';
+import { align } from './align.js';
+import { contentAttributes } from './attributes.js';
+import { splitStructureChange, StructureChange, TokenCheck } from './content-edits.js';
+import { changedCss, CssEvidence } from './css.js';
+import { changedMarkers } from './markers.js';
+import { changedScriptChains } from './scripts.js';
 import { Change } from './types.js';
 import {
     chainKey,
@@ -13,26 +19,26 @@ import {
 
 // Baseline-vs-candidate `.jay-html` classification. We do NOT use compiler-inline-composition's
 // `diffBodies` here: that applies template-vs-region suppression (`override`/`jay-content`), which
-// would hide exactly the content edits we must detect. Instead we compare three independent
-// signatures per part — text (content), structure+attrs (design), and <style> blocks
-// (css) — per the DL#231 §6.1 file-type rules (inline styles/classes = design; <style> = css).
+// would hide exactly the content edits we must detect. Instead we compare per part: text and content
+// attributes (content), and structure with all other attributes (design). Changed CSS is judged at the
+// parts it reaches (css.ts).
 
-interface JayHtmlKinds {
-    content: boolean;
-    design: boolean;
-    css: boolean;
-}
-
-const KIND_TOKENS = { content: 'text', design: 'structure', css: 'css' } as const;
+const KINDS = ['content', 'design', 'css', 'code'] as const;
+type JayHtmlKind = (typeof KINDS)[number];
 
 /** The elements of a `.jay-html` change on both sides: all instances of its part group. */
 export interface PartEvidence {
     base: PartInstance[];
     cand: PartInstance[];
+    /** Elements whose change is `content`, so a `design` change is not about them. */
+    contentElements: Set<HTMLElement>;
+    /** Text or content attributes changed here, next to any content tags. */
+    text: boolean;
 }
 
 // Kept beside the change rather than on it, so a change stays plain data for `--json` (DL#285 §5).
 const evidence = new WeakMap<Change, PartEvidence>();
+const cssEvidence = new WeakMap<Change, CssEvidence>();
 
 /**
  * The part instances a `.jay-html` change was found in, for the DL#233 verifiers. `undefined` for a
@@ -40,6 +46,11 @@ const evidence = new WeakMap<Change, PartEvidence>();
  */
 export function partEvidence(change: Change): PartEvidence | undefined {
     return evidence.get(change);
+}
+
+/** The rules a `css` change in a `.jay-html` file is about. */
+export function changedRules(change: Change): CssEvidence | undefined {
+    return cssEvidence.get(change);
 }
 
 /** Compare one signature across the instances of a group. Empty instances do not count as a change. */
@@ -53,12 +64,55 @@ function differs(
     return b.filter(Boolean).join('\u0002') !== c.filter(Boolean).join('\u0002');
 }
 
-function classifyGroup(base: PartInstance[], cand: PartInstance[]): JayHtmlKinds {
-    return {
-        content: differs(base, cand, (i) => i.text),
-        design: differs(base, cand, (i) => i.structure),
-        css: differs(base, cand, (i) => i.css),
-    };
+/** Aligned elements of a group: `[baseline, candidate]`, and the chain the element belongs to. */
+interface ElementPair {
+    before: HTMLElement;
+    after: HTMLElement;
+    owner: string;
+}
+
+/**
+ * The elements that both versions have. An element whose own tag changed is paired with the element of
+ * the same tag that took its place. `undefined`: too many to align.
+ */
+function elementPairs(base: PartInstance[], cand: PartInstance[]): ElementPair[] | undefined {
+    const flat = (side: PartInstance[]) =>
+        side.flatMap(({ elements, tokens }) =>
+            elements.map((e, i) => ({ ...e, ...tokens.structure[i] })),
+        );
+    const [b, c] = [flat(base), flat(cand)];
+    const alignment = align(
+        b.map((e) => e.value),
+        c.map((e) => e.value),
+    );
+    if (!alignment) return undefined;
+    const pairs = [...alignment.same];
+    for (const { removed, added } of alignment.hunks) {
+        const left = [...added];
+        for (const i of removed) {
+            const at = left.findIndex((j) => c[j].element.rawTagName === b[i].element.rawTagName);
+            if (at >= 0) pairs.push([i, left.splice(0, at + 1)[at]]);
+        }
+    }
+    return pairs
+        .filter(([i, j]) => b[i].nestedPart === undefined && c[j].nestedPart === undefined)
+        .map(([i, j]) => ({ before: b[i].element, after: c[j].element, owner: b[i].owner }));
+}
+
+/** The chains with an element whose content attributes changed (DL#291 Q14). */
+function changedAttributeOwners(base: PartInstance[], cand: PartInstance[]): Set<string> {
+    const pairs = elementPairs(base, cand);
+    if (pairs) {
+        return new Set(
+            pairs
+                .filter((p) => contentAttributes(p.before) !== contentAttributes(p.after))
+                .map((p) => p.owner),
+        );
+    }
+    const all = (side: PartInstance[]) =>
+        side.flatMap((i) => i.elements.map((e) => contentAttributes(e.element))).join('\u0002');
+    if (all(base) === all(cand)) return new Set();
+    return new Set(base.flatMap((i) => i.tokens.structure.map((t) => t.owner)));
 }
 
 /** 1-based [start, end] line range of a parsed element in its source, from node-html-parser `.range`. */
@@ -79,90 +133,45 @@ function emitKind(
     changes: Change[],
     path: string,
     chain: string[],
-    kind: keyof JayHtmlKinds,
-    parts: PartEvidence,
+    kind: JayHtmlKind,
     lines?: [number, number],
-) {
+): Change {
     const at = location(chain);
     const where = at.section ? `${path}#${at.section}` : path;
-    const what = kind === 'css' ? 'CSS' : kind;
+    const what = { css: 'CSS', code: 'script' }[kind as string] ?? kind;
     const change: Change = { kind, path, ...at, lines, summary: `${what} changed in ${where}` };
-    evidence.set(change, parts);
     changes.push(change);
+    return change;
 }
 
-const MAX_ALIGN_CELLS = 4_000_000;
-
 /**
- * The full chains whose entries changed, when a group holds several (a marker removed inside it).
- * Entries are aligned by longest common subsequence; a removed or replaced entry counts for its own
- * chain, and a pure insertion for the chains on both sides of it. Too large to align → all chains.
+ * The full chains whose entries changed, when a group holds several (a marker removed inside it). A
+ * removed or replaced entry counts for its own chain, and a pure insertion for the chains on both sides
+ * of it. Too large to align → all chains.
  */
 function changedOwners(base: PartToken[], cand: PartToken[], all: string[]): Set<string> {
-    let start = 0;
-    while (start < base.length && start < cand.length && base[start].value === cand[start].value)
-        start++;
-    let [bEnd, cEnd] = [base.length, cand.length];
-    while (bEnd > start && cEnd > start && base[bEnd - 1].value === cand[cEnd - 1].value) {
-        bEnd--;
-        cEnd--;
-    }
-    const [n, m] = [bEnd - start, cEnd - start];
-    if (n * m > MAX_ALIGN_CELLS) return new Set(all);
-
-    // lcs[i * (m + 1) + j] = LCS length of base[start + i..bEnd) and cand[start + j..cEnd)
-    const lcs = new Uint32Array((n + 1) * (m + 1));
-    for (let i = n - 1; i >= 0; i--) {
-        for (let j = m - 1; j >= 0; j--) {
-            lcs[i * (m + 1) + j] =
-                base[start + i].value === cand[start + j].value
-                    ? lcs[(i + 1) * (m + 1) + j + 1] + 1
-                    : Math.max(lcs[(i + 1) * (m + 1) + j], lcs[i * (m + 1) + j + 1]);
-        }
-    }
-
+    const alignment = align(
+        base.map((t) => t.value),
+        cand.map((t) => t.value),
+    );
+    if (!alignment) return new Set(all);
     const owners = new Set<string>();
-    let prev: PartToken | undefined = base[start - 1];
-    let removed: PartToken[] = [];
-    let inserted = false;
-    const closeHunk = (next: PartToken | undefined) => {
-        if (removed.length > 0) removed.forEach((t) => owners.add(t.owner));
-        else if (inserted) {
-            if (!prev && !next) all.forEach((o) => owners.add(o));
-            if (prev) owners.add(prev.owner);
-            if (next) owners.add(next.owner);
-        }
-        removed = [];
-        inserted = false;
-    };
-    let [i, j] = [0, 0];
-    while (i < n || j < m) {
-        if (i < n && j < m && base[start + i].value === cand[start + j].value) {
-            closeHunk(base[start + i]);
-            prev = base[start + i];
-            i++;
-            j++;
-        } else if (j >= m || (i < n && lcs[(i + 1) * (m + 1) + j] >= lcs[i * (m + 1) + j + 1])) {
-            removed.push(base[start + i++]);
-        } else {
-            inserted = true;
-            j++;
+    for (const { removed, prev, next } of alignment.hunks) {
+        if (removed.length > 0) removed.forEach((i) => owners.add(base[i].owner));
+        else if (prev === undefined && next === undefined) all.forEach((o) => owners.add(o));
+        else {
+            if (prev !== undefined) owners.add(base[prev].owner);
+            if (next !== undefined) owners.add(base[next].owner);
         }
     }
-    closeHunk(base[bEnd]);
     return owners;
 }
 
-/** The full chains of a group that get a change of this kind. */
-function judgedChains(
-    kind: keyof JayHtmlKinds,
-    fullChains: string[][],
-    parts: PartEvidence,
-): Set<string> {
+/** The full chains of a group that changed entries belong to. */
+function chainsOf(fullChains: string[][], base: PartToken[], cand: PartToken[]): Set<string> {
     const all = fullChains.map(chainKey);
     if (all.length === 1) return new Set(all);
-    const pick = (side: PartInstance[]) => side.flatMap((i) => i.tokens[KIND_TOKENS[kind]]);
-    const owners = changedOwners(pick(parts.base), pick(parts.cand), all);
+    const owners = changedOwners(base, cand, all);
     return owners.size > 0 ? owners : new Set(all);
 }
 
@@ -171,7 +180,7 @@ function changedInstance(base: PartInstance[], cand: PartInstance[]): PartInstan
     return (
         cand.find((c, i) => {
             const b = base[i];
-            return !b || b.text !== c.text || b.structure !== c.structure || b.css !== c.css;
+            return !b || b.text !== c.text || b.structure !== c.structure;
         }) ?? cand[cand.length - 1]
     );
 }
@@ -189,6 +198,7 @@ export function classifyJayHtmlFile(
     path: string,
     baseContent: string,
     candContent: string,
+    isToken: TokenCheck = () => false,
 ): Change[] {
     const changes: Change[] = [];
     const base = parseJayHtml(baseContent);
@@ -197,35 +207,31 @@ export function classifyJayHtmlFile(
     const candMarkers = collectMarkers(cand);
     const shared = sharedMarkerNames(baseMarkers, candMarkers);
 
-    // policy: a `jay-policy` marker added or removed (a changed value is a remove + add, since the
+    // policy: a `jay-policy` marker added, removed or moved (a changed value is a remove + add, since the
     // value is the name). The parts around it decide too, but only those the baseline knows.
     const baseNames = new Set(baseMarkers.map((m) => m.name));
-    const markerChanges = new Map<string, Change>();
-    for (const { name, within } of baseMarkers) {
-        if (shared.has(name) || markerChanges.has(name)) continue;
-        markerChanges.set(name, {
+    const markerChanges = changedMarkers(baseMarkers, candMarkers, shared).sort((x, y) =>
+        compareChains(x.chain, y.chain),
+    );
+    for (const { chain, action, moved, part, marker } of markerChanges) {
+        const name = chain[chain.length - 1];
+        const did = { added: 'moved here', removed: 'moved away', reordered: 'reordered' };
+        const lines = action === 'removed' ? undefined : lineRange(candContent, marker.element);
+        changes.push({
             kind: 'policy',
             path,
-            ...location([...within, name]),
-            summary: `jay-policy="${name}" marker removed in ${path}`,
+            ...location(chain),
+            ...(lines && { lines }),
+            marker: { action, part },
+            summary: `jay-policy="${name}" marker ${moved ? did[action] : action} in ${path}`,
         });
     }
-    for (const { name, within, element } of candMarkers) {
-        if (baseNames.has(name) || markerChanges.has(name)) continue;
-        markerChanges.set(name, {
-            kind: 'policy',
-            path,
-            ...location([...within.filter((n) => baseNames.has(n)), name]),
-            lines: lineRange(candContent, element),
-            summary: `jay-policy="${name}" marker added in ${path}`,
-        });
-    }
-    for (const name of [...markerChanges.keys()].sort()) changes.push(markerChanges.get(name)!);
 
-    // content/design/css per part. Both sides are split by the names they share, so an added or removed
+    // content/design per part. Both sides are split by the names they share, so an added or removed
     // marker alone does not look like an edit. A change is judged with the baseline's full chain
     // (DL#285 §5), which still has the names the candidate dropped; when a group has several, only the
-    // chains whose entries changed get the change.
+    // chains whose entries changed get the change. CSS is judged at every part it reaches, also with the
+    // names the baseline knows.
     const baseGroups = collectPartGroups(base, shared);
     const candGroups = collectPartGroups(cand, shared);
     const fileKey = chainKey([]);
@@ -233,27 +239,59 @@ export function classifyJayHtmlFile(
     for (const g of [...baseGroups.values(), ...candGroups.values()]) {
         groups.set(chainKey(g.chain), g.chain);
     }
+    const known = (chain: string[]) => chain.filter((n) => baseNames.has(n));
+    const css = changedCss(base, cand, shared, known);
+    const scripts = changedScriptChains(base, cand, known);
     const parts = [...groups.values()].filter((c) => c.length > 0).sort(compareChains);
     for (const chain of [...parts, []]) {
         const key = chainKey(chain);
         const b: PartGroup | undefined = baseGroups.get(key);
         const c: PartGroup | undefined = candGroups.get(key);
-        const found: PartEvidence = { base: b?.instances ?? [], cand: c?.instances ?? [] };
-        const kinds = classifyGroup(found.base, found.cand);
+        const found = { base: b?.instances ?? [], cand: c?.instances ?? [] };
+        const tokens = (kind: 'text' | 'structure') =>
+            [found.base, found.cand].map((side) => side.flatMap((i) => i.tokens[kind]));
+        const structure: StructureChange = differs(found.base, found.cand, (i) => i.structure)
+            ? splitStructureChange(found.base, found.cand, isToken)
+            : { content: false, contentElements: new Set() };
         const changed = key === fileKey ? undefined : changedInstance(found.base, found.cand);
         const lines = changed && lineRange(candContent, changed.element);
         const fullChains = b?.fullChains ?? [c!.chain];
+        const chains = ([before, after]: PartToken[][]) => chainsOf(fullChains, before, after);
+        const tagged = structure.content ? chains(tokens('structure')) : new Set<string>();
+        const text = new Set([
+            ...(differs(found.base, found.cand, (i) => i.text) ? chains(tokens('text')) : []),
+            ...changedAttributeOwners(found.base, found.cand),
+        ]);
         const judged = {
-            content: kinds.content && judgedChains('content', fullChains, found),
-            design: kinds.design && judgedChains('design', fullChains, found),
-            css: kinds.css && judgedChains('css', fullChains, found),
+            content: new Set([...text, ...tagged]),
+            design: structure.design
+                ? chains([structure.design.base, structure.design.cand])
+                : new Set<string>(),
+            css: new Set(css.keys()),
+            code: new Set(scripts.keys()),
         };
         for (const full of fullChains) {
-            for (const kind of ['content', 'design', 'css'] as const) {
-                if (judged[kind] && judged[kind].has(chainKey(full)))
-                    emitKind(changes, path, full, kind, found, lines);
+            for (const kind of KINDS) {
+                const at = chainKey(full);
+                if (!judged[kind].has(at)) continue;
+                const change = emitKind(changes, path, full, kind, lines);
+                if (kind === 'content' && tagged.has(at)) change.formatting = true;
+                if (kind === 'css') cssEvidence.set(change, css.get(at)!.evidence);
+                else if (kind !== 'code') {
+                    const { contentElements } = structure;
+                    evidence.set(change, { ...found, contentElements, text: text.has(at) });
+                }
             }
+            css.delete(chainKey(full));
+            scripts.delete(chainKey(full));
         }
+    }
+    // A part that only the candidate has at this place.
+    for (const left of [...css.values()].sort((x, y) => compareChains(x.chain, y.chain))) {
+        cssEvidence.set(emitKind(changes, path, left.chain, 'css'), left.evidence);
+    }
+    for (const chain of [...scripts.values()].sort(compareChains)) {
+        emitKind(changes, path, chain, 'code');
     }
 
     return changes;

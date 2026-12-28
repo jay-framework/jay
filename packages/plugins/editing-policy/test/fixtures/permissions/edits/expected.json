@@ -1,0 +1,253 @@
+[
+  {
+    "why": "each kind has its own publish",
+    "roles": ["writer", "stylist"],
+    "file": "src/pages/page.jay-html",
+    "parts": [],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "review",
+      "design": "review"
+    }
+  },
+  {
+    "why": "design by review, content and regions directly",
+    "roles": ["composer", "stylist"],
+    "file": "src/pages/page.jay-html",
+    "parts": [],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "review"
+    }
+  },
+  {
+    "why": "content with design unset",
+    "roles": ["writer"],
+    "file": "src/pages/page.jay-html",
+    "parts": [],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "denied",
+      "design": "denied"
+    }
+  },
+  {
+    "why": "content with design: no",
+    "roles": ["textonly"],
+    "file": "src/pages/page.jay-html",
+    "parts": [],
+    "edits": {
+      "content": "publish",
+      "contentTags": "denied",
+      "designSystem": "denied",
+      "design": "denied"
+    }
+  },
+  {
+    "why": "designSystemOnly includes content and denies other design",
+    "roles": ["composer"],
+    "file": "src/pages/page.jay-html",
+    "parts": [],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "denied"
+    }
+  },
+  {
+    "why": "design: yes on the part around a child",
+    "roles": ["hero"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero", "child"],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "publish",
+      "changePart": "publish"
+    }
+  },
+  {
+    "why": "a top-level part needs policy",
+    "roles": ["hero"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero"],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "publish",
+      "changePart": "denied"
+    }
+  },
+  {
+    "why": "policy: yes",
+    "roles": ["marker"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero"],
+    "edits": {
+      "content": "denied",
+      "contentTags": "denied",
+      "designSystem": "denied",
+      "design": "denied",
+      "changePart": "publish"
+    }
+  },
+  {
+    "why": "the limit: a locked child",
+    "roles": ["stylist"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero", "locked"],
+    "edits": {
+      "content": "denied",
+      "contentTags": "denied",
+      "designSystem": "denied",
+      "design": "denied",
+      "changePart": "denied"
+    }
+  },
+  {
+    "why": "the limit: a restricted child",
+    "roles": ["stylist"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero", "restricted"],
+    "edits": {
+      "content": "denied",
+      "contentTags": "denied",
+      "designSystem": "review",
+      "design": "review",
+      "changePart": "denied"
+    }
+  },
+  {
+    "why": "the limit: a child that gives more",
+    "roles": ["stylist"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero", "direct"],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "publish",
+      "changePart": "denied"
+    }
+  },
+  {
+    "why": "a child without its own selectors",
+    "roles": ["stylist"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero", "child"],
+    "edits": {
+      "content": "review",
+      "contentTags": "review",
+      "designSystem": "review",
+      "design": "review",
+      "changePart": "review"
+    }
+  },
+  {
+    "why": "the exception must hold for one role",
+    "roles": ["hero", "child"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero", "child"],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "publish",
+      "changePart": "publish"
+    }
+  },
+  {
+    "why": "two roles, each with half of the exception",
+    "roles": ["child", "composer"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero", "child"],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "publish",
+      "changePart": "denied"
+    }
+  },
+  {
+    "why": "everything locked",
+    "roles": ["closed"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero"],
+    "edits": {
+      "content": "denied",
+      "contentTags": "denied",
+      "designSystem": "denied",
+      "design": "denied",
+      "changePart": "denied"
+    }
+  },
+  {
+    "why": "admin",
+    "roles": ["admin"],
+    "file": "src/pages/page.jay-html",
+    "parts": ["hero"],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "publish",
+      "changePart": "publish"
+    }
+  },
+  {
+    "why": "admin outside a part",
+    "roles": ["admin"],
+    "file": "src/pages/page.jay-html",
+    "parts": [],
+    "edits": {
+      "content": "publish",
+      "contentTags": "publish",
+      "designSystem": "publish",
+      "design": "publish"
+    }
+  },
+  {
+    "why": "a stylesheet has only design",
+    "roles": ["stylist"],
+    "file": "src/styles/a.css",
+    "parts": [],
+    "edits": {
+      "content": "denied",
+      "contentTags": "denied",
+      "designSystem": "review",
+      "design": "review"
+    }
+  },
+  {
+    "why": "and no regions",
+    "roles": ["composer"],
+    "file": "src/styles/a.css",
+    "parts": [],
+    "edits": {
+      "content": "denied",
+      "contentTags": "denied",
+      "designSystem": "denied",
+      "design": "denied"
+    }
+  },
+  {
+    "why": "code is not an edit of an element",
+    "roles": ["stylist"],
+    "file": "src/pages/page.ts",
+    "parts": [],
+    "edits": {
+      "content": "denied",
+      "contentTags": "denied",
+      "designSystem": "denied",
+      "design": "denied"
+    }
+  }
+]

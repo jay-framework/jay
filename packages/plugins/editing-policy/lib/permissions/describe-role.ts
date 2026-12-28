@@ -39,7 +39,9 @@ export function describeRole(policy: PolicyFile, role: string): string {
     const base: RuleSet = compiled.find(isBase)?.rules ?? {};
 
     const valueOf = (rule: EditRule) => {
-        const value = base.edit === 'no' ? 'no' : (base[rule] ?? 'no');
+        // `design` includes `content`, unless it is `no` (DL#291 §3).
+        const included = rule === 'content' && (base.design ?? 'no') !== 'no' ? 'yes' : 'no';
+        const value = base.edit === 'no' ? 'no' : (base[rule] ?? included);
         return Object.keys(VALUE_TEXT).includes(value) ? value : 'no';
     };
     const clauses = Object.keys(VALUE_TEXT).flatMap((value) => {

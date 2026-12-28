@@ -364,21 +364,11 @@
         hl.style.height = rect.height + 'px';
       }
 
-      // ---- permissions (DL#285) --------------------------------------------------------
-      const RULES = [
-        'content',
-        'design',
-        'css',
-        'code',
-        'dependencies',
-        'config',
-        'create',
-        'delete',
-        'rename',
-        'policy',
-      ];
+      // ---- permissions (DL#285, DL#291) --------------------------------------------------------
+      const RULES = ['content', 'design', 'code', 'create', 'delete', 'policy'];
+      let library; // the browser build of the permissions library, and the parsed policy
+      let policyFile;
       let lastNode = null; // { file, policy } of the last inspected element
-      let permissionsSeq = 0;
       let partsRequestId = 0;
 
       async function callAction(name, input) {
@@ -397,37 +387,42 @@
       }
 
       async function loadRoles() {
-        const { roles, defaultRole } = await callAction('policy.roles', {});
+        // Only the dev server has these, so the inspector must also work without them.
+        library = await import('/@id/@jay-framework/editing-policy/permissions');
+        policyFile = library.parsePolicy((await callAction('policy.file', {})).text);
         rolesEl.replaceChildren(
-          ...roles.map(({ name, description }) => {
+          ...Object.keys(policyFile.roles).map((name) => {
             const label = document.createElement('label');
             const input = document.createElement('input');
             input.type = 'checkbox';
             input.value = name;
-            input.checked = name === defaultRole;
+            input.checked = name === policyFile.defaultRole;
             input.addEventListener('change', () => {
               showPermissions();
               refreshTints();
             });
             const about = document.createElement('span');
             about.className = 'about';
-            about.textContent = description;
+            about.textContent = library.describeRole(policyFile, name);
             label.append(input, ' ' + name, about);
             return label;
           }),
         );
       }
 
-      async function showPermissions() {
-        const seq = ++permissionsSeq;
-        if (!lastNode) {
+      function permissionsAt(file, parts) {
+        return library.permissionsAt(policyFile, selectedRoles(), file, parts);
+      }
+
+      function showPermissions() {
+        if (!lastNode || !library) {
           permissionsEl.innerHTML = '';
           return;
         }
         const { file, policy } = lastNode;
         let html;
         try {
-          const at = await callAction('policy.at', { roles: selectedRoles(), file, parts: policy });
+          const at = permissionsAt(file, policy);
           html =
             row('parts', policy.join(' › ') || 'none — the rules of the file') +
             RULES.map((rule) => {
@@ -439,7 +434,7 @@
         } catch (e) {
           html = row('error', e.message);
         }
-        if (seq === permissionsSeq) permissionsEl.innerHTML = html;
+        permissionsEl.innerHTML = html;
       }
 
       function refreshTints() {
@@ -455,22 +450,21 @@
       }
 
       function tintClass(rules) {
-        const edits = [rules.content, rules.design, rules.css];
-        if (edits.every((value) => value === 'no')) return 'locked';
+        if (rules.content === 'no' && rules.design === 'no') return 'locked';
         return rules.content === 'yes' && rules.design === 'yes' ? 'editable' : 'conditional';
       }
 
-      function tintBox(entry, rect) {
+      function tintBox(file, parts, rect) {
         const box = document.createElement('div');
-        box.className = 'tint ' + tintClass(entry.rules);
-        box.dataset.part = entry.parts.join(' ');
+        box.className = 'tint ' + tintClass(permissionsAt(file, parts).rules);
+        box.dataset.part = parts.join(' ');
         if (rect) {
           box.style.left = rect.x + 'px';
           box.style.top = rect.y + 'px';
           box.style.width = rect.width + 'px';
           box.style.height = rect.height + 'px';
           const name = document.createElement('span');
-          name.textContent = entry.parts[entry.parts.length - 1];
+          name.textContent = parts[parts.length - 1];
           box.append(name);
         } else {
           box.style.inset = '0';
@@ -478,22 +472,16 @@
         return box;
       }
 
-      async function showTints({ requestId, file, parts }) {
-        if (requestId !== partsRequestId) return;
-        let boxes = [];
+      function showTints({ requestId, file, parts }) {
+        if (requestId !== partsRequestId || !library) return;
         try {
-          const { entries } = await callAction('policy.map', { roles: selectedRoles(), file });
-          const byParts = new Map(entries.map((entry) => [JSON.stringify(entry.parts), entry]));
-          boxes = [
-            tintBox(byParts.get('[]')),
-            ...parts
-              .filter((part) => byParts.has(JSON.stringify(part.policy)))
-              .map((part) => tintBox(byParts.get(JSON.stringify(part.policy)), part.rect)),
-          ];
+          tintsEl.replaceChildren(
+            tintBox(file, []),
+            ...parts.map((part) => tintBox(file, part.policy, part.rect)),
+          );
         } catch (e) {
           permissionsEl.innerHTML = row('error', e.message);
         }
-        if (requestId === partsRequestId) tintsEl.replaceChildren(...boxes);
       }
 
       // ---- pointer → inspect requests -------------------------------------------------
@@ -642,7 +630,12 @@
       });
       tintOn.addEventListener('change', refreshTints);
       window.addEventListener('resize', refreshTints);
-      loadRoles().catch((e) => (rolesEl.textContent = 'Permissions unavailable: ' + e.message));
+      loadRoles()
+        .then(() => {
+          showPermissions();
+          refreshTints();
+        })
+        .catch((e) => (rolesEl.textContent = 'Permissions unavailable: ' + e.message));
 
       loadPage(pathEl.value);
     </script>

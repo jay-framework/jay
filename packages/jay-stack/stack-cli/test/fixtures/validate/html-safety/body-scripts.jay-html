@@ -1,0 +1,16 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    </script>
+    <script src="https://cdn.example.com/head.js" async jay-script="allow"></script>
+    <script jay-script="allow">window.head = 1;</script>
+</head>
+<body>
+<div>
+    <script src="https://cdn.example.com/chat.js" defer jay-script="allow"></script>
+    <script jay-script="allow">window.body = 1;</script>
+    <script type="module" jay-script="allow">window.module = 1;</script>
+</div>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{
+  "writer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "textonly": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "src/pages/page.jay-html",
+        "role": "textonly",
+        "selector": "**"
+      }
+    ]
+  },
+  "designer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "stylist": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:no",
+        "at": "src/pages/page.jay-html",
+        "role": "stylist",
+        "selector": "**"
+      }
+    ]
+  }
+}

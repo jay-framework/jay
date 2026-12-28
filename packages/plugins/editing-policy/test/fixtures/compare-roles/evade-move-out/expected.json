@@ -5,6 +5,13 @@
       {
         "severity": "block",
         "ruleId": "edit:no",
+        "at": "page.jay-html#contact",
+        "role": "client",
+        "selector": "page.jay-html#legal"
+      },
+      {
+        "severity": "block",
+        "ruleId": "edit:no",
         "at": "page.jay-html#legal",
         "role": "client",
         "selector": "page.jay-html#legal"
@@ -22,6 +29,12 @@
         "at": "page.jay-html#contact",
         "role": "client",
         "selector": "page.jay-html#legal"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "page.jay-html#contact",
+        "role": "client"
       }
     ]
   }

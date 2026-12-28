@@ -1,0 +1,8 @@
+<html>
+<body>
+    <img src="/2.png" alt="Two">
+    <video src="/2.png.mp4" poster="/2.png.jpg"></video>
+    <a href="/b">Read more</a>
+    <iframe src="/m"></iframe>
+</body>
+</html>

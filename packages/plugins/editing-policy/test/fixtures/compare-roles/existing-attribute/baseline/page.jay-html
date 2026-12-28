@@ -6,6 +6,6 @@ data:
     </script>
 </head>
 <body>
-    <a class="link" href="/terms">Terms</a>
+    <a class="link" target="_self">Terms</a>
 </body>
 </html>

@@ -3,7 +3,7 @@ version: 1
 roles:
   client:
     - selector: '**'
-      rules: { content: yes, design: yes, css: yes }
+      rules: { content: yes, design: yes }
     - selector: 'page.jay-html#legal'
       rules: { edit: no, onViolation: block }
 ---

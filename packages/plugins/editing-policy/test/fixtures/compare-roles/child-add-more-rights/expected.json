@@ -1,0 +1,31 @@
+{
+  "more": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#free",
+        "role": "more"
+      }
+    ]
+  },
+  "cont": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:no",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "cont",
+        "selector": "src/pages/page.jay-html#hero"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#text",
+        "role": "cont"
+      }
+    ]
+  }
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking (DL#291):** `jay-stack validate` reports `SCRIPT-IN-BODY` (error) for a `<script>` in the `<body>`,
+  also with `jay-script="allow"`. Move it to the `<head>`, with `async` or `defer`.
 - **Fix (DL#289):** `jay-stack sync` adds the headless imports a flattened template declares (plugin and
   local components, paths re-based) and flattens nested design-system regions the page did not declare.
   A page no longer fails to compile with `<jay:X> does not match any imported headless contract` after

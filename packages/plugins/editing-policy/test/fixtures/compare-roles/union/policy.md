@@ -6,7 +6,7 @@ roles:
       rules: { content: yes, publish: review }
   stylist:
     - selector: '**'
-      rules: { design: yes, publish: direct }
+      rules: { design: yes, content: no, publish: direct }
   viewer:
     - selector: '**'
       rules: { content: no, design: no, onViolation: block }

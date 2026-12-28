@@ -1,0 +1,14 @@
+{
+  "editor": {
+    "disposition": "BLOCK",
+    "findings": [
+      {
+        "severity": "block",
+        "ruleId": "edit:no",
+        "at": "src/pages/legal/page.jay-html",
+        "role": "editor",
+        "selector": "src/pages/legal/**"
+      }
+    ]
+  }
+}

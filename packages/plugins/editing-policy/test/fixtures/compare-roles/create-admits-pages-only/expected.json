@@ -1,0 +1,31 @@
+{
+  "creator": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": ".env",
+        "role": "creator"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "notes.md",
+        "role": "creator"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "package.json",
+        "role": "creator"
+      },
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/a.css",
+        "role": "creator"
+      }
+    ]
+  }
+}

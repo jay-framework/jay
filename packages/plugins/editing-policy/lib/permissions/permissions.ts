@@ -4,12 +4,13 @@ import { ChangeTarget } from '../policy/selector.js';
 import {
     CompiledRule,
     compileRole,
+    decide,
     ResolvedRule,
     resolveGoverningRule,
     resolveRule,
 } from '../compare/resolve.js';
-import { editRulesFor } from '../changes/classify.js';
-import { partChains } from '../changes/parts.js';
+import { Change } from '../changes/types.js';
+import { editRulesFor } from '../policy/file-types.js';
 
 // What may these roles change here? (DL#285 §4). Pure: the caller passes the parsed baseline policy.
 // Advice for a UI — `comparePolicy` decides.
@@ -38,14 +39,30 @@ export interface Permissions {
      * `from-template`) that fails verification is always `review`.
      */
     onViolation: 'review' | 'block';
+    edits: Edits;
 }
 
-export interface PartPermissions {
-    /** `jay-policy` names, outermost first; `[]` = the file outside any part. */
-    parts: string[];
-    rules: EffectiveRules;
-    /** As {@link Permissions.onViolation}. */
-    onViolation: 'review' | 'block';
+/** `denied`: `compare` reports a finding, whose severity is {@link Permissions.onViolation}. */
+export type EditResult = 'publish' | 'review' | 'denied';
+
+/**
+ * What each kind of edit leads to at this place, by the best of the roles (DL#291 §10). One edit can be of
+ * several kinds, and a whole publish follows its strictest change.
+ */
+export interface Edits {
+    /** Text, images, media and link addresses. */
+    content: EditResult;
+    /** Content tags such as `<strong>` or `<li>`, and text styles from the design tokens. */
+    contentTags: EditResult;
+    /** Adding regions of the design system as they are. */
+    designSystem: EditResult;
+    /** Any other design change. With `designSystemOnly` it is `denied`, and always goes to review. */
+    design: EditResult;
+    /**
+     * Adding, removing or moving the innermost part itself, whichever is strictest. It covers the mark
+     * only: the element also counts as a change of the part around it. Absent outside any part.
+     */
+    changePart?: EditResult;
 }
 
 interface CompiledRoleSet {
@@ -78,7 +95,7 @@ function effectiveValue(rule: Rule, { value }: ResolvedRule): string {
     return 'no';
 }
 
-const ADMIN_PERMISSIONS = (): Permissions => ({
+const adminPermissions = (inPart: boolean): Permissions => ({
     rules: {
         ...(Object.fromEntries(EDIT_RULES.map((r) => [r, 'yes'])) as Record<Rule, 'yes'>),
         publish: 'direct',
@@ -87,10 +104,54 @@ const ADMIN_PERMISSIONS = (): Permissions => ({
         EDIT_RULES.map((r) => [r, { role: ADMIN_ROLE, selector: '**' }]),
     ) as Permissions['decidedBy'],
     onViolation: 'review',
+    edits: {
+        content: 'publish',
+        contentTags: 'publish',
+        designSystem: 'publish',
+        design: 'publish',
+        ...(inPart && { changePart: 'publish' as const }),
+    },
 });
 
+/** What `compare` does with one change, by the best of the roles. */
+function editResult(set: CompiledRoleSet, change: Change, conditional = false): EditResult {
+    if (!(editRulesFor(change.path) as string[]).includes(change.kind)) return 'denied';
+    const publishes = set.roles
+        .filter(({ compiled }) => {
+            const { allowed, ruleId } = decide(compiled, change);
+            return allowed || (conditional && ruleId === 'design:designSystemOnly');
+        })
+        .map(({ compiled }) => resolveRule(compiled, change, 'publish').value !== 'review');
+    if (publishes.length === 0) return 'denied';
+    return publishes.some((direct) => direct) ? 'publish' : 'review';
+}
+
+function editsAt(set: CompiledRoleSet, target: ChangeTarget): Edits {
+    const change = (kind: Change['kind'], more?: Partial<Change>): Change => ({
+        ...target,
+        kind,
+        ...more,
+        summary: '',
+    });
+    const strictest = (results: EditResult[]) =>
+        (['denied', 'review', 'publish'] as const).find((r) => results.includes(r))!;
+    const markers = (['added', 'removed'] as const).map((action) =>
+        change('policy', { marker: { action, part: target.within ?? [] } }),
+    );
+    return {
+        content: editResult(set, change('content')),
+        contentTags: editResult(set, change('content', { formatting: true })),
+        // A stylesheet has no regions.
+        designSystem: editResult(set, change('design'), target.path.endsWith('.jay-html')),
+        design: editResult(set, change('design')),
+        ...(target.section !== undefined && {
+            changePart: strictest(markers.map((m) => editResult(set, m))),
+        }),
+    };
+}
+
 function evaluate(set: CompiledRoleSet, file: string, parts: string[]): Permissions {
-    if (set.isAdmin) return ADMIN_PERMISSIONS();
+    if (set.isAdmin) return adminPermissions(parts.length > 0);
 
     const target: ChangeTarget = {
         path: file,
@@ -129,6 +190,7 @@ function evaluate(set: CompiledRoleSet, file: string, parts: string[]): Permissi
         rules: { ...rules, publish: direct ? 'direct' : 'review' } as EffectiveRules,
         decidedBy,
         onViolation: answers.some((a) => a.onViolation === 'review') ? 'review' : 'block',
+        edits: editsAt(set, target),
     };
 }
 
@@ -143,19 +205,4 @@ export function permissionsAt(
     parts: string[] = [],
 ): Permissions {
     return evaluate(compileRoles(policy, roles), file, parts);
-}
-
-/** {@link permissionsAt} for the file and for every distinct part in its source, in document order. */
-export function permissionMap(
-    policy: PolicyFile,
-    roles: Roles,
-    file: string,
-    source: string,
-): PartPermissions[] {
-    const set = compileRoles(policy, roles);
-    const chains = file.endsWith('.jay-html') ? partChains(source) : [[]];
-    return chains.map((parts) => {
-        const { rules, onViolation } = evaluate(set, file, parts);
-        return { parts, rules, onViolation };
-    });
 }

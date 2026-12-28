@@ -1,0 +1,28 @@
+{
+  "creator": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "delete:unset",
+        "at": "src/pages/offers/page.jay-html",
+        "role": "creator"
+      }
+    ]
+  },
+  "remover": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "create:unset",
+        "at": "src/pages/new/page.jay-html",
+        "role": "remover"
+      }
+    ]
+  },
+  "creator,remover": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

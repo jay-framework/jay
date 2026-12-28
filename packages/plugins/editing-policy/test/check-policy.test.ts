@@ -16,7 +16,7 @@ function check(fixture: string, ctx?: CheckPolicyContext): ProjectValidationFind
 }
 
 const RULES =
-    'content, design, css, code, dependencies, config, create, delete, rename, overrideRoute, policy, edit, publish, onViolation';
+    'content, design, code, create, delete, overrideRoute, policy, edit, publish, onViolation';
 
 // One case per failure class (DL#231 §6.2 / §9.2). `bad-yaml` is a parse-error class, covered in
 // parse-policy.test.ts. Keys here must stay in sync with the fixtures/invalid directory (meta-test below).
@@ -72,17 +72,46 @@ const CASES: Record<string, { ctx?: CheckPolicyContext; expected: ProjectValidat
             },
         ],
     },
-    'dependencies-non-manifest': {
+    'removed-rules': {
         expected: [
             {
                 severity: 'error',
                 file: 'jay-policy.md',
-                message:
-                    'Rule "dependencies" on selector "src/pages/**" cannot match the root manifest',
+                message: 'Rule "rename" on selector "**" was removed',
                 suggestion:
-                    'Use a selector that matches package.json (e.g. "**" or "package.json")',
+                    'Remove it. Moving a page needs `delete` at the old place and `create` at the new one; any other file needs the rule for its type on both paths',
+            },
+            {
+                severity: 'error',
+                file: 'jay-policy.md',
+                message: 'Rule "dependencies" on selector "**" was removed',
+                suggestion:
+                    'Remove it; `code` covers `package.json` and lockfiles. To keep packages locked where `code` is `yes`, add a selector for those files with `code: no`',
+            },
+            {
+                severity: 'error',
+                file: 'jay-policy.md',
+                message: 'Rule "config" on selector "**" was removed',
+                suggestion:
+                    'Remove it; `code` covers config files. To open a single file, add a selector for it with `code: yes`',
+            },
+            {
+                severity: 'error',
+                file: 'jay-policy.md',
+                message: 'Rule "css" on selector "**" was removed',
+                suggestion:
+                    'Remove it; `design` covers CSS and `.css` files. To keep stylesheets closed where `design` is `yes`, add a selector for them with `design: no`',
             },
         ],
+    },
+    'page-rules-on-section': {
+        expected: ['create', 'delete'].map((rule) => ({
+            severity: 'error',
+            file: 'jay-policy.md',
+            message: `Rule "${rule}" on selector "src/pages/page.jay-html#hero" has no effect; it governs pages, not sections`,
+            suggestion:
+                "Use `policy` for the marker, or `delete: no` on the page's path to protect a page that contains the part",
+        })),
     },
     'section-on-non-jay-html': {
         expected: [

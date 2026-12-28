@@ -13,11 +13,11 @@ describe('describeRole (DL#285 §7)', () => {
     it.each([
         [
             'designer',
-            'content, design, css, create, policy: yes; code, dependencies, config, delete, rename: no; publish: direct; except jay-policy.md policy: no',
+            'content, design, create, policy: yes; code and delete: no; publish: direct; except jay-policy.md policy: no',
         ],
         [
             'client',
-            'content: yes; design: design-system only; create: from template only; css, code, dependencies, config, delete, rename, policy: no; publish: review; except src/components/templates/** locked, src/pages/legal/** locked',
+            'content: yes; design: design-system only; create: from template only; code, delete, policy: no; publish: review; except src/components/templates/** locked, src/pages/legal/** locked',
         ],
         ['admin', 'full access; publish: direct'],
     ])('%s', (role, expected) => {
@@ -33,14 +33,27 @@ describe('describeRole (DL#285 §7)', () => {
 
     it('says how many exceptions there are when none fits', () => {
         expect(describeRole(big, 'huge')).toBe(
-            'content: yes; design, css, create, code, dependencies, config, delete, rename, policy: no; publish: direct; and 1 exception',
+            'content: yes; design, create, code, delete, policy: no; publish: direct; and 1 exception',
         );
     });
 
     it.each(['empty', 'locked'])('leaves out publish when nothing is allowed: %s', (role) => {
-        expect(describeRole(big, role)).toBe(
-            'content, design, css, create, code, dependencies, config, delete, rename, policy: no',
+        expect(describeRole(big, role)).toBe('content, design, create, code, delete, policy: no');
+    });
+
+    it('lists content where design includes it, unless content is closed', () => {
+        const policy = parsePolicy(
+            fs.readFileSync(
+                path.join(fixtures, 'compare-roles/design-includes-text/policy.md'),
+                'utf-8',
+            ),
         );
+        expect(Object.keys(policy.roles).map((r) => describeRole(policy, r))).toEqual([
+            'content and design: yes; create, code, delete, policy: no; publish: direct',
+            'design: yes; content, create, code, delete, policy: no; publish: direct',
+            'content, design, create, code, delete, policy: no; except src/pages/** design: yes',
+            'content: yes; design: design-system only; create, code, delete, policy: no; publish: direct',
+        ]);
     });
 
     it('rejects an unknown role', () => {

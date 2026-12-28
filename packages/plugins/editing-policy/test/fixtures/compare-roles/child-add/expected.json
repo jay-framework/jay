@@ -1,0 +1,45 @@
+{
+  "hero": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "page": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "system": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:designSystemOnly",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "system",
+        "selector": "**"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#text",
+        "role": "system"
+      }
+    ]
+  },
+  "client": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "client"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#text",
+        "role": "client"
+      }
+    ]
+  }
+}

@@ -17,7 +17,7 @@ These scripts cannot be rewritten as `page.ts` components — they are third-par
 
 ## How to Include Scripts
 
-Add `jay-script="allow"` to mark a script for inclusion:
+Put the script in the `<head>` and add `jay-script="allow"`:
 
 ```html
 <!-- External script -->
@@ -34,10 +34,7 @@ Add `jay-script="allow"` to mark a script for inclusion:
 </script>
 ```
 
-Without `jay-script="allow"`:
-
-- Inline scripts produce an **error**
-- External scripts produce a **warning**
+Without `jay-script="allow"`, `jay-stack validate` reports an **error** for inline and external scripts.
 
 ## What Is Not Supported
 
@@ -51,31 +48,30 @@ Without `jay-script="allow"`:
 
 Move local script logic into `page.ts`.
 
+**Scripts in the `<body>`** are an error (`SCRIPT-IN-BODY`), even with `jay-script="allow"`. Move them to the
+`<head>`. JSON-LD belongs in the `<head>` too.
+
+**In a project with an editing policy,** adding, changing or removing a script needs the `code` right.
+
 ## Placement and Performance
 
-Scripts can be placed in `<head>` or `<body>`. Choose based on loading priority:
+Choose how the script loads by its priority:
 
-| Placement                        | When to use                                             |
-| -------------------------------- | ------------------------------------------------------- |
-| `<head>` with `async`            | Script should load early without blocking (analytics)   |
-| `<head>` with `defer`            | Script needs the DOM but should start downloading early |
-| End of `<body>`                  | Non-critical scripts that should not delay page render  |
-| `<head>` without `async`/`defer` | Avoid — blocks page rendering                           |
+| In the `<head>`         | When to use                                       |
+| ----------------------- | ------------------------------------------------- |
+| `async`                 | Should load early without blocking (analytics)    |
+| `defer`                 | Needs the DOM, or is not critical (chat widgets)  |
+| without `async`/`defer` | Avoid for external scripts: blocks page rendering |
 
 ```html
 <head>
-  <!-- Good: async loading, doesn't block render -->
   <script
     src="https://www.googletagmanager.com/gtag/js?id=G-XXXXX"
     async
     jay-script="allow"
   ></script>
-</head>
-<body>
-  <main>...</main>
-  <!-- Good: loads after page content -->
   <script src="https://cdn.example.com/chat-widget.js" defer jay-script="allow"></script>
-</body>
+</head>
 ```
 
 ## Per-Route Consideration

@@ -1,0 +1,25 @@
+{
+  "writer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/pages/page.jay-html",
+        "role": "writer"
+      }
+    ]
+  },
+  "stylist": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:no",
+        "at": "src/pages/page.jay-html",
+        "role": "stylist",
+        "selector": "**"
+      }
+    ]
+  }
+}

@@ -3,6 +3,12 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { spawn, type ChildProcess } from 'child_process';
 import path from 'path';
 import * as fs from 'fs';
+import { permissionMap } from '@jay-framework/editing-policy/api';
+import {
+    describeRole,
+    parsePolicy,
+    permissionsAt,
+} from '@jay-framework/editing-policy/permissions';
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const SERVER_STARTUP_TIMEOUT = 60000;
@@ -954,30 +960,37 @@ function registerPolicyTests(getServer: () => SmokeTestServer) {
             expect(body.match(/ jay-policy=/g)).toBeNull();
         });
 
-        it('policy.roles lists the roles with a description', async () => {
-            const { data } = await callAction('policy.roles', {});
-            expect(data.defaultRole).toBe('client');
-            expect(data.roles.map((r: any) => r.name)).toEqual([
+        const policy = async () => {
+            const { data } = await callAction('policy.file', {});
+            return parsePolicy(data.text);
+        };
+
+        it('policy.file has the roles, and the library describes them', async () => {
+            const parsed = await policy();
+            expect(parsed.defaultRole).toBe('client');
+            expect(Object.keys(parsed.roles)).toEqual([
                 'client',
                 'copywriter',
                 'stylist',
                 'developer',
             ]);
-            expect(data.roles[2].description).toBe(
-                'design and css: yes; content, create, code, dependencies, config, delete, rename, policy: no; publish: direct',
+            expect(describeRole(parsed, 'stylist')).toBe(
+                'content and design: yes; create, code, delete, policy: no; publish: direct',
             );
         });
 
-        it('policy.map — content/design/publish per part, for one role and for a union', async () => {
-            const summary = async (...roles: string[]) => {
-                const { data } = await callAction('policy.map', { roles, file: FILE });
-                return Object.fromEntries(
-                    data.entries.map(({ parts, rules, onViolation }: any) => [
-                        parts.join('>') || 'file',
-                        [rules.content, rules.design, rules.publish, onViolation].join(' '),
-                    ]),
+        it('content/design/publish per part, for one role and for a union', async () => {
+            const parsed = await policy();
+            const source = fs.readFileSync(path.join(PROJECT_ROOT, FILE), 'utf-8');
+            const summary = (...roles: string[]) =>
+                Object.fromEntries(
+                    permissionMap(parsed, roles, FILE, source).map(
+                        ({ parts, rules, onViolation }) => [
+                            parts.join('>') || 'file',
+                            [rules.content, rules.design, rules.publish, onViolation].join(' '),
+                        ],
+                    ),
                 );
-            };
             const everywhere = (value: string) => ({
                 file: value,
                 price: value,
@@ -988,7 +1001,7 @@ function registerPolicyTests(getServer: () => SmokeTestServer) {
                 note: value,
                 item: value,
             });
-            expect(await summary('client')).toEqual({
+            expect(summary('client')).toEqual({
                 file: 'yes designSystemOnly review review',
                 price: 'no designSystemOnly review review',
                 'pricing-card': 'yes no review review',
@@ -998,32 +1011,20 @@ function registerPolicyTests(getServer: () => SmokeTestServer) {
                 note: 'yes designSystemOnly review review',
                 item: 'yes designSystemOnly review review',
             });
-            expect(await summary('copywriter')).toEqual(everywhere('yes no review review'));
-            expect(await summary('stylist')).toEqual(everywhere('no yes direct review'));
-            // Text still needs review, so an edit here does not always publish directly.
-            expect(await summary('copywriter', 'stylist')).toEqual(
-                everywhere('yes yes review review'),
-            );
+            expect(summary('copywriter')).toEqual(everywhere('yes no review review'));
+            expect(summary('stylist')).toEqual(everywhere('yes yes direct review'));
+            expect(summary('copywriter', 'stylist')).toEqual(everywhere('yes yes direct review'));
         });
 
-        it('policy.at names the role and selector behind a rule', async () => {
-            const { data } = await callAction('policy.at', {
-                roles: ['client', 'stylist'],
-                file: FILE,
-                parts: ['legal', 'legal-contact'],
-            });
-            expect(data.decidedBy.content).toEqual({
-                role: 'client',
-                selector: `${FILE}#legal-contact`,
-            });
-            expect(data.decidedBy.design).toEqual({ role: 'stylist', selector: '**' });
-        });
-
-        it('policy.map reads only jay-html files of the project', async () => {
-            for (const file of ['package.json', '../../../package.json', '/etc/hosts']) {
-                const result = await callAction('policy.map', { roles: ['client'], file });
-                expect([file, result.success]).toEqual([file, false]);
-            }
+        it('names the role and selector behind a rule', async () => {
+            const { decidedBy } = permissionsAt(await policy(), ['client', 'copywriter'], FILE, [
+                'legal',
+                'legal-contact',
+            ]);
+            expect([decidedBy.content, decidedBy.design]).toEqual([
+                { role: 'client', selector: `${FILE}#legal-contact` },
+                { role: 'client', selector: `${FILE}#legal` },
+            ]);
         });
 
         it('what-is-this.html shows the parts, the rules and one box per part', async () => {
@@ -1032,6 +1033,11 @@ function registerPolicyTests(getServer: () => SmokeTestServer) {
                 const page = await browser.newPage({ viewport: { width: 1400, height: 1100 } });
                 const problems: string[] = [];
                 page.on('pageerror', (e) => problems.push(e.message));
+                const actions: string[] = [];
+                page.on('request', (r) => {
+                    const name = r.url().split('/_jay/actions/')[1];
+                    if (name) actions.push(name);
+                });
                 await page.goto(`${getServer().url}/what-is-this.html`);
                 await page.waitForSelector('#roles input');
                 await page.selectOption('#preset', '/policy');
@@ -1058,6 +1064,17 @@ function registerPolicyTests(getServer: () => SmokeTestServer) {
                 expect(await partsAt('.legal-date')).toEqual([
                     'legal › legal-date',
                     `no — client, ${FILE}#legal`,
+                ]);
+                expect(await page.locator('#permissions .row .k').allTextContents()).toEqual([
+                    'parts',
+                    'content',
+                    'design',
+                    'code',
+                    'create',
+                    'delete',
+                    'policy',
+                    'publish',
+                    'onViolation',
                 ]);
 
                 await page.check('#tintOn');
@@ -1097,6 +1114,8 @@ function registerPolicyTests(getServer: () => SmokeTestServer) {
                     await page.screenshot({ path: process.env.POLICY_SCREENSHOT });
                 }
                 expect(problems).toEqual([]);
+                // The page computes the permissions itself, without a request per element.
+                expect(actions).toEqual(['policy.file']);
             } finally {
                 await browser.close();
             }
@@ -1851,7 +1870,7 @@ describe('Smoke Test', () => {
             expect(status).toBe(200);
             expect(body).toMatch(/Card: Starter/);
             expect(body.match(/jay-(dev-)?policy=/g)).toBeNull();
-            for (const name of ['policy.roles', 'policy.at', 'policy.map']) {
+            for (const name of ['policy.file']) {
                 const response = await fetch(`${server.url}/_jay/actions/${name}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1864,7 +1883,7 @@ describe('Smoke Test', () => {
                 .map(String)
                 .filter((f) => /\.(m?js|cjs)$/.test(f))
                 .filter((f) =>
-                    /policy\.map|permissionMap/.test(
+                    /policy\.file|permissionsAt/.test(
                         fs.readFileSync(path.join(PROJECT_ROOT, 'build', f), 'utf-8'),
                     ),
                 );

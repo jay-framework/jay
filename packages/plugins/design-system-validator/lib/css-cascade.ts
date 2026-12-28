@@ -115,7 +115,15 @@ function parseRules(
     return rules;
 }
 
-function resolveVarReferences(value: string, customProperties: Map<string, string>): string {
+/** The custom properties that the page sets on `:root` or `html`, outside `@media`. */
+export function rootVariables(cssSources: string[]): Map<string, string> {
+    const variables = new Map<string, string>();
+    for (const css of cssSources) parseRules(css, 0, variables);
+    return variables;
+}
+
+/** Replace each `var(…)` by its value or fallback. One that is not defined stays as written. */
+export function resolveVarReferences(value: string, customProperties: Map<string, string>): string {
     return value.replace(
         /var\(\s*(--[a-zA-Z0-9-]+)(?:\s*,\s*([^)]+))?\s*\)/g,
         (_, name, fallback) => {

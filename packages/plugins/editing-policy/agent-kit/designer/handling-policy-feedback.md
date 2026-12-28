@@ -36,23 +36,33 @@ Suggestion: Revert the change, or request an edit from a role that owns this par
 - **`edit: no` (locked)** — this file/part is not yours to change. A part inside a locked part is locked too,
   unless the policy opens it. **Revert it.** Don't try to reword it;
   any change is blocked.
-- **`design: designSystemOnly`** — you may **add** design-system elements/regions and design-system
-  **token** values, but not re-theme or restructure an **existing** element. If you changed an existing
-  element's classes/styles, revert that; if you need new look, add a design-system element instead.
+- **`design: designSystemOnly`** — you may **add** design-system regions exactly as `jay-stack sync` writes them,
+  and plain elements with design-system **token** values. You may not re-theme or restructure an **existing**
+  element, change a region's copy or its CSS, or add an `iframe`, `script` or `link`. Revert the change, or run
+  `jay-stack sync` to bring a region back to its template.
 - **`create: from-template`** — a new page/section must be **built from a template**: import one from the
   components templates folder with `template=` and flatten it (`jay-stack sync`). A hand-authored new
   page is rejected.
-- **`content: no` / `code: no` / `css: no` / `dependencies: no`** — that kind of change isn't allowed for
-  your role here. Revert it, or move the work to a part/role that allows it.
-- **`policy`** — you changed `jay-policy.md` or a `jay-policy="…"` marker. These need the `policy` right
-  (usually denied). Revert the marker/policy edit; permissions come from the baseline policy only.
+- **`content: no` / `design: no` / `code: no`** — that kind of change isn't allowed for your role here. Revert
+  it, or move the work to a part/role that allows it. `code` covers every file that is not a page, a component's
+  `.jay-html` or a stylesheet, also `package.json` and config. `design` covers CSS.
+- **`code: no` or `code:unset` on a `.jay-html`** — you added, changed or removed a `<script>`. Revert it, or ask
+  a developer.
+- **A `css` change you can't make for the whole page** — wrap the rule in `@scope (.your-part)`, and add
+  `to (.other-part)` if it contains a part that is not yours.
+- **`design: no` on a `content` change** — you added a content tag or a text style. Only the existing text,
+  images and links are yours here.
+- **A finding that starts with "moving X → Y"** — a move needs the rights to remove the file at the old path and
+  to add it at the new one. For a page these are `delete` and `create`. Keep the file where it is.
+- **`policy`** — you changed `jay-policy.md`, or added, removed, moved or reordered an element with
+  `jay-policy="…"`. Inside a part where you have `design: yes` that is usually allowed; elsewhere it needs the
+  `policy` right. Revert it; permissions come from the baseline policy only.
 - **`<rule>:unset` (denied by default)** — no rule grants this change for your role. Revert it, or ask
   the policy owner (dev-ops) to grant it.
 
 ## Changes that are NOT findings
 
-A re-flatten of a region back to its current template (**`sync`**) and additive design-system-token
-edits are allowed and won't appear as findings — they'll show only in the `## Changes` list. If your
+A re-flatten of a region back to its current template (**`sync`**) and additions from the design system are allowed and won't appear as findings — they'll show only in the `## Changes` list. If your
 intended change is missing from `## Findings`, it was allowed.
 
 ## The fix loop

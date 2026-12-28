@@ -13,12 +13,12 @@ roles:
       rules: { content: yes }
   stylist:
     - selector: '**'
-      rules: { design: yes, css: yes, publish: direct }
+      rules: { design: yes, publish: direct }
   coder:
     - selector: '**'
-      rules: { code: yes, content: yes, dependencies: yes, publish: direct, onViolation: block }
+      rules: { code: yes, content: yes, publish: direct, onViolation: block }
     - selector: 'package.json'
-      rules: { config: yes, publish: review }
+      rules: { code: yes, publish: review }
 ---
 
 # Role sets and permission queries

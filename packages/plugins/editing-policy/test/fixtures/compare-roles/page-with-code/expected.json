@@ -1,0 +1,29 @@
+{
+  "designer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "src/pages/offers/page.ts",
+        "role": "designer",
+        "selector": "**"
+      }
+    ]
+  },
+  "creator": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "src/pages/offers/page.ts",
+        "role": "creator"
+      }
+    ]
+  },
+  "developer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

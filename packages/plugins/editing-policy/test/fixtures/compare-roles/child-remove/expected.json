@@ -1,0 +1,27 @@
+{
+  "hero": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "page": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "client": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/pages/page.jay-html#tagline",
+        "role": "client"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#tagline",
+        "role": "client"
+      }
+    ]
+  }
+}

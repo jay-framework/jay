@@ -1,0 +1,8 @@
+<html>
+<body>
+    <h1>Card</h1>
+    <p>A page with some text</p>
+    <p>And a second line</p>
+    <footer jay-policy="legal">© Us</footer>
+</body>
+</html>

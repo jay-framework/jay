@@ -1,0 +1,19 @@
+<html>
+<head>
+    <style>
+        :root {
+            --brand: #6b7280;
+            --bad: #123456;
+        }
+    </style>
+</head>
+<body>
+    <p class="intro">Hello world</p>
+    <ul>
+        <li>One</li>
+    </ul>
+    <div class="box"><b ref="price">9</b></div>
+    <p class="intro">Intro</p>
+    <ul style="color: red"></ul>
+</body>
+</html>

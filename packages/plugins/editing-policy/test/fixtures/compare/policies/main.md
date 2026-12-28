@@ -8,14 +8,10 @@ roles:
       rules:
         {
           code: yes,
-          css: yes,
           content: yes,
           design: yes,
-          dependencies: yes,
-          config: yes,
           create: yes,
           delete: yes,
-          rename: yes,
           policy: yes,
           publish: direct,
         }
@@ -24,14 +20,10 @@ roles:
       rules:
         {
           design: yes,
-          css: yes,
           content: yes,
           create: yes,
           code: no,
-          dependencies: no,
-          config: no,
           delete: no,
-          rename: no,
           policy: yes,
           publish: direct,
         }
@@ -42,14 +34,10 @@ roles:
       rules:
         {
           code: no,
-          css: no,
-          config: no,
-          dependencies: no,
           content: yes,
           design: designSystemOnly,
           create: from-template,
           delete: no,
-          rename: no,
           publish: review,
           onViolation: review,
         }

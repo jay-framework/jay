@@ -1,0 +1,22 @@
+{
+  "composer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "writer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "src/pages/page.jay-html",
+        "role": "writer",
+        "selector": "**"
+      }
+    ]
+  },
+  "designer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

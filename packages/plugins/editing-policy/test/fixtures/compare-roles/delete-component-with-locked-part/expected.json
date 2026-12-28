@@ -1,0 +1,14 @@
+{
+  "editor": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "edit:no",
+        "at": "src/components/card/card.jay-html#legal",
+        "role": "editor",
+        "selector": "**/*.jay-html#legal"
+      }
+    ]
+  }
+}

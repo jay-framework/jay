@@ -25,7 +25,6 @@ roles:
           design: designSystemOnly,
           create: from-template,
           code: no,
-          css: no,
           publish: review,
           onViolation: review,
         }
@@ -49,20 +48,58 @@ governed too** (a component's `.jay-html`/`.ts`/`.css` is judged by the selector
 
 ## Rules (what each governs is decided by file type)
 
-| Rule                           | Values                                   | Governs                                                                                                                                        |
-| ------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content`                      | yes / no                                 | Text in `.jay-html`                                                                                                                            |
-| `design`                       | yes / no / designSystemOnly              | Layout, structure, classes, inline styles in `.jay-html`; `designSystemOnly` = add design-system tokens/elements, don't re-theme existing ones |
-| `css`                          | yes / no                                 | `<style>` in `.jay-html` and external `.css`                                                                                                   |
-| `code`                         | yes / no                                 | `.ts`, `.js`, `.jay-contract`                                                                                                                  |
-| `dependencies`                 | yes / no                                 | Dependency fields of `package.json` and lockfiles                                                                                              |
-| `config`                       | yes / no                                 | Other non-source project files                                                                                                                 |
-| `create` / `delete` / `rename` | yes / no (`create` also `from-template`) | File/page/section lifecycle                                                                                                                    |
-| `overrideRoute`                | any / from-template / no                 | Page folders overriding a plugin route                                                                                                         |
-| `policy`                       | yes / no                                 | `jay-policy` markers and the policy file (default **no**)                                                                                      |
-| `edit`                         | no                                       | Locks a selector entirely                                                                                                                      |
-| `publish`                      | direct / review                          | Publish directly or route to the admin                                                                                                         |
-| `onViolation`                  | review / block                           | Disposition when a rule is violated                                                                                                            |
+| Rule                | Values                                   | Governs                                                                                                                                                                          |
+| ------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`           | yes / no                                 | In `.jay-html`: text, the address and alt text of images and media, `href` of links, content tags (`<strong>`, `<li>`, `<p>`, …), and text color and font from the design tokens |
+| `design`            | yes / no / designSystemOnly              | In `.jay-html`: structure, classes, styles and `<style>`. Also `.css` files and component `.jay-html` files. `yes` includes `content`, and so does `designSystemOnly`            |
+| `code`              | yes / no                                 | Every other file: `.ts`, `.jay-contract`, `package.json`, lockfiles, config, markdown. Also adding and deleting them, and `<script>` elements in `.jay-html`                     |
+| `create` / `delete` | yes / no (`create` also `from-template`) | Pages only: a `page.jay-html` under `src/pages`. A page's `page.ts` still needs `code`                                                                                           |
+| `policy`            | yes / no                                 | `jay-policy` markers and the policy file (default **no**)                                                                                                                        |
+| `overrideRoute`     | any / from-template / no                 | Page folders overriding a plugin route                                                                                                                                           |
+| `edit`              | no                                       | Locks a selector entirely                                                                                                                                                        |
+| `publish`           | direct / review                          | Publish directly or route to the admin                                                                                                                                           |
+| `onViolation`       | review / block                           | Disposition when a rule is violated                                                                                                                                              |
+
+Images, fonts and media files are not governed. `css`, `dependencies`, `config` and `rename` no longer exist;
+`validate` names the replacement.
+
+- **`design: yes` and `designSystemOnly` include `content`**, also from another selector. To allow the look but not the text, set
+  `content: no` on the same or a nearer selector. An explicit `design: no` also denies content tags and
+  token styles, so `content: yes, design: no` opens only the text, images and links that are there.
+- **`design: designSystemOnly`** allows adding regions of the design system exactly as `jay-stack sync` writes
+  them, with their CSS, and plain elements with token styles.
+- **A `<script>` in a page or component needs `code`**, to add, change or remove it, also in a new page. It runs
+  for the whole page, so `design` on a section can't cover it. Jay's own `application/jay-…` scripts are not code.
+- **CSS needs `design` wherever it reaches.** A rule in `@scope (.hero) to (.price)` needs it at the parts that
+  contain or are inside `.hero`. Any other rule in a `<style>` needs it for the whole file.
+- **Moving a file** is a removal at the old path and an addition at the new one; both have to be allowed.
+- **Deleting a page** needs only `delete`, also when it has locked parts. Removing a component's `.jay-html`
+  needs `design` for the file and for each marked part in it.
+
+### Recipes
+
+```yaml
+# a designer: pages and their look, no code
+- selector: '**'
+  rules: { design: yes, create: yes, delete: yes, code: no }
+# …but not the shared stylesheets
+- selector: 'src/styles/**'
+  rules: { design: no }
+
+# code, but no new packages
+- selector: '**'
+  rules: { code: yes }
+- selector: '**/{package.json,yarn.lock}'
+  rules: { code: no }
+
+# a designer who owns one section, and may mark the elements in it for others
+- selector: 'src/pages/page.jay-html#hero'
+  rules: { design: yes }
+
+# the lead of one area: markers and page.ts there, and nowhere else
+- selector: 'src/pages/offers/**'
+  rules: { policy: yes, code: yes }
+```
 
 **Role names** are lowercase letters, digits and hyphens, start with a letter and have at most 36 characters
 (`validate` reports others), so a list of roles can be joined with commas.
@@ -125,38 +162,43 @@ case $? in 0) publish ;; 10) request_review ;; 11) block ;; *) fail ;; esac
 
 ## Asking what a role may change (for an editor)
 
-`@jay-framework/editing-policy/api` answers without a candidate. It runs in Node, so call it on the editor's
-server.
+`@jay-framework/editing-policy/permissions` answers without a candidate. It is one file without imports, so it
+runs in a browser and in Node.
 
 ```ts
 import {
   parsePolicy,
   permissionsAt,
-  permissionMap,
   describeRole,
-} from '@jay-framework/editing-policy/api';
+} from '@jay-framework/editing-policy/permissions';
 
 const policy = parsePolicy(baselinePolicyText); // the published version, never the working copy
 const roles = ['client', 'designer'];
 
 // one element: `file` and `node.policy` come from the source-editing inspector
-permissionsAt(policy, roles, file, node.policy);
-// → { rules: { content: 'yes', design: 'no', …, publish: 'review' }, decidedBy: { content: { role, selector } }, onViolation }
-
-// all parts of a page: [{ parts: [], rules, onViolation }, { parts: ['price'], … }]
-permissionMap(policy, roles, file, source);
+const { edits, rules, decidedBy, onViolation } = permissionsAt(policy, roles, file, node.policy);
 
 // one line for a role picker, at most 450 characters
 describeRole(policy, 'client');
 ```
 
-- `design: 'designSystemOnly'` and `create: 'from-template'` depend on the edit itself; only `compare` can tell.
-- `publish` is `direct` only if every kind of edit that is allowed there publishes directly. In a `.jay-html` file
-  that includes `policy`, since adding or removing a `jay-policy` marker is a `policy` change. When one role allows an
-  edit with `publish: review` and another allows it only conditionally with `publish: direct`, the answer is `review`,
-  but `compare` publishes a verified edit directly.
-- `onViolation` is what happens to an edit a `no` rule denies. A conditional value that fails verification is
-  always `review`.
+**`edits`** says what one edit at this place leads to: `publish`, `review` or `denied`. Use it to draw an editor.
+
+| Key            | Edit                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| `content`      | text, images, links                                                                        |
+| `contentTags`  | adding or removing content tags, text color and font from the tokens                       |
+| `designSystem` | adding regions of the design system, unchanged                                             |
+| `design`       | any other design change                                                                    |
+| `changePart`   | adding, removing or moving the innermost marked part itself (absent outside a marked part) |
+
+- One edit can be of several kinds, and a publish follows its strictest change. Removing a marked element is
+  `changePart` there and `design` in the part around it.
+- `denied` leads to `onViolation`; with `designSystemOnly`, always to a review.
+- `rules` and `decidedBy` explain the policy: the value of each rule, and the role and selector behind it.
+  `rules.publish` is `direct` only if every kind of edit that is allowed there publishes directly.
+- `permissionMap(policy, roles, file, source)` gives the same for every part of a page. It parses HTML, so it is
+  only in `@jay-framework/editing-policy/api`, for Node.
 - **The editor's server decides which roles a user has.** Never take roles from the browser, and never read the
   policy from the working copy: a user could then loosen their own rules.
-- The answers are advice for a UI. `compare` is the gate.
+- The answers are advice for a UI. `compare` is the gate: only it sees the edit itself.

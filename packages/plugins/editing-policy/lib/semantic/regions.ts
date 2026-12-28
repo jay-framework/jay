@@ -2,6 +2,7 @@ import path from 'path';
 import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
 import { isRegionTag } from '@jay-framework/compiler-inline-composition';
 import type { HTMLElement } from 'node-html-parser';
+import { isContentAttribute } from '../changes/attributes.js';
 import { PartInstance, POLICY_ATTR, tagSignature } from '../changes/parts.js';
 
 // DL#233: region `template=` provenance and template bodies come from the COMPILER parser
@@ -49,18 +50,22 @@ export async function parsePage(
 
 export interface ElementSig {
     isRegion: boolean;
+    /** Part of an exact copy of a design-system template (DL#291 Q16). */
+    isCopy: boolean;
+    /** `<script type="application/jay-headless" template="…">`, which brings a region in. */
+    isRegionImport: boolean;
     tag: string;
     classes: string[];
     styles: Array<[string, string]>;
     /**
      * Signature key for multiset matching: the tag and every attribute, with classes and inline styles
-     * normalized (text and jay-policy excluded). Any changed attribute of an existing element, `href`
-     * included, makes it a removed + added element (DL#233: additions only).
+     * normalized (text, content attributes and jay-policy excluded). Any other changed attribute of an
+     * existing element makes it a removed + added element (DL#233: additions only).
      */
     key: string;
 }
 
-function elementSig(el: HTMLElement): ElementSig {
+function elementSig(el: HTMLElement, isCopy: boolean): ElementSig {
     const tag = el.rawTagName?.toLowerCase() ?? '';
     const region = isRegionTag(el);
     const classAttr = el.getAttribute('class') ?? '';
@@ -77,29 +82,44 @@ function elementSig(el: HTMLElement): ElementSig {
         .sort((a, b) => a[0].localeCompare(b[0]));
     const others = Object.entries(el.attributes)
         .map(([k, v]) => [k.toLowerCase(), v])
-        .filter(([k]) => k !== 'class' && k !== 'style' && k !== POLICY_ATTR)
+        .filter(
+            ([k]) =>
+                k !== 'class' && k !== 'style' && k !== POLICY_ATTR && !isContentAttribute(tag, k),
+        )
         .map(([k, v]) => `${k}=${v}`)
         .sort();
     const key = JSON.stringify([
         region ? 'region' : 'element',
+        isCopy,
         tag,
         classes,
         styles.map(([p, v]) => `${p}:${v}`),
         others,
     ]);
-    return { isRegion: region, tag, classes, styles, key };
+    const isRegionImport =
+        tag === 'script' &&
+        el.getAttribute('type') === 'application/jay-headless' &&
+        !!el.getAttribute('template');
+    return { isRegion: region, isCopy, isRegionImport, tag, classes, styles, key };
 }
 
 /**
  * Signatures of a part's elements, its own tag included. A nested part counts as one element at its
  * place: what is inside it is that part's own change.
  */
-function partSignatures(instances: PartInstance[]): ElementSig[] {
+function partSignatures(
+    instances: PartInstance[],
+    copied: Set<HTMLElement>,
+    skip: Set<HTMLElement>,
+): ElementSig[] {
     return instances.flatMap(({ elements }) =>
-        elements.map(({ element, nestedPart }) => {
-            if (nestedPart === undefined) return elementSig(element);
+        elements.flatMap(({ element, nestedPart }) => {
+            if (skip.has(element)) return [];
+            if (nestedPart === undefined) return [elementSig(element, copied.has(element))];
             return {
                 isRegion: isRegionTag(element),
+                isCopy: true, // judged in its own part
+                isRegionImport: false,
                 tag: element.rawTagName?.toLowerCase() ?? '',
                 classes: [],
                 styles: [],
@@ -125,16 +145,23 @@ export interface DesignDiff {
  * Multiset design diff over the elements of one part (DL#233, scope per DL#285). Position-independent: an element is "added"
  * when the candidate has more of its signature than the baseline, "removed/changed" when fewer. A
  * re-theme (class edited) shows as one removed (old sig) + one added (new sig). Avoids NodePath
- * alignment (DL#231 noted that as fragile).
+ * alignment (DL#231 noted that as fragile). An element in `copied` is a different signature from the same
+ * element outside a copy, so adding a region can't hide another element. `skip` are elements whose change
+ * is `content`.
  */
-export function designDiff(base: PartInstance[], cand: PartInstance[]): DesignDiff {
+export function designDiff(
+    base: PartInstance[],
+    cand: PartInstance[],
+    copied: Set<HTMLElement> = new Set(),
+    skip: Set<HTMLElement> = new Set(),
+): DesignDiff {
     const baseCounts = new Map<string, number>();
-    for (const { key: k } of partSignatures(base)) {
+    for (const { key: k } of partSignatures(base, copied, skip)) {
         baseCounts.set(k, (baseCounts.get(k) ?? 0) + 1);
     }
 
     const added: ElementSig[] = [];
-    for (const sig of partSignatures(cand)) {
+    for (const sig of partSignatures(cand, copied, skip)) {
         const n = baseCounts.get(sig.key) ?? 0;
         if (n > 0) baseCounts.set(sig.key, n - 1);
         else added.push(sig);

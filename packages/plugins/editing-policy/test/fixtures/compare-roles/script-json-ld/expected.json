@@ -1,0 +1,29 @@
+{
+  "designer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "writer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "composer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "developer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "hero": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:unset",
+        "at": "src/pages/page.jay-html",
+        "role": "hero"
+      }
+    ]
+  }
+}

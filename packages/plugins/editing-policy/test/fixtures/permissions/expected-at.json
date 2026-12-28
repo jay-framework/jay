@@ -7,13 +7,9 @@
       "rules": {
         "content": "yes",
         "design": "no",
-        "css": "no",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -26,19 +22,7 @@
           "role": "client",
           "selector": "pages/page.jay-html#legal"
         },
-        "css": {
-          "role": "client",
-          "selector": "pages/page.jay-html#legal"
-        },
         "code": {
-          "role": "client",
-          "selector": "pages/page.jay-html#legal"
-        },
-        "dependencies": {
-          "role": "client",
-          "selector": "pages/page.jay-html#legal"
-        },
-        "config": {
           "role": "client",
           "selector": "pages/page.jay-html#legal"
         },
@@ -47,10 +31,6 @@
           "selector": "pages/page.jay-html#legal"
         },
         "delete": {
-          "role": "client",
-          "selector": "pages/page.jay-html#legal"
-        },
-        "rename": {
           "role": "client",
           "selector": "pages/page.jay-html#legal"
         },
@@ -70,13 +50,9 @@
       "rules": {
         "content": "yes",
         "design": "designSystemOnly",
-        "css": "no",
         "code": "yes",
-        "dependencies": "yes",
-        "config": "no",
         "create": "from-template",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -90,10 +66,6 @@
           "selector": "**"
         },
         "code": {
-          "role": "coder",
-          "selector": "**"
-        },
-        "dependencies": {
           "role": "coder",
           "selector": "**"
         },
@@ -113,13 +85,9 @@
       "rules": {
         "content": "yes",
         "design": "no",
-        "css": "no",
         "code": "yes",
-        "dependencies": "yes",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "direct"
       },
@@ -129,10 +97,6 @@
           "selector": "**"
         },
         "code": {
-          "role": "coder",
-          "selector": "**"
-        },
-        "dependencies": {
           "role": "coder",
           "selector": "**"
         }
@@ -148,13 +112,9 @@
       "rules": {
         "content": "yes",
         "design": "no",
-        "css": "no",
         "code": "yes",
-        "dependencies": "yes",
-        "config": "yes",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -164,14 +124,6 @@
           "selector": "**"
         },
         "code": {
-          "role": "coder",
-          "selector": "**"
-        },
-        "dependencies": {
-          "role": "coder",
-          "selector": "**"
-        },
-        "config": {
           "role": "coder",
           "selector": "package.json"
         }
@@ -187,13 +139,9 @@
       "rules": {
         "content": "yes",
         "design": "yes",
-        "css": "yes",
         "code": "yes",
-        "dependencies": "yes",
-        "config": "yes",
         "create": "yes",
         "delete": "yes",
-        "rename": "yes",
         "policy": "yes",
         "publish": "direct"
       },
@@ -206,19 +154,7 @@
           "role": "admin",
           "selector": "**"
         },
-        "css": {
-          "role": "admin",
-          "selector": "**"
-        },
         "code": {
-          "role": "admin",
-          "selector": "**"
-        },
-        "dependencies": {
-          "role": "admin",
-          "selector": "**"
-        },
-        "config": {
           "role": "admin",
           "selector": "**"
         },
@@ -227,10 +163,6 @@
           "selector": "**"
         },
         "delete": {
-          "role": "admin",
-          "selector": "**"
-        },
-        "rename": {
           "role": "admin",
           "selector": "**"
         },

@@ -1,0 +1,40 @@
+{
+  "designer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#card",
+        "role": "designer"
+      }
+    ]
+  },
+  "marker": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "writer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/pages/page.jay-html#card",
+        "role": "writer"
+      },
+      {
+        "severity": "review",
+        "ruleId": "design:unset",
+        "at": "src/pages/page.jay-html",
+        "role": "writer"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/page.jay-html#card",
+        "role": "writer"
+      }
+    ]
+  }
+}

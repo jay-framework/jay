@@ -1,0 +1,18 @@
+{
+  "remover": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "designer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "delete:no",
+        "at": "src/pages/offers/page.jay-html",
+        "role": "designer",
+        "selector": "**"
+      }
+    ]
+  }
+}

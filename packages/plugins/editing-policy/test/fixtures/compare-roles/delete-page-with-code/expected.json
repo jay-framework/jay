@@ -1,0 +1,37 @@
+{
+  "remover": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "src/pages/offers/page.ts",
+        "role": "remover",
+        "selector": "**"
+      }
+    ]
+  },
+  "designer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "delete:no",
+        "at": "src/pages/offers/page.jay-html",
+        "role": "designer",
+        "selector": "**"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "src/pages/offers/page.ts",
+        "role": "designer",
+        "selector": "**"
+      }
+    ]
+  },
+  "developer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

@@ -17,6 +17,7 @@ export {
     isAnimationEasingProperty,
     type MatchResult,
 } from './token-matcher.js';
+export { resolveVarReferences, rootVariables } from './css-cascade.js';
 export {
     parseDesignMd,
     findDesignMd,

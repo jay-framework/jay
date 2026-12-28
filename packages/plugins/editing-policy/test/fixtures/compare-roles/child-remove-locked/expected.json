@@ -1,0 +1,18 @@
+{
+  "hero": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "edit:no",
+        "at": "src/pages/page.jay-html#price",
+        "role": "hero",
+        "selector": "src/pages/page.jay-html#price"
+      }
+    ]
+  },
+  "page": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "lead2": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "jay-policy.md",
+        "role": "lead2"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "package.json",
+        "role": "lead2"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/x/page.jay-html#lock",
+        "role": "lead2"
+      }
+    ]
+  },
+  "lead": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "jay-policy.md",
+        "role": "lead"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "package.json",
+        "role": "lead"
+      },
+      {
+        "severity": "review",
+        "ruleId": "edit:no",
+        "at": "src/pages/offers/page.jay-html#lock",
+        "role": "lead",
+        "selector": "src/pages/offers/page.jay-html#lock"
+      },
+      {
+        "severity": "review",
+        "ruleId": "policy:unset",
+        "at": "src/pages/x/page.jay-html#lock",
+        "role": "lead"
+      }
+    ]
+  }
+}

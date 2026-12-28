@@ -1,0 +1,32 @@
+{
+  "coder": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "package.json",
+        "role": "coder",
+        "selector": "**/{package.json,yarn.lock}"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "packages/b/package.json",
+        "role": "coder",
+        "selector": "**/{package.json,yarn.lock}"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "yarn.lock",
+        "role": "coder",
+        "selector": "**/{package.json,yarn.lock}"
+      }
+    ]
+  },
+  "reviewed": {
+    "disposition": "REVIEW",
+    "findings": []
+  }
+}

@@ -43,6 +43,7 @@ import {
 } from '@jay-framework/compiler-jay-html';
 import { getLogger } from '@jay-framework/logger';
 import {
+    CONTENT_TAGS,
     diffBodies,
     diffCss,
     materialise,
@@ -1401,92 +1402,8 @@ export function checkRegionCssNoRef(
     return findings;
 }
 
-/**
- * DL#200 — the content-tag allowlist. Net-new DOM made *only* of these tags is content enrichment (a bare
- * text turned into text + bold/span/icon/image, a bullet list, a table) — not a different design, so it does
- * not fire `REGION-OVERRIDE-NON-CONTENT`. Any added element *outside* this set (`div`, `section`, `form`,
- * layout wrappers, custom components) is structural rework → a new design variant. Tunable: a single constant.
- */
-const CONTENT_TAGS = new Set<string>([
-    // inline text semantics
-    'span',
-    'strong',
-    'b',
-    'em',
-    'i',
-    'u',
-    's',
-    'small',
-    'mark',
-    'sub',
-    'sup',
-    'abbr',
-    'cite',
-    'q',
-    'code',
-    'kbd',
-    'samp',
-    'var',
-    'del',
-    'ins',
-    'time',
-    'data',
-    'bdi',
-    'bdo',
-    'ruby',
-    'rt',
-    'rp',
-    // links & line breaks
-    'a',
-    'br',
-    'wbr',
-    // media (content, not layout)
-    'img',
-    'picture',
-    'source',
-    'svg',
-    'use',
-    'path',
-    'icon',
-    'figure',
-    'figcaption',
-    'audio',
-    'video',
-    // lists
-    'ul',
-    'ol',
-    'li',
-    'dl',
-    'dt',
-    'dd',
-    // tables
-    'table',
-    'thead',
-    'tbody',
-    'tfoot',
-    'tr',
-    'td',
-    'th',
-    'caption',
-    'colgroup',
-    'col',
-    // text blocks & headings
-    'p',
-    'h1',
-    'h2',
-    'h3',
-    'h4',
-    'h5',
-    'h6',
-    'blockquote',
-    'pre',
-    'hr',
-    // form labels/copy (not controls, which imply structure)
-    'label',
-]);
-
 /** DL#200 — is this drift entry a *non-content* override (fires `REGION-OVERRIDE-NON-CONTENT`)? */
-function isNonContentOverride(entry: DiffEntry, contentTags: Set<string>): boolean {
+function isNonContentOverride(entry: DiffEntry, contentTags: ReadonlySet<string>): boolean {
     switch (entry.facet.kind) {
         case 'style-declaration':
         case 'css-rule':
@@ -1615,7 +1532,7 @@ export function checkRegionNotLinked(
 export function checkRegionOverrideNonContent(
     jayHtml: JayHtmlSourceFile,
     loadTemplate: (relativeTemplatePath: string) => string | undefined,
-    contentTags: Set<string> = CONTENT_TAGS,
+    contentTags: ReadonlySet<string> = CONTENT_TAGS,
 ): RegionDriftFinding[] {
     const importsWithTemplate = jayHtml.headlessImports.filter((imp) => imp.template);
     if (importsWithTemplate.length === 0) return [];

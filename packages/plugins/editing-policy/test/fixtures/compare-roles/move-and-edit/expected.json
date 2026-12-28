@@ -1,0 +1,28 @@
+{
+  "mover": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:unset",
+        "at": "src/pages/new/page.jay-html",
+        "role": "mover"
+      }
+    ]
+  },
+  "editor": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "local": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "content:unset",
+        "at": "src/pages/new/page.jay-html",
+        "role": "local"
+      }
+    ]
+  }
+}

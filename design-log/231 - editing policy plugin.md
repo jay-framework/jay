@@ -452,3 +452,7 @@ Items 2–5 are the remaining follow-up surface, now split into **DL#233 (semant
 ↩️ Reversed by DL#285: §6.1, a change in a nested `jay-policy` part is judged by the innermost part and then the file's path selectors. Nested parts now inherit from the parts around them, rule by rule, so a marker inside a locked part does not unlock it.
 
 ⚠️ Correction (2026-12-24, found in DL#285): the shipped classifier does not attribute every change to the innermost `jay-policy` part as §6.1 says. An edit in a nested part is also reported on the outer part; an edit in the second element with the same name is not reported at all; an edit to the marked element's own tag is reported on the file. DL#285 (Q1) fixes it.
+
+↩️ Reversed by DL#291: §6.1, the rules table. `css` is part of `design`; `dependencies` and `config` are part of `code`; `rename` is gone, and a moved page needs `delete` and `create`; `create` and `delete` are about pages only, so a new contract needs `code` only; `design: yes` includes `content`.
+
+⚠️ Correction (2026-12-28, found in DL#291): `create`, `delete` and `rename` never governed sections, as the table says. `policy` missed an added or removed marker when another element had the same name.

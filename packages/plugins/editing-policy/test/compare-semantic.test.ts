@@ -60,10 +60,10 @@ describe('comparePolicy — semantic verification (DL#233)', () => {
         // Exactly the two un-provable changes survive (the three verifiable ones were upgraded).
         const survived = result.findings
             .filter((f) => f.source === 'rule')
-            .map((f) => `${f.ruleId}@${f.section ?? path.basename(f.path ?? '')}`)
+            .map((f) => `${f.ruleId}@${f.section ?? f.path}`)
             .sort();
         expect(survived).toEqual([
-            'create:from-template@plain.jay-html',
+            'create:from-template@src/pages/plain/page.jay-html',
             'design:designSystemOnly@ds-retheme',
         ]);
         expect(result.disposition).toBe('REVIEW');

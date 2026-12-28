@@ -1,0 +1,15 @@
+<html>
+<body>
+    <h1>Page</h1>
+    <section class="hero" jay-policy="hero">
+        <style>
+            h2 {
+                color: navy;
+            }
+        </style>
+        <h2>Title</h2>
+        <p class="price" jay-policy="price">9</p>
+    </section>
+    <section class="other" jay-policy="other">Other</section>
+</body>
+</html>

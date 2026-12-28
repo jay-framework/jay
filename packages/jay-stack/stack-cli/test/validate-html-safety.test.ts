@@ -3,6 +3,7 @@ import path from 'path';
 import { promises as fsp } from 'fs';
 import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
 import {
+    checkBodyScripts,
     checkHtmlContentTrust,
     checkInlineEventHandlers,
     checkJavascriptUrls,
@@ -167,13 +168,31 @@ describe('JAVASCRIPT-URL', () => {
     });
 });
 
+describe('SCRIPT-IN-BODY', () => {
+    it('errors for each script in the body, also with jay-script="allow"; ignores the head', async () => {
+        const bodyScriptError = (script: string) =>
+            `SCRIPT-IN-BODY: ${script} is in the <body>. Move it to the <head>, with async or defer if ` +
+            `it is external, or write the behavior in page.ts. See agent-kit/designer/script-tags.md.`;
+        const jayHtml = await parsePage('body-scripts.jay-html');
+        expect(checkBodyScripts(jayHtml)).toEqual([
+            bodyScriptError('<script src="https://cdn.example.com/chat.js">'),
+            bodyScriptError('An inline <script>'),
+            bodyScriptError('An inline <script>'),
+        ]);
+    });
+});
+
 describe('validateJayFiles wires the html-safety rules', () => {
     it('reports HTML-CONTENT-TRUST and html/raw-sink as warnings and the other rules as errors', async () => {
         const result = await validateJayFiles({ path: fixturesDir, projectRoot: fixturesDir });
         const ruleOf = (message: string) => message.split(':')[0];
         const warningRules = new Set(result.warnings.map((w) => w.rule ?? ruleOf(w.message)));
         const errorRules = new Set(result.errors.map((e) => ruleOf(e.message)));
-        expect([...errorRules].sort()).toEqual(['INLINE-EVENT-HANDLER', 'JAVASCRIPT-URL']);
+        expect([...errorRules].sort()).toEqual([
+            'INLINE-EVENT-HANDLER',
+            'JAVASCRIPT-URL',
+            'SCRIPT-IN-BODY',
+        ]);
         expect(warningRules.has('HTML-CONTENT-TRUST')).toBe(true);
         expect(warningRules.has('html/raw-sink')).toBe(true);
     });

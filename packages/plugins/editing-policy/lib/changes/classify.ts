@@ -1,84 +1,46 @@
-import { Change, Tree } from './types.js';
-import { RuleName } from '../policy/schema.js';
+import { Change, ChangeKind, Tree } from './types.js';
+import { basename, ext, isAsset, POLICY_FILE } from '../policy/file-types.js';
 import { classifyJayHtmlFile } from './classify-jay-html.js';
+import { hasExecutableScript } from './scripts.js';
+import { TokenCheck } from './content-edits.js';
+import { pageTokens } from './page-tokens.js';
 
-const ASSET_EXT = new Set([
-    'png',
-    'jpg',
-    'jpeg',
-    'gif',
-    'svg',
-    'webp',
-    'ico',
-    'avif',
-    'bmp',
-    'woff',
-    'woff2',
-    'ttf',
-    'otf',
-    'eot',
-    'mp4',
-    'webm',
-    'mov',
-    'mp3',
-    'wav',
-    'pdf',
-]);
-const CODE_EXT = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'jay-contract']);
-const LOCKFILES = new Set(['yarn.lock', 'package-lock.json', 'pnpm-lock.yaml']);
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
-const POLICY_FILE = 'jay-policy.md';
-
-function basename(p: string): string {
-    return p.split('/').pop() ?? p;
-}
-function ext(p: string): string {
-    const b = basename(p);
-    const i = b.lastIndexOf('.');
-    return i >= 0 ? b.slice(i + 1).toLowerCase() : '';
-}
-function isAsset(p: string): boolean {
-    return ASSET_EXT.has(ext(p));
+/** A page is a route: `page.jay-html` in `src/pages` or a folder below it (DL#291 §1). */
+export function isPage(path: string): boolean {
+    return path.startsWith('src/pages/') && basename(path) === 'page.jay-html';
 }
 
-/** Classify a modified file into one or more changes by file type (DL#231 §6.1). */
-export function classifyModifiedFile(path: string, base: string, cand: string): Change[] {
-    if (path === POLICY_FILE) {
-        return [{ kind: 'policy', path, summary: `edited ${POLICY_FILE}` }];
-    }
-    if (path.endsWith('.jay-html')) {
-        return classifyJayHtmlFile(path, base, cand);
-    }
-    if (path === 'package.json') {
-        return classifyManifest(path, base, cand);
-    }
-    if (LOCKFILES.has(basename(path))) {
-        return [{ kind: 'dependency', path, summary: `dependency lockfile ${path} changed` }];
-    }
-    const e = ext(path);
-    if (CODE_EXT.has(e)) {
-        return [{ kind: 'code', path, summary: `code changed in ${path}` }];
-    }
-    if (e === 'css') {
-        return [{ kind: 'css', path, summary: `CSS changed in ${path}` }];
-    }
-    if (isAsset(path)) {
-        return []; // assets are not governed (DL#231 §6.1)
-    }
-    return [{ kind: 'config', path, summary: `config changed in ${path}` }];
+/**
+ * The kind of change that adding, deleting or moving a whole file is. Only pages have `create` and
+ * `delete`; every other file follows its type. `undefined`: images and media are not governed.
+ */
+export function fileKind(path: string, action: 'create' | 'delete'): ChangeKind | undefined {
+    if (isPage(path)) return action;
+    return path.endsWith('.jay-html') ? 'design' : typeKind(path);
 }
 
-/** The rules that decide an edit to a file of this type (DL#231 §6.1). Assets are not governed. */
-export function editRulesFor(path: string): RuleName[] {
-    if (path === POLICY_FILE) return ['policy'];
-    // Adding or removing a `jay-policy` marker is a `policy` change (classify-jay-html.ts).
-    if (path.endsWith('.jay-html')) return ['content', 'design', 'css', 'policy'];
-    if (path === 'package.json') return ['dependencies', 'config'];
-    if (LOCKFILES.has(basename(path))) return ['dependencies'];
-    if (CODE_EXT.has(ext(path))) return ['code'];
-    if (ext(path) === 'css') return ['css'];
-    return isAsset(path) ? [] : ['config'];
+/** The kind of an edit to a file that is not `.jay-html`. */
+function typeKind(path: string): ChangeKind | undefined {
+    if (path === POLICY_FILE) return 'policy';
+    if (ext(path) === 'css') return 'css';
+    return isAsset(path) ? undefined : 'code';
+}
+
+/** Classify a modified file into one or more changes by file type (DL#291 §5). */
+export function classifyModifiedFile(
+    path: string,
+    base: string,
+    cand: string,
+    isToken?: TokenCheck,
+): Change[] {
+    if (path.endsWith('.jay-html')) return classifyJayHtmlFile(path, base, cand, isToken);
+    if (path === 'package.json') return classifyManifest(path, base, cand);
+    const kind = typeKind(path);
+    if (!kind) return [];
+    if (kind === 'policy') return [{ kind, path, summary: `edited ${POLICY_FILE}` }];
+    return [{ kind, path, summary: `${kind === 'css' ? 'CSS' : kind} changed in ${path}` }];
 }
 
 function classifyManifest(path: string, base: string, cand: string): Change[] {
@@ -88,26 +50,32 @@ function classifyManifest(path: string, base: string, cand: string): Change[] {
         b = JSON.parse(base);
         c = JSON.parse(cand);
     } catch {
-        return [{ kind: 'config', path, summary: `manifest ${path} changed` }];
+        return [{ kind: 'code', path, summary: `manifest ${path} changed` }];
     }
     const depChanged = DEP_FIELDS.some((f) => JSON.stringify(b[f]) !== JSON.stringify(c[f]));
     const keys = new Set([...Object.keys(b), ...Object.keys(c)]);
     const restChanged = [...keys].some(
         (k) => !DEP_FIELDS.includes(k) && JSON.stringify(b[k]) !== JSON.stringify(c[k]),
     );
-    const changes: Change[] = [];
-    if (depChanged)
-        changes.push({ kind: 'dependency', path, summary: `dependencies changed in ${path}` });
-    if (restChanged) changes.push({ kind: 'config', path, summary: `config changed in ${path}` });
-    return changes;
+    const what = [
+        ...(depChanged ? ['dependencies'] : []),
+        ...(restChanged ? ['other fields'] : []),
+    ];
+    if (what.length === 0) return []; // only formatting
+    return [{ kind: 'code', path, summary: `${what.join(' and ')} changed in ${path}` }];
 }
 
-function classifyAddedFile(path: string): Change[] {
-    if (isAsset(path)) return [];
-    // A new file/page/section is a `create` (DL#231 §6.1). Judging markup inside a new page by
-    // design/content (from-template) is resolved in the compare layer, not here. The content is not
-    // needed, so an added file is never read.
-    return [{ kind: 'create', path, summary: `added ${path}` }];
+function wholeFileChange(path: string, action: 'create' | 'delete'): Change[] {
+    const kind = fileKind(path, action);
+    // The content of other files is not needed, so they are not read.
+    return kind
+        ? [{ kind, path, summary: `${action === 'create' ? 'added' : 'deleted'} ${path}` }]
+        : [];
+}
+
+function tokensOf(candidate: Tree, page: string): TokenCheck {
+    const tokens = pageTokens(candidate, page);
+    return (property, value) => tokens.check(property, value) === 'token';
 }
 
 function lineSimilarity(a: string, b: string): number {
@@ -119,19 +87,19 @@ function lineSimilarity(a: string, b: string): number {
     return union === 0 ? 1 : inter / union;
 }
 
-interface RenameResult {
-    renames: Change[];
+interface MoveResult {
+    moves: Change[];
     consumedAdded: Set<string>;
     consumedRemoved: Set<string>;
 }
 
-function detectRenames(
+function detectMoves(
     added: string[],
     removed: string[],
     baseline: Tree,
     candidate: Tree,
-): RenameResult {
-    const renames: Change[] = [];
+): MoveResult {
+    const moves: Change[] = [];
     const consumedAdded = new Set<string>();
     const consumedRemoved = new Set<string>();
 
@@ -162,29 +130,31 @@ function detectRenames(
         if (to) {
             consumedRemoved.add(from);
             consumedAdded.add(to);
-            renames.push({
-                kind: 'rename',
+            moves.push({
+                kind: 'move',
                 path: to,
                 fromPath: from,
-                summary: `renamed ${from} → ${to}`,
+                summary: `moved ${from} → ${to}`,
             });
             const bc = fromContent;
             const cc = readAdded(to);
-            if (bc !== cc) renames.push(...classifyModifiedFile(to, bc, cc));
+            // Any other file is already judged by the same rule at the new place.
+            if (bc !== cc && to.endsWith('.jay-html'))
+                moves.push(...classifyModifiedFile(to, bc, cc, tokensOf(candidate, to)));
         }
     }
-    return { renames, consumedAdded, consumedRemoved };
+    return { moves, consumedAdded, consumedRemoved };
 }
 
 /** Classify every change between two project trees (DL#231 §6.3 step 2). Pure. */
 export function classifyChanges(baseline: Tree, candidate: Tree): Change[] {
     let added = candidate
         .paths()
-        .filter((p) => !baseline.has(p))
+        .filter((p) => !baseline.has(p) && !isAsset(p))
         .sort();
     let removed = baseline
         .paths()
-        .filter((p) => !candidate.has(p))
+        .filter((p) => !candidate.has(p) && !isAsset(p))
         .sort();
     const common = candidate
         .paths()
@@ -193,13 +163,13 @@ export function classifyChanges(baseline: Tree, candidate: Tree): Change[] {
 
     const changes: Change[] = [];
 
-    const { renames, consumedAdded, consumedRemoved } = detectRenames(
+    const { moves, consumedAdded, consumedRemoved } = detectMoves(
         added,
         removed,
         baseline,
         candidate,
     );
-    changes.push(...renames);
+    changes.push(...moves);
     added = added.filter((p) => !consumedAdded.has(p));
     removed = removed.filter((p) => !consumedRemoved.has(p));
 
@@ -208,13 +178,15 @@ export function classifyChanges(baseline: Tree, candidate: Tree): Change[] {
     for (const p of common) {
         const b = baseline.read(p);
         const c = candidate.read(p);
-        if (b !== c) changes.push(...classifyModifiedFile(p, b, c));
+        if (b !== c) changes.push(...classifyModifiedFile(p, b, c, tokensOf(candidate, p)));
     }
-    for (const p of added) changes.push(...classifyAddedFile(p));
-    for (const p of removed) {
-        if (isAsset(p)) continue;
-        changes.push({ kind: 'delete', path: p, summary: `deleted ${p}` });
+    for (const p of added) {
+        changes.push(...wholeFileChange(p, 'create'));
+        if (p.endsWith('.jay-html') && hasExecutableScript(candidate.read(p))) {
+            changes.push({ kind: 'code', path: p, summary: `script added in ${p}` });
+        }
     }
+    for (const p of removed) changes.push(...wholeFileChange(p, 'delete'));
 
     return changes;
 }

@@ -1,0 +1,13 @@
+<html>
+<body>
+    <section jay-policy="hero">
+        <h2>Hi</h2>
+        <p jay-policy="free">x</p>
+        <p jay-policy="text">x</p>
+    </section>
+    <section jay-policy="other">
+        <h3>O</h3>
+    </section>
+
+</body>
+</html>

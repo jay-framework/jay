@@ -1,0 +1,16 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./card.jay-contract"></script>
+    <style>
+.card {
+    color: black;
+}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h3 class="card-heading">{heading}</h3>
+        <iframe src="/map"></iframe>
+    </div>
+</body>
+</html>

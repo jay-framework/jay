@@ -7,6 +7,6 @@ data:
 </head>
 <body>
     <p>Old</p>
-    <hr>
+    <div></div>
 </body>
 </html>

@@ -1,0 +1,10 @@
+<html>
+<body>
+    <section jay-policy="hero">
+    </section>
+    <section jay-policy="box">
+        <p jay-policy="t">x</p>
+    </section>
+
+</body>
+</html>

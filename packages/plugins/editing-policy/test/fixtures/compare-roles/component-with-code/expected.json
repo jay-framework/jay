@@ -1,0 +1,18 @@
+{
+  "designer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "src/components/card/card.jay-contract",
+        "role": "designer",
+        "selector": "**"
+      }
+    ]
+  },
+  "developer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

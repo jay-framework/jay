@@ -546,3 +546,5 @@ An edit of what was inside `x` is still judged by `x` (`remove-marker-edit-insid
 
 - Design §4 step 3, corrected above.
 - Design §5, "if there are several, one change each": this judged edits beside a removed marker under that marker's rules. It is now narrowed as described above.
+
+↩️ Reversed by DL#291: §1, `Rule` has six values. §4 step 3, a `.css` file asks for `design`, and every file that is not a page, a stylesheet or an asset asks for `code`. `permissionsAt` also returns `edits`, and has a browser entry, `@jay-framework/editing-policy/permissions`.

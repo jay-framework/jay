@@ -1,0 +1,18 @@
+{
+  "near": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "far": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "src/pages/page.jay-html#a",
+        "role": "far",
+        "selector": "src/pages/page.jay-html#a"
+      }
+    ]
+  }
+}

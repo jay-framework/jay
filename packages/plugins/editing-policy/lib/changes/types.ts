@@ -2,23 +2,13 @@
 // (e.g. a content edit in one section and a design edit elsewhere).
 
 export type ChangeKind =
-    | 'content'
-    | 'design'
-    | 'css'
-    | 'code'
-    | 'dependency'
-    | 'config'
-    | 'create'
-    | 'delete'
-    | 'rename'
-    | 'policy'
-    | 'sync';
+    'content' | 'design' | 'css' | 'code' | 'create' | 'delete' | 'policy' | 'sync' | 'move';
 
 export interface Change {
     kind: ChangeKind;
     /** Candidate-relative path (baseline path for a delete). */
     path: string;
-    /** Baseline path for a rename. */
+    /** Baseline path of a moved file. */
     fromPath?: string;
     /** For a `.jay-html` change attributed to a policy-marked part, the innermost marker name. */
     section?: string;
@@ -26,6 +16,17 @@ export interface Change {
     within?: string[];
     /** 1-based [start, end] line range in the candidate file (set for section-scoped `.jay-html` changes). */
     lines?: [number, number];
+    /**
+     * The `content` change adds or removes content tags or token styles, which an explicit `design: no`
+     * denies too (DL#291 Q17, Q18).
+     */
+    formatting?: true;
+    /** For a `policy` change in a `.jay-html` file: what happened to the marker (DL#291 §4). */
+    marker?: {
+        action: 'added' | 'removed' | 'reordered';
+        /** The innermost part of the baseline that the marker is in; `[]` outside any part. */
+        part: string[];
+    };
     /** Short human-readable description. */
     summary: string;
 }

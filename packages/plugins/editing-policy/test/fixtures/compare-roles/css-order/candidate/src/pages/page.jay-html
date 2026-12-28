@@ -1,0 +1,20 @@
+<html>
+<head>
+    <style>
+        .t {
+            color: blue;
+        }
+        h1 {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+    <h1>Page</h1>
+    <section class="hero" jay-policy="hero">
+        <h2>Title</h2>
+        <p class="price" jay-policy="price">9</p>
+    </section>
+    <section class="other" jay-policy="other">Other</section>
+</body>
+</html>

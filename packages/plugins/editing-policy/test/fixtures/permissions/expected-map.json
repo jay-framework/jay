@@ -5,13 +5,9 @@
       "rules": {
         "content": "yes",
         "design": "designSystemOnly",
-        "css": "no",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "from-template",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -22,13 +18,9 @@
       "rules": {
         "content": "no",
         "design": "designSystemOnly",
-        "css": "no",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "from-template",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -39,13 +31,9 @@
       "rules": {
         "content": "no",
         "design": "no",
-        "css": "no",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -56,13 +44,9 @@
       "rules": {
         "content": "yes",
         "design": "no",
-        "css": "no",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -73,13 +57,9 @@
       "rules": {
         "content": "no",
         "design": "no",
-        "css": "no",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -90,13 +70,9 @@
       "rules": {
         "content": "yes",
         "design": "designSystemOnly",
-        "css": "no",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "from-template",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "review"
       },
@@ -109,30 +85,22 @@
       "rules": {
         "content": "yes",
         "design": "yes",
-        "css": "yes",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "from-template",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
-        "publish": "review"
+        "publish": "direct"
       },
       "onViolation": "review"
     },
     {
       "parts": ["price"],
       "rules": {
-        "content": "no",
+        "content": "yes",
         "design": "yes",
-        "css": "yes",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "from-template",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "direct"
       },
@@ -141,15 +109,11 @@
     {
       "parts": ["legal"],
       "rules": {
-        "content": "no",
+        "content": "yes",
         "design": "yes",
-        "css": "yes",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "direct"
       },
@@ -160,30 +124,22 @@
       "rules": {
         "content": "yes",
         "design": "yes",
-        "css": "yes",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
-        "publish": "review"
+        "publish": "direct"
       },
       "onViolation": "review"
     },
     {
       "parts": ["legal", "note"],
       "rules": {
-        "content": "no",
+        "content": "yes",
         "design": "yes",
-        "css": "yes",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "no",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
         "publish": "direct"
       },
@@ -194,15 +150,11 @@
       "rules": {
         "content": "yes",
         "design": "yes",
-        "css": "yes",
         "code": "no",
-        "dependencies": "no",
-        "config": "no",
         "create": "from-template",
         "delete": "no",
-        "rename": "no",
         "policy": "no",
-        "publish": "review"
+        "publish": "direct"
       },
       "onViolation": "review"
     }

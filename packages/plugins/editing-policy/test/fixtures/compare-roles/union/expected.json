@@ -15,9 +15,10 @@
     "findings": [
       {
         "severity": "review",
-        "ruleId": "content:unset",
+        "ruleId": "content:no",
         "at": "page.jay-html",
-        "role": "stylist"
+        "role": "stylist",
+        "selector": "**"
       }
     ]
   },

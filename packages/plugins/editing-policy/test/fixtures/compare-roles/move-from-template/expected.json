@@ -1,0 +1,14 @@
+{
+  "client": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "create:from-template",
+        "at": "src/pages/new/page.jay-html",
+        "role": "client",
+        "selector": "**"
+      }
+    ]
+  }
+}

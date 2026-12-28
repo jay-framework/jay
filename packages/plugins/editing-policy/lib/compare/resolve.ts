@@ -29,34 +29,10 @@ export function compileRole(entries: RoleSelectorRule[]): CompiledRule[] {
         });
 }
 
-/** The rule that governs a change kind. `sync` is always allowed, so it has no rule. */
+/** The rule that governs a change kind. `sync` is always allowed, and a `move` is judged as its two sides. */
 export function ruleForKind(kind: ChangeKind): RuleName | undefined {
-    switch (kind) {
-        case 'content':
-            return 'content';
-        case 'design':
-            return 'design';
-        case 'css':
-            return 'css';
-        case 'code':
-            return 'code';
-        case 'dependency':
-            return 'dependencies';
-        case 'config':
-            return 'config';
-        case 'create':
-            return 'create';
-        case 'delete':
-            return 'delete';
-        case 'rename':
-            return 'rename';
-        case 'policy':
-            return 'policy';
-        case 'sync':
-            return undefined;
-        default:
-            return undefined;
-    }
+    if (kind === 'sync' || kind === 'move') return undefined;
+    return kind === 'css' ? 'design' : kind;
 }
 
 /** Strictness rank — higher is more restrictive. Breaks specificity ties ("stricter value wins"). */
@@ -117,20 +93,83 @@ export function resolveRule(
     return won ? { value: won.value, selector: won.rule.selector.raw } : {};
 }
 
-/** Like {@link resolveRule}, with `edit: no` taking part as a value of the rule (it locks everything). */
+export interface GoverningRule extends ResolvedRule {
+    /** The rule that decided: the one asked for, `edit`, or `design` for `content`. */
+    rule?: string;
+}
+
+/**
+ * Like {@link resolveRule}, with the values other rules imply taking part in the cascade: `edit: no`
+ * locks everything, and in a `.jay-html` file `design: yes` and
+ * `designSystemOnly` include `content: yes` (DL#291 §3). For
+ * `formatting`, which is content tags and token styles, `design: no` counts as `content: no` too.
+ */
 export function resolveGoverningRule(
     compiled: CompiledRule[],
     target: ChangeTarget,
     ruleName: string,
-): ResolvedRule & { locked?: boolean } {
-    const won = winner(candidates(compiled, target, [ruleName, 'edit']));
+    formatting = false,
+): GoverningRule {
+    const cands = candidates(compiled, target, [ruleName, 'edit']);
+    if (ruleName === 'content' && target.path.endsWith('.jay-html')) {
+        cands.push(
+            ...candidates(compiled, target, ['design']).flatMap((c) => {
+                if (c.value === 'no') return formatting ? [c] : [];
+                return [{ ...c, value: 'yes' }];
+            }),
+        );
+    }
+    const won = winner(cands);
     if (!won) return {};
     return {
         value: won.value,
         selector: won.rule.selector.raw,
-        ...(won.key === 'edit' && { locked: true }),
+        rule: won.key,
     };
 }
+
+/**
+ * May `design: yes` add, remove or reorder this marker without `policy` (DL#291 §4)? Only inside a marked
+ * part, and only if the policy's own selectors for the marker's name are no way to escape a rule: they
+ * restrict nothing when it is removed, and give nothing extra when it is added.
+ */
+function designAllowsMarker(
+    compiled: CompiledRule[],
+    change: MarkerTarget,
+): ResolvedRule | undefined {
+    const { marker, path } = change;
+    if (!marker || marker.part.length === 0) return undefined;
+    const part: ChangeTarget = {
+        path,
+        section: marker.part[marker.part.length - 1],
+        within: marker.part.slice(0, -1),
+    };
+    const [atPart, atMarker] = [part, change].map((at) =>
+        resolveGoverningRule(compiled, at, 'design'),
+    );
+    if (atPart.value !== 'yes' || atMarker.value !== 'yes') return undefined;
+
+    const ownDepth = (change.within?.length ?? 0) + 1;
+    const own = compiled
+        .filter((rule) => selectorDepth(rule.selector, change) === ownDepth)
+        .flatMap((rule) => Object.entries(rule.rules))
+        .filter(([name]) => name !== 'onViolation');
+    const givesMore = ([name, value]: [string, string]) => {
+        const around =
+            name === 'publish'
+                ? (resolveRule(compiled, part, name).value ?? 'direct')
+                : (resolveGoverningRule(compiled, part, name).value ?? 'no');
+        return rank(name, value) < rank(name, around);
+    };
+    const escapes = {
+        removed: () => own.some(([name, value]) => rank(name, value) > 0),
+        added: () => own.some(givesMore),
+        reordered: () => false,
+    };
+    return escapes[marker.action]() ? undefined : atMarker;
+}
+
+type MarkerTarget = ChangeTarget & Pick<Change, 'marker'>;
 
 export interface Decision {
     allowed: boolean;
@@ -158,20 +197,31 @@ export function decide(compiled: CompiledRule[], change: Change): Decision {
     const ruleName = ruleForKind(change.kind);
     if (!ruleName) return { allowed: true, ruleId: change.kind, onViolation };
 
-    const { value, selector, locked } = resolveGoverningRule(compiled, change, ruleName);
+    const { value, selector, rule } = resolveGoverningRule(
+        compiled,
+        change,
+        ruleName,
+        change.formatting,
+    );
+    if (change.kind === 'policy' && value !== 'yes') {
+        const design = designAllowsMarker(compiled, change);
+        if (design) {
+            return { allowed: true, ruleId: 'design:yes', selector: design.selector, onViolation };
+        }
+    }
     if (value === undefined) {
         // fail-closed: no matching selector sets this rule
         return { allowed: false, ruleId: `${ruleName}:unset`, onViolation };
     }
-    if (locked) {
+    if (rule === 'edit') {
         return { allowed: false, ruleId: 'edit:no', selector, onViolation };
     }
 
     if (value === 'yes' || value === 'any') {
-        return { allowed: true, ruleId: `${ruleName}:${value}`, selector, onViolation };
+        return { allowed: true, ruleId: `${rule}:${value}`, selector, onViolation };
     }
     if (value === 'no') {
-        return { allowed: false, ruleId: `${ruleName}:no`, selector, onViolation };
+        return { allowed: false, ruleId: `${rule}:no`, selector, onViolation };
     }
     // designSystemOnly / from-template: not yet verifiable → conservative review (never below review)
     return {

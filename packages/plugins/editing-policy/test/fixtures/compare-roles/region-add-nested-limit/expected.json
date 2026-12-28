@@ -1,0 +1,37 @@
+{
+  "composer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:designSystemOnly",
+        "at": "src/pages/page.jay-html",
+        "role": "composer",
+        "selector": "**"
+      }
+    ]
+  },
+  "writer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "src/pages/page.jay-html",
+        "role": "writer",
+        "selector": "**"
+      },
+      {
+        "severity": "review",
+        "ruleId": "design:no",
+        "at": "src/pages/page.jay-html",
+        "role": "writer",
+        "selector": "**"
+      }
+    ]
+  },
+  "designer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

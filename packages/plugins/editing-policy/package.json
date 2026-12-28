@@ -27,13 +27,18 @@
     ".": "./dist/index.js",
     "./tools": "./dist/tools.js",
     "./api": "./dist/api.js",
+    "./permissions": {
+      "types": "./dist/permissions-entry.d.ts",
+      "default": "./dist/permissions.js"
+    },
     "./plugin.yaml": "./plugin.yaml"
   },
   "scripts": {
-    "build": "npm run clean && npm run build:server && npm run build:types && npm run validate",
+    "build": "npm run clean && npm run build:server && npm run build:permissions && npm run build:types && npm run validate",
     "validate": "jay-stack-cli validate-plugin",
     "build:server": "vite build --ssr",
-    "build:types": "tsup lib/index.ts lib/tools.ts lib/api.ts lib/bin/compare.ts --dts-only --format esm",
+    "build:permissions": "vite build --config vite.permissions.config.ts",
+    "build:types": "tsup lib/index.ts lib/tools.ts lib/api.ts lib/permissions-entry.ts lib/bin/compare.ts --dts-only --format esm",
     "build:check-types": "tsc",
     "clean": "rimraf dist",
     "confirm": "npm run clean && npm run build && npm run test",
@@ -48,6 +53,7 @@
     "@jay-framework/design-system-validator": "workspace:^",
     "minimatch": "^9.0.3",
     "node-html-parser": "^6.1.12",
+    "postcss": "^8.5.6",
     "yaml": "^2.3.4"
   },
   "devDependencies": {

@@ -16,22 +16,22 @@
       "id": "rule-0",
       "source": "rule",
       "severity": "review",
-      "ruleId": "config:no",
+      "ruleId": "code:no",
       "selector": "**",
       "path": "jay.config.yaml",
-      "message": "config change on jay.config.yaml is not allowed (rule config:no)",
-      "suggestion": "Revert the change, or request review from a role that allows \"config\"",
+      "message": "code change on jay.config.yaml is not allowed (rule code:no)",
+      "suggestion": "Revert the change, or request review from a role that allows \"code\"",
       "role": "client"
     },
     {
       "id": "rule-1",
       "source": "rule",
       "severity": "review",
-      "ruleId": "dependencies:no",
+      "ruleId": "code:no",
       "selector": "**",
       "path": "package.json",
-      "message": "dependency change on package.json is not allowed (rule dependencies:no)",
-      "suggestion": "Revert the change, or request review from a role that allows \"dependency\"",
+      "message": "code change on package.json is not allowed (rule code:no)",
+      "suggestion": "Revert the change, or request review from a role that allows \"code\"",
       "role": "client"
     },
     {
@@ -72,22 +72,22 @@
       "id": "rule-5",
       "source": "rule",
       "severity": "review",
-      "ruleId": "css:no",
+      "ruleId": "design:designSystemOnly",
       "selector": "**",
       "path": "src/styles/app.css",
-      "message": "css change on src/styles/app.css is not allowed (rule css:no)",
-      "suggestion": "Revert the change, or request review from a role that allows \"css\"",
+      "message": "CSS change on src/styles/app.css is not allowed (rule design:designSystemOnly)",
+      "suggestion": "Use design-system elements as they are, or request review from the designer",
       "role": "client"
     }
   ],
   "changes": [
     {
-      "kind": "config",
+      "kind": "code",
       "path": "jay.config.yaml",
-      "summary": "config changed in jay.config.yaml"
+      "summary": "code changed in jay.config.yaml"
     },
     {
-      "kind": "dependency",
+      "kind": "code",
       "path": "package.json",
       "summary": "dependencies changed in package.json"
     },

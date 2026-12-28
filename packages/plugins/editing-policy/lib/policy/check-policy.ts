@@ -1,9 +1,11 @@
+import { POLICY_FILE } from './file-types.js';
 import { matchGlob } from '../glob.js';
 import type { ProjectValidationFinding } from '@jay-framework/compiler-shared';
 import {
     ADMIN_ROLE,
     DEFAULT_TEMPLATES_GLOB,
     PolicyFile,
+    REMOVED_RULES,
     RULE_NAMES,
     RULE_VALUES,
     RuleName,
@@ -11,8 +13,6 @@ import {
 } from './schema.js';
 import { ROLE_NAME_PATTERN } from './roles.js';
 import { ParsedSelector, parseSelector, SelectorParseError } from './selector.js';
-
-const POLICY_FILE = 'jay-policy.md';
 
 export interface CheckPolicyContext {
     /** Project-root-relative file paths — enables "selector matches nothing" / templates checks. Omit to skip. */
@@ -118,6 +118,13 @@ export function checkPolicy(
             }
 
             for (const [ruleName, value] of Object.entries(entry.rules)) {
+                if (ruleName in REMOVED_RULES) {
+                    err(
+                        `Rule "${ruleName}" on selector "${entry.selector}" was removed`,
+                        REMOVED_RULES[ruleName],
+                    );
+                    continue;
+                }
                 if (!(RULE_NAMES as readonly string[]).includes(ruleName)) {
                     err(
                         `Role "${roleName}" selector "${entry.selector}" uses unknown rule "${ruleName}"`,
@@ -134,10 +141,10 @@ export function checkPolicy(
                     );
                 }
 
-                if (rule === 'dependencies' && !matchGlob('package.json', parsed.pathGlob)) {
+                if ((rule === 'create' || rule === 'delete') && parsed.section !== undefined) {
                     err(
-                        `Rule "dependencies" on selector "${entry.selector}" cannot match the root manifest`,
-                        'Use a selector that matches package.json (e.g. "**" or "package.json")',
+                        `Rule "${rule}" on selector "${entry.selector}" has no effect; it governs pages, not sections`,
+                        "Use `policy` for the marker, or `delete: no` on the page's path to protect a page that contains the part",
                     );
                 }
                 if (rule === 'overrideRoute' && !parsed.pathGlob.startsWith('src/pages')) {

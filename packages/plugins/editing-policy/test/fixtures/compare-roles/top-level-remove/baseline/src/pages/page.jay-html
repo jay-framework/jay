@@ -1,0 +1,8 @@
+<html>
+<body>
+    <p jay-policy="a">A</p>
+    <p jay-policy="b">B</p>
+    <p jay-policy="c">C</p>
+
+</body>
+</html>

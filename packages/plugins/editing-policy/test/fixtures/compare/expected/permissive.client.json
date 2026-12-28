@@ -3,12 +3,12 @@
   "findings": [],
   "changes": [
     {
-      "kind": "config",
+      "kind": "code",
       "path": "jay.config.yaml",
-      "summary": "config changed in jay.config.yaml"
+      "summary": "code changed in jay.config.yaml"
     },
     {
-      "kind": "dependency",
+      "kind": "code",
       "path": "package.json",
       "summary": "dependencies changed in package.json"
     },
