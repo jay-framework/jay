@@ -141,8 +141,10 @@ async function startServer(layout: FixtureLayout): Promise<RunningServer> {
 }
 
 async function stopServer(server: RunningServer): Promise<void> {
-    await new Promise<void>((resolve) => server.httpServer.close(() => resolve()));
+    // Vite first: it ends the HMR sockets, which `httpServer.close` would wait for.
     await server.devServer.viteServer.close();
+    server.httpServer.closeAllConnections();
+    await new Promise<void>((resolve) => server.httpServer.close(() => resolve()));
     clearServerElementCache();
     fs.rmSync(server.projectDir, { recursive: true, force: true });
 }

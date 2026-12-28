@@ -72,8 +72,10 @@ async function serveFixture(dir: string, sourceEditing: boolean): Promise<Fixtur
     return {
         url: `http://localhost:${port}`,
         close: async () => {
-            await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+            // Vite first: it ends the HMR sockets, which `httpServer.close` would wait for.
             await devServer.viteServer?.close();
+            httpServer.closeAllConnections();
+            await new Promise<void>((resolve) => httpServer.close(() => resolve()));
             clearServerElementCache();
             fs.rmSync(path.join(dirPath, 'build'), { recursive: true, force: true });
         },
@@ -271,7 +273,7 @@ describe('source-editing inspector — policy parts (DL#285)', () => {
             expect(r.file).toBe((await inspectElement(page, 'h1')).file);
             expect(problems).toEqual([]);
         } finally {
-            await page.close(); // an open page would keep the server from closing
+            await page.close();
             await fixture.close();
         }
     }, 60000);
@@ -284,7 +286,7 @@ describe('source-editing inspector — policy parts (DL#285)', () => {
             await page.waitForSelector('h1');
             expect(await page.locator('[jay-dev-policy], [jay-policy]').count()).toBe(0);
         } finally {
-            await page.close(); // an open page would keep the server from closing
+            await page.close();
             await fixture.close();
         }
     }, 60000);
@@ -344,7 +346,7 @@ describe('source-editing inspector — bound content (DL#292)', () => {
             expect(await fromBinding('.slow')).toBeUndefined();
             expect(problems).toEqual([]);
         } finally {
-            await page.close(); // an open page would keep the server from closing
+            await page.close();
             await fixture.close();
         }
     }, 60000);
@@ -357,7 +359,7 @@ describe('source-editing inspector — bound content (DL#292)', () => {
             await page.waitForSelector('h1');
             expect(await page.locator('[jay-dev-bound]').count()).toBe(0);
         } finally {
-            await page.close(); // an open page would keep the server from closing
+            await page.close();
             await fixture.close();
         }
     }, 60000);
