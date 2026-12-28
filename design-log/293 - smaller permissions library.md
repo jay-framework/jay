@@ -1,6 +1,6 @@
 # Design Log #293 — A smaller permissions library
 
-**Status:** [Design] — approved by the owner, 2026-12-28, with our build minified. Refines DL#291 §10.
+**Status:** [Implemented] — approved by the owner, 2026-12-28, with our build minified. Refines DL#291 §10.
 
 ## Decisions for the Implementer (TL;DR)
 
@@ -110,3 +110,13 @@ This breaks callers that import `parsePolicy` from `./permissions`. The policy h
 - The shipped file isn't readable.
 - An editor needs a server that parses. It has one anyway, since the browser can't be trusted with the choice of policy and roles.
 - The shape of `PolicyFile` becomes something that server and browser share (Q6).
+
+## Implementation Results
+
+All three steps are done.
+
+- **Size:** `dist/permissions.js` is 34.8 KB, 12.5 KB gzipped (was 272 KB and 63 KB). Bundled by an app with esbuild: 12.5 KB, or 12.0 KB with only `permissionsAt`.
+- **Tests:** `editing-policy` 922/922; smoke test 175/175, with `what-is-this.html` in a browser.
+- **Deviation:** the plugin minifies in `generateBundle`, not in `renderChunk`. After `renderChunk`, Vite's own esbuild step prints the whitespace again, which gave 14.4 KB. The size check found it.
+
+**Claims falsified:** DL#291 §10, "`minimatch` and `yaml` inside" and its sizes, no longer hold (by design; a pointer is added there).

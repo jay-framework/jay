@@ -823,3 +823,5 @@ Then `yarn confirm:changed`.
 - Owner decision: `validate` stays silent for a script in the `<head>` with `jay-script="allow"`.
 - Claims falsified: none.
 - Fixed in review (PR #286): the template of a region that was removed, where `design: yes` allows that, still accepted its import elsewhere in the page (`-removed`); and props with their keys in another order counted as different (`-props-order`, `-props-list`).
+
+⚠️ Changed by DL#293: §10, the browser library no longer has `parsePolicy` or `yaml`, and is minified (12.5 KB gzipped). The server parses the policy and sends it as JSON; `policy.file` returns `{ policy }`.
