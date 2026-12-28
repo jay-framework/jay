@@ -1,6 +1,6 @@
 # Design Log #289 — Editing policy: a smaller rule vocabulary
 
-**Status:** [Design] — approved by the owner 2026-12-28; implementation started
+**Status:** [Implemented] — approved by the owner 2026-12-28; see Implementation Results at the end
 **Presentation:** [289 - editing policy presentation.pdf](./289%20-%20editing%20policy%20presentation.pdf), an introduction with examples; this log is the source of truth
 **Package:** `packages/plugins/editing-policy` (`@jay-framework/editing-policy`), plus the smoke-test example
 **Changes:** DL#231 §6.1 (rules table), §6.3 (classifier), closes §13 deviation 4; DL#285 §1 (`Rule`), §4 step 3 (`publish`), §2 (resolving `content`; where a CSS change is judged), and which marker changes are detected and allowed
@@ -774,7 +774,6 @@ Then `yarn confirm:changed`.
 ### Known limits
 
 - `design: yes` on a section allows a `<script>` in it, as before, and a script is not confined to the section. Only `designSystemOnly` and `content` exclude it.
-
 - Removing a region also removes its content tags, so a role with `design: no` gets two findings for it.
 - An element whose class changes, next to a removed one with the same tag, may be paired with the wrong one. The result is `design`, never less.
 
