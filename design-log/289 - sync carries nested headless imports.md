@@ -1,6 +1,6 @@
 # Design Log #289 — `sync` carries nested headless imports
 
-Status: **[Design]** — for review, not implemented. Extends DL#196 §5 (sync) and reverses one DL#196
+Status: **[Implemented] (live VCs pending QA)** — Phases 0–5 implemented; Verification 4 (live check) pending QA. Extends DL#196 §5 (sync) and reverses one DL#196
 decision: "the page must declare every nested import" (see Background).
 
 ## Decisions for the Implementer (TL;DR)
@@ -87,15 +87,15 @@ page compiles) + 1 guard (no duplicate when the page already declares it).
 
 ## Prior Art / Adjacent Mechanisms — null hypothesis first
 
-| Mechanism | What it shows | Reuse? |
-| --- | --- | --- |
-| `mergeScopeCss` (✅ `run-sync.ts:111`, doc comment `:97-110`) | sync already merges template-derived content (the `@scope` CSS) into the page `<head>` non-destructively and idempotently, leaving page-owned content alone | ✅ the precedent: head import merge follows the same "add what is missing, never rewrite what the page owns" rule, as a sibling function |
-| Headfull import hoisting (docs, `jay-html.md`; legacy `application/jay-headfull`) | an older model where a child's imports were reached through the child file at compile time | ❌ that was the reference-based model DL#195/#196 retired; we keep the page standalone |
-| `materialise` purity (DL#196 §5) | engine gets `resolveTemplate`/`loadTemplate` injected; no I/O | ✅ kept: all new state lives in the injected closure |
-| `getJayHtmlImports` (`jay-html-parser.ts:1547-1553`) | returns `src` of `application/jay-headfull` scripts only, for rollup dependency tracking | ❌ wrong script type and no attributes/body; we need full headless import elements. Not extended (different consumer, different reason to change) |
-| `parseJayFile` headless import parsing (`jay-html-parser.ts:650-920`) | full semantic parse; loads contracts, plugins | ❌ for templates: async, resolves plugins relative to the project, and fails on a plugin that is not installed. We need a syntactic read of the script element plus one contract `name:` read for the tag name |
-| DL#205 `as=` alias | tag name = `as` when present (`jay-html-parser.ts:823`) | ✅ same rule for the identity key |
-| DL#208 prettify protects multi-line script bodies | a carried YAML body survives `prettifyHtml` | ✅ relied on; covered by a test |
+| Mechanism                                                                         | What it shows                                                                                                                                               | Reuse?                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mergeScopeCss` (✅ `run-sync.ts:111`, doc comment `:97-110`)                     | sync already merges template-derived content (the `@scope` CSS) into the page `<head>` non-destructively and idempotently, leaving page-owned content alone | ✅ the precedent: head import merge follows the same "add what is missing, never rewrite what the page owns" rule, as a sibling function                                                                       |
+| Headfull import hoisting (docs, `jay-html.md`; legacy `application/jay-headfull`) | an older model where a child's imports were reached through the child file at compile time                                                                  | ❌ that was the reference-based model DL#195/#196 retired; we keep the page standalone                                                                                                                         |
+| `materialise` purity (DL#196 §5)                                                  | engine gets `resolveTemplate`/`loadTemplate` injected; no I/O                                                                                               | ✅ kept: all new state lives in the injected closure                                                                                                                                                           |
+| `getJayHtmlImports` (`jay-html-parser.ts:1547-1553`)                              | returns `src` of `application/jay-headfull` scripts only, for rollup dependency tracking                                                                    | ❌ wrong script type and no attributes/body; we need full headless import elements. Not extended (different consumer, different reason to change)                                                              |
+| `parseJayFile` headless import parsing (`jay-html-parser.ts:650-920`)             | full semantic parse; loads contracts, plugins                                                                                                               | ❌ for templates: async, resolves plugins relative to the project, and fails on a plugin that is not installed. We need a syntactic read of the script element plus one contract `name:` read for the tag name |
+| DL#205 `as=` alias                                                                | tag name = `as` when present (`jay-html-parser.ts:823`)                                                                                                     | ✅ same rule for the identity key                                                                                                                                                                              |
+| DL#208 prettify protects multi-line script bodies                                 | a carried YAML body survives `prettifyHtml`                                                                                                                 | ✅ relied on; covered by a test                                                                                                                                                                                |
 
 **Null hypothesis — why not elsewhere?**
 
@@ -120,7 +120,7 @@ page compiles) + 1 guard (no duplicate when the page already declares it).
   template relies on a keyed import; the warning makes the case visible if one does.
 - **Q4. Removal when a template drops a nested component?** — Not done (decision 6). ⚠️ assumed an unused
   keyless headless import is harmless at compile and render — verified by a new test in Phase 2; if it
-  fails, we revisit with a provenance marker. *Revisit if:* stale imports accumulate in real projects.
+  fails, we revisit with a provenance marker. _Revisit if:_ stale imports accumulate in real projects.
 - **Q4b. Unused keyless import — evidence so far.** ✅ review probe: an unused keyless local import compiles
   clean through `parseJayFile` + `generateElementFile` + `generateServerElementFile`. An unused **plugin**
   import at SSR is compile-verified only (⚠️); the Phase 2 test stays and the live check adds one.
@@ -142,20 +142,20 @@ New shape (stack-cli internal, not exported from the package entry):
 
 ```ts
 export interface MaterialiseContext {
-    options: MaterialiseOptions;
-    /** keyless headless imports of every template loaded so far, re-based to the page folder */
-    nestedImports(): CarriedImport[];
-    /** warnings (skipped keyed imports) and errors (tag conflicts) found while loading */
-    warnings: string[];
-    errors: string[];
+  options: MaterialiseOptions;
+  /** keyless headless imports of every template loaded so far, re-based to the page folder */
+  nestedImports(): CarriedImport[];
+  /** warnings (skipped keyed imports) and errors (tag conflicts) found while loading */
+  warnings: string[];
+  errors: string[];
 }
 
 interface CarriedImport {
-    tagName: string;              // as= | plugin contract= | paramCase(contract name)
-    identity: string;             // "plugin:<plugin>:<contract>" | "local:<abs contract path>"
-    attributes: Map<string, string>; // re-based, in source order
-    body: string;                 // YAML props body, verbatim (dedented on write)
-    fromTemplate: string;         // abs path, for messages
+  tagName: string; // as= | plugin contract= | paramCase(contract name)
+  identity: string; // "plugin:<plugin>:<contract>" | "local:<abs contract path>"
+  attributes: Map<string, string>; // re-based, in source order
+  body: string; // YAML props body, verbatim (dedented on write)
+  fromTemplate: string; // abs path, for messages
 }
 ```
 
@@ -169,7 +169,7 @@ interface CarriedImport {
   call `collectHeadImports(root, path.dirname(absPath))`:
   - for each `head script[type="application/jay-headless"]`:
     - `key=` present → push warning `template <rel> declares keyed import key="<k>"; keyed imports are not
-      carried into pages`, skip.
+carried into pages`, skip.
     - re-base `contract` (when not a plugin import), `template`, `src` with
       `path.relative(pageDir, path.resolve(templateDir, value))`, prefixed `./` when it does not start with
       `.`; POSIX separators.
@@ -177,7 +177,7 @@ interface CarriedImport {
       through the injected `readFile`; unreadable → error `cannot read contract … imported by <template>`).
     - conflict check against `pageTags` and earlier carried imports: same tag + same identity → skip;
       same tag + different identity → error `<jay:<tag>> is imported by <template> from <a> but the page
-      already imports it from <b> — use as= to rename one`.
+already imports it from <b> — use as= to rename one`.
     - if it has `template=`, add `tag → abs template path` to `nameToPath` when the tag is not yet in
       the map — including when the page imports the same identity without `template=` (the template's
       `template=` fills the gap, so the nested region is flattened).
@@ -199,6 +199,7 @@ const merged = mergeScopeCss(withImports, css);
 ```
 
 `mergeHeadImports(html, imports)` — pure, sibling of `mergeScopeCss`:
+
 - skip any import whose tag the page head already declares (re-read from `html`, so a page-authored
   import always wins);
 - insert the rest right after the last existing `application/jay-headless` script in `<head>` (else at
@@ -272,7 +273,7 @@ nothing is added; `changed` stays false (existing prettified compare, `:71-72`).
 ## Implementation Plan
 
 - **Phase 0 — fixture fix.** `header-cart.jay-html` body → `size: small`; test 1 assertion → `'size:
-  small'`. Tests stay red for the right reason.
+small'`. Tests stay red for the right reason.
 - **Phase 1 — context.** `buildMaterialiseContext` + `collectHeadImports` in `materialise-context.ts`;
   keep `buildMaterialiseOptions` as a thin wrapper returning `.options` until callers move, then remove it.
   Repro test 3 (nested region flattened) green. Tests 1, 2 and 4 need `mergeHeadImports` and stay red.
@@ -302,22 +303,31 @@ command.
 Template `components/header/header.jay-html` head:
 
 ```html
-<script type="application/jay-headless" contract="../logo/logo.jay-contract"
-        template="../logo/logo.jay-html"></script>
+<script
+  type="application/jay-headless"
+  contract="../logo/logo.jay-contract"
+  template="../logo/logo.jay-html"
+></script>
 <script type="application/jay-headless" plugin="@acme/cart" contract="cart-indicator">
-size: small
+  size: small
 </script>
 ```
 
 Page head after `jay-stack sync` (page in the project root, header region declared):
 
 ```html
-<script type="application/jay-headless" contract="./components/header/header.jay-contract"
-        template="./components/header/header.jay-html"></script>
-<script type="application/jay-headless" contract="./components/logo/logo.jay-contract"
-        template="./components/logo/logo.jay-html"></script>
+<script
+  type="application/jay-headless"
+  contract="./components/header/header.jay-contract"
+  template="./components/header/header.jay-html"
+></script>
+<script
+  type="application/jay-headless"
+  contract="./components/logo/logo.jay-contract"
+  template="./components/logo/logo.jay-html"
+></script>
 <script type="application/jay-headless" plugin="@acme/cart" contract="cart-indicator">
-    size: small
+  size: small
 </script>
 ```
 
@@ -336,3 +346,47 @@ Page head after `jay-stack sync` (page in the project root, header region declar
   (Phase 1 greens only test 3); drift-check item dropped, recursion switch kept; page-side plugin identity
   read from raw head attributes; page-without-`template=` vs template-with-`template=` decided and tested;
   unused plugin import added to the live check. Claims the reviewer probed marked ✅.
+
+## Implementation Results
+
+Commits (branch `header_drop_error`): `ea7612cf7` phase 0 fixture, `8dd24ee39` phase 1 context, `147934eb4`
+phase 2 head merge, `dcee8b00c` phase 3 validate, `8c5dca293` phase 4 agent-kit, `c540ee044` changelog.
+
+**Tests.** stack-cli 383/383 (20 files). The 5 repro tests are green per the phase mapping: after Phase 0,
+4 red + guard green; after Phase 1 test 3 green; after Phase 2 all 5 green. New: 8 in `run-sync.test.ts`
+(Verification 2 items), 2 in `materialise-context.test.ts` (plugin `as=` dedupe, differing props warning),
+2 in `validate.test.ts` (cycle through a template-only import, sync hint). The cycle test was checked red by
+temporarily disabling map growth. `yarn confirm` at the jay root: exit 0, 6631 tests passed, 11 skipped,
+0 failed.
+
+**Deviations / clarifications.**
+
+1. `buildMaterialiseContext(pageDir, pageHtml, readFile, extra)` takes the **raw page HTML** instead of
+   the parsed `JayHtmlSourceFile`: page identities **and** page tags come from `collectHeadImports` over the
+   raw head (implemented as `readHeadImports`), the same reader as templates. Both callers already hold it
+   (`syncPageContent` rawPage, `checkRegionRecursion` pageHtml). `jayHtml.headlessImports` is no longer
+   read by the context.
+2. Conflict check runs **before** the map grows, so a template's `template=` fills the map only when its
+   identity matches the page's (or an earlier carried) import. Code comment in `collect`; tested ("tag
+   conflict … not flatten through the conflicting template import": page `badge` from A without
+   `template=`, template `badge` from B with `template=` → error, region not flattened, import not added).
+   This test also covers the Verification 2 conflict item.
+3. Same plugin contract with **different props bodies**: a warning through the decision-5 channel
+   (`<jay:X> is imported by <b> and <a> with different props; the page keeps the props from <a>`), first
+   still wins. Replaces the pre-mortem's "dropped silently".
+4. `mergeHeadImports` does not re-read page tags from `html`: the context already skips every tag the page
+   head declares (same raw page), so the merge only inserts. Same behaviour, one reader.
+5. Carried YAML bodies are written dedented, flush-left (as the template wrote them), not indented like
+   the attributes; `prettifyHtml` keeps them as-is (DL#208).
+6. `buildMaterialiseOptions` was removed in Phase 1 (callers moved at once) instead of kept as a wrapper,
+   so the `checkRegionRecursion` switch landed in Phase 1; Phase 3 added its regression test and the hint.
+7. The hint is attached to client-generate errors containing `does not match any imported headless
+contract` on pages with a `template=` import (both the full and `compileOnly` paths). Text: "Run
+   `jay-stack sync` to add the headless imports its templates declare."
+8. `stack-cli` gained a `change-case` dependency (same version as the compiler) for `paramCase`, so tag
+   names match the compiler's. `yarn.lock` updated.
+9. Example agent-kit copies were regenerated by copying the template file (what `ensureAgentKitDocs`
+   does), not by running `jay-stack agent-kit`, which would also re-materialize unrelated contracts.
+
+**Claims falsified:** none. Q4 (unused keyless import harmless) holds for a local import (test); the
+plugin-import SSR half stays for the live check.
