@@ -41,6 +41,7 @@ import {
     getComponentName,
     isConditional,
     isForEach,
+    isWithData,
 } from './jay-html-helpers';
 import { Indent } from './indent';
 import {
@@ -120,6 +121,19 @@ interface HydrateContext {
  * Emits adoptText/adoptElement calls for dynamic nodes, skips static ones.
  */
 /**
+ * The hydrate target has no `withData` scope, so a `<with-data>` subtree is left as server-rendered
+ * HTML and not adopted. Its validations come from the element target, which resolves the subtree in
+ * the accessor's scope (including `<recurse>`), so the two targets report the same errors (DL#296).
+ */
+function renderHydrateWithDataValidations(
+    element: HTMLElement,
+    context: HydrateContext,
+): RenderFragment {
+    const elementTargetFragment = renderNode(element, buildRenderContext(context));
+    return new RenderFragment('', Imports.none(), elementTargetFragment.validations);
+}
+
+/**
  * Merge multiple hydrate fragments, filtering out empty ones to avoid stray commas.
  * A filtered fragment still reports its validations (DL#296).
  */
@@ -192,6 +206,7 @@ function renderCreateBody(element: HTMLElement, context: RenderContext): RenderF
 }
 
 function renderHydrateElement(element: HTMLElement, context: HydrateContext): RenderFragment {
+    if (isWithData(element)) return renderHydrateWithDataValidations(element, context);
     const renderContext = buildRenderContext(context);
 
     // --- Headless component instance (<jay:contract-name>) ---

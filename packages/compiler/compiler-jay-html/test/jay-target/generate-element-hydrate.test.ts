@@ -1,9 +1,12 @@
+import fs from 'fs';
+import path from 'path';
 import { checkValidationErrors, prettify } from '@jay-framework/compiler-shared';
 import {
     readAndParseJayFile,
     readFileAndGenerateElementFile,
     readFileAndGenerateElementHydrateFile,
     readFixtureElementHydrateFile,
+    fixturesRoot,
 } from '../test-utils/file-utils';
 import { assignCoordinates } from '../../lib';
 // Imported after the package entry: loading this module first breaks the package's import cycle.
@@ -749,4 +752,57 @@ describe('generate jay-html element hydrate', () => {
             );
         });
     });
+    /**
+     * Bug: the hydrate walker ignored `<with-data>`, so its body resolved against the page's
+     *   root type — `forEach="."` under `<with-data accessor="tree">` failed as "not an array".
+     * Found in: DL#296 review — hydrate now surfaces subtree validations it used to drop, which
+     *   exposed this on the documented recursive-menu pattern.
+     * Expected: 0 validations, matching the element target.
+     * Actual: "forEach directive - resolved forEach type is not an array [forEach=.]".
+     */
+    describe('with-data scope (DL#296)', () => {
+        it('resolves forEach="." against the with-data accessor type', async () => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                'recursive-html/indirect-recursion-2',
+            );
+            expect(hydrateFile.validations).toEqual([]);
+        });
+    });
+
+    /**
+     * DL#296: a page clean on the element target must not fail on the hydrate target, except
+     * the pages using `<recurse>`, which a hydrated page does not support (each reports why).
+     */
+    describe('validation parity with the element target (DL#296)', () => {
+        const hydrateUnsupportedRecursion = new Set([
+            'conditions/conditional-recursive-region',
+            'recursive-html/binary-tree',
+            'recursive-html/indirect-recursion',
+            'recursive-html/linked-list',
+            'recursive-html/nested-comments',
+            'recursive-html/simple-tree',
+            'recursive-html/tree-with-conditional',
+            'recursive-html/with-data-at-root',
+        ]);
+
+        it.each(fixtureFolders())('%s', async (folder) => {
+            if (hydrateUnsupportedRecursion.has(folder)) return;
+            // Pages that need a project around them (plugins) do not parse standalone.
+            const elementFile = await readFileAndGenerateElementFile(folder).catch(() => undefined);
+            if (!elementFile || elementFile.validations.length > 0) return;
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+            expect(hydrateFile.validations).toEqual([]);
+        });
+    });
 });
+
+/** Every fixture folder holding a `<folder-name>.jay-html` page. */
+function fixtureFolders(directory = fixturesRoot(), relativePath = ''): string[] {
+    return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+        if (!entry.isDirectory()) return [];
+        const folder = relativePath ? `${relativePath}/${entry.name}` : entry.name;
+        const fullPath = path.join(directory, entry.name);
+        const isPage = fs.existsSync(path.join(fullPath, `${entry.name}.jay-html`));
+        return [...(isPage ? [folder] : []), ...fixtureFolders(fullPath, folder)];
+    });
+}

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fix (DL#296):** an invalid `style` binding (`style="color: {title ^= 'x'}"`) is now a validation in the element and hydrate targets too, with the same message as the server target. Before, the client compile passed silently and only SSR failed. The hydrate target also stops dropping invalid `class`, property and attribute bindings, and validations of static or empty-rendered elements.
+- **Fix (DL#296):** an invalid `style` binding (`style="color: {title ^= 'x'}"`) is now a validation in the element and hydrate targets too, with the same message as the server target. Before, the client compile passed silently and only SSR failed. The hydrate target also stops dropping invalid `class`, property and attribute bindings, and validations of static or empty-rendered elements. Behaviour change: the hydrate target now also reports real errors it used to hide, such as an inline `<jay:x>` for a keyed headless import or a region that misses `$parent`, so such pages now fail the hydrate compile. A `<with-data>` subtree is validated in its accessor's scope, matching the element target, and stays server-rendered (not adopted) in the hydrate target.
 - **Fix (DL#277):** `headMeta.lang` holds the `lang` of the template's `<html>`, parsed like `title`.
 - **New (DL#277):** a `{binding}` in `<html lang>`, `<title>`, `<meta content>` or `<link href>` that names no ViewState field is a compile error, as in the body.
 - **Breaking (DL#261):** contract `dataType: html-string` is renamed to `html-content`, with no alias. An
