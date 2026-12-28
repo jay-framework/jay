@@ -1,0 +1,5 @@
+name: DeepCard
+tags:
+  - tag: caption
+    type: data
+    dataType: string

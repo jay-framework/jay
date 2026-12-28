@@ -192,7 +192,9 @@ function readHeadImport(script: HTMLElement, reader: HeadReader): HeadImport | u
     const plugin = attrs.plugin;
     if (attrs.key) return { tagName: '', identity: '', key: attrs.key, attributes: [], body: '' };
     const contractPath = plugin ? undefined : path.resolve(reader.sourceDir, contract);
-    const tagName = (attrs.as ?? (plugin ? contract : readContractTag(contractPath!, reader)))?.toLowerCase();
+    const tagName = (
+        attrs.as ?? (plugin ? contract : readContractTag(contractPath!, reader))
+    )?.toLowerCase();
     if (!tagName) return undefined;
     return {
         tagName,

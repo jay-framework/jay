@@ -1,0 +1,15 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./conflict-header.jay-contract"></script>
+  <script type="application/jay-headless"
+          contract="../other-badge/badge.jay-contract"
+          template="../other-badge/badge.jay-html"></script>
+</head>
+<body>
+  <header class="conflict-header">
+    <jay:badge>
+      <span class="stale-badge">Stale badge copy</span>
+    </jay:badge>
+  </header>
+</body>
+</html>

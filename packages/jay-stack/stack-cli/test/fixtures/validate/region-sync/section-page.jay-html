@@ -1,0 +1,18 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless"
+            contract="./components/section/section.jay-contract"
+            template="./components/section/section.jay-html"></script>
+</head>
+<body>
+<div>
+    <jay:section ref="mainSection">
+        <div class="placeholder"></div>
+    </jay:section>
+</div>
+</body>
+</html>
