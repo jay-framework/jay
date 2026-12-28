@@ -258,6 +258,8 @@ After:
 - `compiler-jay-html`: 978/978 passed (1 expected fail, 4 skipped, pre-existing), 32 files.
 - `yarn confirm`: 61 packages green; exit 1 on `@jay-framework/dev-server` only, which aborted the 12 packages after it. The failure is timing-related and unrelated to this change: a confirm run failed 30 s hook timeouts plus one hydrate fixture compare while another build ran on the machine; a standalone dev-server run failed a different test (`action-router-polling` "runs the handler once across a re-POST", 200 vs 202); both failing files pass alone (229/229). The aborted packages, run separately after a full build, all pass (jay-stack-cli 405, a11y-validator 457, design-system-validator 437, editing-policy 922, seo-validator 113).
 
+- Review round 1: the CHANGELOG now lists the public API change (`hasDynamicAttributeBindings` third argument, removed error classes) as a separate **Breaking (DL#296)** entry.
+
 **Claims falsified:** none.
 
 Live checks (`jay-stack validate` on a real project listing several `[SSR]` messages) pending QA.
