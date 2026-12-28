@@ -186,25 +186,26 @@ describe('comparePolicy — role sets and parts (DL#285)', () => {
         }
     });
 
-    it('adding a role never gives a stricter disposition, and role order does not matter', async () => {
+    describe('adding a role never gives a stricter disposition, and role order does not matter', () => {
         const order: Disposition[] = ['BLOCK', 'REVIEW', 'PUBLISH'];
-        for (const name of cases) {
+        it.each(cases)('%s', async (name) => {
             const policy = parsePolicy(fs.readFileSync(path.join(dir, name, 'policy.md'), 'utf-8'));
             const names = Object.keys(policy.roles);
-            const rank = async (roles: string[]) =>
-                order.indexOf((await compareCase(name, roles)).disposition);
+            const ranks = new Map<string, number>();
             for (const roles of subsets(names)) {
-                const before = await rank(roles);
-                expect([name, roles, await rank([...roles].reverse())]).toEqual([
-                    name,
-                    roles,
-                    before,
-                ]);
-                for (const extra of names) {
-                    const stricter = (await rank([...roles, extra])) < before;
-                    expect([name, roles, extra, stricter]).toEqual([name, roles, extra, false]);
+                const { disposition } = await compareCase(name, roles);
+                const reversed = await compareCase(name, [...roles].reverse());
+                expect([roles, reversed.disposition]).toEqual([roles, disposition]);
+                ranks.set(roles.join(), order.indexOf(disposition));
+            }
+            for (const roles of subsets(names)) {
+                for (const without of roles) {
+                    const fewer = roles.filter((r) => r !== without);
+                    if (fewer.length === 0) continue;
+                    const stricter = ranks.get(roles.join())! < ranks.get(fewer.join())!;
+                    expect([fewer, without, stricter]).toEqual([fewer, without, false]);
                 }
             }
-        }
+        });
     });
 });

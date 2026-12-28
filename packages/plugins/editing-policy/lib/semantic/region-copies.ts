@@ -7,7 +7,7 @@ import {
     LoadedTemplate,
     materialise,
     normalizeExpr,
-    parseInlineStyle,
+    parseInlineDeclarations,
     readAttr,
 } from '@jay-framework/compiler-inline-composition';
 import { isContentAttribute } from '../changes/attributes.js';
@@ -187,7 +187,7 @@ function markup(parent: HTMLElement): string {
             .filter(([name]) => !isContentAttribute(tag, name))
             .map(([name, value]) => [name, normalizeExpr(value)])
             .sort(([a], [b]) => a.localeCompare(b));
-        const style = [...parseInlineStyle(el.getAttribute('style'))].map(([prop, value]) => [
+        const style = parseInlineDeclarations(el.getAttribute('style')).map(([prop, value]) => [
             prop,
             normalizeExpr(value),
         ]);

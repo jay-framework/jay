@@ -7,14 +7,21 @@
 
 /** Parse an inline style string into an ordered map of lowercased-property → raw-value. */
 export function parseInlineStyle(style: string | undefined): Map<string, string> {
-    const out = new Map<string, string>();
-    if (!style) return out;
-    for (const decl of splitDeclarations(style)) {
+    return new Map(parseInlineDeclarations(style));
+}
+
+/**
+ * The same as a list, which keeps a property that is set more than once. A permission check needs all of
+ * them: with `!important` an earlier declaration can win (DL#289).
+ */
+export function parseInlineDeclarations(style: string | undefined): Array<[string, string]> {
+    const out: Array<[string, string]> = [];
+    for (const decl of splitDeclarations(style ?? '')) {
         const idx = firstColon(decl);
         if (idx < 0) continue;
         const property = decl.slice(0, idx).trim().toLowerCase();
         const value = decl.slice(idx + 1).trim();
-        if (property) out.set(property, value);
+        if (property) out.push([property, value]);
     }
     return out;
 }

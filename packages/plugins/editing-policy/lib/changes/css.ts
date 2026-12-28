@@ -1,7 +1,7 @@
 import postcss, { ChildNode, Container } from 'postcss';
 import { HTMLElement, NodeType } from 'node-html-parser';
 import { align } from './align.js';
-import { chainKey, POLICY_ATTR } from './parts.js';
+import { chainKey, POLICY_ATTR, tagSignature } from './parts.js';
 
 // Changed CSS in the `<style>` blocks of a `.jay-html` file, and the parts each rule can style
 // (DL#289 §3). A rule in `@scope (.x)` reaches only the elements with that class; any other rule
@@ -106,6 +106,10 @@ function cssUnits(root: HTMLElement, shared: Set<string>): CssUnit[] {
         for (const el of elementChildren(parent)) {
             const name = el.getAttribute(POLICY_ATTR);
             const elChain = name ? [...chain, name] : chain;
+            if (elChain.length > 0 && isStylesheetLink(el)) {
+                // It styles the whole page, which the `design` change of its own part doesn't say.
+                units.push({ key: tagSignature(el), chain: [] });
+            }
             if (el.rawTagName?.toLowerCase() !== 'style') {
                 walk(el, elChain);
                 continue;
@@ -127,6 +131,12 @@ function cssUnits(root: HTMLElement, shared: Set<string>): CssUnit[] {
 }
 
 type SplitUnit = Pick<CssUnit, 'key' | 'scope' | 'block'>;
+
+function isStylesheetLink(el: HTMLElement): boolean {
+    if (el.rawTagName?.toLowerCase() !== 'link') return false;
+    const rel = el.getAttribute('rel') ?? '';
+    return /\bstylesheet\b/i.test(rel) || rel.includes('{');
+}
 
 /** Groups whose rules are judged one by one. The names in any other at-rule are global. */
 const TRANSPARENT = new Set(['media', 'supports', 'container', 'starting-style']);

@@ -1,0 +1,26 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless" contract="../components/card/card.jay-contract" template="../components/card/card.jay-html"></script>
+    <style>
+        @scope (.promo) {
+            .card {
+                color: black;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Page</h1>
+    <jay:card ref="promo" heading="New">
+        <div class="card" style="color: red !important; color: blue">
+            <h3 class="card-heading">{heading}</h3>
+            <iframe src="/map"></iframe>
+        </div>
+    </jay:card>
+
+</body>
+</html>

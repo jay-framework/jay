@@ -750,3 +750,52 @@ Then `yarn confirm:changed`.
 - **Marked copies need `policy`.** Outside a part with `design: yes`, a role without it can't duplicate or remove a marked card, even if others share its name. The alternative, letting existing names through, lets a role give itself rights.
 - **The exception makes `policy` harder to explain:** the answer depends on the part around the marker and on the child's own selectors. Without it, a designer needs `policy` for every section they build inside their own area.
 - **A move can give two findings.** It is longer to read, but each one names the path and rule to fix.
+
+## Implementation Results
+
+2026-12-28. All ten phases are implemented. The `override` fix (decision 24) went ahead in a pull request of its own, #283.
+
+### Deviations
+
+1. **The `override` fix is wider than planned.** A restyle inside a content slot or a nested region also passed as a `sync`. The candidate region is now compared with what `sync` makes of the baseline region.
+2. **`scope-css.ts` stays in `stack-cli`.** The plugin parses `@scope` with `postcss` for the reach of each rule anyway (`lib/changes/css.ts`), so the string helpers were not needed. Only `CONTENT_TAGS` moved.
+3. **A changed element is not a removed and an added one.** Taken literally, Q18 made a new class on a `<p>` both `content` and `design`. Elements that are in both versions are paired first; their change is `design` only.
+4. **A role with only `designSystemOnly`, without `content`, can no longer add a content tag** such as `<hr>`. By Q18 that is `content`. Before, it passed as an added plain element. Two `compare-roles` fixtures and one in `compare-semantic` now add a `<div>`, so they still test `designSystemOnly`.
+5. **`sync` also covers the content tags** a re-flatten adds or removes. Changed text is still judged by `content`.
+6. **The limit in Q10 doesn't apply to reordering.** The marker stays, so nothing is escaped; `design` at both places decides.
+7. **A new part with a known name** (a `#card` with a marked child, both added in `hero`): the exception looks at the innermost part that the baseline has, here `hero`.
+8. **`changePart` is the stricter of adding and removing,** since the caller doesn't say which.
+9. **`permissionMap` returns `edits` too.** Locked parts in deleted components were done in phase 3 instead of 7. The browser build has a config file of its own, `vite.permissions.config.ts`.
+10. **A moved file that was also edited** is one change, unless it is a `.jay-html`, whose edits are listed as well.
+11. **CSS details the table in §3 doesn't have:** a scope inside `@media`, `@supports` or `@container` still counts; the attributes of the `<style>` are part of its rules; the order of rules counts.
+12. **Some fixtures have other names** than in "Files to Change". The cases are the same or more.
+13. **Two holes found by trying to get around the finished rules,** both closed. `style="color: red !important; color: <token>"` counted as a token, because `parseInlineStyle` keeps only the last declaration; the check now reads all of them. And a `<link rel="stylesheet">` added inside a part with `design: yes` styled the whole page; it is now also a `css` change of the file.
+
+### Known limits
+
+- `design: yes` on a section allows a `<script>` in it, as before, and a script is not confined to the section. Only `designSystemOnly` and `content` exclude it.
+
+- Removing a region also removes its content tags, so a role with `design: no` gets two findings for it.
+- An element whose class changes, next to a removed one with the same tag, may be paired with the wrong one. The result is `design`, never less.
+
+### Verification
+
+| Tests                         | Result  |
+| ----------------------------- | ------- |
+| `editing-policy`              | 821/821 |
+| `compiler-inline-composition` | 102/102 |
+| `design-system-validator`     | 437/437 |
+| `stack-cli`                   | 366/366 |
+| smoke test example            | 178/178 |
+
+- `edits` agrees with `compare` for every `compare-roles/` case with a single kind of edit, except four `sync` cases and a deleted file, which only `compare` can judge (criterion 35).
+- No disposition in the existing `compare/` goldens changed (criterion 9).
+- `dist/permissions.js` has no imports; 272 KB, 63 KB gzipped, not minified.
+
+### Claims falsified
+
+- DL#233, a `sync` is proven by `diffBodies`: it skips overrides, slots and nested regions. Corrected there.
+- Prior Art, "the helpers move to `compiler-inline-composition`, so that the plugin can use them": not needed (deviation 2).
+- §3, "check first whether that package can be reused" for `postcss`: `diffCss` doesn't expose the rules, so the plugin depends on `postcss` itself. Comparing rule by rule works.
+- §3, "the alignment in `changedOwners` can also return which elements it paired": true after moving it to a shared `lib/changes/align.ts`.
+- §10, the size of the library: 63 KB gzipped, not 42 KB.

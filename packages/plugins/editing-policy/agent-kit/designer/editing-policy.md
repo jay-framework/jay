@@ -50,9 +50,47 @@ If the policy locks `#legal` (`edit: no`) and gives `#legal-contact` only `conte
 `<p>` is editable, but its classes stay locked. A part without rules of its own takes everything from the
 part around it. The marked tag itself (its classes, attributes and region props) belongs to its part.
 
+## Working inside a part you own
+
+With `design: yes` on a part you may change everything in it: text, structure, classes and CSS. You may also
+add, remove and reorder marked elements in it, for example to let someone else edit one line:
+
+```html
+<section class="hero" jay-policy="hero">
+  <h2>Summer sale</h2>
+  <p jay-policy="editable-text">Until 1 September.</p>
+</section>
+```
+
+- You can't remove or move the part itself, or add a marked element next to it. That needs `policy`.
+- You can't remove a marked element that the policy restricts for you, or add one under a name that gives you
+  more than the part does. That needs `policy` too.
+- **Scope your CSS to the part**, and stop it before parts that are not yours. A rule without `@scope` reaches
+  the whole page and needs `design` for the whole page:
+
+```html
+<style>
+  @scope (.hero) to (.price) {
+    h2 {
+      color: navy;
+    }
+  }
+</style>
+```
+
+## What `content` and `design` cover
+
+- **`content`**: text; `src`, `srcset`, `alt` and `poster` of images and media; `href` of links; adding and
+  removing content tags such as `<strong>`, `<em>`, `<li>` or `<p>` without classes; and `color`, `font-*`,
+  `line-height` and `letter-spacing` as an inline style, if the value is a design token (or a `var(…)` of one).
+- **`design`**: everything else in the page's markup and CSS. It includes `content`.
+- **`design: designSystemOnly`**: adding regions of the design system as `jay-stack sync` writes them. Changing
+  a region's markup or CSS after that needs `design: yes`.
+
 ## Changing a marker is itself governed
 
-Adding, removing, or renaming a `jay-policy` attribute is a `policy` change and needs the `policy`
-right for your role. A candidate cannot grant itself rights by editing markers — rights always come
-from the baseline policy. The parts around an element are also taken from the baseline: removing the marker
-of a locked part, or moving something out of it, does not unlock what was inside.
+Outside a part you own, adding, removing, renaming, moving or reordering a `jay-policy` element is a `policy`
+change and needs the `policy` right, also when other elements have the same name. A candidate cannot grant
+itself rights by editing markers — rights always come from the baseline policy. The parts around an element
+are also taken from the baseline: removing the marker of a locked part, or moving something out of it, does
+not unlock what was inside.

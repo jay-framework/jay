@@ -1,5 +1,5 @@
 import { HTMLElement, NodeType } from 'node-html-parser';
-import { CONTENT_TAGS, parseInlineStyle } from '@jay-framework/compiler-inline-composition';
+import { CONTENT_TAGS, parseInlineDeclarations } from '@jay-framework/compiler-inline-composition';
 import { align } from './align.js';
 import { isContentAttribute } from './attributes.js';
 import { PartInstance, PartToken, POLICY_ATTR } from './parts.js';
@@ -55,7 +55,7 @@ function isPlainContentTag(el: HTMLElement, isToken: TokenCheck): boolean {
     if (!CONTENT_TAGS.has(tag)) return false;
     return attributes(el).every(([name, value]) => {
         if (name !== 'style') return PLAIN_ATTRIBUTES.has(name) || isContentAttribute(tag, name);
-        return [...parseInlineStyle(value)].every(
+        return parseInlineDeclarations(value).every(
             ([property, v]) => TEXT_STYLES.has(property) && isToken(property, v),
         );
     });
@@ -81,7 +81,12 @@ function signature(el: HTMLElement): string {
 /** Do the elements differ only in text styles that were removed or set to a token? */
 function isTokenRestyle(before: HTMLElement, after: HTMLElement, isToken: TokenCheck): boolean {
     if (signature(before) !== signature(after) || !hasOwnText(after)) return false;
-    const [b, c] = [before, after].map((el) => parseInlineStyle(el.getAttribute('style')));
+    const declarations = [before, after].map((el) =>
+        parseInlineDeclarations(el.getAttribute('style')),
+    );
+    const [b, c] = declarations.map((d) => new Map(d));
+    // Which of two declarations of one property wins isn't worth working out.
+    if (declarations.some((d) => d.length !== new Map(d).size)) return false;
     return [...new Set([...b.keys(), ...c.keys()])]
         .filter((property) => b.get(property) !== c.get(property))
         .every((property) => {
