@@ -204,6 +204,8 @@ function fillRegions(
         }
 
         // Transitive: flatten regions the just-inserted template body itself contains.
+        // Keep loadTemplate before this recursion: an injected loadTemplate may register the template's own
+        // nested imports for resolveTemplate (jay-stack sync does), and the recursion depends on them.
         fillRegions(region, [...stack, templatePath], opts, errors, cssBlocks);
     }
 }

@@ -1,0 +1,8 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./logo.jay-contract"></script>
+</head>
+<body>
+  <a class="logo">{brand}</a>
+</body>
+</html>

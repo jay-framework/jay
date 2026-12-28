@@ -257,9 +257,11 @@ the _look or structure_ differs — see [Two templates vs. a conditional](#two-t
 
 ### 5. Compose other elements inside it
 
-A template may nest other design-system elements (`<jay:button>`). Declare their contract import in the
-template `<head>`; when a page flattens this element, the nested regions flatten **transitively** (the page
-must also carry a `template=` import for each nested element so it resolves). See
+A template may nest other design-system elements (`<jay:button>`) and headless components
+(`<jay:cart-indicator>`). Declare the nested element's import in the template `<head>`; `jay-stack sync`
+carries it into each page that flattens this element (relative paths re-based to the page folder), and the
+nested regions flatten **transitively**. Do not copy the nested imports into pages by hand. If a page
+already imports the same tag from a different contract, sync reports a conflict — rename one with `as=`. See
 [jay-html-components.md](jay-html-components.md).
 
 Once the element exists, pages consume it exactly as below.

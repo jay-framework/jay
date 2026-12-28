@@ -1,0 +1,8 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./badge.jay-contract"></script>
+</head>
+<body>
+  <span class="other-badge">{count}</span>
+</body>
+</html>

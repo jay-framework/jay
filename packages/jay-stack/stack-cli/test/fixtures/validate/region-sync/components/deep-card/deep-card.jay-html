@@ -1,0 +1,16 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./deep-card.jay-contract"></script>
+  <script type="application/jay-headless"
+          contract="../button/button.jay-contract"
+          template="../button/button.jay-html"></script>
+</head>
+<body>
+  <div class="deep-card">
+    <p>{caption}</p>
+    <jay:button>
+      <button class="button stale">Stale button copy</button>
+    </jay:button>
+  </div>
+</body>
+</html>
