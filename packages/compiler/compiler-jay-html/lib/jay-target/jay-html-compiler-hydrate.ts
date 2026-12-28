@@ -121,16 +121,22 @@ interface HydrateContext {
  * Emits adoptText/adoptElement calls for dynamic nodes, skips static ones.
  */
 /**
- * The hydrate target has no `withData` scope, so a `<with-data>` subtree is left as server-rendered
- * HTML and not adopted. Its validations come from the element target, which resolves the subtree in
- * the accessor's scope (including `<recurse>`), so the two targets report the same errors (DL#296).
+ * The hydrate walk resolves a `<with-data>` subtree in the page scope, so its validations are wrong
+ * there (and it cannot follow `<recurse>`). Keep the walk's generated code (adoption, refs, imports)
+ * and take the subtree's validations from the element target, which resolves it in the accessor's
+ * scope, so both targets report the same errors (DL#296).
  */
-function renderHydrateWithDataValidations(
-    element: HTMLElement,
-    context: HydrateContext,
-): RenderFragment {
+function renderHydrateWithData(element: HTMLElement, context: HydrateContext): RenderFragment {
+    const hydrateFragment = renderHydrateElementWalk(element, context);
     const elementTargetFragment = renderNode(element, buildRenderContext(context));
-    return new RenderFragment('', Imports.none(), elementTargetFragment.validations);
+    return new RenderFragment(
+        hydrateFragment.rendered,
+        hydrateFragment.imports,
+        elementTargetFragment.validations,
+        hydrateFragment.refs,
+        hydrateFragment.recursiveRegions,
+        hydrateFragment.parentDepth,
+    );
 }
 
 /**
@@ -206,7 +212,11 @@ function renderCreateBody(element: HTMLElement, context: RenderContext): RenderF
 }
 
 function renderHydrateElement(element: HTMLElement, context: HydrateContext): RenderFragment {
-    if (isWithData(element)) return renderHydrateWithDataValidations(element, context);
+    if (isWithData(element)) return renderHydrateWithData(element, context);
+    return renderHydrateElementWalk(element, context);
+}
+
+function renderHydrateElementWalk(element: HTMLElement, context: HydrateContext): RenderFragment {
     const renderContext = buildRenderContext(context);
 
     // --- Headless component instance (<jay:contract-name>) ---

@@ -767,6 +767,23 @@ describe('generate jay-html element hydrate', () => {
             );
             expect(hydrateFile.validations).toEqual([]);
         });
+
+        /**
+         * Bug: returning only the element target's validations for a `<with-data>` subtree
+         *   dropped its adoption code, so `menuItem` was neither registered nor adopted while the
+         *   refs type still declared it.
+         * Found in: DL#296 review round 2.
+         * Expected: the subtree's ref is registered and adopted, as before DL#296.
+         * Actual: `ReferencesManager.for(options, [], ...)` and `adoptElement('S0/0', {}, [])`.
+         */
+        it('keeps adopting refs inside the with-data subtree', async () => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                'recursive-html/indirect-recursion-2',
+            );
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile('recursive-html/indirect-recursion-2'),
+            );
+        });
     });
 
     /**
@@ -785,14 +802,23 @@ describe('generate jay-html element hydrate', () => {
             'recursive-html/with-data-at-root',
         ]);
 
-        it.each(fixtureFolders())('%s', async (folder) => {
-            if (hydrateUnsupportedRecursion.has(folder)) return;
-            // Pages that need a project around them (plugins) do not parse standalone.
-            const elementFile = await readFileAndGenerateElementFile(folder).catch(() => undefined);
-            if (!elementFile || elementFile.validations.length > 0) return;
-            const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
-            expect(hydrateFile.validations).toEqual([]);
-        });
+        // Pages that need a project around them (their plugin) do not compile standalone.
+        const needsProject = new Set(['plugin-styles/src/components/child']);
+        const skipped = (folder: string) =>
+            hydrateUnsupportedRecursion.has(folder) || needsProject.has(folder);
+
+        it.skip.each(fixtureFolders().filter(skipped))('%s', () => {});
+
+        it.for(fixtureFolders().filter((folder) => !skipped(folder)))(
+            '%s',
+            async (folder, context) => {
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                // Only pages clean on the element target are in scope for parity.
+                if (elementFile.validations.length > 0) context.skip();
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+                expect(hydrateFile.validations).toEqual([]);
+            },
+        );
     });
 });
 

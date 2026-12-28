@@ -277,3 +277,13 @@ Implemented 2026-12-28, phase by phase, tests red before code.
 - Red→green tests: `with-data scope (DL#296)`, where `indirect-recursion-2` has 0 hydrate validations (red: "resolved forEach type is not an array [forEach=.]"), plus a fixture-wide parity test: every fixture page that is clean on the element target is clean on hydrate, except 8 `<recurse>` pages that a hydrated page does not support (they failed on `main` too). A survey against `origin/main` showed that no fixture clean on hydrate there now fails, other than the invalid-binding fixtures and the two real errors below. `nested-btree` and `two-with-data` lost spurious root-scope errors.
 - CHANGELOG notes the behaviour change: hydrate now reports real errors it used to hide (`contracts/page-with-keyed-headless-element`, `contracts/page-with-region-missing-parent`).
 - Tests: `compiler-jay-html` 1124/1124 passing (4 skipped).
+
+### Review round 2 fixes (2026-12-28)
+
+> ⚠️ **Correction** (to "Review round fixes", Deviation 7 resolved): "emits no adoption for it … This matches what the hydrated page did on `main`" is wrong. On `main` the hydrate walk did adopt inside `<with-data>`: `recursive-html/indirect-recursion-2` registered `ReferencesManager.for(options, ['menuItem'], …)` and emitted `adoptElement('S0/0', {}, [adoptDynamicElement('S0/0/0/0', {}, [], refMenuItem())])`. Returning only the element target's validations dropped that adoption while the refs type still declared `menuItem`, a runtime break.
+
+- **Fix.** `renderHydrateWithData` runs the normal hydrate walk for the `<with-data>` subtree (as on `main`) and keeps its rendered code, imports and refs; only the validations are replaced by the element target's validations for the subtree (accessor scope, `<recurse>`).
+- ✅ Generated hydrate code for all 4 `<with-data>` fixtures (`indirect-recursion-2`, `nested-btree`, `two-with-data`, `with-data-at-root`) is byte-identical to merge-base `72d7845a3`. Only the validations differ: `nested-btree` and `two-with-data` no longer report the false page-scope errors (on `main` these were build failures from those false errors, not from the code).
+- Red→green test: `keeps adopting refs inside the with-data subtree` compares the full hydrate output of `indirect-recursion-2` with the new fixture `generated-element-hydrate.ts` (red on the round-1 code: empty refs and `adoptElement('S0/0', {}, [])`).
+- Parity test: excluded fixtures are reported as skipped (explicit `needsProject` list for `plugin-styles/src/components/child`, the only page that throws standalone: plugin `brand-ds` not found; element-invalid pages skip via `context.skip()`), no more `.catch(() => undefined)`.
+- Tests: `compiler-jay-html` 1091 passed, 38 skipped (skips are the parity exclusions).
