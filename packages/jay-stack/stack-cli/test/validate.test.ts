@@ -65,6 +65,26 @@ describe('validateJayFiles', () => {
         );
     });
 
+    /**
+     * DL#289: a flattened page whose head lacks the import a template declares fails to compile; the
+     * error points at `jay-stack sync`, which carries the template's imports into the page.
+     */
+    it('should suggest jay-stack sync for an unimported nested tag on a design-system page', async () => {
+        const result = await validateJayFiles({
+            path: path.join(baseFixturesDir, 'nested-import-missing'),
+        });
+
+        const unimported = result.errors.filter((e) =>
+            e.message.startsWith('<jay:badge> does not match any imported'),
+        );
+        expect(unimported.map((e) => [e.file, e.suggestion])).toEqual([
+            [
+                'test/fixtures/validate/nested-import-missing/page.jay-html',
+                'Run `jay-stack sync` to add the headless imports its templates declare.',
+            ],
+        ]);
+    });
+
     it('should validate jay-contract files', async () => {
         const result = await validateJayFiles({
             path: path.join(baseFixturesDir, 'valid-contract'),
@@ -601,6 +621,29 @@ describe('checkRegionRecursion (DL#196)', () => {
         const errors = checkRegionRecursion(content, dirname, jayHtml, readFileSyncSafe);
         expect(errors).toHaveLength(1);
         expect(errors[0].startsWith('template inclusion cycle: <jay:loop>')).toBe(true);
+    });
+
+    /**
+     * DL#289: the page declares only alpha; beta is imported by the alpha template alone. The cycle
+     * alpha → beta → alpha passes through that template-only import and must still be detected.
+     */
+    it('detects a cycle through an import only a template declares', async () => {
+        const nestedDir = path.join(fixturesDir, 'region-recursion-nested');
+        const content = await fsp.readFile(path.join(nestedDir, 'page.jay-html'), 'utf-8');
+        const parsed = await parseJayFile(
+            content,
+            'page',
+            nestedDir,
+            {},
+            JAY_IMPORT_RESOLVER,
+            nestedDir,
+        );
+        expect(parsed.validations).toEqual([]);
+
+        const errors = checkRegionRecursion(content, nestedDir, parsed.val!, readFileSyncSafe);
+
+        expect(errors).toHaveLength(1);
+        expect(errors[0].startsWith('template inclusion cycle: <jay:alpha>')).toBe(true);
     });
 
     it('reports no cycle for a non-recursive design-system page', async () => {

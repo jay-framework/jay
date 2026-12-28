@@ -1,0 +1,13 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./header.jay-contract"></script>
+  <script type="application/jay-headless" contract="../badge/badge.jay-contract"></script>
+</head>
+<body>
+  <header class="site-header">
+    <jay:badge>
+      <span class="badge" if="hasItems">cart</span>
+    </jay:badge>
+  </header>
+</body>
+</html>

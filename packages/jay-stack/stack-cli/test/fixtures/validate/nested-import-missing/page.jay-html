@@ -1,0 +1,22 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless"
+            contract="./components/header/header.jay-contract"
+            template="./components/header/header.jay-html"></script>
+</head>
+<body>
+<div>
+    <jay:header ref="siteHeader">
+        <header class="site-header">
+            <jay:badge>
+                <span class="badge" if="hasItems">cart</span>
+            </jay:badge>
+        </header>
+    </jay:header>
+</div>
+</body>
+</html>
