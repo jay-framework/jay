@@ -1,6 +1,6 @@
 # 296 — Server target reports all invalid bindings, not just the first
 
-**Status:** [Implemented] (live checks pending QA)
+**Status:** [Implemented]
 **Package:** `@jay-framework/compiler-jay-html` (server and markdown targets)
 **Builds on:** Design Log #253 (server invalid binding validations), Design Log #193 (`$parent` tagged error)
 
@@ -262,4 +262,4 @@ After:
 
 **Claims falsified:** none.
 
-Live checks (`jay-stack validate` on a real project listing several `[SSR]` messages) pending QA.
+Live check (QA, 2026-12-28): `jay-stack validate` on the smoke-test example with two invalid text bindings on one page. On main it reported one `[SSR]` and one `[Markdown]` error (4 errors total). On this branch it reports both bindings for each target (6 errors total).
