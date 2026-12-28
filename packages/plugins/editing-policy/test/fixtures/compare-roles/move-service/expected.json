@@ -1,0 +1,35 @@
+{
+  "all": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "guarded": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:no",
+        "at": "src/a/service.ts",
+        "role": "guarded",
+        "selector": "src/a/**"
+      }
+    ]
+  },
+  "none": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "src/a/service.ts",
+        "role": "none"
+      },
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "src/b/service.ts",
+        "role": "none"
+      }
+    ]
+  }
+}

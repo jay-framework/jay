@@ -1,0 +1,14 @@
+{
+  "editor": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "edit:no",
+        "at": "src/pages/new/page.jay-html#legal",
+        "role": "editor",
+        "selector": "**/*.jay-html#legal"
+      }
+    ]
+  }
+}

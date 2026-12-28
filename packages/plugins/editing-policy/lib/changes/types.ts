@@ -2,23 +2,13 @@
 // (e.g. a content edit in one section and a design edit elsewhere).
 
 export type ChangeKind =
-    | 'content'
-    | 'design'
-    | 'css'
-    | 'code'
-    | 'dependency'
-    | 'config'
-    | 'create'
-    | 'delete'
-    | 'rename'
-    | 'policy'
-    | 'sync';
+    'content' | 'design' | 'css' | 'code' | 'create' | 'delete' | 'policy' | 'sync' | 'move';
 
 export interface Change {
     kind: ChangeKind;
     /** Candidate-relative path (baseline path for a delete). */
     path: string;
-    /** Baseline path for a rename. */
+    /** Baseline path of a moved file. */
     fromPath?: string;
     /** For a `.jay-html` change attributed to a policy-marked part, the innermost marker name. */
     section?: string;

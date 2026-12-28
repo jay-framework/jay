@@ -29,34 +29,10 @@ export function compileRole(entries: RoleSelectorRule[]): CompiledRule[] {
         });
 }
 
-/** The rule that governs a change kind. `sync` is always allowed, so it has no rule. */
+/** The rule that governs a change kind. `sync` is always allowed, and a `move` is judged as its two sides. */
 export function ruleForKind(kind: ChangeKind): RuleName | undefined {
-    switch (kind) {
-        case 'content':
-            return 'content';
-        case 'design':
-            return 'design';
-        case 'css':
-            return 'css';
-        case 'code':
-            return 'code';
-        case 'dependency':
-            return 'dependencies';
-        case 'config':
-            return 'config';
-        case 'create':
-            return 'create';
-        case 'delete':
-            return 'delete';
-        case 'rename':
-            return 'rename';
-        case 'policy':
-            return 'policy';
-        case 'sync':
-            return undefined;
-        default:
-            return undefined;
-    }
+    if (kind === 'sync' || kind === 'move') return undefined;
+    return kind === 'css' ? 'design' : kind;
 }
 
 /** Strictness rank — higher is more restrictive. Breaks specificity ties ("stricter value wins"). */
@@ -117,13 +93,20 @@ export function resolveRule(
     return won ? { value: won.value, selector: won.rule.selector.raw } : {};
 }
 
-/** Like {@link resolveRule}, with `edit: no` taking part as a value of the rule (it locks everything). */
+/**
+ * Like {@link resolveRule}, with the values other rules imply taking part in the cascade: `edit: no`
+ * locks everything, and in a `.jay-html` file `design: yes` includes `content: yes` (DL#289 §3).
+ */
 export function resolveGoverningRule(
     compiled: CompiledRule[],
     target: ChangeTarget,
     ruleName: string,
 ): ResolvedRule & { locked?: boolean } {
-    const won = winner(candidates(compiled, target, [ruleName, 'edit']));
+    const cands = candidates(compiled, target, [ruleName, 'edit']);
+    if (ruleName === 'content' && target.path.endsWith('.jay-html')) {
+        cands.push(...candidates(compiled, target, ['design']).filter((c) => c.value === 'yes'));
+    }
+    const won = winner(cands);
     if (!won) return {};
     return {
         value: won.value,

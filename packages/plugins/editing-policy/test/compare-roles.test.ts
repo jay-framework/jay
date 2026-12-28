@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { parsePolicy } from '../lib/policy/parse-policy.js';
 import { comparePolicy } from '../lib/compare/compare.js';
 import { CompareResult, Disposition } from '../lib/compare/types.js';
+import { Tree, treeFromMap } from '../lib/changes/types.js';
 import { treeFromDir } from '../lib/fs/read-tree.js';
 
 // DL#285 — role sets, the part cascade, attribution, and attempts to get around a lock. Each case is a
@@ -80,6 +81,56 @@ describe('comparePolicy — role sets and parts (DL#285)', () => {
         expect(await compareCase('union', 'writer')).toEqual(
             await compareCase('union', ['writer']),
         );
+    });
+
+    it('a finding for one side of a move says what the move does there', async () => {
+        const messages = async (name: string, role: string) =>
+            (await compareCase(name, role)).findings.map((f) => f.message);
+        expect(await messages('move-out-of-locked', 'editor')).toEqual([
+            'moving src/pages/legal/page.jay-html → src/pages/offers/page.jay-html deletes src/pages/legal/page.jay-html, which is locked (rule edit:no)',
+        ]);
+        expect(await messages('move-union', 'remover')).toEqual([
+            'moving src/pages/offers/page.jay-html → src/pages/new/page.jay-html creates src/pages/new/page.jay-html, which has no matching rule for role "remover" (denied by default)',
+        ]);
+        expect(await messages('move-component-with-locked-part', 'editor')).toEqual([
+            'moving src/components/card/card.jay-html → src/components/box/card.jay-html removes src/components/card/card.jay-html#legal, which is locked (rule edit:no)',
+        ]);
+    });
+
+    it('a move without edits is as strict as its stricter side alone', async () => {
+        const order: Disposition[] = ['BLOCK', 'REVIEW', 'PUBLISH'];
+        const moves = cases.filter((name) => name.startsWith('move-') && !name.includes('edit'));
+        for (const name of moves) {
+            const policyContent = fs.readFileSync(path.join(dir, name, 'policy.md'), 'utf-8');
+            const policy = parsePolicy(policyContent);
+            const before = treeFromDir(path.join(dir, name, 'baseline'));
+            const after = treeFromDir(path.join(dir, name, 'candidate'));
+            const files = (...trees: Tree[]) =>
+                treeFromMap(
+                    Object.fromEntries(trees.flatMap((t) => t.paths().map((p) => [p, t.read(p)]))),
+                );
+            const onlyShared = treeFromMap(
+                Object.fromEntries(
+                    before
+                        .paths()
+                        .filter((p) => after.has(p))
+                        .map((p) => [p, before.read(p)]),
+                ),
+            );
+            for (const role of Object.keys(policy.roles)) {
+                const rank = async (baseline: Tree, candidate: Tree) =>
+                    order.indexOf(
+                        (await comparePolicy({ baseline, candidate, role, policy, policyContent }))
+                            .disposition,
+                    );
+                const [moved, deleted, added] = [
+                    await rank(before, after),
+                    await rank(before, onlyShared),
+                    await rank(before, files(before, after)),
+                ];
+                expect([name, role, moved]).toEqual([name, role, Math.min(deleted, added)]);
+            }
+        }
     });
 
     it('adding a role never gives a stricter disposition, and role order does not matter', async () => {

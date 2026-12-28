@@ -2,10 +2,18 @@ import { createHash } from 'crypto';
 import { findDesignMd } from '@jay-framework/design-system-validator/design-tokens';
 import { ADMIN_ROLE, DEFAULT_TEMPLATES_GLOB, PolicyFile } from '../policy/schema.js';
 import { PolicyToolError, resolveRoles, Roles } from '../policy/roles.js';
-import { classifyChanges } from '../changes/classify.js';
+import { classifyChanges, fileKind, isPage } from '../changes/classify.js';
+import { partChains } from '../changes/parts.js';
 import { Change, Tree } from '../changes/types.js';
 import { CompareResult, Disposition, Finding } from './types.js';
-import { CompiledRule, compileRole, decide, Decision, resolveRule } from './resolve.js';
+import {
+    CompiledRule,
+    compileRole,
+    decide,
+    Decision,
+    resolveRule,
+    ruleForKind,
+} from './resolve.js';
 import { designDiff, parsePage, ParsedPage } from '../semantic/regions.js';
 import { partEvidence } from '../changes/classify-jay-html.js';
 import {
@@ -44,17 +52,90 @@ function where(change: Change): string {
     return change.section ? `${change.path}#${change.section}` : change.path;
 }
 
-function makeFinding(id: number, change: Change, decision: Decision, role: string): Finding {
+/** One thing a change is judged as, at one place. */
+interface Judged {
+    change: Change;
+    /** What the change does there, when that is not clear from the place alone. */
+    effect?: string;
+    /** A part of a deleted or moved-away file, which is judged as a whole first. */
+    ofFile?: boolean;
+}
+
+/**
+ * A move is judged as a removal at the old place and an addition at the new one (DL#289 §2). A deleted
+ * or moved-away component is also judged at each part inside it: it has no `delete` permission, and
+ * `design` for the file must not lift a lock on a part (DL#289 §7).
+ */
+function judgedAs(change: Change, baseline: Tree, candidate: Tree): Judged[] {
+    const { path, fromPath, summary } = change;
+    if (change.kind !== 'move') {
+        const deleted = !candidate.has(path);
+        return [
+            { change },
+            ...(deleted ? judgedParts(path, `deleting ${path}`, summary, baseline) : []),
+        ];
+    }
+    const [from, to] = [fromPath!, path];
+    const moving = `moving ${from} → ${to}`;
+    const [removal, addition] = [fileKind(from, 'delete'), fileKind(to, 'create')];
+    return [
+        ...(removal
+            ? [
+                  {
+                      change: { kind: removal, path: from, summary },
+                      effect: `${moving} ${isPage(from) ? 'deletes' : 'removes'} ${from}`,
+                  },
+              ]
+            : []),
+        ...judgedParts(from, moving, summary, baseline),
+        ...(addition
+            ? [
+                  {
+                      change: { kind: addition, path: to, summary },
+                      effect: `${moving} ${isPage(to) ? 'creates' : 'adds'} ${to}`,
+                  },
+              ]
+            : []),
+    ];
+}
+
+function judgedParts(path: string, doing: string, summary: string, baseline: Tree): Judged[] {
+    if (!path.endsWith('.jay-html') || isPage(path)) return [];
+    return partChains(baseline.read(path))
+        .filter((chain) => chain.length > 0)
+        .map((chain) => {
+            const section = chain[chain.length - 1];
+            const within = chain.length > 1 ? { within: chain.slice(0, -1) } : {};
+            return {
+                change: { kind: 'design', path, section, ...within, summary },
+                effect: `${doing} removes ${path}#${section}`,
+                ofFile: true,
+            };
+        });
+}
+
+function makeFinding(
+    id: number,
+    { change, effect }: Judged,
+    decision: Decision,
+    role: string,
+): Finding {
     const loc = where(change);
+    const rule = ruleForKind(change.kind) ?? change.kind;
     let message: string;
     let suggestion: string | undefined;
 
     if (decision.ruleId === 'edit:no') {
-        message = `${change.kind} change on ${loc}, but that part is locked (edit: no)`;
+        message = effect
+            ? `${effect}, which is locked (rule edit:no)`
+            : `${change.kind} change on ${loc}, but that part is locked (edit: no)`;
         suggestion = 'Revert the change, or request an edit from a role that owns this part';
     } else if (decision.ruleId.endsWith(':unset')) {
-        message = `${change.kind} change on ${loc} has no matching rule for role "${role}" (denied by default)`;
-        suggestion = `Add a rule for "${change.kind}" to a selector that matches ${loc}, or revert the change`;
+        message = `${effect ? `${effect}, which` : `${change.kind} change on ${loc}`} has no matching rule for role "${role}" (denied by default)`;
+        suggestion = `Add a rule for "${rule}" to a selector that matches ${loc}, or revert the change`;
+    } else if (decision.ruleId.endsWith(':designSystemOnly') && change.kind === 'css') {
+        message = `CSS change on ${loc} is not allowed (rule ${decision.ruleId})`;
+        suggestion = 'Use design-system elements as they are, or request review from the designer';
     } else if (decision.ruleId.endsWith(':designSystemOnly')) {
         message = `design change on ${loc} must use only design-system tokens and elements; this cannot be auto-verified`;
         suggestion = 'Use design-system tokens/elements only, or request review from the designer';
@@ -62,8 +143,8 @@ function makeFinding(id: number, change: Change, decision: Decision, role: strin
         message = `new ${change.path} must be built from a template; this cannot be auto-verified`;
         suggestion = 'Build the page/section from a template region (template=), or request review';
     } else {
-        message = `${change.kind} change on ${loc} is not allowed (rule ${decision.ruleId})`;
-        suggestion = `Revert the change, or request review from a role that allows "${change.kind}"`;
+        message = `${effect ? `${effect}, which` : `${change.kind} change on ${loc}`} is not allowed (rule ${decision.ruleId})`;
+        suggestion = `Revert the change, or request review from a role that allows "${rule}"`;
     }
 
     return {
@@ -159,15 +240,25 @@ export async function comparePolicy(input: ComparePolicyInput): Promise<CompareR
             compiled: compileRole(policy.roles[role]),
         }));
         const verify = createVerifier(input);
-        for (const change of changes) {
+        let fileDenial: Decision | undefined;
+        for (const judged of changes.flatMap((c) => judgedAs(c, baseline, candidate))) {
+            const { change, ofFile } = judged;
             const verdict = await judgeChange(change, compiledRoles, verify);
             if (verdict.initiallyDenied) id++;
             if (verdict.denied) {
                 const { decision, role, message } = verdict.denied;
-                const finding = makeFinding(id - 1, change, decision, role);
+                if (!ofFile) fileDenial = decision;
+                // A part that only inherits what already denied the whole file is not a second finding.
+                else if (
+                    fileDenial?.ruleId === decision.ruleId &&
+                    fileDenial.selector === decision.selector
+                )
+                    continue;
+                const finding = makeFinding(id - 1, judged, decision, role);
                 findings.push(message ? { ...finding, ...message } : finding);
-            } else if (!verdict.direct) {
-                publishReview = true;
+            } else {
+                if (!ofFile) fileDenial = undefined;
+                if (!verdict.direct) publishReview = true;
             }
         }
     }
@@ -301,7 +392,7 @@ function createVerifier(input: ComparePolicyInput): Verifier {
     return async (change, decision) => {
         const { path } = change;
 
-        if (path.endsWith('.jay-html') && decision.ruleId.startsWith('design:')) {
+        if (change.kind === 'design' && path.endsWith('.jay-html')) {
             // The classifier's own part instances (DL#285 §5). None found → nothing to prove.
             const parts = partEvidence(change);
             const cand = await parseCached('cand', candidateRoot, candidate, path);

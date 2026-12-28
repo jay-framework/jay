@@ -1,0 +1,25 @@
+{
+  "designer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "creator": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "remover": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "create:unset",
+        "at": "src/pages/offers/page.jay-html",
+        "role": "remover"
+      }
+    ]
+  },
+  "developer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

@@ -92,50 +92,36 @@ describe('classifyChanges — per kind (DL#231 §6.3)', () => {
         ]);
     });
 
-    it('dependency vs config: package.json deps vs scripts', () => {
-        const base = tree({
-            'package.json': JSON.stringify({
-                name: 'x',
-                dependencies: { a: '1' },
-                scripts: { b: 'c' },
-            }),
-        });
-        const candDep = tree({
-            'package.json': JSON.stringify({
-                name: 'x',
-                dependencies: { a: '2' },
-                scripts: { b: 'c' },
-            }),
-        });
-        expect(classifyChanges(base, candDep)).toEqual([
-            {
-                kind: 'dependency',
-                path: 'package.json',
-                summary: 'dependencies changed in package.json',
-            },
+    it('code: package.json, one change that says what changed', () => {
+        const manifest = (dep: string, script: string, indent?: number) =>
+            tree({
+                'package.json': JSON.stringify(
+                    { name: 'x', dependencies: { a: dep }, scripts: { b: script } },
+                    null,
+                    indent,
+                ),
+            });
+        const summaries = (cand: Tree) =>
+            classifyChanges(manifest('1', 'c'), cand).map((c) => [c.kind, c.summary]);
+        expect(summaries(manifest('2', 'c'))).toEqual([
+            ['code', 'dependencies changed in package.json'],
         ]);
-        const candCfg = tree({
-            'package.json': JSON.stringify({
-                name: 'x',
-                dependencies: { a: '1' },
-                scripts: { b: 'd' },
-            }),
-        });
-        expect(classifyChanges(base, candCfg)).toEqual([
-            { kind: 'config', path: 'package.json', summary: 'config changed in package.json' },
+        expect(summaries(manifest('1', 'd'))).toEqual([
+            ['code', 'other fields changed in package.json'],
         ]);
+        expect(summaries(manifest('2', 'd'))).toEqual([
+            ['code', 'dependencies and other fields changed in package.json'],
+        ]);
+        expect(summaries(manifest('1', 'c', 4))).toEqual([]);
     });
 
-    it('config: a yaml project file', () => {
-        const base = tree({ 'jay.config.yaml': 'a: 1' });
-        const cand = tree({ 'jay.config.yaml': 'a: 2' });
-        expect(classifyChanges(base, cand)).toEqual([
-            {
-                kind: 'config',
-                path: 'jay.config.yaml',
-                summary: 'config changed in jay.config.yaml',
-            },
-        ]);
+    it('code: every file type the engine does not know', () => {
+        const files = ['.env', 'DESIGN.md', 'jay.config.yaml', 'public/a.html', 'yarn.lock'];
+        const all = (content: string) =>
+            tree(Object.fromEntries(files.map((file) => [file, content])));
+        expect(classifyChanges(all('a: 1'), all('a: 2'))).toEqual(
+            files.map((path) => ({ kind: 'code', path, summary: `code changed in ${path}` })),
+        );
     });
 
     it('create: a new page', () => {
@@ -168,15 +154,15 @@ describe('classifyChanges — per kind (DL#231 §6.3)', () => {
         ]);
     });
 
-    it('rename: a moved page (identical content) is one rename, not delete+create', () => {
+    it('move: a moved page (identical content) is one change, not delete+create', () => {
         const base = tree({ 'src/pages/old/page.jay-html': PAGE('<h1>Same</h1>') });
         const cand = tree({ 'src/pages/new/page.jay-html': PAGE('<h1>Same</h1>') });
         expect(classifyChanges(base, cand)).toEqual([
             {
-                kind: 'rename',
+                kind: 'move',
                 path: 'src/pages/new/page.jay-html',
                 fromPath: 'src/pages/old/page.jay-html',
-                summary: 'renamed src/pages/old/page.jay-html → src/pages/new/page.jay-html',
+                summary: 'moved src/pages/old/page.jay-html → src/pages/new/page.jay-html',
             },
         ]);
     });
@@ -227,6 +213,7 @@ describe('classifyChanges — per kind (DL#231 §6.3)', () => {
         const base = tree({ 'src/assets/logo.png': 'AAAA' });
         const cand = tree({ 'src/assets/logo.png': 'BBBB' });
         expect(classifyChanges(base, cand)).toEqual([]);
+        expect(classifyChanges(base, tree({ 'public/logo.png': 'AAAA' }))).toEqual([]);
     });
 
     it('formatting-only jay-html change yields no change', () => {

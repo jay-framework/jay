@@ -27,7 +27,7 @@ describe('parsePolicy', () => {
             'roles:',
             '  developer:',
             '    - selector: "**"',
-            '      rules: { code: yes, delete: no, design: true, rename: false }',
+            '      rules: { code: yes, delete: no, design: true, create: false }',
             '---',
             '',
             '# body',
@@ -38,7 +38,7 @@ describe('parsePolicy', () => {
             code: 'yes',
             delete: 'no',
             design: 'yes',
-            rename: 'no',
+            create: 'no',
         });
     });
 

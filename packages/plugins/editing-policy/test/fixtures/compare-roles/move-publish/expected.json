@@ -1,0 +1,10 @@
+{
+  "direct": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "half": {
+    "disposition": "REVIEW",
+    "findings": []
+  }
+}

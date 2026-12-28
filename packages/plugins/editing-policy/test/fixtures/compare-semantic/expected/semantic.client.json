@@ -7,9 +7,9 @@
       "severity": "review",
       "ruleId": "design:designSystemOnly",
       "selector": "**",
-      "path": "pages/home.jay-html",
+      "path": "src/pages/home/page.jay-html",
       "section": "ds-retheme",
-      "message": "design change on pages/home.jay-html#ds-retheme is not design-system-only — it re-themes or restructures a pre-existing element, or uses a non-token value",
+      "message": "design change on src/pages/home/page.jay-html#ds-retheme is not design-system-only — it re-themes or restructures a pre-existing element, or uses a non-token value",
       "suggestion": "Add design-system elements/tokens instead of editing existing elements, or request review from the designer",
       "role": "client"
     },
@@ -19,8 +19,8 @@
       "severity": "review",
       "ruleId": "create:from-template",
       "selector": "**",
-      "path": "pages/plain.jay-html",
-      "message": "new pages/plain.jay-html is not built from a template",
+      "path": "src/pages/plain/page.jay-html",
+      "message": "new src/pages/plain/page.jay-html is not built from a template",
       "suggestion": "Build the page/section from a template region (import one with template= and flatten it via `jay-stack sync`), or request review",
       "role": "client"
     }
@@ -28,37 +28,37 @@
   "changes": [
     {
       "kind": "content",
-      "path": "pages/home.jay-html",
+      "path": "src/pages/home/page.jay-html",
       "section": "ds-add",
-      "summary": "content changed in pages/home.jay-html#ds-add"
+      "summary": "content changed in src/pages/home/page.jay-html#ds-add"
     },
     {
       "kind": "design",
-      "path": "pages/home.jay-html",
+      "path": "src/pages/home/page.jay-html",
       "section": "ds-add",
-      "summary": "design changed in pages/home.jay-html#ds-add"
+      "summary": "design changed in src/pages/home/page.jay-html#ds-add"
     },
     {
       "kind": "design",
-      "path": "pages/home.jay-html",
+      "path": "src/pages/home/page.jay-html",
       "section": "ds-retheme",
-      "summary": "design changed in pages/home.jay-html#ds-retheme"
+      "summary": "design changed in src/pages/home/page.jay-html#ds-retheme"
     },
     {
       "kind": "design",
-      "path": "pages/home.jay-html",
+      "path": "src/pages/home/page.jay-html",
       "section": "sync-card",
-      "summary": "design changed in pages/home.jay-html#sync-card"
+      "summary": "design changed in src/pages/home/page.jay-html#sync-card"
     },
     {
       "kind": "create",
-      "path": "pages/offers.jay-html",
-      "summary": "added pages/offers.jay-html"
+      "path": "src/pages/offers/page.jay-html",
+      "summary": "added src/pages/offers/page.jay-html"
     },
     {
       "kind": "create",
-      "path": "pages/plain.jay-html",
-      "summary": "added pages/plain.jay-html"
+      "path": "src/pages/plain/page.jay-html",
+      "summary": "added src/pages/plain/page.jay-html"
     }
   ]
 }
