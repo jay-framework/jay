@@ -1,6 +1,6 @@
 # Design Log #289 — `sync` carries nested headless imports
 
-Status: **[Implemented] (live VCs pending QA)** — Phases 0–5 implemented; Verification 4 (live check) pending QA. Extends DL#196 §5 (sync) and reverses one DL#196
+Status: **[Implemented]** — Phases 0–5 implemented; Verification 4 (live check) passed. Extends DL#196 §5 (sync) and reverses one DL#196
 decision: "the page must declare every nested import" (see Background).
 
 ## Decisions for the Implementer (TL;DR)
@@ -410,3 +410,20 @@ Non-blocking findings from the first independent review, each with a red test fi
    `../`, not a leading `.`). Test: "should prefix a re-based path into a dot-folder with ./".
 
 Tests after the follow-ups: stack-cli 387/387, compiler-inline-composition 102/102.
+
+### Live QA results (2026-12-28)
+
+Verification 4 on a QA project outside the repo (a header design-system template whose head imports a
+local logo contract with `template=` and a local plugin contract; a page importing only the header with
+`template=`; a second page with one unused `plugin=` import). Red = `main` build (9966ccf93), green =
+this branch build (d9234722b). Each run: fresh copy, `jay-stack-cli sync`, `validate`, `dev`.
+
+| Scenario | Result |
+| --- | --- |
+| Red (main) | `sync` exit 0; `validate` fails with `<jay:logo>` and `<jay:test-widget> does not match any imported headless contract or headful component`; page head gained no import; dev server serves the header broken (nested parts render `undefined`, `+1` does nothing) |
+| Green (branch) | page head gained the logo import (path re-based, `template=` kept) and the plugin import verbatim; `validate` passes for the page; header renders (logo, title, widget), `elementFromPoint` 5/5 inside the header, real click on `+1` goes 0 to 1; the page with the unused `plugin=` import returns 200 with no error in the dev log |
+| Idempotent | second `sync -v` reports both files already in sync; page sha1 and mtime unchanged |
+
+Note: on `main` the plain dev server does not stop with a compile error for this page shape (it renders
+the unresolved tags as `undefined`); the compile error shows in `validate`, in the dev-server startup
+validation log, and in the component-board path that first reported the bug.
