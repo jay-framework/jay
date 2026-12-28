@@ -14,7 +14,10 @@ decision: "the page must declare every nested import" (see Background).
    contract→template map in `buildMaterialiseOptions` grows while sync runs: when `loadTemplate` reads a
    template, its `template=` imports (re-based) join the map, so a nested `<jay:Y>` the page never declared
    is re-flattened from its source. No engine change — `materialise` already loads a template before it
-   recurses into its body (✅ `materialise.ts:155` load, `:206` recurse).
+   recurses into its body (✅ `materialise.ts:155` load, `:206` recurse; ✅ review probe: growing the map
+   inside `loadTemplate` against the built `materialise` re-flattened an undeclared nested region).
+   When the page imports a tag **without** `template=` and a template imports the same identity **with**
+   `template=`, the template's `template=` fills the map for that tag (same identity, so no conflict).
 3. **All logic stays in `stack-cli`.** `@jay-framework/compiler-inline-composition` has **no public API
    change**: `LoadedTemplate`, `MaterialiseOptions`, `MaterialiseResult` stay as they are. The compiler
    stays strict: a flattened page must stand alone (its own head declares every `<jay:X>` it contains).
@@ -26,11 +29,12 @@ decision: "the page must declare every nested import" (see Background).
 6. **No removal.** When a template stops nesting a component, sync leaves the now-unused import in the
    page. Sync cannot tell a sync-added import from one the author wrote, and we add no provenance marker.
 7. **Idempotent.** A second sync of a synced page adds nothing (dedupe) and reports `changed: false`.
-8. **Validate shares the growing map** (via the shared `materialise-context`), so `checkRegionRecursion`
-   now also finds cycles that pass through a template-only import. Validate stays a check; it does not
-   carry imports. Its existing compile error for a bare `<jay:X>` gains a hint: "run `jay-stack sync`".
+8. **Validate: only `checkRegionRecursion` changes.** It switches to the growing map, so it also finds
+   cycles that pass through a template-only import. The drift checks are unchanged (after sync, carried
+   imports are page imports, so their page-import loops already cover them). Validate stays a check; it
+   does not carry imports. Its existing compile error for a bare `<jay:X>` gains a hint: "run `jay-stack sync`".
 9. **Fix the repro fixture first.** The plugin import body in `header-cart.jay-html` uses a `props:`
-   wrapper. Jay's real format is a **flat** YAML map of props (✅ `jay-html-parser.ts:697-707` loads the
+   wrapper. Jay's real format is a **flat** YAML map of props (✅ `jay-html-parser.ts:697-707`, confirmed by review, loads the
    body and turns each top-level key into a prop; DL#156; real usage
    `examples/jay-stack/smoke-test/agent-kit/designer/markdown-usage.md:42-45` has `contentDir: ./content`
    directly). Body becomes `size: small`; the test expects `'size: small'`.
@@ -55,7 +59,8 @@ DL#196's implementation chose that **the page declares every nested import**:
 - ✅ Agent-kit `stack-cli/agent-kit-template/designer/design-system-guide.md:259-263`: "the page must
   also carry a `template=` import for each nested element so it resolves".
 
-This log **reverses** that decision for sync (decision 1-2): sync supplies the nested imports, so the page
+This log **reverses** that decision for sync (✅ review confirmed the DL#196 index line carries the
+reversal mark) (decision 1-2): sync supplies the nested imports, so the page
 author does not hand-copy them. The compiler-side half of the DL#196 decision (a page's head must declare
 each `<jay:X>` it contains) **stands**.
 
@@ -116,6 +121,9 @@ page compiles) + 1 guard (no duplicate when the page already declares it).
 - **Q4. Removal when a template drops a nested component?** — Not done (decision 6). ⚠️ assumed an unused
   keyless headless import is harmless at compile and render — verified by a new test in Phase 2; if it
   fails, we revisit with a provenance marker. *Revisit if:* stale imports accumulate in real projects.
+- **Q4b. Unused keyless import — evidence so far.** ✅ review probe: an unused keyless local import compiles
+  clean through `parseJayFile` + `generateElementFile` + `generateServerElementFile`. An unused **plugin**
+  import at SSR is compile-verified only (⚠️); the Phase 2 test stays and the live check adds one.
 - **Q5. Transitive depth and cycles?** — Imports are collected from every template `loadTemplate` reads,
   at any depth. Cycles are already stopped by `fillRegions`' stack (`materialise.ts:148-153`); a template
   is loaded at most once per branch, and imports dedupe by tag, so collection terminates.
@@ -152,8 +160,11 @@ interface CarriedImport {
 ```
 
 - Seeding (unchanged rule, `:39-45`): page `template=` imports → `nameToPath`; page imports also seed a
-  `pageTags` map (tag → identity) from `jayHtml.headlessImports` (`contractName` is already the `as=`-aware
-  tag, ✅ `jay-html-parser.ts:818-823,920`; identity from `pluginName`+contract or `contractPath`).
+  `pageTags` map (tag → identity). Tag from `jayHtml.headlessImports[].contractName` (the `as=`-aware tag,
+  ✅ `jay-html-parser.ts:818-823`). Identity is **not** taken from the parsed import, because for a plugin
+  import its parsed contract name holds the `as=` alias; instead the page head is read with the same
+  syntactic reader as templates (`collectHeadImports` over the page's raw `<head>` attributes:
+  `plugin=` + `contract=` → `plugin:<p>:<c>`, else `local:<abs contract path>`).
 - `loadTemplate(absPath)` (replaces `:49-58`): parse the file once, return `{ body, css }` as today, and
   call `collectHeadImports(root, path.dirname(absPath))`:
   - for each `head script[type="application/jay-headless"]`:
@@ -167,7 +178,9 @@ interface CarriedImport {
     - conflict check against `pageTags` and earlier carried imports: same tag + same identity → skip;
       same tag + different identity → error `<jay:<tag>> is imported by <template> from <a> but the page
       already imports it from <b> — use as= to rename one`.
-    - if it has `template=`, add `tag → abs template path` to `nameToPath` (only if the tag is new).
+    - if it has `template=`, add `tag → abs template path` to `nameToPath` when the tag is not yet in
+      the map — including when the page imports the same identity without `template=` (the template's
+      `template=` fills the gap, so the nested region is flattened).
 - `resolveTemplate` is unchanged in shape; it now sees the grown map. Ordering: `fillRegions` loads a
   region's template (`materialise.ts:155`) before computing child `to` (`:183`) and recursing (`:206`), so
   the nested names are in the map when needed. ✅ verified by reading; covered by test "flatten a nested
@@ -203,8 +216,9 @@ nothing is added; `changed` stays false (existing prettified compare, `:71-72`).
 - `checkRegionRecursion` (`validate.ts:1716-1725`) switches to `buildMaterialiseContext(...).options`.
   Effect: cycles through template-only `template=` imports are now detected (before, such a nested region
   was simply not resolved). Regression test added.
-- `checkRegionDrift` / CSS drift: also use the shared context, so validate and sync resolve nested
-  regions identically (the DL#196 "resolve provenance the same way" rule, `materialise-context.ts:4-6`).
+- `checkRegionDrift` and the CSS / donut / require-ref checks (✅ `validate.ts:1111,1170,1237,1305,1369`
+  loop over the page's `template=` `headlessImports`, no resolver): **unchanged**. After sync, carried
+  imports are page imports, so these loops already cover them.
 - No new rule. The existing compile error for a bare `<jay:X>` on a page that has a `template=` region
   gets the suggestion "run `jay-stack sync` to add the imports its templates declare" in the `suggestion`
   field (DL#196 "drift remediation moves to the suggestion field").
@@ -229,11 +243,16 @@ nothing is added; `changed` stays false (existing prettified compare, `:71-72`).
    - cycle through a template-only import (`a → b → a`, `b` declared only in `a`) → `checkRegionRecursion`
      returns the cycle error (validate regression);
    - unused keyless import left on a page compiles with no validations (Q4 assumption);
-   - multi-line YAML body (two keys) survives sync (DL#208).
+   - multi-line YAML body (two keys) survives sync (DL#208);
+   - page imports `logo` without `template=`, the header template imports the same identity with
+     `template=` → nested `<jay:logo>` is flattened, no conflict error;
+   - page-side plugin identity uses raw head attributes: page imports a plugin contract with `as=`, a
+     template imports the same plugin contract with the same `as=` → dedupe, no conflict.
 3. `yarn confirm` green in jay.
 4. **Live check:** copy `examples/jay-stack/design-system-demo` (or the repro fixture folder as a project)
    to a QA folder outside the repo, remove a page-level nested import a template already declares, run
-   `jay-stack-cli sync`, then `jay-stack-cli dev`; the page renders the nested component with no compile
+   `jay-stack-cli sync`, then `jay-stack-cli dev`; also leave one unused `plugin=` import on a page
+   (SSR check for Q4b); the page renders the nested component with no compile
    or SSR error. Record per the workspace evidence rules.
 
 ## Scope Pre-mortem
@@ -246,8 +265,7 @@ nothing is added; `changed` stays false (existing prettified compare, `:71-72`).
 - **Two templates import the same plugin contract with different props bodies** → same identity, first
   wins, props of the second are dropped silently. ⚠️ Accepted for v1; add to the conflict check if seen.
 - **Hidden coupling: validate behaviour changes** → only recursion now sees deeper; covered by the
-  regression test. Drift checks only gain resolution of nested regions they previously skipped; existing
-  validate fixtures must stay green (`yarn confirm`).
+  regression test. Drift checks are untouched; existing validate fixtures must stay green (`yarn confirm`).
 - **Agent-kit copies in examples** (`examples/*/agent-kit/…`) are generated from the template; regenerate
   them, do not hand-edit.
 
@@ -257,10 +275,12 @@ nothing is added; `changed` stays false (existing prettified compare, `:71-72`).
   small'`. Tests stay red for the right reason.
 - **Phase 1 — context.** `buildMaterialiseContext` + `collectHeadImports` in `materialise-context.ts`;
   keep `buildMaterialiseOptions` as a thin wrapper returning `.options` until callers move, then remove it.
-  Repro tests 2 and 4 green.
+  Repro test 3 (nested region flattened) green. Tests 1, 2 and 4 need `mergeHeadImports` and stay red.
 - **Phase 2 — head merge.** `mergeHeadImports` in `run-sync.ts`, warnings in `SyncPageResult` and
-  `runSync`. Repro tests 1, 3, 5 green; new tests from Verification 2.
-- **Phase 3 — validate.** Shared context in recursion and drift checks; suggestion hint; regression test.
+  `runSync`. Repro tests 1, 2, 4 green (test 5, the no-duplicate guard, stays green throughout); new
+  tests from Verification 2.
+- **Phase 3 — validate.** `checkRegionRecursion` (`validate.ts:1723`) switches to the context's options;
+  suggestion hint; cycle regression test. Drift checks unchanged.
 - **Phase 4 — feedback loop (jay-feedback).** Agent-kit: rewrite
   `design-system-guide.md:259-263` — "Declare the nested element's import in the template `<head>`;
   `jay-stack sync` carries it into each page that flattens this element." Also update DL#196-derived
@@ -309,3 +329,10 @@ Page head after `jay-stack sync` (page in the project root, header region declar
   compiler.
 - **Context state in a closure** keeps the engine API frozen but relies on load-before-recurse order in
   `fillRegions`; a test pins it, and a comment at `materialise.ts:206` will name the dependency.
+
+## Review history
+
+- **Round 1 (independent review): READY, 5 non-blocking findings, all folded in** — phase gates fixed
+  (Phase 1 greens only test 3); drift-check item dropped, recursion switch kept; page-side plugin identity
+  read from raw head attributes; page-without-`template=` vs template-with-`template=` decided and tested;
+  unused plugin import added to the live check. Claims the reviewer probed marked ✅.
