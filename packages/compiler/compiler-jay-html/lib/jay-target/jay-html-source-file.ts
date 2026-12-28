@@ -13,6 +13,7 @@ export interface JayHtmlNamespace {
 export interface JayHeadlessImports {
     key?: string; // Optional: page-level data binding key. If absent, component is used only via <jay:contract-name> instances
     contractName: string; // The contract attribute value from the headless script tag (e.g., "product-card")
+    contractAttr?: string; // DL#290: the raw `contract=` attribute, for messages that quote the import
     refs: RefsTree;
     rootType: JayType;
     contractLinks: JayImportLink[];

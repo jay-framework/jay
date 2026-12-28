@@ -39,6 +39,7 @@ import {
     type RenderingPhase,
     type JayHtmlSourceFile,
     type JayHeadlessImports,
+    ERROR_CONTRACT,
 } from '@jay-framework/compiler-jay-html';
 import { getLogger } from '@jay-framework/logger';
 import {
@@ -1523,6 +1524,39 @@ function isRegionRuleSuppressed(
     return false;
 }
 
+const UNUSED_HEADLESS_IMPORT = 'UNUSED-HEADLESS-IMPORT';
+
+/**
+ * DL#290 — inline headless imports whose `<jay:TAG>` appears nowhere in the body. Keyed imports (they bind
+ * page ViewState) and the built-in Error contract (typing only) are skipped; `<style>` text never counts.
+ *
+ * @internal Exported for testing
+ */
+export function checkUnusedHeadlessImports(jayHtml: JayHtmlSourceFile): string[] {
+    const usedTags = collectRegionTags(jayHtml.body);
+    return jayHtml.headlessImports
+        .filter((imp) => !imp.key && imp.contract !== ERROR_CONTRACT)
+        .filter((imp) => !isRegionRuleSuppressed(imp, jayHtml, UNUSED_HEADLESS_IMPORT))
+        .filter((imp) => !usedTags.has(`jay:${imp.contractName.toLowerCase()}`))
+        .map(
+            (imp) =>
+                `${UNUSED_HEADLESS_IMPORT}: The headless import contract="${imp.contractAttr ?? imp.contractName}" ` +
+                `backs <jay:${imp.contractName}>, but the body has no <jay:${imp.contractName}> element. ` +
+                `Remove the import from <head>, or suppress with jay-validations="${UNUSED_HEADLESS_IMPORT}" ` +
+                `on the import. See agent-kit/designer/validation-guide.md.`,
+        );
+}
+
+/** Lowercased `jay:*` tag names of every element under `root`, at any depth. */
+function collectRegionTags(root: HTMLElement): Set<string> {
+    const tags = new Set<string>();
+    for (const el of root.querySelectorAll('*')) {
+        const tag = (el.rawTagName ?? '').toLowerCase();
+        if (tag.startsWith('jay:')) tags.add(tag);
+    }
+    return tags;
+}
+
 /**
  * DL#200 — `REGION-NOT-LINKED` (warning, per region type). A `<jay:X>` region whose import has no
  * `template=` while a design-system template *exists for its contract* is a hand-authored instance that
@@ -2628,6 +2662,10 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                         });
                     }
                 }
+            }
+
+            for (const message of checkUnusedHeadlessImports(parsedFile.val!)) {
+                warnings.push({ file: relativePath, message });
             }
 
             // Try to generate the code (without writing to disk)

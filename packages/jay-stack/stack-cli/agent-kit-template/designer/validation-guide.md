@@ -91,6 +91,10 @@ Images with `loading="lazy"` are never the LCP candidate, so a page whose large 
 
 Components are fragments — they don't need `<h1>`, `<main>`, `<title>`, or `<meta>`. These page-level rules are skipped for files in `src/components/`. If you still see them, check the file path.
 
+### Removing a component
+
+Removing a component also means removing its import: delete the `<script type="application/jay-headless">` line in `<head>` together with the `<jay:TAG>` element in `<body>`. `jay-stack sync` adds imports but never removes them. An import with no `<jay:TAG>` left in the body gets an `UNUSED-HEADLESS-IMPORT` warning.
+
 ### Swipe and gesture warnings
 
 When `@jay-framework/a11y-validator` is installed, these CSS/markup warnings point to `agent-kit/designer/swipe-gestures.md`; suppress one per page with the key shown:
@@ -182,6 +186,7 @@ The core `jay-stack validate` emits four warnings that nudge you to reuse UI thr
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `REGION-NOT-LINKED`                                | `jay-validations="REGION-NOT-LINKED"` on the `application/jay-headless` import, or `jay-stack: allow-inline-region: [Contract]`                 |
 | `REGION-OVERRIDE-NON-CONTENT`                      | `jay-validations="REGION-OVERRIDE-NON-CONTENT"` on the import                                                                                   |
+| `UNUSED-HEADLESS-IMPORT` (warning)                 | `jay-validations="UNUSED-HEADLESS-IMPORT"` on the import — or remove the import if no `<jay:TAG>` uses it                                       |
 | `COMPONENT-NO-TEMPLATE`                            | `jay-stack: allow-no-template: [Contract]`                                                                                                      |
 | `NO-DESIGN-SYSTEM`                                 | `jay-stack: allow-no-design-system: true`                                                                                                       |
 | Broken / degenerate internal link (DL#210)         | `jay-stack: allow-broken-links: true` (per-page — suppresses broken + `#`/empty link errors; does **not** affect TODO or fragment checks)       |

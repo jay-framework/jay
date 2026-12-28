@@ -9,6 +9,9 @@
   keyed template imports and differing plugin props are reported as warnings. `jay-stack validate` now
   finds template cycles through imports only a template declares, and suggests `jay-stack sync` for an
   unimported `<jay:X>` on a design-system page.
+- **Feature (DL#290):** `jay-stack validate` warns `UNUSED-HEADLESS-IMPORT` for a headless import with no
+  `<jay:TAG>` in the body (pages and component templates); suppress with `jay-validations` on the import.
+  Warning only: exit code, `dev` and `build` are unchanged.
 - **Fix (DL#288):** `jay-stack validate` no longer crashes on valid code with `for (;;)` or object
   spread in a component file or its imports. A crash in code analysis now names the source file and
   line (`Code analysis failed at src/lib/carousel.ts:6: …`), also for plugin validators.
