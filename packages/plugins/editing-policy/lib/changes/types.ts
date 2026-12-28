@@ -18,10 +18,10 @@ export interface Change {
     lines?: [number, number];
     /**
      * The `content` change adds or removes content tags or token styles, which an explicit `design: no`
-     * denies too (DL#289 Q17, Q18).
+     * denies too (DL#291 Q17, Q18).
      */
     formatting?: true;
-    /** For a `policy` change in a `.jay-html` file: what happened to the marker (DL#289 §4). */
+    /** For a `policy` change in a `.jay-html` file: what happened to the marker (DL#291 §4). */
     marker?: {
         action: 'added' | 'removed' | 'reordered';
         /** The innermost part of the baseline that the marker is in; `[]` outside any part. */

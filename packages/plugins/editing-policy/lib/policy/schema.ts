@@ -1,6 +1,6 @@
 // Policy file schema (DL#231 §6.1). All rules hang off selectors; a policy is read from the baseline.
 
-/** Rule names. What each governs is decided by file type, not by the selector (DL#289 §1 table). */
+/** Rule names. What each governs is decided by file type, not by the selector (DL#291 §1 table). */
 export const RULE_NAMES = [
     'content',
     'design',
@@ -15,7 +15,7 @@ export const RULE_NAMES = [
 ] as const;
 export type RuleName = (typeof RULE_NAMES)[number];
 
-/** Rules that DL#289 removed, with what to write instead. */
+/** Rules that DL#291 removed, with what to write instead. */
 export const REMOVED_RULES: Record<string, string> = {
     rename: 'Remove it. Moving a page needs `delete` at the old place and `create` at the new one; any other file needs the rule for its type on both paths',
     dependencies:

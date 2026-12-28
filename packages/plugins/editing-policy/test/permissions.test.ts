@@ -77,7 +77,7 @@ describe('permissionsAt', () => {
     });
 });
 
-describe('edits (DL#289 §10)', () => {
+describe('edits (DL#291 §10)', () => {
     const editsPolicy = parsePolicy(read('edits/policy.md'));
     const rows: Array<{
         why: string;
@@ -130,7 +130,7 @@ describe('the queries agree with compare', () => {
     }
 });
 
-describe('publish of a file that is not a page (DL#289, criterion 14)', () => {
+describe('publish of a file that is not a page (DL#291, criterion 14)', () => {
     const files = {
         'package.json': ['{"a":1}', '{"a":2}'],
         'yarn.lock': ['1', '2'],

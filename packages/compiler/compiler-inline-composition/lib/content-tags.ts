@@ -3,7 +3,7 @@
  * text turned into text + bold/span/icon/image, a bullet list, a table) — not a different design, so it does
  * not fire `REGION-OVERRIDE-NON-CONTENT`. Any added element *outside* this set (`div`, `section`, `form`,
  * layout wrappers, custom components) is structural rework → a new design variant. Tunable: a single constant.
- * The editing policy uses the same list for what `content` may add and remove (DL#289).
+ * The editing policy uses the same list for what `content` may add and remove (DL#291).
  */
 export const CONTENT_TAGS: ReadonlySet<string> = new Set([
     // inline text semantics

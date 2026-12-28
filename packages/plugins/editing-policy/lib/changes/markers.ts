@@ -1,7 +1,7 @@
 import { align } from './align.js';
 import { chainKey, Marker } from './parts.js';
 
-// Added, removed and moved `jay-policy` markers (DL#289 §4). Markers are counted per chain, so one of
+// Added, removed and moved `jay-policy` markers (DL#291 §4). Markers are counted per chain, so one of
 // several with the same name counts too.
 
 export interface MarkerChange {

@@ -4,7 +4,7 @@ import { align } from './align.js';
 import { isContentAttribute } from './attributes.js';
 import { PartInstance, PartToken, POLICY_ATTR } from './parts.js';
 
-// Which structure changes are `content` (DL#289 Q17, Q18): content tags such as `<strong>` and `<li>`,
+// Which structure changes are `content` (DL#291 Q17, Q18): content tags such as `<strong>` and `<li>`,
 // and text styles set to a design token. Everything else in the structure of a part is `design`.
 
 /** Is this value of a CSS property a design token of the page? */

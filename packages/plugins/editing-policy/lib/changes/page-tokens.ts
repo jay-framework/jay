@@ -21,7 +21,7 @@ import { Tree } from './types.js';
 export type TokenVerdict = 'token' | 'other' | 'unknown';
 
 /**
- * Checks values against the design tokens of a page (DL#289 Q17): the nearest `DESIGN.md`, with the
+ * Checks values against the design tokens of a page (DL#291 Q17): the nearest `DESIGN.md`, with the
  * variables of the page's own CSS and its linked stylesheets. It is stricter than the validator, which
  * lets pass what it can't read: here only a value that is a token for certain is one.
  */

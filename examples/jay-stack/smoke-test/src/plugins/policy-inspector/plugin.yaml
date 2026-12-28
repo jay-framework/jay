@@ -1,7 +1,7 @@
 name: policy-inspector
 module: ./index
 
-# DL#289 — the policy for the "Permissions" panel of /what-is-this.html. Dev only: there the user picks
+# DL#291 — the policy for the "Permissions" panel of /what-is-this.html. Dev only: there the user picks
 # the roles in the browser, which a real editor must never allow.
 actions:
   - name: policyFile

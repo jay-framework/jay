@@ -5,7 +5,7 @@
  * - `HTML-CONTENT-TRUST` (warning): a jay-html text binding resolves to an `html-content` contract tag.
  * - `INLINE-EVENT-HANDLER` (error): an `on*` attribute on an HTML/SVG element.
  * - `JAVASCRIPT-URL` (error): a static URL attribute with a `javascript:`, `vbscript:` or `data:text/html` URL.
- * - `SCRIPT-IN-BODY` (error, DL#289): a `<script>` that runs, in the body, also with `jay-script="allow"`.
+ * - `SCRIPT-IN-BODY` (error, DL#291): a `<script>` that runs, in the body, also with `jay-script="allow"`.
  *
  * Every message starts with its rule id and names the agent-kit guide.
  */

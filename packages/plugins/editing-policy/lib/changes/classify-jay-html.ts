@@ -99,7 +99,7 @@ function elementPairs(base: PartInstance[], cand: PartInstance[]): ElementPair[]
         .map(([i, j]) => ({ before: b[i].element, after: c[j].element, owner: b[i].owner }));
 }
 
-/** The chains with an element whose content attributes changed (DL#289 Q14). */
+/** The chains with an element whose content attributes changed (DL#291 Q14). */
 function changedAttributeOwners(base: PartInstance[], cand: PartInstance[]): Set<string> {
     const pairs = elementPairs(base, cand);
     if (pairs) {

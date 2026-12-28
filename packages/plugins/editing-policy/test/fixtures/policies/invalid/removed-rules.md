@@ -6,4 +6,4 @@ roles:
       rules: { rename: yes, dependencies: no, config: yes, css: yes }
 ---
 
-# Rules that DL#289 removed
+# Rules that DL#291 removed

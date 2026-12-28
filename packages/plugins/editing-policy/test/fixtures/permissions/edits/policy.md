@@ -33,4 +33,4 @@ roles:
       rules: { edit: no, onViolation: block }
 ---
 
-The table of `edits` in DL#289 §10.
+The table of `edits` in DL#291 §10.

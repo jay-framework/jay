@@ -1,7 +1,7 @@
-# Design Log #289 — Editing policy: a smaller rule vocabulary
+# Design Log #291 — Editing policy: a smaller rule vocabulary
 
 **Status:** [Implemented] — approved by the owner 2026-12-28; see Implementation Results at the end
-**Presentation:** [289 - editing policy presentation.pdf](./289%20-%20editing%20policy%20presentation.pdf), an introduction with examples; this log is the source of truth
+**Presentation:** [291 - editing policy presentation.pdf](./291%20-%20editing%20policy%20presentation.pdf), an introduction with examples; this log is the source of truth
 **Package:** `packages/plugins/editing-policy` (`@jay-framework/editing-policy`), plus the smoke-test example
 **Changes:** DL#231 §6.1 (rules table), §6.3 (classifier), closes §13 deviation 4; DL#285 §1 (`Rule`), §4 step 3 (`publish`), §2 (resolving `content`; where a CSS change is judged), and which marker changes are detected and allowed
 

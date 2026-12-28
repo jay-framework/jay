@@ -1,6 +1,6 @@
 import { HTMLElement } from 'node-html-parser';
 
-// Attributes that are `content` and not `design` (DL#289 Q14, Q18).
+// Attributes that are `content` and not `design` (DL#291 Q14, Q18).
 
 const MEDIA_TAGS = new Set(['img', 'source', 'video', 'audio']);
 const MEDIA_ATTRIBUTES = new Set(['src', 'srcset', 'alt', 'poster']);

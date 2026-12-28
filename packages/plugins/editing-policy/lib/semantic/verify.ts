@@ -12,7 +12,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown';
 const LOADING_TAGS = new Set(['iframe', 'object', 'embed', 'script', 'link', 'base']);
 
 /**
- * `designSystemOnly` (DL#233 §6.3, DL#289 Q16): pass iff the change only ADDS exact copies of
+ * `designSystemOnly` (DL#233 §6.3, DL#291 Q16): pass iff the change only ADDS exact copies of
  * design-system regions, or plain elements with token-valued styles, and does not restructure/re-theme a
  * pre-existing element. Copies pass without `DESIGN.md`; token-valued styles need it (Q4).
  * An added plain element that carries `class` names is `unknown` (class→token membership is not

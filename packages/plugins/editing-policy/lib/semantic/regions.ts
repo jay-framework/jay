@@ -50,7 +50,7 @@ export async function parsePage(
 
 export interface ElementSig {
     isRegion: boolean;
-    /** Part of an exact copy of a design-system template (DL#289 Q16). */
+    /** Part of an exact copy of a design-system template (DL#291 Q16). */
     isCopy: boolean;
     /** `<script type="application/jay-headless" template="…">`, which brings a region in. */
     isRegionImport: boolean;

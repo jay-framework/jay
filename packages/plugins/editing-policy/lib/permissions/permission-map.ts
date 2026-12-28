@@ -3,7 +3,7 @@ import { PolicyFile } from '../policy/schema.js';
 import { Roles } from '../policy/roles.js';
 import { Permissions, permissionsAt } from './permissions.js';
 
-// Apart from permissions.ts, because it parses HTML and the browser library must not (DL#289 §10).
+// Apart from permissions.ts, because it parses HTML and the browser library must not (DL#291 §10).
 
 export interface PartPermissions extends Omit<Permissions, 'decidedBy'> {
     /** `jay-policy` names, outermost first; `[]` = the file outside any part. */

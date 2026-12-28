@@ -4,7 +4,7 @@ import { align } from './align.js';
 import { chainKey, POLICY_ATTR, tagSignature } from './parts.js';
 
 // Changed CSS in the `<style>` blocks of a `.jay-html` file, and the parts each rule can style
-// (DL#289 §3). A rule in `@scope (.x)` reaches only the elements with that class; any other rule
+// (DL#291 §3). A rule in `@scope (.x)` reaches only the elements with that class; any other rule
 // reaches the whole file.
 
 /** Classes of a `@scope (.a, .b) to (.c)`, without the dot. */

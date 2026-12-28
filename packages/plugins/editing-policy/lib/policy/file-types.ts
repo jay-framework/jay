@@ -1,6 +1,6 @@
 import { RuleName } from './schema.js';
 
-// What a file is, by its path. No imports beyond the schema: the browser library uses it (DL#289 §10).
+// What a file is, by its path. No imports beyond the schema: the browser library uses it (DL#291 §10).
 
 /** The policy file, which only `policy` may change. */
 export const POLICY_FILE = 'jay-policy.md';
@@ -39,7 +39,7 @@ const ASSET_EXT = new Set([
     'wav',
     'pdf',
 ]);
-/** The rules that decide an edit to a file of this type (DL#289 §5). Assets are not governed. */
+/** The rules that decide an edit to a file of this type (DL#291 §5). Assets are not governed. */
 export function editRulesFor(path: string): RuleName[] {
     if (path === POLICY_FILE) return ['policy'];
     // A `jay-policy` marker is a `policy` change (markers.ts), and a `<script>` is `code` (scripts.ts).

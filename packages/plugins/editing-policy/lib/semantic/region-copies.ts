@@ -15,7 +15,7 @@ import { CssBlock, CssEvidence, isCssOverride, normalizeCss } from '../changes/c
 import { parseJayHtml, POLICY_ATTR } from '../changes/parts.js';
 import { ParsedPage } from './regions.js';
 
-// Is a region, or its CSS, what `jay-stack sync` copies from the template? (DL#289 §3)
+// Is a region, or its CSS, what `jay-stack sync` copies from the template? (DL#291 §3)
 
 /** The contract name of a region, by which provenance is keyed; its tag is `jay:<name>`. */
 function contractName(region: HTMLElement): string {

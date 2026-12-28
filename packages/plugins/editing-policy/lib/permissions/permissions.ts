@@ -46,7 +46,7 @@ export interface Permissions {
 export type EditResult = 'publish' | 'review' | 'denied';
 
 /**
- * What each kind of edit leads to at this place, by the best of the roles (DL#289 §10). One edit can be of
+ * What each kind of edit leads to at this place, by the best of the roles (DL#291 §10). One edit can be of
  * several kinds, and a whole publish follows its strictest change.
  */
 export interface Edits {

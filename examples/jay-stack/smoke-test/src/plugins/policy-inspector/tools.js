@@ -1,4 +1,4 @@
-// DL#289 — the policy file as a dev-only action, for /what-is-this.html, which computes the permissions
+// DL#291 — the policy file as a dev-only action, for /what-is-this.html, which computes the permissions
 // itself with @jay-framework/editing-policy/permissions. JavaScript and not TypeScript on purpose: the
 // production build compiles every .ts file under src/plugins.
 //

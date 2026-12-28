@@ -101,7 +101,7 @@ export interface GoverningRule extends ResolvedRule {
 /**
  * Like {@link resolveRule}, with the values other rules imply taking part in the cascade: `edit: no`
  * locks everything, and in a `.jay-html` file `design: yes` and
- * `designSystemOnly` include `content: yes` (DL#289 §3). For
+ * `designSystemOnly` include `content: yes` (DL#291 §3). For
  * `formatting`, which is content tags and token styles, `design: no` counts as `content: no` too.
  */
 export function resolveGoverningRule(
@@ -129,7 +129,7 @@ export function resolveGoverningRule(
 }
 
 /**
- * May `design: yes` add, remove or reorder this marker without `policy` (DL#289 §4)? Only inside a marked
+ * May `design: yes` add, remove or reorder this marker without `policy` (DL#291 §4)? Only inside a marked
  * part, and only if the policy's own selectors for the marker's name are no way to escape a rule: they
  * restrict nothing when it is removed, and give nothing extra when it is added.
  */

@@ -64,9 +64,9 @@ interface Judged {
 }
 
 /**
- * A move is judged as a removal at the old place and an addition at the new one (DL#289 §2). A deleted
+ * A move is judged as a removal at the old place and an addition at the new one (DL#291 §2). A deleted
  * or moved-away component is also judged at each part inside it: it has no `delete` permission, and
- * `design` for the file must not lift a lock on a part (DL#289 §7).
+ * `design` for the file must not lift a lock on a part (DL#291 §7).
  */
 function judgedAs(change: Change, baseline: Tree, candidate: Tree): Judged[] {
     const { path, fromPath, summary } = change;
@@ -415,7 +415,7 @@ function createVerifier(input: ComparePolicyInput): Verifier {
             if (!cand) return { proven: false };
             const copies = new RegionCopies(cand.provenance, candidateRoot);
 
-            // The CSS that regions bring, for `sync` and `designSystemOnly` alike (DL#289 §3)
+            // The CSS that regions bring, for `sync` and `designSystemOnly` alike (DL#291 §3)
             const rules = changedRules(change);
             if (rules) return { proven: copies.isRegionCss(rules) };
 

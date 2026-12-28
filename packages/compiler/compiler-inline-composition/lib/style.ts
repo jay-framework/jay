@@ -12,7 +12,7 @@ export function parseInlineStyle(style: string | undefined): Map<string, string>
 
 /**
  * The same as a list, which keeps a property that is set more than once. A permission check needs all of
- * them: with `!important` an earlier declaration can win (DL#289).
+ * them: with `!important` an earlier declaration can win (DL#291).
  */
 export function parseInlineDeclarations(style: string | undefined): Array<[string, string]> {
     const out: Array<[string, string]> = [];

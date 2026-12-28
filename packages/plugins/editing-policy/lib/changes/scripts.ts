@@ -2,7 +2,7 @@ import { HTMLElement } from 'node-html-parser';
 import { align } from './align.js';
 import { chainKey, isExecutableScript, parseJayHtml, POLICY_ATTR, tagSignature } from './parts.js';
 
-// Changed scripts, which are `code` (DL#289). A changed script counts as removed and added.
+// Changed scripts, which are `code` (DL#291). A changed script counts as removed and added.
 
 export function hasExecutableScript(source: string): boolean {
     return parseJayHtml(source).querySelectorAll('script').some(isExecutableScript);

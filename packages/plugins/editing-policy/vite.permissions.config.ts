@@ -1,7 +1,7 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vite';
 
-/** The browser build of the permissions library: one file with its dependencies inside (DL#289 §10). */
+/** The browser build of the permissions library: one file with its dependencies inside (DL#291 §10). */
 export default defineConfig({
     build: {
         minify: false,

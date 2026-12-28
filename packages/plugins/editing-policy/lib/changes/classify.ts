@@ -7,7 +7,7 @@ import { pageTokens } from './page-tokens.js';
 
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
-/** A page is a route: `page.jay-html` in `src/pages` or a folder below it (DL#289 §1). */
+/** A page is a route: `page.jay-html` in `src/pages` or a folder below it (DL#291 §1). */
 export function isPage(path: string): boolean {
     return path.startsWith('src/pages/') && basename(path) === 'page.jay-html';
 }
@@ -28,7 +28,7 @@ function typeKind(path: string): ChangeKind | undefined {
     return isAsset(path) ? undefined : 'code';
 }
 
-/** Classify a modified file into one or more changes by file type (DL#289 §5). */
+/** Classify a modified file into one or more changes by file type (DL#291 §5). */
 export function classifyModifiedFile(
     path: string,
     base: string,

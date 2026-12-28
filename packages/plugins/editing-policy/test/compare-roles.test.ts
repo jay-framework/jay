@@ -93,7 +93,7 @@ describe('comparePolicy — role sets and parts (DL#285)', () => {
         }
     }
 
-    it('edits agrees with compare for every case with a single kind of edit (DL#289 §10)', async () => {
+    it('edits agrees with compare for every case with a single kind of edit (DL#291 §10)', async () => {
         const single = [];
         for (const name of cases.filter((c) => !NOT_AN_EDIT.has(c))) {
             const { changes } = await compareCase(name, 'admin');

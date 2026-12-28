@@ -28,7 +28,7 @@ function origin(id: string): string {
     return path.relative(path.join(here, '..'), id).split(path.sep)[0];
 }
 
-describe('the browser library (DL#289 §10)', () => {
+describe('the browser library (DL#291 §10)', () => {
     it('is one file with only the policy engine, minimatch and yaml inside', async () => {
         const { imports, dynamicImports, moduleIds } = await bundle();
         expect({ imports, dynamicImports }).toEqual({ imports: [], dynamicImports: [] });

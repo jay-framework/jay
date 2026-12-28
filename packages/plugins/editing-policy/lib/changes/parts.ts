@@ -57,7 +57,7 @@ function markerName(el: HTMLElement): string | undefined {
 
 /**
  * A `<script>` that runs is `code`, wherever it is: it is not confined to its part, and its text is not
- * `content` (DL#289). Jay's own scripts and JSON are data.
+ * `content` (DL#291). Jay's own scripts and JSON are data.
  */
 export function isExecutableScript(el: HTMLElement): boolean {
     if (el.rawTagName?.toLowerCase() !== 'script') return false;

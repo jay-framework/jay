@@ -1,4 +1,4 @@
-// Browser library: what may a user change here? (DL#289 §10). `dist/permissions.js` is one file without
+// Browser library: what may a user change here? (DL#291 §10). `dist/permissions.js` is one file without
 // imports, so nothing here may reach a Node module, the HTML parser or the compiler.
 // test/permissions-entry.test.ts checks that. The answers are advice for a UI; `comparePolicy` decides.
 export { parsePolicy, PolicyParseError } from './policy/parse-policy.js';
