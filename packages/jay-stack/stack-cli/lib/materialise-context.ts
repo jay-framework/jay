@@ -76,9 +76,9 @@ export function buildMaterialiseContext(
 
     const pageReader = { pageDir, sourceDir: pageDir, source: 'the page', readFile, errors };
     for (const imp of readHeadImports(parseHtml(pageHtml), pageReader)) {
-        if (imp.key) continue;
-        pageImports.set(imp.tagName, imp.identity);
+        // A keyed import is not an inline `<jay:tag>`, but its template= still seeds the map (as before DL#289).
         if (imp.templatePath) nameToPath.set(imp.tagName, imp.templatePath);
+        if (!imp.key) pageImports.set(imp.tagName, imp.identity);
     }
 
     function collect(root: HTMLElement, templatePath: string): void {
@@ -190,7 +190,8 @@ function readHeadImport(script: HTMLElement, reader: HeadReader): HeadImport | u
     const contract = attrs.contract;
     if (!contract) return undefined;
     const plugin = attrs.plugin;
-    if (attrs.key) return { tagName: '', identity: '', key: attrs.key, attributes: [], body: '' };
+    if (attrs.key && !attrs.template)
+        return { tagName: '', identity: '', key: attrs.key, attributes: [], body: '' };
     const contractPath = plugin ? undefined : path.resolve(reader.sourceDir, contract);
     const tagName = (
         attrs.as ?? (plugin ? contract : readContractTag(contractPath!, reader))
@@ -240,10 +241,11 @@ function rebaseAttributes(
     });
 }
 
-/** POSIX relative path from `fromDir`, always starting with `.` */
+/** POSIX relative path from `fromDir`, always starting with `./` or `../` */
 function relativeTo(fromDir: string, absPath: string): string {
     const relative = path.relative(fromDir, absPath).split(path.sep).join('/');
-    return relative.startsWith('.') ? relative : `./${relative}`;
+    const isExplicitlyRelative = relative.startsWith('./') || relative.startsWith('../');
+    return isExplicitlyRelative ? relative : `./${relative}`;
 }
 
 function conflictMessage(

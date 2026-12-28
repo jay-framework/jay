@@ -49,4 +49,50 @@ describe('buildMaterialiseContext (DL#289)', () => {
         ]);
         expect(context.nestedImports().map((imp) => imp.body.trim())).toEqual(['size: small']);
     });
+
+    /**
+     * Review finding (DL#289 round 1): before DL#289 every page import with template= seeded the
+     * template map, keyed or not. Expected: a keyed page import with template= still resolves.
+     */
+    it('should resolve the template of a keyed page import with template=', () => {
+        const contractPath = path.resolve(pageDir, 'hero.jay-contract');
+        const keyed =
+            '<script type="application/jay-headless" contract="./hero.jay-contract" key="hero" template="./hero.jay-html"></script>';
+        const context = contextFor(page(keyed), { [contractPath]: 'name: Hero\n' });
+
+        expect(context.errors).toEqual([]);
+        expect(context.options.resolveTemplate('hero')).toEqual(
+            path.resolve(pageDir, 'hero.jay-html'),
+        );
+    });
+
+    it("should report a page's own local contract that cannot be read", () => {
+        const missing =
+            '<script type="application/jay-headless" contract="./missing.jay-contract"></script>';
+        const context = contextFor(page(missing), {});
+
+        expect(context.errors).toEqual([
+            'cannot read contract ./missing.jay-contract imported by the page',
+        ]);
+    });
+
+    /** Review finding: a path into a dot-folder (".hidden/x") was emitted without the "./" prefix. */
+    it('should prefix a re-based path into a dot-folder with ./', () => {
+        const headerTemplate = path.resolve(pageDir, 'header.jay-html');
+        const badgeContract = path.resolve(pageDir, '.hidden/badge.jay-contract');
+        const badge =
+            '<script type="application/jay-headless" contract="./.hidden/badge.jay-contract"></script>';
+        const context = contextFor(page(''), {
+            [headerTemplate]: template(badge),
+            [badgeContract]: 'name: Badge\n',
+        });
+
+        context.options.loadTemplate(headerTemplate);
+
+        expect(context.errors).toEqual([]);
+        expect(context.nestedImports()[0].attributes).toContainEqual([
+            'contract',
+            './.hidden/badge.jay-contract',
+        ]);
+    });
 });

@@ -122,12 +122,16 @@ function renderImports(imports: CarriedImport[]): string {
     return imports.map((imp) => '\n' + renderImport(imp)).join('');
 }
 
-function renderImport(imp: CarriedImport): string {
+export function renderImport(imp: CarriedImport): string {
     const attributes = imp.attributes
-        .map(([name, value]) => `${name}="${value.replace(/"/g, '&quot;')}"`)
+        .map(([name, value]) => `${name}="${escapeAttribute(value)}"`)
         .join(' ');
     const body = dedent(imp.body);
     return `<script ${attributes}>${body ? `\n${body}\n` : ''}</script>`;
+}
+
+function escapeAttribute(value: string): string {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 }
 
 /** Strip the common leading indentation and surrounding blank lines of a YAML script body. */

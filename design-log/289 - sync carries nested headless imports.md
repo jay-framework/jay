@@ -390,3 +390,23 @@ contract` on pages with a `template=` import (both the full and `compileOnly` pa
 
 **Claims falsified:** none. Q4 (unused keyless import harmless) holds for a local import (test); the
 plugin-import SSR half stays for the live check.
+
+### Code review round 1 follow-ups (2026-12-28)
+
+Non-blocking findings from the first independent review, each with a red test first:
+
+1. **Keyed page imports with `template=` seed the template map again** (behaviour change vs `main`,
+   now restored). The page loop maps every `template=` import, keyed or not; a keyed import is still
+   not registered as a page-side inline tag. Test: `materialise-context.test.ts` "should resolve the
+   template of a keyed page import with template=".
+2. **Deviation — an unreadable local contract on the page itself is now an error.** Before DL#289 the
+   page's imports came from the already-parsed page, so sync never read contracts; now
+   `readContractTag` reads them and reports `cannot read contract … imported by the page`. Kept: the
+   page would not compile with that import anyway, and a silent skip would hide a tag the conflict
+   check needs. Test: "should report a page's own local contract that cannot be read".
+3. **Carried attribute values are escaped** (`&`, `<`, `"`), so a value holding a literal entity
+   round-trips through the parser. Test: `run-sync.test.ts` "renderImport — attribute escaping".
+4. **Re-based paths into a dot-folder** (`.hidden/x`) now get the `./` prefix (the check is `./` or
+   `../`, not a leading `.`). Test: "should prefix a re-based path into a dot-folder with ./".
+
+Tests after the follow-ups: stack-cli 387/387, compiler-inline-composition 102/102.

@@ -9,7 +9,7 @@ import {
     generateServerElementFile,
 } from '@jay-framework/compiler-jay-html';
 import { RuntimeMode, GenerateTarget } from '@jay-framework/compiler-shared';
-import { syncPageContent, resolveTargets, narrowScopeBlock } from '../lib/run-sync';
+import { syncPageContent, resolveTargets, narrowScopeBlock, renderImport } from '../lib/run-sync';
 import { extractScopeBlock } from '../lib/scope-css';
 
 /** Read a file synchronously, returning undefined when it does not exist (test template loader). */
@@ -447,5 +447,23 @@ describe('syncPageContent — nested headless imports of flattened templates', (
         expect(
             importsForContract(result.content, './components/logo/logo.jay-contract'),
         ).toHaveLength(1);
+    });
+});
+
+describe('renderImport — attribute escaping (DL#289 review)', () => {
+    it('should escape &, < and " so the parser reads back the original values', () => {
+        const values = { plugin: '@acme/a&amp;b', contract: 'x<y', as: 'say "hi" &quot;' };
+        const html = renderImport({
+            tagName: 'x',
+            identity: 'plugin:x',
+            attributes: [['type', 'application/jay-headless'], ...Object.entries(values)],
+            body: '',
+            fromTemplate: '/t.jay-html',
+        });
+
+        const script = parseHtml(`<head>${html}</head>`).querySelector('script')!;
+        for (const [name, value] of Object.entries(values)) {
+            expect(script.getAttribute(name)).toEqual(value);
+        }
     });
 });
