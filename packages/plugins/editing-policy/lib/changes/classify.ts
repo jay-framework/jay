@@ -1,6 +1,8 @@
 import { Change, ChangeKind, Tree } from './types.js';
 import { RuleName } from '../policy/schema.js';
 import { classifyJayHtmlFile } from './classify-jay-html.js';
+import { TokenCheck } from './content-edits.js';
+import { pageTokens } from './page-tokens.js';
 
 const ASSET_EXT = new Set([
     'png',
@@ -62,8 +64,13 @@ function typeKind(path: string): ChangeKind | undefined {
 }
 
 /** Classify a modified file into one or more changes by file type (DL#289 §5). */
-export function classifyModifiedFile(path: string, base: string, cand: string): Change[] {
-    if (path.endsWith('.jay-html')) return classifyJayHtmlFile(path, base, cand);
+export function classifyModifiedFile(
+    path: string,
+    base: string,
+    cand: string,
+    isToken?: TokenCheck,
+): Change[] {
+    if (path.endsWith('.jay-html')) return classifyJayHtmlFile(path, base, cand, isToken);
     if (path === 'package.json') return classifyManifest(path, base, cand);
     const kind = typeKind(path);
     if (!kind) return [];
@@ -108,6 +115,11 @@ function wholeFileChange(path: string, action: 'create' | 'delete'): Change[] {
     return kind
         ? [{ kind, path, summary: `${action === 'create' ? 'added' : 'deleted'} ${path}` }]
         : [];
+}
+
+function tokensOf(candidate: Tree, page: string): TokenCheck {
+    const tokens = pageTokens(candidate, page);
+    return (property, value) => tokens.check(property, value) === 'token';
 }
 
 function lineSimilarity(a: string, b: string): number {
@@ -172,7 +184,7 @@ function detectMoves(
             const cc = readAdded(to);
             // Any other file is already judged by the same rule at the new place.
             if (bc !== cc && to.endsWith('.jay-html'))
-                moves.push(...classifyModifiedFile(to, bc, cc));
+                moves.push(...classifyModifiedFile(to, bc, cc, tokensOf(candidate, to)));
         }
     }
     return { moves, consumedAdded, consumedRemoved };
@@ -210,7 +222,7 @@ export function classifyChanges(baseline: Tree, candidate: Tree): Change[] {
     for (const p of common) {
         const b = baseline.read(p);
         const c = candidate.read(p);
-        if (b !== c) changes.push(...classifyModifiedFile(p, b, c));
+        if (b !== c) changes.push(...classifyModifiedFile(p, b, c, tokensOf(candidate, p)));
     }
     for (const p of added) changes.push(...wholeFileChange(p, 'create'));
     for (const p of removed) changes.push(...wholeFileChange(p, 'delete'));

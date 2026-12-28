@@ -1,0 +1,13 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+</head>
+<body>
+    <h1>Page</h1>
+    <div class="promo"></div>
+
+</body>
+</html>

@@ -9,8 +9,8 @@
       "selector": "**",
       "path": "src/pages/home/page.jay-html",
       "section": "ds-retheme",
-      "message": "design change on src/pages/home/page.jay-html#ds-retheme is not design-system-only — it re-themes or restructures a pre-existing element, or uses a non-token value",
-      "suggestion": "Add design-system elements/tokens instead of editing existing elements, or request review from the designer",
+      "message": "design change on src/pages/home/page.jay-html#ds-retheme is not design-system-only — it re-themes or restructures a pre-existing element, adds a region that differs from its template, or uses a non-token value",
+      "suggestion": "Add design-system elements/tokens instead of editing existing elements, run `jay-stack sync` for regions, or request review from the designer",
       "role": "client"
     },
     {

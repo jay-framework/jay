@@ -22,6 +22,7 @@ export {
     isSuppressed,
     CONTENT_MARKER,
 } from './override';
+export { CONTENT_TAGS } from './content-tags';
 export { normalizeExpr, expressionsEqual } from './normalize';
 export { parseInlineStyle, serializeInlineStyle } from './style';
 export { diffMarkup, diffBodies } from './diff-markup';

@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { findDesignMd } from '@jay-framework/design-system-validator/design-tokens';
+import type { HTMLElement } from 'node-html-parser';
 import { ADMIN_ROLE, DEFAULT_TEMPLATES_GLOB, PolicyFile } from '../policy/schema.js';
 import { PolicyToolError, resolveRoles, Roles } from '../policy/roles.js';
 import { classifyChanges, fileKind, isPage } from '../changes/classify.js';
@@ -15,7 +15,9 @@ import {
     ruleForKind,
 } from './resolve.js';
 import { designDiff, parsePage, ParsedPage } from '../semantic/regions.js';
-import { partEvidence } from '../changes/classify-jay-html.js';
+import { changedRules, partEvidence } from '../changes/classify-jay-html.js';
+import { pageTokens } from '../changes/page-tokens.js';
+import { RegionCopies } from '../semantic/region-copies.js';
 import {
     verifyDesignSystemOnly,
     verifyFromTemplate,
@@ -165,9 +167,9 @@ function makeFinding(
 function designSystemOnlyMessage(loc: string, verdict: Verdict): FindingText {
     if (verdict === 'fail') {
         return {
-            message: `design change on ${loc} is not design-system-only — it re-themes or restructures a pre-existing element, or uses a non-token value`,
+            message: `design change on ${loc} is not design-system-only — it re-themes or restructures a pre-existing element, adds a region that differs from its template, or uses a non-token value`,
             suggestion:
-                'Add design-system elements/tokens instead of editing existing elements, or request review from the designer',
+                'Add design-system elements/tokens instead of editing existing elements, run `jay-stack sync` for regions, or request review from the designer',
         };
     }
     return {
@@ -202,6 +204,7 @@ function dispositionFrom(findings: Finding[], publishReview: boolean): Dispositi
 /** One role's answer for one change. */
 interface RoleDecision {
     role: string;
+    compiled: CompiledRule[];
     decision: Decision;
     publishesDirectly: boolean;
 }
@@ -304,6 +307,7 @@ async function judgeChange(
 ): Promise<ChangeVerdict> {
     const decisions: RoleDecision[] = roles.map(({ role, compiled }) => ({
         role,
+        compiled,
         decision: decide(compiled, change),
         // An unset `publish` is direct (DL#285 Q3).
         publishesDirectly: resolveRule(compiled, change, 'publish').value !== 'review',
@@ -317,7 +321,11 @@ async function judgeChange(
     const messages = new Map<RoleDecision, FindingText>();
     for (const d of denying) {
         if (allowing.some((a) => a.publishesDirectly)) break;
-        const { proven, message } = await verify(change, d.decision);
+        const { proven, message } = await verify(
+            change,
+            d.decision,
+            (other) => decide(d.compiled, other).allowed,
+        );
         if (proven) allowing.push(d);
         else if (message) messages.set(d, message);
     }
@@ -349,9 +357,17 @@ interface FindingText {
     suggestion: string;
 }
 
+function rootOf(el: HTMLElement): HTMLElement {
+    let root = el;
+    while (root.parentNode) root = root.parentNode;
+    return root;
+}
+
 type Verifier = (
     change: Change,
     decision: Decision,
+    /** Does the same role allow this other change? */
+    allows: (change: Change) => boolean,
 ) => Promise<{ proven: boolean; message?: FindingText }>;
 
 /**
@@ -389,23 +405,36 @@ function createVerifier(input: ComparePolicyInput): Verifier {
         return pageCache.get(key) ?? null;
     };
 
-    return async (change, decision) => {
+    return async (change, decision, allows) => {
         const { path } = change;
 
-        if (change.kind === 'design' && path.endsWith('.jay-html')) {
-            // The classifier's own part instances (DL#285 §5). None found → nothing to prove.
-            const parts = partEvidence(change);
+        const { kind, formatting } = change;
+        if (path.endsWith('.jay-html') && (kind === 'design' || kind === 'css' || formatting)) {
+            // What the classifier found (DL#285 §5). Nothing found → nothing to prove.
             const cand = await parseCached('cand', candidateRoot, candidate, path);
-            if (!parts || !cand) return { proven: false };
+            if (!cand) return { proven: false };
+            const copies = new RegionCopies(cand.provenance, candidateRoot);
+
+            // The CSS that regions bring, for `sync` and `designSystemOnly` alike (DL#289 §3)
+            const rules = changedRules(change);
+            if (rules) return { proven: copies.isRegionCss(rules) };
+
+            const parts = partEvidence(change);
+            if (!parts) return { proven: false };
 
             // sync — a re-flatten of a marked region beats any design-rule finding (DL#231 Q10)
-            if (change.section && verifySync(cand, parts.base, parts.cand, candidateRoot))
-                return { proven: true };
+            if (change.section && verifySync(copies, parts.base, parts.cand)) {
+                // It covers the content tags of the template, but a changed text is judged as such.
+                const text = kind === 'content' && parts.text;
+                return { proven: !text || allows({ ...change, formatting: undefined }) };
+            }
 
-            // designSystemOnly — additive + token-only
+            // designSystemOnly — additive: copies of regions, and elements with token styles
             if (decision.ruleId.endsWith(':designSystemOnly')) {
-                const tokens = findDesignMd(path, candidateRoot)?.tokens;
-                const verdict = verifyDesignSystemOnly(designDiff(parts.base, parts.cand), tokens);
+                const roots = new Set([...parts.base, ...parts.cand].map((i) => rootOf(i.element)));
+                const copied = new Set([...roots].flatMap((r) => [...copies.copiedElements(r)]));
+                const diff = designDiff(parts.base, parts.cand, copied, parts.contentElements);
+                const verdict = verifyDesignSystemOnly(diff, pageTokens(candidate, path));
                 return verdict === 'pass'
                     ? { proven: true }
                     : { proven: false, message: designSystemOnlyMessage(where(change), verdict) };

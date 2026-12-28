@@ -7,6 +7,6 @@ data:
 </head>
 <body>
     <a class="link" href="/terms">Terms</a>
-    <hr>
+    <div></div>
 </body>
 </html>

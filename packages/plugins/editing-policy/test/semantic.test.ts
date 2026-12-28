@@ -5,23 +5,25 @@ import path from 'path';
 import { parsePage, designDiff } from '../lib/semantic/regions.js';
 import { classifyJayHtmlFile, partEvidence } from '../lib/changes/classify-jay-html.js';
 import { verifyDesignSystemOnly, verifyFromTemplate } from '../lib/semantic/verify.js';
-import type { DesignTokens } from '@jay-framework/design-system-validator/design-tokens';
+import type { PageTokens } from '../lib/changes/page-tokens.js';
 import type { DesignDiff } from '../lib/semantic/regions.js';
 
-const tokens = {
-    colors: { brand: '#6b7280' },
-    typography: {},
-    spacing: {},
-    rounded: {},
-    breakpoints: {},
-    animations: {},
-    components: {},
-    rawComponents: {},
-    rules: {},
-} as unknown as DesignTokens;
+const tokens: PageTokens = {
+    check: (_property, value) => (value === '#6b7280' ? 'token' : 'other'),
+};
+const noDesignMd: PageTokens = { check: () => 'unknown' };
 
 function sig(partial: Partial<DesignDiff['added'][number]>): DesignDiff['added'][number] {
-    return { isRegion: false, tag: 'span', classes: [], styles: [], key: '', ...partial };
+    return {
+        isRegion: false,
+        isCopy: false,
+        isRegionImport: false,
+        tag: 'span',
+        classes: [],
+        styles: [],
+        key: '',
+        ...partial,
+    };
 }
 
 describe('verifyDesignSystemOnly (DL#233 Q1 — additive + token-only)', () => {
@@ -29,12 +31,12 @@ describe('verifyDesignSystemOnly (DL#233 Q1 — additive + token-only)', () => {
         expect(verifyDesignSystemOnly({ added: [], removedOrChanged: 1 }, tokens)).toBe('fail');
     });
 
-    it('passes an added region without DESIGN.md', () => {
+    it('passes an added copy of a region without DESIGN.md', () => {
         const diff: DesignDiff = {
-            added: [sig({ isRegion: true, tag: 'jay:card' })],
+            added: [sig({ isRegion: true, isCopy: true, tag: 'jay:card' })],
             removedOrChanged: 0,
         };
-        expect(verifyDesignSystemOnly(diff, undefined)).toBe('pass');
+        expect(verifyDesignSystemOnly(diff, noDesignMd)).toBe('pass');
     });
 
     it('passes an added element whose inline-style values are tokens', () => {
@@ -58,7 +60,7 @@ describe('verifyDesignSystemOnly (DL#233 Q1 — additive + token-only)', () => {
             added: [sig({ styles: [['color', '#6b7280']] })],
             removedOrChanged: 0,
         };
-        expect(verifyDesignSystemOnly(diff, undefined)).toBe('unknown');
+        expect(verifyDesignSystemOnly(diff, noDesignMd)).toBe('unknown');
     });
 });
 

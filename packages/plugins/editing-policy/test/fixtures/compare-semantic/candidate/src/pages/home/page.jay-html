@@ -16,7 +16,7 @@ data:
     </jay:card>
     <div jay-policy="ds-add">
         <p>Intro</p>
-        <span style="color: #6b7280">New</span>
+        <div style="color: #6b7280">New</div>
     </div>
     <div jay-policy="ds-retheme">
         <h3 class="card-heading featured">Keep</h3>

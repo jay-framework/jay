@@ -16,6 +16,11 @@ export interface Change {
     within?: string[];
     /** 1-based [start, end] line range in the candidate file (set for section-scoped `.jay-html` changes). */
     lines?: [number, number];
+    /**
+     * The `content` change adds or removes content tags or token styles, which an explicit `design: no`
+     * denies too (DL#289 Q17, Q18).
+     */
+    formatting?: true;
     /** Short human-readable description. */
     summary: string;
 }

@@ -93,25 +93,36 @@ export function resolveRule(
     return won ? { value: won.value, selector: won.rule.selector.raw } : {};
 }
 
+export interface GoverningRule extends ResolvedRule {
+    /** The rule that decided: the one asked for, `edit`, or `design` for `content`. */
+    rule?: string;
+}
+
 /**
  * Like {@link resolveRule}, with the values other rules imply taking part in the cascade: `edit: no`
- * locks everything, and in a `.jay-html` file `design: yes` includes `content: yes` (DL#289 §3).
+ * locks everything, and in a `.jay-html` file `design: yes` includes `content: yes` (DL#289 §3). For
+ * `formatting`, which is content tags and token styles, `design: no` counts as `content: no` too.
  */
 export function resolveGoverningRule(
     compiled: CompiledRule[],
     target: ChangeTarget,
     ruleName: string,
-): ResolvedRule & { locked?: boolean } {
+    formatting = false,
+): GoverningRule {
     const cands = candidates(compiled, target, [ruleName, 'edit']);
     if (ruleName === 'content' && target.path.endsWith('.jay-html')) {
-        cands.push(...candidates(compiled, target, ['design']).filter((c) => c.value === 'yes'));
+        cands.push(
+            ...candidates(compiled, target, ['design']).filter(
+                (c) => c.value === 'yes' || (formatting && c.value === 'no'),
+            ),
+        );
     }
     const won = winner(cands);
     if (!won) return {};
     return {
         value: won.value,
         selector: won.rule.selector.raw,
-        ...(won.key === 'edit' && { locked: true }),
+        rule: won.key,
     };
 }
 
@@ -141,20 +152,25 @@ export function decide(compiled: CompiledRule[], change: Change): Decision {
     const ruleName = ruleForKind(change.kind);
     if (!ruleName) return { allowed: true, ruleId: change.kind, onViolation };
 
-    const { value, selector, locked } = resolveGoverningRule(compiled, change, ruleName);
+    const { value, selector, rule } = resolveGoverningRule(
+        compiled,
+        change,
+        ruleName,
+        change.formatting,
+    );
     if (value === undefined) {
         // fail-closed: no matching selector sets this rule
         return { allowed: false, ruleId: `${ruleName}:unset`, onViolation };
     }
-    if (locked) {
+    if (rule === 'edit') {
         return { allowed: false, ruleId: 'edit:no', selector, onViolation };
     }
 
     if (value === 'yes' || value === 'any') {
-        return { allowed: true, ruleId: `${ruleName}:${value}`, selector, onViolation };
+        return { allowed: true, ruleId: `${rule}:${value}`, selector, onViolation };
     }
     if (value === 'no') {
-        return { allowed: false, ruleId: `${ruleName}:no`, selector, onViolation };
+        return { allowed: false, ruleId: `${rule}:no`, selector, onViolation };
     }
     // designSystemOnly / from-template: not yet verifiable → conservative review (never below review)
     return {

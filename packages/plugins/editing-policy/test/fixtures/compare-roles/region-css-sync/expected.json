@@ -1,0 +1,14 @@
+{
+  "composer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "writer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "designer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

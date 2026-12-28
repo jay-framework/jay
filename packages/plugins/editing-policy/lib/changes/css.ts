@@ -1,4 +1,4 @@
-import postcss, { AtRule, ChildNode, Container } from 'postcss';
+import postcss, { ChildNode, Container } from 'postcss';
 import { HTMLElement, NodeType } from 'node-html-parser';
 import { align } from './align.js';
 import { chainKey, POLICY_ATTR } from './parts.js';
@@ -13,47 +13,87 @@ interface Scope {
     limits: string[];
 }
 
+/** A `@scope` block whose limits and roots are lists of classes. */
+export interface CssBlock extends Scope {
+    /** {@link normalizeCss} of what is inside. */
+    body: string;
+    /** Not inside another at-rule, and in a `<style>` without attributes. */
+    topLevel: boolean;
+}
+
 /** One rule, or another statement, of a `<style>` block. */
-interface CssUnit {
+export interface CssUnit {
     /** The rule with everything around it that gives it its meaning, modulo formatting. */
     key: string;
     /** Absent: it reaches the whole file. */
     scope?: Scope;
+    /** The `@scope` block it is in, also when its own reach is wider. */
+    block?: CssBlock;
     /** The marked parts around the `<style>`. */
     chain: string[];
 }
 
+/** The changed rules that reach one part, for the verifiers. */
+export interface CssEvidence {
+    removed: CssUnit[];
+    added: CssUnit[];
+    cand: HTMLElement;
+    /** Every `@scope` block of the candidate. */
+    candBlocks: CssBlock[];
+}
+
+export interface CssChange {
+    /** The full chain of the part. */
+    chain: string[];
+    evidence: CssEvidence;
+}
+
 /**
- * The full chains of the parts that a changed rule reaches, in either version. `shared` are the marker
- * names that both have: a marker added around a `<style>` doesn't change its rules.
+ * The changed rules by the part they reach, in either version. `shared` are the marker names that both
+ * have: a marker added around a `<style>` doesn't change its rules. `known` maps a chain to the one to
+ * judge it with.
  */
-export function changedCssChains(
+export function changedCss(
     base: HTMLElement,
     cand: HTMLElement,
     shared: Set<string>,
-): string[][] {
+    known: (chain: string[]) => string[],
+): Map<string, CssChange> {
     const [b, c] = [cssUnits(base, shared), cssUnits(cand, shared)];
     const alignment = align(
         b.map((u) => u.key),
         c.map((u) => u.key),
     );
-    const changed = alignment
-        ? alignment.hunks.flatMap(({ removed, added }) => [
-              ...removed.map((i) => b[i]),
-              ...added.map((i) => c[i]),
-          ])
-        : [...b, ...c];
+    const removed = alignment ? alignment.hunks.flatMap((h) => h.removed.map((i) => b[i])) : b;
+    const added = alignment ? alignment.hunks.flatMap((h) => h.added.map((i) => c[i])) : c;
+    const candBlocks = c.flatMap((u) => u.block ?? []);
 
-    const chains = new Map<string, string[]>();
-    const add = (chain: string[]) => chains.set(chainKey(chain), chain);
-    for (const { scope, chain } of changed) {
-        if (chain.length > 0) add(chain);
-        for (const root of [base, cand]) {
-            const reached = scope ? reachedChains(root, scope) : [];
-            (reached.length > 0 ? reached : [[]]).forEach(add);
+    const changes = new Map<string, CssChange>();
+    const add = (unit: CssUnit, side: 'removed' | 'added') => {
+        const reached = unitChains(unit, base, cand).map(known);
+        for (const chain of new Map(reached.map((r) => [chainKey(r), r])).values()) {
+            const key = chainKey(chain);
+            if (!changes.has(key)) {
+                changes.set(key, { chain, evidence: { removed: [], added: [], cand, candBlocks } });
+            }
+            changes.get(key)!.evidence[side].push(unit);
         }
-    }
-    return [...chains.values()];
+    };
+    removed.forEach((unit) => add(unit, 'removed'));
+    added.forEach((unit) => add(unit, 'added'));
+    return changes;
+}
+
+function unitChains({ scope, chain }: CssUnit, base: HTMLElement, cand: HTMLElement): string[][] {
+    const own = chain.length > 0 ? [chain] : [];
+    if (!scope) return [...own, []];
+    return [
+        ...own,
+        ...[base, cand].flatMap((root) => {
+            const reached = reachedChains(root, scope);
+            return reached.length > 0 ? reached : [[]];
+        }),
+    ];
 }
 
 function elementChildren(el: HTMLElement): HTMLElement[] {
@@ -75,8 +115,10 @@ function cssUnits(root: HTMLElement, shared: Set<string>): CssUnit[] {
                 .map(([attr, value]) => `${attr.toLowerCase()}=${value}`)
                 .sort();
             const place = JSON.stringify([elChain.filter((n) => shared.has(n)), attributes]);
-            for (const { key, scope } of splitCss(el.rawText)) {
-                units.push({ key: `${place} ${key}`, scope, chain: elChain });
+            for (const { key, scope, block } of splitCss(el.rawText)) {
+                const topLevel = attributes.length === 0;
+                const inBlock = block && { ...block, topLevel: block.topLevel && topLevel };
+                units.push({ key: `${place} ${key}`, scope, block: inBlock, chain: elChain });
             }
         }
     };
@@ -84,34 +126,41 @@ function cssUnits(root: HTMLElement, shared: Set<string>): CssUnit[] {
     return units;
 }
 
+type SplitUnit = Pick<CssUnit, 'key' | 'scope' | 'block'>;
+
 /** Groups whose rules are judged one by one. The names in any other at-rule are global. */
 const TRANSPARENT = new Set(['media', 'supports', 'container', 'starting-style']);
 
-function splitCss(css: string): Array<Pick<CssUnit, 'key' | 'scope'>> {
+function splitCss(css: string): Array<SplitUnit> {
     let root;
     try {
         root = postcss.parse(css);
     } catch {
         return [{ key: collapse(css) }];
     }
-    const units: Array<Pick<CssUnit, 'key' | 'scope'>> = [];
-    const walk = (nodes: ChildNode[], context: string, scope: Scope | undefined) => {
+    const units: Array<SplitUnit> = [];
+    const walk = (nodes: ChildNode[], context: string, scope?: Scope, block?: CssBlock) => {
         for (const node of nodes) {
             if (node.type !== 'atrule') {
-                units.push({ key: `${context} ${serialize(node)}`, scope });
+                units.push({ key: `${context} ${serialize(node)}`, scope, block });
                 continue;
             }
             const name = node.name.toLowerCase();
             const inner = `${context} @${name} ${collapse(node.params)} {`;
             const ownScope = name === 'scope' && !scope ? parseScope(node.params) : undefined;
             if (node.nodes?.length && (ownScope || TRANSPARENT.has(name))) {
-                walk(node.nodes, inner, ownScope ?? scope);
+                const ownBlock = ownScope && {
+                    ...ownScope,
+                    body: serializeAll(node),
+                    topLevel: context === '',
+                };
+                walk(node.nodes, inner, ownScope ?? scope, ownBlock ?? block);
             } else {
-                units.push({ key: `${context} ${serialize(node)}` });
+                units.push({ key: `${context} ${serialize(node)}`, block });
             }
         }
     };
-    walk(root.nodes, '', undefined);
+    walk(root.nodes, '');
     return units;
 }
 
@@ -128,6 +177,20 @@ function parseScope(params: string): Scope | undefined {
             .map((c) => c.trim().slice(1))
             .filter(Boolean);
     return { roots: classes(match[1]), limits: classes(match[2]) };
+}
+
+/** CSS without its formatting, comparable with {@link CssBlock.body}. */
+export function normalizeCss(css: string): string | undefined {
+    try {
+        return serializeAll(postcss.parse(css));
+    } catch {
+        return undefined;
+    }
+}
+
+/** Does the CSS keep a page's own version of a region's rule? */
+export function isCssOverride(body: string): boolean {
+    return body.includes('/*jay:override');
 }
 
 function collapse(text: string): string {
@@ -148,7 +211,7 @@ function serialize(node: ChildNode): string {
     }
 }
 
-function serializeAll(container: Container | AtRule): string {
+function serializeAll(container: Container): string {
     return (container.nodes ?? []).map(serialize).join('');
 }
 
