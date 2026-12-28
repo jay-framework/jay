@@ -808,3 +808,8 @@ Then `yarn confirm:changed`.
 **Known limit:** an `on…` attribute also runs code but is still `design`. `validate` reports it as an error (`INLINE-EVENT-HANDLER`).
 
 **Claim falsified:** decision 14 and Q16 allow a script that is part of a region's template. It now needs `code`, and `validate` rejects it in the body.
+
+### Merge with main (2026-12-28)
+
+- **Renumbered from #289 to #291:** another log took 289 on `main` first.
+- **Known limit with DL#289:** `jay-stack sync` now also copies the headless imports of a template into the page. An import with `template=` passes `designSystemOnly` as before. A plugin import without `template=` goes to review, because the check doesn't compare it with the template it came from (`regions.ts`, `isRegionImport` ✅ read).

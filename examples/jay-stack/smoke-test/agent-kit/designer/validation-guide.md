@@ -91,6 +91,10 @@ Images with `loading="lazy"` are never the LCP candidate, so a page whose large 
 
 Components are fragments — they don't need `<h1>`, `<main>`, `<title>`, or `<meta>`. These page-level rules are skipped for files in `src/components/`. If you still see them, check the file path.
 
+### Removing a component
+
+Removing a component also means removing its import: delete the `<script type="application/jay-headless">` line in `<head>` together with the `<jay:TAG>` element in `<body>`. `jay-stack sync` adds imports but never removes them. An import with no `<jay:TAG>` left in the body gets an `UNUSED-HEADLESS-IMPORT` warning.
+
 ### Swipe and gesture warnings
 
 When `@jay-framework/a11y-validator` is installed, these CSS/markup warnings point to `agent-kit/designer/swipe-gestures.md`; suppress one per page with the key shown:
@@ -99,7 +103,7 @@ When `@jay-framework/a11y-validator` is installed, these CSS/markup warnings poi
 - `SWIPE-SNAP-BLOCKED` — snap rule with `touch-action: none`/`pan-y`, or overflow `visible`/`clip` on both axes (`allow-snap-blocked`).
 - `SWIPE-CAROUSEL-KEYBOARD` — swipe region with no keyboard path, carousel with no name, or `aria-roledescription` without a role (`allow-carousel-keyboard`).
 
-`swipe-touch-listener` is reported by the core `.ts` scan (always on): touch listeners or `ontouch*` handlers in `page.ts` / component files (comments and strings are ignored; each file is reported once per run) → `agent-kit/developer/component-refs.md#gestures`; suppress with `// jay-gesture: allow` on the same line.
+`gesture/swipe-touch-listener` is reported by the core code scan (always on): touch listeners or `ontouch*` handlers in `page.ts` / component files and the files they import (each file is reported once per run) → `agent-kit/developer/component-refs.md#gestures`; suppress with `// jay-allow: gesture/swipe-touch-listener` on the line or the line above.
 
 ### Form findings (a11y)
 
@@ -114,7 +118,7 @@ When `@jay-framework/a11y-validator` is installed, these warnings point to `agen
 - `outline-without-focus-visible` — a `:focus` rule hides the outline with no `:focus-visible` replacement.
 - `outline-none-unconditional` — `outline: none` on focusable elements with no `:focus` scoping (CSS or inline `style`).
 - `autofocus-outside-dialog` — page-load `autofocus` outside a `<dialog>` / `[popover]`.
-- `body-style-overflow` — `document.body.style.overflow` in `page.ts`; lock scroll with `html:has(dialog:modal) { overflow: hidden }`. Suppress with `// jay-dom: allow`. This core warning names `focus-and-dialogs.md` only when a11y-validator is installed (the guide ships with it); otherwise it has no guide pointer.
+- `dom/body-style-overflow` — `document.body.style.overflow` in `page.ts` or a file it imports; lock scroll with `html:has(dialog:modal) { overflow: hidden }`. This is a code warning, so suppress it in the code: `// jay-allow: dom/body-style-overflow`. This core warning names `focus-and-dialogs.md` only when a11y-validator is installed (the guide ships with it); otherwise it has no guide pointer.
 
 ## Suppressing Warnings
 
@@ -182,6 +186,7 @@ The core `jay-stack validate` emits four warnings that nudge you to reuse UI thr
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `REGION-NOT-LINKED`                                | `jay-validations="REGION-NOT-LINKED"` on the `application/jay-headless` import, or `jay-stack: allow-inline-region: [Contract]`                 |
 | `REGION-OVERRIDE-NON-CONTENT`                      | `jay-validations="REGION-OVERRIDE-NON-CONTENT"` on the import                                                                                   |
+| `UNUSED-HEADLESS-IMPORT` (warning)                 | `jay-validations="UNUSED-HEADLESS-IMPORT"` on the import — or remove the import if no `<jay:TAG>` uses it                                       |
 | `COMPONENT-NO-TEMPLATE`                            | `jay-stack: allow-no-template: [Contract]`                                                                                                      |
 | `NO-DESIGN-SYSTEM`                                 | `jay-stack: allow-no-design-system: true`                                                                                                       |
 | Broken / degenerate internal link (DL#210)         | `jay-stack: allow-broken-links: true` (per-page — suppresses broken + `#`/empty link errors; does **not** affect TODO or fragment checks)       |
@@ -213,14 +218,20 @@ errors. Each message starts with its code.
 | `DEV-ONLY-MARKER-NOT-IN-HEAD`   | The marker is outside `<head>` — it is ignored and the page ships    | Move it into `<head>`                                                                     |
 | `DEV-ONLY-SHADOWS-PLUGIN-ROUTE` | A dev-only page has the path of a plugin route                       | Move the page to a free path (dev would serve it, production the plugin's route)          |
 
+### Warnings in component code
+
+A warning whose place is a `.ts` / `.js` file with a line (`page.ts:12`) is suppressed in the code, not in the
+page's `application/jay-validations` script: `// jay-allow: <rule> -- <reason>` on that line or the line above.
+See `../developer/component-refs.md#suppressing-code-warnings`.
+
 ### Responsiveness (INP) warnings
 
 See `../developer/responsiveness-guide.md` for the fixes.
 
 | Rule                                                                                     | Where                    | How to suppress                                        |
 | ---------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------ |
-| `inp/blocking-dialog` (`alert(` / `confirm(` / `prompt(` in the interactive constructor) | page `.ts`               | `// jay-inp: allow` on the same line                   |
-| `inp/settimeout-zero-yield` (`setTimeout(fn, 0)` in the interactive constructor)         | page `.ts`               | `// jay-inp: allow` on the same line                   |
+| `inp/blocking-dialog` (`alert(` / `confirm(` / `prompt(` in the interactive constructor) | page `.ts`               | `// jay-allow: inp/blocking-dialog`                    |
+| `inp/settimeout-zero-yield` (`setTimeout(fn, 0)` in the interactive constructor)         | page `.ts`               | `// jay-allow: inp/settimeout-zero-yield`              |
 | `content-visibility-without-intrinsic-size`                                              | page CSS (seo-validator) | `seo: { allow-content-visibility-without-size: true }` |
 
 ### When you can't suppress

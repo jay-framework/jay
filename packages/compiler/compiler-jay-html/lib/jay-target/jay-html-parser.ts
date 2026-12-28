@@ -918,6 +918,7 @@ async function parseHeadlessImports(
                 result.push({
                     ...(key && { key }),
                     contractName: contractTagName,
+                    contractAttr,
                     refs,
                     rootType: type,
                     contractLinks,

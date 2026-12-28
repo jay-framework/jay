@@ -1,0 +1,5 @@
+name: Badge
+tags:
+  - tag: hasItems
+    type: data
+    dataType: boolean

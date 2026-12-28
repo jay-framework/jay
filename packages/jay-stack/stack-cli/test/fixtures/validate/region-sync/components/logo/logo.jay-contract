@@ -1,0 +1,5 @@
+name: Logo
+tags:
+  - tag: brand
+    type: data
+    dataType: string

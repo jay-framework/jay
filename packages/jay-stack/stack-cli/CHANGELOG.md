@@ -4,6 +4,16 @@
 
 - **Breaking (DL#291):** `jay-stack validate` reports `SCRIPT-IN-BODY` (error) for a `<script>` in the `<body>`,
   also with `jay-script="allow"`. Move it to the `<head>`, with `async` or `defer`.
+- **Fix (DL#289):** `jay-stack sync` adds the headless imports a flattened template declares (plugin and
+  local components, paths re-based) and flattens nested design-system regions the page did not declare.
+  A page no longer fails to compile with `<jay:X> does not match any imported headless contract` after
+  sync. A tag the page already imports from another contract is a sync error (rename one with `as=`);
+  keyed template imports and differing plugin props are reported as warnings. `jay-stack validate` now
+  finds template cycles through imports only a template declares, and suggests `jay-stack sync` for an
+  unimported `<jay:X>` on a design-system page.
+- **Feature (DL#290):** `jay-stack validate` warns `UNUSED-HEADLESS-IMPORT` for a headless import with no
+  `<jay:TAG>` in the body (pages and component templates); suppress with `jay-validations` on the import.
+  Warning only: exit code, `dev` and `build` are unchanged.
 - **Fix (DL#288):** `jay-stack validate` no longer crashes on valid code with `for (;;)` or object
   spread in a component file or its imports. A crash in code analysis now names the source file and
   line (`Code analysis failed at src/lib/carousel.ts:6: …`), also for plugin validators.

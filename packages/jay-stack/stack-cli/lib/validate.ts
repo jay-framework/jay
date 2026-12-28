@@ -39,6 +39,7 @@ import {
     type RenderingPhase,
     type JayHtmlSourceFile,
     type JayHeadlessImports,
+    ERROR_CONTRACT,
 } from '@jay-framework/compiler-jay-html';
 import { getLogger } from '@jay-framework/logger';
 import {
@@ -61,7 +62,7 @@ import { loadConfig, getConfigWithDefaults, isPositiveInteger, type JayConfig } 
 import { checkGetActionsReadingCookies } from '@jay-framework/plugin-validator';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
 import { PAGE_VARIANT_NAME_PATTERN } from '@jay-framework/dev-server';
-import { buildMaterialiseOptions } from './materialise-context';
+import { buildMaterialiseContext } from './materialise-context';
 import {
     SourceFileCache,
     locatingCrashes,
@@ -1440,6 +1441,39 @@ function isRegionRuleSuppressed(
     return false;
 }
 
+const UNUSED_HEADLESS_IMPORT = 'UNUSED-HEADLESS-IMPORT';
+
+/**
+ * DL#290 — inline headless imports whose `<jay:TAG>` appears nowhere in the body. Keyed imports (they bind
+ * page ViewState) and the built-in Error contract (typing only) are skipped; `<style>` text never counts.
+ *
+ * @internal Exported for testing
+ */
+export function checkUnusedHeadlessImports(jayHtml: JayHtmlSourceFile): string[] {
+    const usedTags = collectRegionTags(jayHtml.body);
+    return jayHtml.headlessImports
+        .filter((imp) => !imp.key && imp.contract !== ERROR_CONTRACT)
+        .filter((imp) => !isRegionRuleSuppressed(imp, jayHtml, UNUSED_HEADLESS_IMPORT))
+        .filter((imp) => !usedTags.has(`jay:${imp.contractName.toLowerCase()}`))
+        .map(
+            (imp) =>
+                `${UNUSED_HEADLESS_IMPORT}: The headless import contract="${imp.contractAttr ?? imp.contractName}" ` +
+                `backs <jay:${imp.contractName}>, but the body has no <jay:${imp.contractName}> element. ` +
+                `Remove the import from <head>, or suppress with jay-validations="${UNUSED_HEADLESS_IMPORT}" ` +
+                `on the import. See agent-kit/designer/validation-guide.md.`,
+        );
+}
+
+/** Lowercased `jay:*` tag names of every element under `root`, at any depth. */
+function collectRegionTags(root: HTMLElement): Set<string> {
+    const tags = new Set<string>();
+    for (const el of root.querySelectorAll('*')) {
+        const tag = (el.rawTagName ?? '').toLowerCase();
+        if (tag.startsWith('jay:')) tags.add(tag);
+    }
+    return tags;
+}
+
 /**
  * DL#200 — `REGION-NOT-LINKED` (warning, per region type). A `<jay:X>` region whose import has no
  * `template=` while a design-system template *exists for its contract* is a hand-authored instance that
@@ -1619,6 +1653,21 @@ function scopeBody(block: string): string {
         .trim();
 }
 
+const UNIMPORTED_TAG_ERROR = 'does not match any imported headless contract';
+
+/**
+ * DL#289 — on a design-system page (one with a `template=` import), an unimported `<jay:X>` is usually a
+ * nested component whose import only its template declares; `jay-stack sync` carries it into the page.
+ */
+function unimportedTagSuggestion(
+    validation: string,
+    jayHtml: JayHtmlSourceFile,
+): string | undefined {
+    if (!validation.includes(UNIMPORTED_TAG_ERROR)) return undefined;
+    if (!jayHtml.headlessImports.some((imp) => imp.template)) return undefined;
+    return 'Run `jay-stack sync` to add the headless imports its templates declare.';
+}
+
 /**
  * DL#196 §5 — detect a template-inclusion cycle among design-system regions.
  *
@@ -1637,7 +1686,10 @@ export function checkRegionRecursion(
     readFile: (absPath: string) => string | undefined,
 ): string[] {
     if (!jayHtml.headlessImports.some((imp) => imp.template)) return [];
-    const { errors } = materialise(pageHtml, buildMaterialiseOptions(pageDir, jayHtml, readFile));
+    const { errors } = materialise(
+        pageHtml,
+        buildMaterialiseContext(pageDir, pageHtml, readFile).options,
+    );
     return errors.filter((e) => e.startsWith('template inclusion cycle'));
 }
 
@@ -2242,6 +2294,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                         file: relativePath,
                         message: validation,
                         stage: 'generate',
+                        suggestion: unimportedTagSuggestion(validation, parsedFile.val!),
                     });
                 }
                 const serverElementFile = generateServerElementFile(parsedFile.val!);
@@ -2528,6 +2581,10 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                 }
             }
 
+            for (const message of checkUnusedHeadlessImports(parsedFile.val!)) {
+                warnings.push({ file: relativePath, message });
+            }
+
             // Try to generate the code (without writing to disk)
             const generatedFile = generateElementFile(
                 parsedFile.val!,
@@ -2541,6 +2598,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                         file: relativePath,
                         message: validation,
                         stage: 'generate',
+                        suggestion: unimportedTagSuggestion(validation, parsedFile.val!),
                     });
                 }
                 if (options.verbose) {

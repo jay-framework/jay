@@ -25,7 +25,7 @@ import {
 } from '@jay-framework/compiler-jay-html';
 import { materialise } from '@jay-framework/compiler-inline-composition';
 import { parse as parseHtml, TextNode } from 'node-html-parser';
-import { buildMaterialiseOptions } from './materialise-context';
+import { buildMaterialiseContext, type CarriedImport } from './materialise-context';
 import {
     splitScopeBlocks,
     tokenizeCss,
@@ -42,8 +42,10 @@ export interface SyncPageResult {
     changed: boolean;
     /** number of design-system regions (`<jay:X>` with `template=`) in the page. */
     regions: number;
-    /** hard errors — a template-inclusion cycle, or an unresolvable `template=`. */
+    /** hard errors — a template-inclusion cycle, an unresolvable `template=`, a nested import tag conflict. */
     errors: string[];
+    /** non-fatal findings — a skipped keyed template import, differing plugin props (DL#289). */
+    warnings: string[];
 }
 
 /**
@@ -60,18 +62,22 @@ export function syncPageContent(
 ): SyncPageResult {
     const regions = countDesignSystemRegions(jayHtml);
     if (regions === 0) {
-        return { content: rawPage, changed: false, regions: 0, errors: [] };
+        return { content: rawPage, changed: false, regions: 0, errors: [], warnings: [] };
     }
 
-    const opts = buildMaterialiseOptions(pageDir, jayHtml, readFile, { preserveOverrides: true });
-    const { html, css, errors } = materialise(rawPage, opts);
-    const merged = mergeScopeCss(html, css);
+    const context = buildMaterialiseContext(pageDir, rawPage, readFile, {
+        preserveOverrides: true,
+    });
+    const { html, css, errors: materialiseErrors } = materialise(rawPage, context.options);
+    const errors = [...materialiseErrors, ...context.errors];
+    const withImports = mergeHeadImports(html, context.nestedImports());
+    const merged = mergeScopeCss(withImports, css);
 
     // Compare prettified forms so whitespace/formatting differences (template body vs page indentation)
     // are not counted as "a change" — only semantic re-flattening / CSS injection marks the page changed.
     const content = prettifyHtml(merged);
     const changed = content !== prettifyHtml(rawPage);
-    return { content, changed, regions, errors };
+    return { content, changed, regions, errors, warnings: context.warnings };
 }
 
 /** Count `<jay:X>` regions whose contract carries `template=` provenance (the sync/validate subjects). */
@@ -91,6 +97,52 @@ function countDesignSystemRegions(jayHtml: JayHtmlSourceFile): number {
     };
     visit(jayHtml.body);
     return count;
+}
+
+/**
+ * DL#289 — add the headless imports that flattened templates declare to the page `<head>`, so the
+ * flattened body compiles on its own. `imports` holds only tags the page head does not declare yet (the
+ * materialise context dedupes against the page), so a page-authored import always wins and a re-sync adds
+ * nothing. New imports go after the last headless import (else at the end of `<head>`), in collection order.
+ */
+function mergeHeadImports(html: string, imports: CarriedImport[]): string {
+    if (imports.length === 0) return html;
+    const root = parseHtml(html, { blockTextElements: { script: true, style: true } });
+    const head = root.querySelector('head');
+    if (!head) return html;
+
+    const scripts = renderImports(imports);
+    const lastImport = head.querySelectorAll('script[type="application/jay-headless"]').pop();
+    if (lastImport) lastImport.insertAdjacentHTML('afterend', scripts);
+    else head.insertAdjacentHTML('beforeend', scripts);
+    return root.toString();
+}
+
+function renderImports(imports: CarriedImport[]): string {
+    return imports.map((imp) => '\n' + renderImport(imp)).join('');
+}
+
+export function renderImport(imp: CarriedImport): string {
+    const attributes = imp.attributes
+        .map(([name, value]) => `${name}="${escapeAttribute(value)}"`)
+        .join(' ');
+    const body = dedent(imp.body);
+    return `<script ${attributes}>${body ? `\n${body}\n` : ''}</script>`;
+}
+
+function escapeAttribute(value: string): string {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+}
+
+/** Strip the common leading indentation and surrounding blank lines of a YAML script body. */
+function dedent(text: string): string {
+    const lines = text
+        .replace(/^\s*\n/, '')
+        .trimEnd()
+        .split('\n');
+    const indents = lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length);
+    const common = indents.length ? Math.min(...indents) : 0;
+    return lines.map((l) => l.substring(common)).join('\n');
 }
 
 /**
@@ -279,6 +331,9 @@ export async function runSync(
             }
         });
 
+        for (const warning of result.warnings) {
+            logger.warn(chalk.yellow(`⚠ ${relativePath}: ${warning}`));
+        }
         if (result.errors.length > 0) {
             for (const err of result.errors) logger.error(chalk.red(`✗ ${relativePath}: ${err}`));
             hadError = true;

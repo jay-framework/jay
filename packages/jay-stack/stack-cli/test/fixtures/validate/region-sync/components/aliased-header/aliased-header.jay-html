@@ -1,0 +1,17 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./aliased-header.jay-contract"></script>
+  <script type="application/jay-headless"
+          contract="../logo/logo.jay-contract"
+          template="../logo/logo.jay-html"
+          as="brand-logo"></script>
+</head>
+<body>
+  <header class="aliased-header">
+    <jay:brand-logo>
+      <a class="logo stale">Stale logo copy</a>
+    </jay:brand-logo>
+    <span class="header-title">{title}</span>
+  </header>
+</body>
+</html>
