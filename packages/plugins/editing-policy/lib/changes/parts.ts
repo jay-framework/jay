@@ -55,6 +55,16 @@ function markerName(el: HTMLElement): string | undefined {
     return el.getAttribute(POLICY_ATTR) || undefined;
 }
 
+/**
+ * A `<script>` that runs is `code`, wherever it is: it is not confined to its part, and its text is not
+ * `content` (DL#289). Jay's own scripts and JSON are data.
+ */
+export function isExecutableScript(el: HTMLElement): boolean {
+    if (el.rawTagName?.toLowerCase() !== 'script') return false;
+    const type = el.getAttribute('type')?.trim() ?? '';
+    return !/^application\/(jay-|(ld\+)?json$)/.test(type);
+}
+
 export interface Marker {
     name: string;
     /** The names of the parts around it, outermost first. */
@@ -192,6 +202,7 @@ export function collectPartGroups(root: HTMLElement, names: Set<string>): Map<st
                 }
             }
             if (el.rawTagName?.toLowerCase() === 'style') continue; // css.ts
+            if (isExecutableScript(el)) continue; // scripts.ts
             elOut.addElement(el, elDepth, chainKey(elFull));
             walk(el, elDepth + 1, elChain, elFull, elOut);
         }

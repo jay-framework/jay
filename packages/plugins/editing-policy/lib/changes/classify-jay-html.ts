@@ -4,6 +4,7 @@ import { contentAttributes } from './attributes.js';
 import { splitStructureChange, StructureChange, TokenCheck } from './content-edits.js';
 import { changedCss, CssEvidence } from './css.js';
 import { changedMarkers } from './markers.js';
+import { changedScriptChains } from './scripts.js';
 import { Change } from './types.js';
 import {
     chainKey,
@@ -22,7 +23,7 @@ import {
 // attributes (content), and structure with all other attributes (design). Changed CSS is judged at the
 // parts it reaches (css.ts).
 
-const KINDS = ['content', 'design', 'css'] as const;
+const KINDS = ['content', 'design', 'css', 'code'] as const;
 type JayHtmlKind = (typeof KINDS)[number];
 
 /** The elements of a `.jay-html` change on both sides: all instances of its part group. */
@@ -137,7 +138,7 @@ function emitKind(
 ): Change {
     const at = location(chain);
     const where = at.section ? `${path}#${at.section}` : path;
-    const what = kind === 'css' ? 'CSS' : kind;
+    const what = { css: 'CSS', code: 'script' }[kind as string] ?? kind;
     const change: Change = { kind, path, ...at, lines, summary: `${what} changed in ${where}` };
     changes.push(change);
     return change;
@@ -238,7 +239,9 @@ export function classifyJayHtmlFile(
     for (const g of [...baseGroups.values(), ...candGroups.values()]) {
         groups.set(chainKey(g.chain), g.chain);
     }
-    const css = changedCss(base, cand, shared, (chain) => chain.filter((n) => baseNames.has(n)));
+    const known = (chain: string[]) => chain.filter((n) => baseNames.has(n));
+    const css = changedCss(base, cand, shared, known);
+    const scripts = changedScriptChains(base, cand, known);
     const parts = [...groups.values()].filter((c) => c.length > 0).sort(compareChains);
     for (const chain of [...parts, []]) {
         const key = chainKey(chain);
@@ -265,6 +268,7 @@ export function classifyJayHtmlFile(
                 ? chains([structure.design.base, structure.design.cand])
                 : new Set<string>(),
             css: new Set(css.keys()),
+            code: new Set(scripts.keys()),
         };
         for (const full of fullChains) {
             for (const kind of KINDS) {
@@ -273,17 +277,21 @@ export function classifyJayHtmlFile(
                 const change = emitKind(changes, path, full, kind, lines);
                 if (kind === 'content' && tagged.has(at)) change.formatting = true;
                 if (kind === 'css') cssEvidence.set(change, css.get(at)!.evidence);
-                else {
+                else if (kind !== 'code') {
                     const { contentElements } = structure;
                     evidence.set(change, { ...found, contentElements, text: text.has(at) });
                 }
             }
             css.delete(chainKey(full));
+            scripts.delete(chainKey(full));
         }
     }
     // A part that only the candidate has at this place.
     for (const left of [...css.values()].sort((x, y) => compareChains(x.chain, y.chain))) {
         cssEvidence.set(emitKind(changes, path, left.chain, 'css'), left.evidence);
+    }
+    for (const chain of [...scripts.values()].sort(compareChains)) {
+        emitKind(changes, path, chain, 'code');
     }
 
     return changes;

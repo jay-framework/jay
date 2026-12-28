@@ -52,7 +52,7 @@ part around it. The marked tag itself (its classes, attributes and region props)
 
 ## Working inside a part you own
 
-With `design: yes` on a part you may change everything in it: text, structure, classes and CSS. You may also
+With `design: yes` on a part you may change everything in it: text, structure, classes and CSS, but not scripts. You may also
 add, remove and reorder marked elements in it, for example to let someone else edit one line:
 
 ```html
@@ -83,9 +83,10 @@ add, remove and reorder marked elements in it, for example to let someone else e
 - **`content`**: text; `src`, `srcset`, `alt` and `poster` of images and media; `href` of links; adding and
   removing content tags such as `<strong>`, `<em>`, `<li>` or `<p>` without classes; and `color`, `font-*`,
   `line-height` and `letter-spacing` as an inline style, if the value is a design token (or a `var(…)` of one).
-- **`design`**: everything else in the page's markup and CSS. It includes `content`.
+- **`design`**: everything else in the page's markup and CSS, except `<script>`, which needs `code`. It includes
+  `content`.
 - **`design: designSystemOnly`**: adding regions of the design system as `jay-stack sync` writes them. Changing
-  a region's markup or CSS after that needs `design: yes`.
+  a region's markup or CSS after that needs `design: yes`. It includes `content` too.
 
 ## Changing a marker is itself governed
 

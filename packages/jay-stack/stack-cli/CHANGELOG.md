@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking (DL#289):** `jay-stack validate` reports `SCRIPT-IN-BODY` (error) for a `<script>` in the `<body>`,
+  also with `jay-script="allow"`. Move it to the `<head>`, with `async` or `defer`.
 - **Fix (DL#288):** `jay-stack validate` no longer crashes on valid code with `for (;;)` or object
   spread in a component file or its imports. A crash in code analysis now names the source file and
   line (`Code analysis failed at src/lib/carousel.ts:6: …`), also for plugin validators.

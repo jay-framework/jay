@@ -52,7 +52,7 @@ describe('describeRole (DL#285 §7)', () => {
             'content and design: yes; create, code, delete, policy: no; publish: direct',
             'design: yes; content, create, code, delete, policy: no; publish: direct',
             'content, design, create, code, delete, policy: no; except src/pages/** design: yes',
-            'design: design-system only; content, create, code, delete, policy: no; publish: direct',
+            'content: yes; design: design-system only; create, code, delete, policy: no; publish: direct',
         ]);
     });
 

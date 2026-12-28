@@ -17,4 +17,4 @@ roles:
       rules: { design: designSystemOnly }
 ---
 
-`design: yes` covers the text and the CSS of a page.
+`design: yes` covers the text and the CSS of a page. `designSystemOnly` covers the text.

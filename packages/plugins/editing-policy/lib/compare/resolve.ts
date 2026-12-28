@@ -100,7 +100,8 @@ export interface GoverningRule extends ResolvedRule {
 
 /**
  * Like {@link resolveRule}, with the values other rules imply taking part in the cascade: `edit: no`
- * locks everything, and in a `.jay-html` file `design: yes` includes `content: yes` (DL#289 §3). For
+ * locks everything, and in a `.jay-html` file `design: yes` and
+ * `designSystemOnly` include `content: yes` (DL#289 §3). For
  * `formatting`, which is content tags and token styles, `design: no` counts as `content: no` too.
  */
 export function resolveGoverningRule(
@@ -112,9 +113,10 @@ export function resolveGoverningRule(
     const cands = candidates(compiled, target, [ruleName, 'edit']);
     if (ruleName === 'content' && target.path.endsWith('.jay-html')) {
         cands.push(
-            ...candidates(compiled, target, ['design']).filter(
-                (c) => c.value === 'yes' || (formatting && c.value === 'no'),
-            ),
+            ...candidates(compiled, target, ['design']).flatMap((c) => {
+                if (c.value === 'no') return formatting ? [c] : [];
+                return [{ ...c, value: 'yes' }];
+            }),
         );
     }
     const won = winner(cands);

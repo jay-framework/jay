@@ -189,6 +189,7 @@ The core `jay-stack validate` emits four warnings that nudge you to reuse UI thr
 | `HTML-CONTENT-TRUST` (warning)                     | `jay-stack: allow-html-content: ["<key>.<tag path>"]`, or `jay-validations="HTML-CONTENT-TRUST"` on the import — see `developer/html-safety.md` |
 | `INLINE-EVENT-HANDLER` (error)                     | `jay-stack: allow-inline-handler: ["<element>@<attr>"]` — see `developer/html-safety.md`                                                        |
 | `JAVASCRIPT-URL` (error)                           | `jay-stack: allow-javascript-url: ["<exact value>"]` — see `developer/html-safety.md`                                                           |
+| `SCRIPT-IN-BODY` (error)                           | Not suppressible — move the script to the `<head>`, see `script-tags.md`                                                                        |
 | Missing `#fragment` anchor / TODO link (DL#210 v2) | Not suppressible — fix the anchor id, or replace the `todo:` href                                                                               |
 
 ```html

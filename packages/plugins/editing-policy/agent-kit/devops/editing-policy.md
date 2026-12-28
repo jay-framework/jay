@@ -51,8 +51,8 @@ governed too** (a component's `.jay-html`/`.ts`/`.css` is judged by the selector
 | Rule                | Values                                   | Governs                                                                                                                                                                          |
 | ------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `content`           | yes / no                                 | In `.jay-html`: text, the address and alt text of images and media, `href` of links, content tags (`<strong>`, `<li>`, `<p>`, …), and text color and font from the design tokens |
-| `design`            | yes / no / designSystemOnly              | In `.jay-html`: structure, classes, styles and `<style>`. Also `.css` files and component `.jay-html` files. `yes` includes `content`                                            |
-| `code`              | yes / no                                 | Every other file: `.ts`, `.jay-contract`, `package.json`, lockfiles, config, markdown. Also adding and deleting them                                                             |
+| `design`            | yes / no / designSystemOnly              | In `.jay-html`: structure, classes, styles and `<style>`. Also `.css` files and component `.jay-html` files. `yes` includes `content`, and so does `designSystemOnly`            |
+| `code`              | yes / no                                 | Every other file: `.ts`, `.jay-contract`, `package.json`, lockfiles, config, markdown. Also adding and deleting them, and `<script>` elements in `.jay-html`                     |
 | `create` / `delete` | yes / no (`create` also `from-template`) | Pages only: a `page.jay-html` under `src/pages`. A page's `page.ts` still needs `code`                                                                                           |
 | `policy`            | yes / no                                 | `jay-policy` markers and the policy file (default **no**)                                                                                                                        |
 | `overrideRoute`     | any / from-template / no                 | Page folders overriding a plugin route                                                                                                                                           |
@@ -63,11 +63,13 @@ governed too** (a component's `.jay-html`/`.ts`/`.css` is judged by the selector
 Images, fonts and media files are not governed. `css`, `dependencies`, `config` and `rename` no longer exist;
 `validate` names the replacement.
 
-- **`design: yes` includes `content`**, also from another selector. To allow the look but not the text, set
+- **`design: yes` and `designSystemOnly` include `content`**, also from another selector. To allow the look but not the text, set
   `content: no` on the same or a nearer selector. An explicit `design: no` also denies content tags and
   token styles, so `content: yes, design: no` opens only the text, images and links that are there.
 - **`design: designSystemOnly`** allows adding regions of the design system exactly as `jay-stack sync` writes
-  them, with their CSS, and plain elements with token styles. It does not include `content`.
+  them, with their CSS, and plain elements with token styles.
+- **A `<script>` in a page or component needs `code`**, to add, change or remove it, also in a new page. It runs
+  for the whole page, so `design` on a section can't cover it. Jay's own `application/jay-…` scripts are not code.
 - **CSS needs `design` wherever it reaches.** A rule in `@scope (.hero) to (.price)` needs it at the parts that
   contain or are inside `.hero`. Any other rule in a `<style>` needs it for the whole file.
 - **Moving a file** is a removal at the old path and an addition at the new one; both have to be allowed.

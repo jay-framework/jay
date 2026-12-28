@@ -12,13 +12,13 @@
     }
   },
   {
-    "why": "design by review, regions directly",
+    "why": "design by review, content and regions directly",
     "roles": ["composer", "stylist"],
     "file": "src/pages/page.jay-html",
     "parts": [],
     "edits": {
-      "content": "review",
-      "contentTags": "review",
+      "content": "publish",
+      "contentTags": "publish",
       "designSystem": "publish",
       "design": "review"
     }
@@ -48,13 +48,13 @@
     }
   },
   {
-    "why": "designSystemOnly denies other design",
+    "why": "designSystemOnly includes content and denies other design",
     "roles": ["composer"],
     "file": "src/pages/page.jay-html",
     "parts": [],
     "edits": {
-      "content": "denied",
-      "contentTags": "denied",
+      "content": "publish",
+      "contentTags": "publish",
       "designSystem": "publish",
       "design": "denied"
     }

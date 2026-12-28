@@ -42,8 +42,8 @@ const ASSET_EXT = new Set([
 /** The rules that decide an edit to a file of this type (DL#289 §5). Assets are not governed. */
 export function editRulesFor(path: string): RuleName[] {
     if (path === POLICY_FILE) return ['policy'];
-    // Adding or removing a `jay-policy` marker is a `policy` change (markers.ts).
-    if (path.endsWith('.jay-html')) return ['content', 'design', 'policy'];
+    // A `jay-policy` marker is a `policy` change (markers.ts), and a `<script>` is `code` (scripts.ts).
+    if (path.endsWith('.jay-html')) return ['content', 'design', 'code', 'policy'];
     if (ext(path) === 'css') return ['design'];
     return isAsset(path) ? [] : ['code'];
 }

@@ -773,7 +773,6 @@ Then `yarn confirm:changed`.
 
 ### Known limits
 
-- `design: yes` on a section allows a `<script>` in it, as before, and a script is not confined to the section. Only `designSystemOnly` and `content` exclude it.
 - Removing a region also removes its content tags, so a role with `design: no` gets two findings for it.
 - An element whose class changes, next to a removed one with the same tag, may be paired with the wrong one. The result is `design`, never less.
 
@@ -781,10 +780,10 @@ Then `yarn confirm:changed`.
 
 | Tests                         | Result  |
 | ----------------------------- | ------- |
-| `editing-policy`              | 821/821 |
+| `editing-policy`              | 889/889 |
 | `compiler-inline-composition` | 102/102 |
 | `design-system-validator`     | 437/437 |
-| `stack-cli`                   | 366/366 |
+| `stack-cli`                   | 367/367 |
 | smoke test example            | 178/178 |
 
 - `edits` agrees with `compare` for every `compare-roles/` case with a single kind of edit, except four `sync` cases and a deleted file, which only `compare` can judge (criterion 35).
@@ -798,3 +797,14 @@ Then `yarn confirm:changed`.
 - §3, "check first whether that package can be reused" for `postcss`: `diffCss` doesn't expose the rules, so the plugin depends on `postcss` itself. Comparing rule by rule works.
 - §3, "the alignment in `changedOwners` can also return which elements it paired": true after moving it to a shared `lib/changes/align.ts`.
 - §10, the size of the library: 63 KB gzipped, not 42 KB.
+
+### Changes after review (owner, 2026-12-28)
+
+1. ↩️ **`designSystemOnly` includes `content`**, as `yes` does, and in the same place of the cascade. This reverses Q11's last line and the last row of the first table in §3. An explicit `content: no` still wins, and a nearer `design: no` still denies content tags. Deviation 4 no longer applies.
+2. **A `<script>` that runs needs `code`,** wherever it is in a `.jay-html`: to add, change or remove it, and in an added page or component. Before, its text was `content` and its element `design`, so a copywriter could edit an inline script, and `create` alone could bring one in. Moving a page that has one needs no `code`. `application/jay-…` scripts and JSON-LD are data and are judged as before. `rules.publish` of a `.jay-html` now takes `code` into account.
+3. **`validate` reports a script in the `<body>` as an error,** `SCRIPT-IN-BODY`, also with `jay-script="allow"`. It can't be suppressed: jay writes every body script at the end of the page (`generate-ssr-response.ts:242` ✅ read), so the head with `defer` does the same.
+4. **Scripts in the `<head>` stay as they are:** an error without `jay-script="allow"`, silent with it (`jay-html-parser.ts` `validateAndCollectScripts` ✅ read). The guide said that external ones only give a warning; it is corrected.
+
+**Known limit:** an `on…` attribute also runs code but is still `design`. `validate` reports it as an error (`INLINE-EVENT-HANDLER`).
+
+**Claim falsified:** decision 14 and Q16 allow a script that is part of a region's template. It now needs `code`, and `validate` rejects it in the body.

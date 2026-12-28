@@ -1022,11 +1022,11 @@ function validateAndCollectScripts(
 
         if (src) {
             validations.push(
-                `External scripts should be explicitly marked. If this script is required (e.g., analytics or tag manager), add jay-script="allow". Prefer page.ts for page behavior. See designer/script-tags.md.`,
+                `External scripts should be explicitly marked. If this script is required (e.g., analytics or tag manager), put it in the <head> with jay-script="allow". Prefer page.ts for page behavior. See designer/script-tags.md.`,
             );
         } else if (inline) {
             validations.push(
-                `Inline scripts are not supported in jay-html. Use page.ts with makeJayStackComponent for page behavior. If this is a third-party script that must be included as-is, add jay-script="allow". See designer/script-tags.md.`,
+                `Inline scripts are not supported in jay-html. Use page.ts with makeJayStackComponent for page behavior. If this is a third-party script that must be included as-is, put it in the <head> with jay-script="allow". See designer/script-tags.md.`,
             );
         }
     }

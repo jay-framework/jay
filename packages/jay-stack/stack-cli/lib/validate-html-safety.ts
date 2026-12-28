@@ -5,6 +5,7 @@
  * - `HTML-CONTENT-TRUST` (warning): a jay-html text binding resolves to an `html-content` contract tag.
  * - `INLINE-EVENT-HANDLER` (error): an `on*` attribute on an HTML/SVG element.
  * - `JAVASCRIPT-URL` (error): a static URL attribute with a `javascript:`, `vbscript:` or `data:text/html` URL.
+ * - `SCRIPT-IN-BODY` (error, DL#289): a `<script>` that runs, in the body, also with `jay-script="allow"`.
  *
  * Every message starts with its rule id and names the agent-kit guide.
  */
@@ -14,14 +15,18 @@ import type { Contract, ContractTag, JayHtmlSourceFile } from '@jay-framework/co
 import { camelCase, isHtmlContentType } from '@jay-framework/compiler-shared';
 import { resolveContractLinks } from './validate';
 
-/** Runs the three rules for one jay-html file: warnings and errors by severity. */
+/** Runs the rules for one jay-html file: warnings and errors by severity. */
 export function checkHtmlSafety(
     jayHtml: JayHtmlSourceFile,
     jayHtmlPath: string,
 ): { warnings: string[]; errors: string[] } {
     return {
         warnings: checkHtmlContentTrust(jayHtml, path.dirname(jayHtmlPath)),
-        errors: [...checkInlineEventHandlers(jayHtml), ...checkJavascriptUrls(jayHtml)],
+        errors: [
+            ...checkInlineEventHandlers(jayHtml),
+            ...checkJavascriptUrls(jayHtml),
+            ...checkBodyScripts(jayHtml),
+        ],
     };
 }
 
@@ -96,6 +101,25 @@ export function checkJavascriptUrls(jayHtml: JayHtmlSourceFile): string[] {
         }
     }
     return errors;
+}
+
+const DATA_SCRIPT_TYPES = ['application/ld+json', 'application/json'];
+
+/**
+ * Not suppressible: Jay writes every body script at the end of the page, so its place in the body never
+ * matters, and in the head it is in view and guarded by the `code` rule of an editing policy.
+ */
+export function checkBodyScripts(jayHtml: JayHtmlSourceFile): string[] {
+    return (jayHtml.scripts ?? [])
+        .filter(({ position }) => position === 'body')
+        .filter(({ attributes }) => !DATA_SCRIPT_TYPES.includes(attributes.type))
+        .map(({ src }) => {
+            const script = src ? `<script src="${src}">` : 'An inline <script>';
+            return (
+                `SCRIPT-IN-BODY: ${script} is in the <body>. Move it to the <head>, with async or defer if ` +
+                `it is external, or write the behavior in page.ts. See agent-kit/designer/script-tags.md.`
+            );
+        });
 }
 
 /** Browsers ignore tabs/newlines inside a URL scheme, and schemes are case-insensitive. */

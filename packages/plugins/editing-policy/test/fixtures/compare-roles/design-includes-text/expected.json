@@ -1,8 +1,5 @@
 {
-  "both": {
-    "disposition": "PUBLISH",
-    "findings": []
-  },
+  "both": { "disposition": "PUBLISH", "findings": [] },
   "notext": {
     "disposition": "REVIEW",
     "findings": [
@@ -15,19 +12,10 @@
       }
     ]
   },
-  "hero": {
-    "disposition": "PUBLISH",
-    "findings": []
-  },
+  "hero": { "disposition": "PUBLISH", "findings": [] },
   "system": {
     "disposition": "REVIEW",
     "findings": [
-      {
-        "severity": "review",
-        "ruleId": "content:unset",
-        "at": "src/pages/page.jay-html",
-        "role": "system"
-      },
       {
         "severity": "review",
         "ruleId": "design:designSystemOnly",

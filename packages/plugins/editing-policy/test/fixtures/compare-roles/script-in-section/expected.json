@@ -1,0 +1,50 @@
+{
+  "designer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "designer"
+      }
+    ]
+  },
+  "writer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "writer"
+      }
+    ]
+  },
+  "composer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "composer"
+      }
+    ]
+  },
+  "developer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  },
+  "hero": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "code:unset",
+        "at": "src/pages/page.jay-html#hero",
+        "role": "hero"
+      }
+    ]
+  }
+}

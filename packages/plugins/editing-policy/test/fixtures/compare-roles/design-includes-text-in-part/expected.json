@@ -1,8 +1,5 @@
 {
-  "opened": {
-    "disposition": "PUBLISH",
-    "findings": []
-  },
+  "opened": { "disposition": "PUBLISH", "findings": [] },
   "closed": {
     "disposition": "REVIEW",
     "findings": [
@@ -15,10 +12,7 @@
       }
     ]
   },
-  "nodesign": {
-    "disposition": "PUBLISH",
-    "findings": []
-  },
+  "nodesign": { "disposition": "PUBLISH", "findings": [] },
   "locked": {
     "disposition": "REVIEW",
     "findings": [
@@ -31,16 +25,5 @@
       }
     ]
   },
-  "system": {
-    "disposition": "REVIEW",
-    "findings": [
-      {
-        "severity": "review",
-        "ruleId": "content:no",
-        "at": "src/pages/page.jay-html#hero",
-        "role": "system",
-        "selector": "**"
-      }
-    ]
-  }
+  "system": { "disposition": "PUBLISH", "findings": [] }
 }

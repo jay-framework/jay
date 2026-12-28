@@ -1,6 +1,7 @@
 import { Change, ChangeKind, Tree } from './types.js';
 import { basename, ext, isAsset, POLICY_FILE } from '../policy/file-types.js';
 import { classifyJayHtmlFile } from './classify-jay-html.js';
+import { hasExecutableScript } from './scripts.js';
 import { TokenCheck } from './content-edits.js';
 import { pageTokens } from './page-tokens.js';
 
@@ -66,7 +67,7 @@ function classifyManifest(path: string, base: string, cand: string): Change[] {
 
 function wholeFileChange(path: string, action: 'create' | 'delete'): Change[] {
     const kind = fileKind(path, action);
-    // The content is not needed, so an added or deleted file is never read.
+    // The content of other files is not needed, so they are not read.
     return kind
         ? [{ kind, path, summary: `${action === 'create' ? 'added' : 'deleted'} ${path}` }]
         : [];
@@ -179,7 +180,12 @@ export function classifyChanges(baseline: Tree, candidate: Tree): Change[] {
         const c = candidate.read(p);
         if (b !== c) changes.push(...classifyModifiedFile(p, b, c, tokensOf(candidate, p)));
     }
-    for (const p of added) changes.push(...wholeFileChange(p, 'create'));
+    for (const p of added) {
+        changes.push(...wholeFileChange(p, 'create'));
+        if (p.endsWith('.jay-html') && hasExecutableScript(candidate.read(p))) {
+            changes.push({ kind: 'code', path: p, summary: `script added in ${p}` });
+        }
+    }
     for (const p of removed) changes.push(...wholeFileChange(p, 'delete'));
 
     return changes;
