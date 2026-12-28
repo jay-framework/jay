@@ -1,0 +1,16 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    items:
+        - id: string
+          name: string
+    async po1:
+        ps2: string
+    </script>
+</head>
+<body>
+<div><span data-jay-dynamic="{title ^= 'x'}">{title ^= 'x'}</span></div>
+</body>
+</html>

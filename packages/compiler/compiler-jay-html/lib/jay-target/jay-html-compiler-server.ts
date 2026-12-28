@@ -21,7 +21,7 @@ import {
     parseServerTemplateExpression,
     parseStyleDeclarations,
     parseTextExpression,
-    ServerTargetValidationError,
+    ServerValidations,
     toBooleanCondition,
     validationsOf,
     Variables,
@@ -93,6 +93,8 @@ interface ServerContext {
     parentHasInteractiveChildren: boolean;
     /** Headless instances rendered so far, for the generated `toClientViewState` (DL#261). */
     instanceProjections: HeadlessInstanceProjection[];
+    /** Invalid-binding validations of the whole file, one per source location (DL#296). */
+    validations: ServerValidations;
 }
 
 /** Helper: create a single-line w() statement as a RenderFragment */
@@ -116,7 +118,7 @@ function renderServerNode(node: Node, context: ServerContext): RenderFragment {
     if (node.nodeType === NodeType.TEXT_NODE) {
         if (isIgnorableWhitespace(node)) return RenderFragment.empty();
         // Use template PEG rule to get raw accessor (no dt() wrapping)
-        const [fragment, isDynamic] = parseServerText(node, context.variables);
+        const [fragment, isDynamic] = parseServerText(node, context.variables, context.validations);
         if (isDynamic) {
             const text = w(
                 context.indent,
@@ -167,6 +169,7 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
             condition,
             variables,
             () => parseCondition(condition, variables).validations,
+            context.validations.at(element, 'if'),
         );
         // Force coordinate assignment on conditional elements to keep the coordinate
         // counter aligned with the hydrate target (which always assigns coordinates
@@ -220,7 +223,7 @@ function renderServerElement(element: HTMLElement, context: ServerContext): Rend
         const itemHtmlContent = findHtmlContentBindings(childNodes, forEachVariables);
         const htmlContentChild =
             itemHtmlContent.length > 0
-                ? soleHtmlContentFragment(childNodes, forEachVariables)
+                ? soleHtmlContentFragment(childNodes, forEachVariables, context.validations)
                 : null;
         if (itemHtmlContent.length > 0 && !htmlContentChild)
             return new RenderFragment('', Imports.none(), [
@@ -402,6 +405,7 @@ function renderServerHeadlessInstance(
             ifCondition,
             context.variables,
             () => parseCondition(ifCondition, context.variables).validations,
+            context.validations.at(element, 'if'),
         );
         conditionValidations = renderedCondition.validations;
         result = [
@@ -474,6 +478,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                     toBooleanCondition(attrValue),
                     variables,
                     elementParseForAttribute(attrCanonical, attrValue, variables),
+                    context.validations.at(element, attrCanonical),
                 );
                 parts.push(
                     new RenderFragment(
@@ -486,6 +491,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                 escapeForGrammar(attrValue),
                 variables,
                 elementParseForAttribute(attrCanonical, attrValue, variables),
+                context.validations.at(element, attrCanonical),
             );
             if (isDynamic) {
                 parts.push(
@@ -500,7 +506,11 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                 parts.push(w(indent, `' ${attrName}="${escaped}"'`));
             }
         } else if (attrCanonical === 'class') {
-            const classExpr = parseServerClassExpression(attrValue, variables);
+            const classExpr = parseServerClassExpression(
+                attrValue,
+                variables,
+                context.validations.at(element, attrCanonical),
+            );
             if (classExpr.imports.has(Import.dynamicAttribute)) {
                 const rawExpr = classExpr.rendered.replace(/^da\(\w+ => /, '').replace(/\)$/, '');
                 const classImports = classExpr.imports.has(Import.classNames)
@@ -518,6 +528,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                 escapeForGrammar(attrValue),
                 variables,
                 elementParseForAttribute(attrCanonical, attrValue, variables),
+                context.validations.at(element, attrCanonical),
             );
             if (isDynamic) {
                 parts.push(
@@ -536,6 +547,7 @@ function renderServerAttributes(element: HTMLElement, context: ServerContext): R
                 escapeForGrammar(attrValue),
                 variables,
                 elementParseForAttribute(attrCanonical, attrValue, variables),
+                context.validations.at(element, attrCanonical),
             );
             if (isDynamic) {
                 parts.push(
@@ -580,7 +592,7 @@ const voidElements = new Set([
 function renderServerNodeAsString(node: Node, context: ServerContext): RenderFragment {
     if (node.nodeType === NodeType.TEXT_NODE) {
         if (isIgnorableWhitespace(node)) return RenderFragment.empty();
-        const [fragment, isDynamic] = parseServerText(node, context.variables);
+        const [fragment, isDynamic] = parseServerText(node, context.variables, context.validations);
         if (isDynamic) {
             return new RenderFragment(
                 `escapeHtml(String(${fragment.rendered}))`,
@@ -646,7 +658,7 @@ function renderServerElementAsString(
     // Determine coordinate
     let dynamicTextFragment: RenderFragment | null = null;
     if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
-        const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
+        const [fragment, isDynamic] = parseServerText(childNodes[0], variables, context.validations);
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -656,7 +668,7 @@ function renderServerElementAsString(
         overrideCoordinate !== undefined ||
         dynamicTextFragment !== null ||
         refName !== null ||
-        hasDynamicAttributeBindings(element, variables) ||
+        hasDynamicAttributeBindings(element, variables, context.validations) ||
         hasInteractiveChildElements(childNodes) ||
         hasMixedContentDynamicText(childNodes);
 
@@ -745,6 +757,7 @@ function renderServerAttributesAsString(
                 escapeForGrammar(attrValue),
                 variables,
                 elementParseForAttribute(attrCanonical, attrValue, variables),
+                context.validations.at(element, attrCanonical),
             );
             if (isDynamic) {
                 parts.push(
@@ -758,7 +771,11 @@ function renderServerAttributesAsString(
                 parts.push(new RenderFragment(`' ${attrName}="${escaped}"'`));
             }
         } else if (attrCanonical === 'class') {
-            const classExpr = parseServerClassExpression(attrValue, variables);
+            const classExpr = parseServerClassExpression(
+                attrValue,
+                variables,
+                context.validations.at(element, attrCanonical),
+            );
             if (classExpr.imports.has(Import.dynamicAttribute)) {
                 const rawExpr = classExpr.rendered.replace(/^da\(\w+ => /, '').replace(/\)$/, '');
                 const classImports = classExpr.imports.has(Import.classNames)
@@ -779,6 +796,7 @@ function renderServerAttributesAsString(
                 escapeForGrammar(attrValue),
                 variables,
                 elementParseForAttribute(attrCanonical, attrValue, variables),
+                context.validations.at(element, attrCanonical),
             );
             if (isDynamic) {
                 parts.push(
@@ -796,6 +814,7 @@ function renderServerAttributesAsString(
                 escapeForGrammar(attrValue),
                 variables,
                 elementParseForAttribute(attrCanonical, attrValue, variables),
+                context.validations.at(element, attrCanonical),
             );
             if (isDynamic) {
                 parts.push(
@@ -877,6 +896,7 @@ function renderServerElementContent(
             // Mirrors the hydrate target's data-jay-dynamic parse, which does not decode entities
             // (unlike parseServerText for text nodes) — keep the two in sync.
             () => parseTextExpression(escapeForGrammar(dataJayDynamic), variables).validations,
+            dataJayDynamicSite(element, context.validations),
         );
         if (isDynamic) {
             dynamicTextFragment = fragment;
@@ -891,7 +911,7 @@ function renderServerElementContent(
         }
     } else if (childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE) {
         const text = childNodes[0].innerText || '';
-        const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
+        const [fragment, isDynamic] = parseServerText(childNodes[0], variables, context.validations);
         if (isDynamic) {
             dynamicTextFragment = fragment;
         }
@@ -918,7 +938,7 @@ function renderServerElementContent(
         isConditional(element) ||
         dynamicTextFragment !== null ||
         refName !== null ||
-        hasDynamicAttributeBindings(element, variables) ||
+        hasDynamicAttributeBindings(element, variables, context.validations) ||
         hasInteractiveChildElements(childNodes) ||
         hasMixedContentDynamicTextInteractive(childNodes, context.interactivePaths) ||
         context.parentHasInteractiveChildren;
@@ -948,7 +968,7 @@ function renderServerElementContent(
     const htmlContentBindings = findHtmlContentBindings(childNodes, variables);
     const htmlContentFragment =
         htmlContentBindings.length > 0
-            ? (dynamicTextFragment ?? soleHtmlContentFragment(childNodes, variables))
+            ? (dynamicTextFragment ?? soleHtmlContentFragment(childNodes, variables, context.validations))
             : null;
     if (htmlContentBindings.length > 0 && !htmlContentFragment) {
         return new RenderFragment('', Imports.none(), [
@@ -1116,9 +1136,13 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
  * The accessor of an element's sole `{htmlContent}` text child, whatever its phase (DL#261). The
  * coordinate logic above drops non-interactive text fragments; html-content is emitted raw either way.
  */
-function soleHtmlContentFragment(childNodes: Node[], variables: Variables): RenderFragment | null {
+function soleHtmlContentFragment(
+    childNodes: Node[],
+    variables: Variables,
+    validations: ServerValidations,
+): RenderFragment | null {
     if (childNodes.length !== 1 || childNodes[0].nodeType !== NodeType.TEXT_NODE) return null;
-    const [fragment, isDynamic] = parseServerText(childNodes[0], variables);
+    const [fragment, isDynamic] = parseServerText(childNodes[0], variables, validations);
     return isDynamic ? fragment : null;
 }
 
@@ -1138,20 +1162,27 @@ function openTagEnd(element: HTMLElement, isVoid: boolean): string {
  * - Dynamic text is written through `escapeHtml`, so its static parts are decoded first (DL#262),
  *   or `a &amp; {x}` would be encoded twice.
  */
-function parseServerText(node: Node, variables: Variables): [RenderFragment, boolean] {
+function parseServerText(
+    node: Node,
+    variables: Variables,
+    validations: ServerValidations,
+): [RenderFragment, boolean] {
     const text = node.innerText || '';
     const options = { preserveWhitespace: isPreformatted(node) };
     const elementParse = () => parseTextBinding(text, variables, options).validations;
+    const site = validations.at(node, 'text');
     const html = parseServerTemplateExpression(
         escapeForGrammar(text, options),
         variables,
         elementParse,
+        site,
     );
     if (!html[1]) return html;
     const [fragment] = parseServerTemplateExpression(
         decodedGrammarInput(text, options),
         variables,
         elementParse,
+        site,
     );
     return [restoreBraceSentinels(fragment), true];
 }
@@ -1170,34 +1201,53 @@ function elementParseForAttribute(
     return () => parseAttributeBinding(attrCanonical, attrValue, variables).validations;
 }
 
-export function hasDynamicAttributeBindings(element: HTMLElement, variables: Variables): boolean {
+export function hasDynamicAttributeBindings(
+    element: HTMLElement,
+    variables: Variables,
+    validations: ServerValidations,
+): boolean {
     const attributes = element.attributes;
     for (const attrName of Object.keys(attributes)) {
         const attrCanonical = attrName.toLowerCase();
         if (isDirectiveAttribute(attrCanonical)) continue;
         const attrValue = attributes[attrName];
+        const site =
+            attrCanonical === 'data-jay-dynamic'
+                ? dataJayDynamicSite(element, validations)
+                : validations.at(element, attrCanonical);
         if (isBooleanMapping(attrCanonical)) {
             if (attrValue !== '') return true; // Dynamic boolean is always dynamic
-        } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
-            const [, isDynamic] = parseServerTemplateExpression(
-                escapeForGrammar(attrValue),
-                variables,
-                elementParseForAttribute(attrCanonical, attrValue, variables),
-            );
-            if (isDynamic) return true;
         } else if (attrCanonical === 'class') {
-            const classExpr = parseServerClassExpression(attrValue, variables);
+            const classExpr = parseServerClassExpression(attrValue, variables, site);
             if (classExpr.imports.has(Import.dynamicAttribute)) return true;
         } else {
             const [, isDynamic] = parseServerTemplateExpression(
                 escapeForGrammar(attrValue),
                 variables,
                 elementParseForAttribute(attrCanonical, attrValue, variables),
+                site,
             );
             if (isDynamic) return true;
         }
     }
     return false;
+}
+
+/**
+ * DL#296: the source location of a `data-jay-dynamic` binding. The slow-render pass writes the
+ * attribute with the same binding as the element's text, so when the sole text child carries the
+ * same binding, both are one location (the text node's) and report once.
+ */
+function dataJayDynamicSite(element: HTMLElement, validations: ServerValidations) {
+    const binding = element.getAttribute('data-jay-dynamic').trim();
+    const childNodes = filterContentNodes(element.childNodes, true);
+    const soleText =
+        childNodes.length === 1 && childNodes[0].nodeType === NodeType.TEXT_NODE
+            ? childNodes[0]
+            : null;
+    return soleText && (soleText.innerText || '').trim() === binding
+        ? validations.at(soleText, 'text')
+        : validations.at(element, 'data-jay-dynamic');
 }
 
 export function hasInteractiveChildElements(childNodes: Node[]): boolean {
@@ -1282,6 +1332,7 @@ export function generateServerElementFile(
         ),
         parentHasInteractiveChildren: false,
         instanceProjections: [],
+        validations: new ServerValidations(),
     };
 
     // Render root element — coordinate comes from jay-coordinate-base.
@@ -1299,23 +1350,15 @@ export function generateServerElementFile(
         new Set(), // No headful component imports in server-element target
         headlessContractNames,
     );
-    let rendered: RenderFragment;
-    try {
-        rendered =
-            rootComponentMatch !== null && rootComponentMatch.kind === 'headless-instance'
-                ? renderServerElement(rootElement.val as HTMLElement, context)
-                : renderServerElementContent(rootElement.val as HTMLElement, context, {
-                      isRoot: true,
-                  });
-    } catch (e) {
-        // DL#193 / DL#253: server-unsupported bindings and invalid expressions throw a
-        // `ServerTargetValidationError` from the parse choke points, which covers all render
-        // sites uniformly.
-        if (e instanceof ServerTargetValidationError) {
-            return new WithValidations('', e.validations);
-        }
-        throw e;
-    }
+    const rendered =
+        rootComponentMatch !== null && rootComponentMatch.kind === 'headless-instance'
+            ? renderServerElement(rootElement.val as HTMLElement, context)
+            : renderServerElementContent(rootElement.val as HTMLElement, context, {
+                  isRoot: true,
+              });
+    // DL#253 / DL#296: invalid bindings were reported to the collector; the file gets no output.
+    if (context.validations.messages.length > 0)
+        return new WithValidations('', [...rendered.validations, ...context.validations.messages]);
 
     const viewStateType = jayFile.types.name;
 

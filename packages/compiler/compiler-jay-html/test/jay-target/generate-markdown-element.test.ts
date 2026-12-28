@@ -89,3 +89,17 @@ describe('generate jay-html markdown element (DL#257)', () => {
         expect(await renderMarkdownBody(renderMarkdown, vs)).toEqual(await readExpected(folder));
     });
 });
+
+/**
+ * Bug: the markdown target stops at the first invalid binding.
+ * Found in: Design Log #296 (criterion 4).
+ * Expected: both invalid bindings reported, no output.
+ * Actual: only the first message — the DL#253 throw aborts the render.
+ */
+describe('markdown target reports every invalid binding (DL#296)', () => {
+    it('reports two invalid text bindings', async () => {
+        const file = await readFileAndGenerateMarkdownElementFile('basics/invalid-two-text-bindings');
+        expect(file.validations).toHaveLength(2);
+        expect(file.val).toEqual('');
+    });
+});

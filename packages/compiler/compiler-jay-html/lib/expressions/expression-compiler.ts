@@ -595,36 +595,45 @@ export function parseClassExpression(expression: string, vars: Variables): Rende
 
 /**
  * DL#193: server (SSG/SSR) parent plumbing is Phase 4. Until then `$parent` bindings render a
- * `_pN` free variable in the server output. The server compiler renders expressions through the
- * template and class render sites, which only carry `fragment.rendered` and drop
- * `fragment.validations`, so a per-fragment validation would never reach the output. Instead we
- * throw a tagged error from the single parse choke points; `generateServerElementFile` catches it
- * and surfaces it as a validation. This covers every site uniformly — no risk of a missed path
- * silently emitting a broken `_pN` free variable. DL#253 reuses the mechanism for invalid
- * expressions.
+ * `_pN` free variable in the server output. The server render sites carry only
+ * `fragment.rendered` and drop `fragment.validations`, so the parse choke points report this
+ * message to the file's `ServerValidations` collector instead (DL#296), which covers every site
+ * uniformly — no risk of a missed path silently emitting a broken `_pN` free variable.
  */
 export const UNSUPPORTED_TARGET_PARENT_MESSAGE =
     '$parent bindings are not yet supported in the server target';
 
-/** DL#253: thrown from server parse choke points; the server target reports `validations`. */
-export class ServerTargetValidationError extends Error {
-    constructor(readonly validations: string[]) {
-        super(validations.join('\n'));
-        this.name = 'ServerTargetValidationError';
-    }
+/** The source location of one server binding parse: a text node or an element, plus a part. */
+export interface ServerBindingSite {
+    readonly validations: ServerValidations;
+    /** node-html-parser node: the text node or the element */
+    readonly node: object;
+    /** 'text' | 'if' | lower-case attribute name */
+    readonly part: string;
 }
 
-export class UnsupportedServerParentBindingError extends ServerTargetValidationError {
-    constructor() {
-        super([UNSUPPORTED_TARGET_PARENT_MESSAGE]);
-        this.name = 'UnsupportedServerParentBindingError';
-    }
-}
+/**
+ * Validations a server-side render collects for one file (DL#296). The server parses one binding
+ * several times (pre-parses, then the render), so only the first report per location is kept.
+ */
+export class ServerValidations {
+    private readonly collected: string[] = [];
+    private readonly reportedParts = new WeakMap<object, Set<string>>();
 
-export class ServerExpressionParseError extends ServerTargetValidationError {
-    constructor(validations: string[]) {
-        super(validations);
-        this.name = 'ServerExpressionParseError';
+    at(node: object, part: string): ServerBindingSite {
+        return { validations: this, node, part };
+    }
+
+    report(site: ServerBindingSite, messages: string[]): void {
+        const parts = this.reportedParts.get(site.node) ?? new Set<string>();
+        if (parts.has(site.part)) return;
+        parts.add(site.part);
+        this.reportedParts.set(site.node, parts);
+        this.collected.push(...messages);
+    }
+
+    get messages(): readonly string[] {
+        return this.collected;
     }
 }
 
@@ -639,33 +648,52 @@ export function validationsOf(result: unknown): string[] {
     return result instanceof RenderFragment ? result.validations : [];
 }
 
-function guardServerParentBinding(fragment: RenderFragment): RenderFragment {
-    if (fragment.parentDepth === 0) return fragment;
-    throw new UnsupportedServerParentBindingError();
+type ServerStartRule = 'template' | 'classExpression' | 'condition';
+
+/** DL#296: a parse result that steers every caller into its existing static branch. */
+function serverPlaceholderFor(startRule: ServerStartRule) {
+    if (startRule === 'template') return [new RenderFragment(''), false];
+    if (startRule === 'condition') return new RenderFragment('false');
+    return new RenderFragment('');
+}
+
+/** DL#193 / DL#296: report a `$parent` binding and return the rule's whole placeholder. */
+function guardServerParentBinding<T>(
+    fragment: RenderFragment,
+    parsed: T,
+    startRule: ServerStartRule,
+    site: ServerBindingSite,
+): T {
+    if (fragment.parentDepth === 0) return parsed;
+    site.validations.report(site, [UNSUPPORTED_TARGET_PARENT_MESSAGE]);
+    return serverPlaceholderFor(startRule) as T;
 }
 
 /**
- * DL#253: parse for the server target. Never returns a fallback: on a grammar failure it throws
- * `ServerExpressionParseError` carrying the element target's message for the same binding
- * (or the server rule's own message if the element parse reports none). Any other error is a
- * compiler bug and is rethrown unchanged.
+ * DL#253 / DL#296: parse for the server target. On a grammar failure it reports the element
+ * target's message for the same binding (or the server rule's own message if the element parse
+ * reports none) and returns the rule's placeholder. Any other error is a compiler bug and is
+ * rethrown unchanged.
  */
 function doServerParse(
     expression: string,
-    startRule: string,
+    startRule: ServerStartRule,
     elementParse: ElementParse,
     vars: Variables,
+    site: ServerBindingSite,
 ) {
     try {
         return parse(expression, parseOptions(startRule, vars));
     } catch (e) {
         if (!(e instanceof GrammarSyntaxError)) throw e;
         const elementValidations = elementParse();
-        throw new ServerExpressionParseError(
+        site.validations.report(
+            site,
             elementValidations.length > 0
                 ? elementValidations
                 : [buildParseFailureMessage(expression, startRule, e)],
         );
+        return serverPlaceholderFor(startRule);
     }
 }
 
@@ -677,17 +705,21 @@ export function parseServerTemplateExpression(
     expression: string,
     vars: Variables,
     elementParse: ElementParse,
+    site: ServerBindingSite,
 ): [RenderFragment, boolean] {
-    const [fragment, isDynamic] = doServerParse(expression, 'template', elementParse, vars);
-    return [guardServerParentBinding(fragment), isDynamic];
+    const parsed = doServerParse(expression, 'template', elementParse, vars, site);
+    return guardServerParentBinding(parsed[0], parsed, 'template', site);
 }
 
-/** Server target only (DL#253): throws `ServerTargetValidationError` on an invalid class binding. */
-export function parseServerClassExpression(expression: string, vars: Variables): RenderFragment {
+/** Server target only (DL#253 / DL#296): reports an invalid class binding to `site`. */
+export function parseServerClassExpression(
+    expression: string,
+    vars: Variables,
+    site: ServerBindingSite,
+): RenderFragment {
     const elementParse = () => parseClassExpression(expression, vars).validations;
-    return guardServerParentBinding(
-        doServerParse(expression, 'classExpression', elementParse, vars),
-    );
+    const parsed = doServerParse(expression, 'classExpression', elementParse, vars, site);
+    return guardServerParentBinding(parsed, parsed, 'classExpression', site);
 }
 
 import type { TemplatePart } from '@jay-framework/compiler-shared';
@@ -711,23 +743,25 @@ export function parseTextBindingPaths(text: string): string[][] {
 /**
  * Parse a condition expression without arrow function wrapping.
  * Returns the raw condition (e.g., "vs.cond" instead of "vs => vs.cond").
- * Non-throwing: validations stay on the fragment. Used by the hydrate target.
+ * Non-throwing: validations stay on the fragment. Used by the hydrate target, which sends any
+ * `$parent` condition to its interactive branch, so no `$parent` guard is needed (DL#296).
  */
 export function parseServerCondition(expression: string, vars: Variables): RenderFragment {
-    return guardServerParentBinding(doParse(expression, 'condition', vars));
+    return doParse(expression, 'condition', vars);
 }
 
 /**
- * Server target only (DL#253): like `parseServerCondition`, but throws
- * `ServerExpressionParseError` on a grammar failure. `parseServerCondition` stays non-throwing
- * because the hydrate target calls it and threads its validations.
+ * Server target only (DL#253 / DL#296): like `parseServerCondition`, but reports a grammar
+ * failure or a `$parent` binding to `site` and returns a `false` placeholder.
  */
 export function parseServerTargetCondition(
     expression: string,
     vars: Variables,
     elementParse: ElementParse,
+    site: ServerBindingSite,
 ): RenderFragment {
-    return guardServerParentBinding(doServerParse(expression, 'condition', elementParse, vars));
+    const parsed = doServerParse(expression, 'condition', elementParse, vars, site);
+    return guardServerParentBinding(parsed, parsed, 'condition', site);
 }
 
 export function parseReactClassExpression(expression: string, vars: Variables): RenderFragment {
