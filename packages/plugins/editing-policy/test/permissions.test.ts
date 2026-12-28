@@ -32,7 +32,8 @@ describe('permissionMap', () => {
     const expected: Record<string, unknown> = JSON.parse(read('expected-map.json'));
     for (const roles of Object.keys(expected)) {
         it(`page × ${roles}`, () => {
-            expect(permissionMap(policy, roles.split(','), PAGE, page)).toEqual(expected[roles]);
+            const map = permissionMap(policy, roles.split(','), PAGE, page);
+            expect(map.map(({ edits, ...rest }) => rest)).toEqual(expected[roles]);
         });
     }
 
@@ -64,7 +65,8 @@ describe('permissionsAt', () => {
         JSON.parse(read('expected-at.json'));
     for (const { roles, file, parts, expected } of cases) {
         it(`${roles.join(',')} × ${file}#${parts.join('>')}`, () => {
-            expect(permissionsAt(policy, roles, file, parts)).toEqual(expected);
+            const { edits, ...rest } = permissionsAt(policy, roles, file, parts);
+            expect(rest).toEqual(expected);
         });
     }
 
@@ -73,6 +75,22 @@ describe('permissionsAt', () => {
             permissionsAt(policy, ['client'], PAGE, []),
         );
     });
+});
+
+describe('edits (DL#289 §10)', () => {
+    const editsPolicy = parsePolicy(read('edits/policy.md'));
+    const rows: Array<{
+        why: string;
+        roles: string[];
+        file: string;
+        parts: string[];
+        edits: unknown;
+    }> = JSON.parse(read('edits/expected.json'));
+    for (const { why, roles, file, parts, edits } of rows) {
+        it(why, () => {
+            expect(permissionsAt(editsPolicy, roles, file, parts).edits).toEqual(edits);
+        });
+    }
 });
 
 describe('the queries agree with compare', () => {

@@ -1,46 +1,10 @@
 import { Change, ChangeKind, Tree } from './types.js';
-import { RuleName } from '../policy/schema.js';
+import { basename, ext, isAsset, POLICY_FILE } from '../policy/file-types.js';
 import { classifyJayHtmlFile } from './classify-jay-html.js';
 import { TokenCheck } from './content-edits.js';
 import { pageTokens } from './page-tokens.js';
 
-const ASSET_EXT = new Set([
-    'png',
-    'jpg',
-    'jpeg',
-    'gif',
-    'svg',
-    'webp',
-    'ico',
-    'avif',
-    'bmp',
-    'woff',
-    'woff2',
-    'ttf',
-    'otf',
-    'eot',
-    'mp4',
-    'webm',
-    'mov',
-    'mp3',
-    'wav',
-    'pdf',
-]);
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
-
-const POLICY_FILE = 'jay-policy.md';
-
-function basename(p: string): string {
-    return p.split('/').pop() ?? p;
-}
-function ext(p: string): string {
-    const b = basename(p);
-    const i = b.lastIndexOf('.');
-    return i >= 0 ? b.slice(i + 1).toLowerCase() : '';
-}
-function isAsset(p: string): boolean {
-    return ASSET_EXT.has(ext(p));
-}
 
 /** A page is a route: `page.jay-html` in `src/pages` or a folder below it (DL#289 §1). */
 export function isPage(path: string): boolean {
@@ -76,15 +40,6 @@ export function classifyModifiedFile(
     if (!kind) return [];
     if (kind === 'policy') return [{ kind, path, summary: `edited ${POLICY_FILE}` }];
     return [{ kind, path, summary: `${kind === 'css' ? 'CSS' : kind} changed in ${path}` }];
-}
-
-/** The rules that decide an edit to a file of this type (DL#289 §5). Assets are not governed. */
-export function editRulesFor(path: string): RuleName[] {
-    if (path === POLICY_FILE) return ['policy'];
-    // Adding or removing a `jay-policy` marker is a `policy` change (classify-jay-html.ts).
-    if (path.endsWith('.jay-html')) return ['content', 'design', 'policy'];
-    if (ext(path) === 'css') return ['design'];
-    return isAsset(path) ? [] : ['code'];
 }
 
 function classifyManifest(path: string, base: string, cand: string): Change[] {

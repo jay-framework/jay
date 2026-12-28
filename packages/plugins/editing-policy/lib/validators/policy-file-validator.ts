@@ -1,11 +1,10 @@
+import { POLICY_FILE } from '../policy/file-types.js';
 import fs from 'fs';
 import path from 'path';
 import type { ProjectValidationFinding, ProjectValidatorFn } from '@jay-framework/compiler-shared';
 import { parsePolicy, PolicyParseError } from '../policy/parse-policy.js';
 import { checkPolicy } from '../policy/check-policy.js';
 import { collectPolicyMarkers, walkFiles } from '../fs/scan-project.js';
-
-const POLICY_FILE = 'jay-policy.md';
 
 /**
  * Project-level validator (DL#231 §6.2, DL#232 hook): runs only when `jay-policy.md` exists at the

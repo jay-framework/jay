@@ -5,7 +5,8 @@ import { fileURLToPath } from 'url';
 import { parsePolicy } from '../lib/policy/parse-policy.js';
 import { comparePolicy } from '../lib/compare/compare.js';
 import { CompareResult, Disposition } from '../lib/compare/types.js';
-import { Tree, treeFromMap } from '../lib/changes/types.js';
+import { Change, Tree, treeFromMap } from '../lib/changes/types.js';
+import { Edits, permissionsAt } from '../lib/permissions/permissions.js';
 import { treeFromDir } from '../lib/fs/read-tree.js';
 
 // DL#285 — role sets, the part cascade, attribution, and attempts to get around a lock. Each case is a
@@ -50,6 +51,21 @@ function changeList(result: CompareResult): string[] {
     );
 }
 
+/** Edits of more than one element, which only `compare` can judge: a `sync`, and a deleted file. */
+const NOT_AN_EDIT = new Set([
+    'region-nested-sync',
+    'region-override-kept',
+    'region-slot-kept',
+    'region-sync',
+    'delete-component-with-locked-part',
+]);
+
+function editKind({ kind, formatting, marker }: Change): keyof Edits | undefined {
+    if (kind === 'content') return formatting ? 'contentTags' : 'content';
+    if (kind === 'policy') return marker ? 'changePart' : undefined;
+    return kind === 'design' ? 'design' : undefined;
+}
+
 /** Every non-empty subset. */
 function subsets(names: string[]): string[][] {
     return names.reduce<string[][]>(
@@ -76,6 +92,43 @@ describe('comparePolicy — role sets and parts (DL#285)', () => {
             });
         }
     }
+
+    it('edits agrees with compare for every case with a single kind of edit (DL#289 §10)', async () => {
+        const single = [];
+        for (const name of cases.filter((c) => !NOT_AN_EDIT.has(c))) {
+            const { changes } = await compareCase(name, 'admin');
+            const [change, ...others] = changes;
+            if (others.length > 0 || !change?.path.endsWith('.jay-html')) continue;
+            const kind = editKind(change);
+            if (kind) single.push({ name, change, kind });
+        }
+        const [actual, expected] = [[] as unknown[], [] as unknown[]];
+        for (const { name, change, kind } of single) {
+            const policy = parsePolicy(fs.readFileSync(path.join(dir, name, 'policy.md'), 'utf-8'));
+            const results = JSON.parse(
+                fs.readFileSync(path.join(dir, name, 'expected.json'), 'utf-8'),
+            );
+            for (const roles of Object.keys(results)) {
+                const { disposition, findings } = results[roles];
+                const outcome =
+                    findings.length > 0
+                        ? 'denied'
+                        : disposition === 'PUBLISH'
+                          ? 'publish'
+                          : 'review';
+                const parts = change.section ? [...(change.within ?? []), change.section] : [];
+                const { edits } = permissionsAt(policy, roles.split(','), change.path, parts);
+                // Whether a region is an exact copy is only known to `compare`.
+                const provable = kind === 'design' && outcome !== edits.design;
+                actual.push({ name, roles, kind, result: edits[provable ? 'designSystem' : kind] });
+                expected.push({ name, roles, kind, result: outcome });
+            }
+        }
+        expect(new Set(single.map((s) => s.kind))).toEqual(
+            new Set(['content', 'contentTags', 'design', 'changePart']),
+        );
+        expect(actual).toEqual(expected);
+    });
 
     it('one role as a string and as a one-element array give the same result', async () => {
         expect(await compareCase('union', 'writer')).toEqual(

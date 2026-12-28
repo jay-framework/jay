@@ -19,10 +19,13 @@ export type { Change, ChangeKind, Tree } from './changes/types.js';
 export { treeFromMap } from './changes/types.js';
 export { ROLE_NAME_PATTERN } from './policy/roles.js';
 export type { Roles } from './policy/roles.js';
-export { permissionsAt, permissionMap } from './permissions/permissions.js';
+export { permissionsAt } from './permissions/permissions.js';
+export { permissionMap } from './permissions/permission-map.js';
+export type { PartPermissions } from './permissions/permission-map.js';
 export type {
+    EditResult,
+    Edits,
     EffectiveRules,
-    PartPermissions,
     Permissions,
     Rule,
 } from './permissions/permissions.js';

@@ -1,3 +1,4 @@
+import { POLICY_FILE } from './file-types.js';
 import { matchGlob } from '../glob.js';
 import type { ProjectValidationFinding } from '@jay-framework/compiler-shared';
 import {
@@ -12,8 +13,6 @@ import {
 } from './schema.js';
 import { ROLE_NAME_PATTERN } from './roles.js';
 import { ParsedSelector, parseSelector, SelectorParseError } from './selector.js';
-
-const POLICY_FILE = 'jay-policy.md';
 
 export interface CheckPolicyContext {
     /** Project-root-relative file paths — enables "selector matches nothing" / templates checks. Omit to skip. */

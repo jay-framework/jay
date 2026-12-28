@@ -41,6 +41,21 @@ describe('describeRole (DL#285 §7)', () => {
         expect(describeRole(big, role)).toBe('content, design, create, code, delete, policy: no');
     });
 
+    it('lists content where design includes it, unless content is closed', () => {
+        const policy = parsePolicy(
+            fs.readFileSync(
+                path.join(fixtures, 'compare-roles/design-includes-text/policy.md'),
+                'utf-8',
+            ),
+        );
+        expect(Object.keys(policy.roles).map((r) => describeRole(policy, r))).toEqual([
+            'content and design: yes; create, code, delete, policy: no; publish: direct',
+            'design: yes; content, create, code, delete, policy: no; publish: direct',
+            'content, design, create, code, delete, policy: no; except src/pages/** design: yes',
+            'design: design-system only; content, create, code, delete, policy: no; publish: direct',
+        ]);
+    });
+
     it('rejects an unknown role', () => {
         expect(() => describeRole(main, 'ghost')).toThrow(PolicyToolError);
     });
