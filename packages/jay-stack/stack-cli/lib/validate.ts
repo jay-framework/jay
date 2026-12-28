@@ -60,7 +60,7 @@ import { loadConfig, getConfigWithDefaults, isPositiveInteger, type JayConfig } 
 import { checkGetActionsReadingCookies } from '@jay-framework/plugin-validator';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
 import { PAGE_VARIANT_NAME_PATTERN } from '@jay-framework/dev-server';
-import { buildMaterialiseOptions } from './materialise-context';
+import { buildMaterialiseContext } from './materialise-context';
 import {
     SourceFileCache,
     locatingCrashes,
@@ -1720,7 +1720,7 @@ export function checkRegionRecursion(
     readFile: (absPath: string) => string | undefined,
 ): string[] {
     if (!jayHtml.headlessImports.some((imp) => imp.template)) return [];
-    const { errors } = materialise(pageHtml, buildMaterialiseOptions(pageDir, jayHtml, readFile));
+    const { errors } = materialise(pageHtml, buildMaterialiseContext(pageDir, pageHtml, readFile).options);
     return errors.filter((e) => e.startsWith('template inclusion cycle'));
 }
 

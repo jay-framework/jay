@@ -25,7 +25,7 @@ import {
 } from '@jay-framework/compiler-jay-html';
 import { materialise } from '@jay-framework/compiler-inline-composition';
 import { parse as parseHtml, TextNode } from 'node-html-parser';
-import { buildMaterialiseOptions } from './materialise-context';
+import { buildMaterialiseContext } from './materialise-context';
 import {
     splitScopeBlocks,
     tokenizeCss,
@@ -63,8 +63,9 @@ export function syncPageContent(
         return { content: rawPage, changed: false, regions: 0, errors: [] };
     }
 
-    const opts = buildMaterialiseOptions(pageDir, jayHtml, readFile, { preserveOverrides: true });
-    const { html, css, errors } = materialise(rawPage, opts);
+    const context = buildMaterialiseContext(pageDir, rawPage, readFile, { preserveOverrides: true });
+    const { html, css, errors: materialiseErrors } = materialise(rawPage, context.options);
+    const errors = [...materialiseErrors, ...context.errors];
     const merged = mergeScopeCss(html, css);
 
     // Compare prettified forms so whitespace/formatting differences (template body vs page indentation)
