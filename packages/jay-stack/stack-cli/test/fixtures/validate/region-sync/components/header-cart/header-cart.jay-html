@@ -1,0 +1,17 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./header-cart.jay-contract"></script>
+  <script type="application/jay-headless" plugin="@acme/cart" contract="cart-indicator">
+props:
+  size: small
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <span class="header-title">{title}</span>
+    <jay:cart-indicator>
+      <span class="badge" if="hasItems">cart</span>
+    </jay:cart-indicator>
+  </header>
+</body>
+</html>

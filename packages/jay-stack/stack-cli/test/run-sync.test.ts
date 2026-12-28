@@ -2,7 +2,13 @@ import { describe, it, expect } from 'vitest';
 import path from 'path';
 import { promises as fsp, readFileSync } from 'fs';
 import { parse as parseHtml } from 'node-html-parser';
-import { parseJayFile, JAY_IMPORT_RESOLVER } from '@jay-framework/compiler-jay-html';
+import {
+    parseJayFile,
+    JAY_IMPORT_RESOLVER,
+    generateElementFile,
+    generateServerElementFile,
+} from '@jay-framework/compiler-jay-html';
+import { RuntimeMode, GenerateTarget } from '@jay-framework/compiler-shared';
 import { syncPageContent, resolveTargets, narrowScopeBlock } from '../lib/run-sync';
 import { extractScopeBlock } from '../lib/scope-css';
 
@@ -233,5 +239,95 @@ describe('resolveTargets — discovery scoping (DL#196)', () => {
     it('an explicit target resolves to that single page, ignoring scan dirs', async () => {
         const files = await resolveTargets(root, [pagesDir], 'src/pages/page.jay-html', false);
         expect(files).toEqual([path.resolve(root, 'src/pages/page.jay-html')]);
+    });
+});
+
+/**
+ * Bug: sync flattens a design-system element's template body into the page but drops the template's own
+ * head imports, so a nested headless component used inside the template body has no import on the page.
+ * Found in: an editor generated a page embedding a header component that nests a cart indicator.
+ * Expected: after sync the page head also carries the template's headless imports needed by the flattened
+ * body — plugin imports verbatim (YAML props body kept), relative contract/template paths re-based from the
+ * template's folder to the page's folder, no duplicates of imports the page already has — nested
+ * design-system regions resolve without the page pre-declaring them, and the synced page compiles cleanly.
+ * Actual: the page head is unchanged; compiling the synced page fails with
+ * "<jay:cart-indicator> does not match any imported headless contract or headful component".
+ */
+describe('syncPageContent — nested headless imports of flattened templates', () => {
+    const syncDir = path.resolve('./test/fixtures/validate/region-sync');
+
+    async function parsePage(content: string, fileName: string) {
+        return parseJayFile(content, fileName, syncDir, {}, JAY_IMPORT_RESOLVER, syncDir);
+    }
+
+    async function syncFixture(fileName: string) {
+        const content = await fsp.readFile(path.join(syncDir, `${fileName}.jay-html`), 'utf-8');
+        const parsed = await parsePage(content, fileName);
+        expect(parsed.validations).toEqual([]);
+        return syncPageContent(content, syncDir, parsed.val!, readFileSyncSafe);
+    }
+
+    function headlessImports(html: string) {
+        return parseHtml(html).querySelectorAll('head script[type="application/jay-headless"]');
+    }
+
+    function importsForContract(html: string, contract: string) {
+        return headlessImports(html).filter((s) => s.getAttribute('contract') === contract);
+    }
+
+    it('should add the template plugin import to the page head verbatim, keeping its YAML body', async () => {
+        const result = await syncFixture('header-cart-page');
+
+        expect(result.errors).toEqual([]);
+        const cart = importsForContract(result.content, 'cart-indicator');
+        expect(cart).toHaveLength(1);
+        expect(cart[0].getAttribute('plugin')).toEqual('@acme/cart');
+        expect(cart[0].textContent.trim()).toEqual('props:\n  size: small');
+    });
+
+    it('should re-base relative contract/template paths from the template folder to the page folder', async () => {
+        const result = await syncFixture('header-page');
+
+        expect(result.errors).toEqual([]);
+        expect(importsForContract(result.content, '../badge/badge.jay-contract')).toHaveLength(0);
+        expect(
+            importsForContract(result.content, './components/badge/badge.jay-contract'),
+        ).toHaveLength(1);
+        const logo = importsForContract(result.content, './components/logo/logo.jay-contract');
+        expect(logo).toHaveLength(1);
+        expect(logo[0].getAttribute('template')).toEqual('./components/logo/logo.jay-html');
+    });
+
+    it('should not duplicate a nested import the page already declares', async () => {
+        const result = await syncFixture('header-page-declares-badge');
+
+        expect(result.errors).toEqual([]);
+        expect(
+            importsForContract(result.content, './components/badge/badge.jay-contract'),
+        ).toHaveLength(1);
+    });
+
+    it('should flatten a nested design-system region the page did not pre-declare', async () => {
+        const result = await syncFixture('header-page');
+
+        expect(result.errors).toEqual([]);
+        const logo = parseHtml(result.content).querySelector('a.logo');
+        // Re-flattened from the logo template, not left as the header template's stale authored copy.
+        expect(logo?.getAttribute('class')).toEqual('logo');
+        expect(logo?.textContent).toEqual('{brand}');
+    });
+
+    it('should produce a page that compiles with no "does not match any imported" error', async () => {
+        const result = await syncFixture('header-page');
+        const reparsed = await parsePage(result.content, 'header-page');
+        expect(reparsed.validations).toEqual([]);
+
+        const client = generateElementFile(
+            reparsed.val!,
+            RuntimeMode.MainTrusted,
+            GenerateTarget.jay,
+        );
+        const server = generateServerElementFile(reparsed.val!);
+        expect([...client.validations, ...server.validations]).toEqual([]);
     });
 });
