@@ -132,3 +132,12 @@ QA app: a copy of the sync QA app (local `test-plugin` with `test-widget`), a `d
 | `unused-template`: design-system `header.jay-html` loses `<jay:test-widget>`, import kept | branch | exactly 1 warning on the template path, exit 0                        |
 
 Narrated demo: `jay-unused-import-warning-20261228.mp4` at the workspace root. Claims falsified: none.
+
+### V4 re-check after DL #289 merged (2026-12-28)
+
+Main (with DL #289) was merged into this branch; the only conflict was the stack-cli CHANGELOG, where both
+entries were kept. stack-cli: 404/404 tests (DL #289 and DL #290 together). Real-path V4, run with the
+merged build on a QA copy outside the repo: `jay-stack sync` on a page that imports only a header
+template carried in the template's two nested imports (3 headless imports on the page). `jay-stack
+validate` then gave no `UNUSED-HEADLESS-IMPORT` for that page, while a page with a deliberately unused
+`plugin=` import still warned. ✅ V4 is now verified on the real sync path. The earlier gap is closed.
