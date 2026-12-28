@@ -1,0 +1,18 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless"
+            contract="./components/alpha/alpha.jay-contract"
+            template="./components/alpha/alpha.jay-html"></script>
+</head>
+<body>
+<div>
+    <jay:alpha ref="main">
+        <div class="alpha"></div>
+    </jay:alpha>
+</div>
+</body>
+</html>

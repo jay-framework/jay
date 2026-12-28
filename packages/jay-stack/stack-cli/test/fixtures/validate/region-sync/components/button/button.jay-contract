@@ -1,0 +1,5 @@
+name: Button
+tags:
+  - tag: label
+    type: data
+    dataType: string

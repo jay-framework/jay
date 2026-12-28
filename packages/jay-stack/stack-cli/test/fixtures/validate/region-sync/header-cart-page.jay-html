@@ -1,0 +1,18 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless"
+            contract="./components/header-cart/header-cart.jay-contract"
+            template="./components/header-cart/header-cart.jay-html"></script>
+</head>
+<body>
+<div>
+    <jay:header-cart ref="siteHeader">
+        <header class="site-header"></header>
+    </jay:header-cart>
+</div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless"
+            contract="./components/keyed-header/keyed-header.jay-contract"
+            template="./components/keyed-header/keyed-header.jay-html"></script>
+</head>
+<body>
+<div>
+    <jay:keyed-header ref="siteHeader">
+        <div class="placeholder"></div>
+    </jay:keyed-header>
+</div>
+</body>
+</html>

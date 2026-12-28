@@ -1,0 +1,11 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./keyed-header.jay-contract"></script>
+  <script type="application/jay-headless" contract="../badge/badge.jay-contract" key="badgeData"></script>
+</head>
+<body>
+  <header class="keyed-header">
+    <span class="header-title">{title}</span>
+  </header>
+</body>
+</html>

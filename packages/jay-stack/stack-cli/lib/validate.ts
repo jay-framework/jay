@@ -60,7 +60,7 @@ import { loadConfig, getConfigWithDefaults, isPositiveInteger, type JayConfig } 
 import { checkGetActionsReadingCookies } from '@jay-framework/plugin-validator';
 import { DEFAULT_ACTION_BODY_LIMIT_BYTES } from '@jay-framework/stack-server-runtime';
 import { PAGE_VARIANT_NAME_PATTERN } from '@jay-framework/dev-server';
-import { buildMaterialiseOptions } from './materialise-context';
+import { buildMaterialiseContext } from './materialise-context';
 import {
     SourceFileCache,
     locatingCrashes,
@@ -1702,6 +1702,21 @@ function scopeBody(block: string): string {
         .trim();
 }
 
+const UNIMPORTED_TAG_ERROR = 'does not match any imported headless contract';
+
+/**
+ * DL#289 — on a design-system page (one with a `template=` import), an unimported `<jay:X>` is usually a
+ * nested component whose import only its template declares; `jay-stack sync` carries it into the page.
+ */
+function unimportedTagSuggestion(
+    validation: string,
+    jayHtml: JayHtmlSourceFile,
+): string | undefined {
+    if (!validation.includes(UNIMPORTED_TAG_ERROR)) return undefined;
+    if (!jayHtml.headlessImports.some((imp) => imp.template)) return undefined;
+    return 'Run `jay-stack sync` to add the headless imports its templates declare.';
+}
+
 /**
  * DL#196 §5 — detect a template-inclusion cycle among design-system regions.
  *
@@ -1720,7 +1735,10 @@ export function checkRegionRecursion(
     readFile: (absPath: string) => string | undefined,
 ): string[] {
     if (!jayHtml.headlessImports.some((imp) => imp.template)) return [];
-    const { errors } = materialise(pageHtml, buildMaterialiseOptions(pageDir, jayHtml, readFile));
+    const { errors } = materialise(
+        pageHtml,
+        buildMaterialiseContext(pageDir, pageHtml, readFile).options,
+    );
     return errors.filter((e) => e.startsWith('template inclusion cycle'));
 }
 
@@ -2325,6 +2343,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                         file: relativePath,
                         message: validation,
                         stage: 'generate',
+                        suggestion: unimportedTagSuggestion(validation, parsedFile.val!),
                     });
                 }
                 const serverElementFile = generateServerElementFile(parsedFile.val!);
@@ -2624,6 +2643,7 @@ export async function validateJayFiles(options: ValidateOptions = {}): Promise<V
                         file: relativePath,
                         message: validation,
                         stage: 'generate',
+                        suggestion: unimportedTagSuggestion(validation, parsedFile.val!),
                     });
                 }
                 if (options.verbose) {
