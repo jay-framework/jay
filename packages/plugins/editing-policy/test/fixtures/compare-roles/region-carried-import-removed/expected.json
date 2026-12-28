@@ -1,0 +1,18 @@
+{
+  "composer": {
+    "disposition": "REVIEW",
+    "findings": [
+      {
+        "severity": "review",
+        "ruleId": "design:designSystemOnly",
+        "at": "src/pages/page.jay-html",
+        "role": "composer",
+        "selector": "**"
+      }
+    ]
+  },
+  "designer": {
+    "disposition": "PUBLISH",
+    "findings": []
+  }
+}

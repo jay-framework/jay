@@ -67,7 +67,7 @@ Images, fonts and media files are not governed. `css`, `dependencies`, `config` 
   `content: no` on the same or a nearer selector. An explicit `design: no` also denies content tags and
   token styles, so `content: yes, design: no` opens only the text, images and links that are there.
 - **`design: designSystemOnly`** allows adding regions of the design system exactly as `jay-stack sync` writes
-  them, with their CSS, and plain elements with token styles.
+  them, with their CSS and the imports of their templates, and plain elements with token styles.
 - **A `<script>` in a page or component needs `code`**, to add, change or remove it, also in a new page. It runs
   for the whole page, so `design` on a section can't cover it. Jay's own `application/jay-…` scripts are not code.
 - **CSS needs `design` wherever it reaches.** A rule in `@scope (.hero) to (.price)` needs it at the parts that

@@ -1,0 +1,21 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    </script>
+    <script type="application/jay-headless" contract="../components/card/card.jay-contract" template="../components/card/card.jay-html"></script>
+</head>
+<body>
+    <h1>Page</h1>
+    <section jay-policy="hero">
+    <jay:card ref="promo" heading="New">
+        <div class="card">
+            <h3 class="card-heading">{heading}</h3>
+            <jay:rating><b>{value}</b></jay:rating><jay:badge><i>{label}</i></jay:badge>
+        </div>
+    </jay:card>
+    </section>
+
+</body>
+</html>

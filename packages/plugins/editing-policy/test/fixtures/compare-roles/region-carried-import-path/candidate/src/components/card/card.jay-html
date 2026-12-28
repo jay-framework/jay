@@ -1,0 +1,20 @@
+<html>
+<head>
+    <script type="application/jay-data" contract="./card.jay-contract"></script>
+    <script type="application/jay-headless" plugin="stars" contract="rating">
+size: small
+    </script>
+    <script type="application/jay-headless" contract="../badge/badge.jay-contract"></script>
+    <style>
+.card {
+    color: black;
+}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h3 class="card-heading">{heading}</h3>
+        <jay:rating><b>{value}</b></jay:rating><jay:badge><i>{label}</i></jay:badge>
+    </div>
+</body>
+</html>

@@ -52,7 +52,7 @@ export interface ElementSig {
     isRegion: boolean;
     /** Part of an exact copy of a design-system template (DL#291 Q16). */
     isCopy: boolean;
-    /** `<script type="application/jay-headless" template="…">`, which brings a region in. */
+    /** `<script type="application/jay-headless">` with a `template`, or copied from one by `sync`. */
     isRegionImport: boolean;
     tag: string;
     classes: string[];
@@ -65,7 +65,7 @@ export interface ElementSig {
     key: string;
 }
 
-function elementSig(el: HTMLElement, isCopy: boolean): ElementSig {
+function elementSig(el: HTMLElement, isCopy: boolean, isCarried: boolean): ElementSig {
     const tag = el.rawTagName?.toLowerCase() ?? '';
     const region = isRegionTag(el);
     const classAttr = el.getAttribute('class') ?? '';
@@ -97,9 +97,10 @@ function elementSig(el: HTMLElement, isCopy: boolean): ElementSig {
         others,
     ]);
     const isRegionImport =
-        tag === 'script' &&
-        el.getAttribute('type') === 'application/jay-headless' &&
-        !!el.getAttribute('template');
+        isCarried ||
+        (tag === 'script' &&
+            el.getAttribute('type') === 'application/jay-headless' &&
+            !!el.getAttribute('template'));
     return { isRegion: region, isCopy, isRegionImport, tag, classes, styles, key };
 }
 
@@ -111,11 +112,14 @@ function partSignatures(
     instances: PartInstance[],
     copied: Set<HTMLElement>,
     skip: Set<HTMLElement>,
+    carried: Set<HTMLElement>,
 ): ElementSig[] {
     return instances.flatMap(({ elements }) =>
         elements.flatMap(({ element, nestedPart }) => {
             if (skip.has(element)) return [];
-            if (nestedPart === undefined) return [elementSig(element, copied.has(element))];
+            if (nestedPart === undefined) {
+                return [elementSig(element, copied.has(element), carried.has(element))];
+            }
             return {
                 isRegion: isRegionTag(element),
                 isCopy: true, // judged in its own part
@@ -147,21 +151,22 @@ export interface DesignDiff {
  * re-theme (class edited) shows as one removed (old sig) + one added (new sig). Avoids NodePath
  * alignment (DL#231 noted that as fragile). An element in `copied` is a different signature from the same
  * element outside a copy, so adding a region can't hide another element. `skip` are elements whose change
- * is `content`.
+ * is `content`, and `carried` are imports that came with a region.
  */
 export function designDiff(
     base: PartInstance[],
     cand: PartInstance[],
     copied: Set<HTMLElement> = new Set(),
     skip: Set<HTMLElement> = new Set(),
+    carried: Set<HTMLElement> = new Set(),
 ): DesignDiff {
     const baseCounts = new Map<string, number>();
-    for (const { key: k } of partSignatures(base, copied, skip)) {
+    for (const { key: k } of partSignatures(base, copied, skip, carried)) {
         baseCounts.set(k, (baseCounts.get(k) ?? 0) + 1);
     }
 
     const added: ElementSig[] = [];
-    for (const sig of partSignatures(cand, copied, skip)) {
+    for (const sig of partSignatures(cand, copied, skip, carried)) {
         const n = baseCounts.get(sig.key) ?? 0;
         if (n > 0) baseCounts.set(sig.key, n - 1);
         else added.push(sig);

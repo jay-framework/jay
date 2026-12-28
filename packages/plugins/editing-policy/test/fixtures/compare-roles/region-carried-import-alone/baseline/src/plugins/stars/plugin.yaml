@@ -1,0 +1,6 @@
+name: stars
+module: ./stars
+contracts:
+  - name: rating
+    contract: ./rating.jay-contract
+    component: rating
