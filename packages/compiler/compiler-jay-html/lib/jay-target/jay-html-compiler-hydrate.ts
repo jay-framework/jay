@@ -124,7 +124,7 @@ interface HydrateContext {
  * The hydrate walk resolves a `<with-data>` subtree in the page scope, so its validations are wrong
  * there (and it cannot follow `<recurse>`). Keep the walk's generated code (adoption, refs, imports)
  * and take the subtree's validations from the element target, which resolves it in the accessor's
- * scope, so both targets report the same errors (DL#296).
+ * scope, so both targets report the same errors (DL#298).
  */
 function renderHydrateWithData(element: HTMLElement, context: HydrateContext): RenderFragment {
     const hydrateFragment = renderHydrateElementWalk(element, context);
@@ -141,7 +141,7 @@ function renderHydrateWithData(element: HTMLElement, context: HydrateContext): R
 
 /**
  * Merge multiple hydrate fragments, filtering out empty ones to avoid stray commas.
- * A filtered fragment still reports its validations (DL#296).
+ * A filtered fragment still reports its validations (DL#298).
  */
 function mergeHydrateFragments(fragments: RenderFragment[], combinator: string): RenderFragment {
     const isEmpty = (fragment: RenderFragment) => fragment.rendered.trim().length === 0;
@@ -297,7 +297,7 @@ function renderHydrateElementWalk(element: HTMLElement, context: HydrateContext)
                 .plus(renderedCondition.imports)
                 .plus(childContent.imports),
             // The create body compiles the same subtree, so it is the single source of the
-            // subtree's validations; the adopt walk would report them again (DL#296).
+            // subtree's validations; the adopt walk would report them again (DL#298).
             [...renderedCondition.validations, ...createElement.validations],
             childContent.refs,
         );
@@ -589,7 +589,7 @@ function renderHydrateElementWalk(element: HTMLElement, context: HydrateContext)
             `${indent.firstLine}hydrateForEach(${forEachFragment.rendered}, '${trackBy}', '${itemRootCoordForEach}',\n${indent.firstLine}    ${adoptBody},\n${indent.firstLine}    ${createName},${dependsOnParent ? `\n${indent.firstLine}    true,` : ''}\n${indent.firstLine})`,
             allImports,
             // The create body compiles the same item subtree, so it is the single source of the
-            // item's validations; the adopt walk would report them again (DL#296).
+            // item's validations; the adopt walk would report them again (DL#298).
             [...forEachFragment.validations, ...createElement.validations],
             mergeRefsTrees(itemContent.refs, itemRefFragment.refs),
             [],
@@ -1139,7 +1139,7 @@ function renderHydrateElementContent(
         coordinateOverride,
         forceAdopt,
     );
-    // The single exit for the element's own attribute validations (DL#296): every body return
+    // The single exit for the element's own attribute validations (DL#298): every body return
     // path reports them exactly once, so the body itself never reads `attributes.validations`.
     return RenderFragment.merge(
         new RenderFragment('', Imports.none(), attributes.validations),

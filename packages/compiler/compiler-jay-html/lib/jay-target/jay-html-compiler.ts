@@ -261,7 +261,7 @@ export function renderAttributes(
         .map((_: string) => `{${_}}`);
 }
 
-/** An attribute fragment the hydrate target keeps: it binds dynamically or reports an error (DL#296). */
+/** An attribute fragment the hydrate target keeps: it binds dynamically or reports an error (DL#298). */
 function hasValidationsOrImport(fragment: RenderFragment, dynamicImport: ImportName): boolean {
     return fragment.validations.length > 0 || fragment.imports.has(dynamicImport);
 }

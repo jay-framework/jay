@@ -17,7 +17,7 @@ describe('generate jay-html element', () => {
 
         /**
          * Bug: the element target drops the parse failure of an invalid style binding.
-         * Found in: Design Log #296 (recorded as an `it.fails` by Design Log #253).
+         * Found in: Design Log #298 (recorded as an `it.fails` by Design Log #253).
          * Expected: one `Failed to parse expression` validation and no `style` entry on the div.
          * Actual: no validation; the raw binding is emitted as `style: {cssText: ...}`.
          */

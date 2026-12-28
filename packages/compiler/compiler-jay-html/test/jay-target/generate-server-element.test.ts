@@ -121,9 +121,9 @@ describe('generate jay-html server element', () => {
 
         /**
          * Bug: the element target dropped the parse failure of an invalid style binding.
-         * Found in: Design Log #253 implementation; fixed by Design Log #296.
+         * Found in: Design Log #253 implementation; fixed by Design Log #298.
          * Expected: one `Failed to parse expression` validation, equal to the server's.
-         * Actual (before #296): none — `renderStyleAttribute` destructured the `styleDeclarations`
+         * Actual (before #298): none — `renderStyleAttribute` destructured the `styleDeclarations`
          *   fallback RenderFragment, took the static `cssText` branch and discarded its validations.
          */
         it('reports the same invalid style binding validation in the element target', async () => {

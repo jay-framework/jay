@@ -1,6 +1,6 @@
-# 296 - element target keeps invalid style binding validations
+# 298 - element target keeps invalid style binding validations
 
-**Status:** [Implemented] (live VCs pending QA)
+**Status:** [Implemented]
 **Package:** `@jay-framework/compiler-jay-html` (jay target: element + hydrate)
 **Related:** DL#253 (server target invalid binding validations) — this log closes the element-side gap that #253 recorded as an `it.fails` test.
 
@@ -17,7 +17,7 @@
 4. **No change** to `parseStyleDeclarations`' signature, the grammar, the message text, or the server target. The element message is already the one the server copies (DL#253 `elementParseForAttribute`, `jay-html-compiler-server.ts:1164-1171`), so parity follows.
 5. **Tests red first:** flip the `it.fails` in `test/jay-target/generate-server-element.test.ts` (line 131) to `it`; add an element-target test; add the hydrate tests listed in Verification 3 (nested static element, root with `ref`, ref-only fallback, adopted element, forEach text/non-text item roots, no-duplicate cases), each naming the branch it hits, so the fix cannot pass false-green through one path alone.
 6. **jay-feedback:** this _is_ a validation fix (an existing deterministic check now reaches the client compile and `jay-stack validate` via the element target). No new agent-kit guide. Recorded below.
-7. **CHANGELOG:** one `Fix (DL#296)` line under `## Unreleased` in `packages/compiler/compiler-jay-html/CHANGELOG.md`. No version bump.
+7. **CHANGELOG:** one `Fix (DL#298)` line under `## Unreleased` in `packages/compiler/compiler-jay-html/CHANGELOG.md`. No version bump.
 
 ## Background
 
@@ -210,7 +210,7 @@ forEach (`:563-567`) and conditional (`:269-273`): keep `createElement.validatio
 
 1. Run the `compiler-jay-html` suite; run Verification 5 (`jay-stack validate`); then `yarn confirm`.
 2. CHANGELOG under `## Unreleased`:
-   `- **Fix (DL#296):** an invalid \`style\` binding (\`style="color: {title ^= 'x'}"\`) is now a validation in the element and hydrate targets too, with the same message as the server target. Before, the client compile passed silently and only SSR failed.`
+   `- **Fix (DL#298):** an invalid \`style\` binding (\`style="color: {title ^= 'x'}"\`) is now a validation in the element and hydrate targets too, with the same message as the server target. Before, the client compile passed silently and only SSR failed.`
 3. Update this log's status to `[Implemented]` + index line, append Implementation Results.
 
 ## Examples
@@ -263,7 +263,7 @@ Implemented 2026-12-28, phase by phase, tests red before code.
 
 - `compiler-jay-html`: 977/977 passing (4 skipped), including 1 new element test, 1 flipped server/element test, and 16 new hydrate tests (7 branch cases, forEach roots, 3 no-duplicate guards, 5 element-parity checks).
 - `yarn confirm` at the repo root: passed (exit 0), 2026-12-28.
-- Verification 5 (`jay-stack validate` on a scratch project): not run here; pending QA.
+- Verification 5 (`jay-stack validate` on a scratch project): done in QA, see "QA results" below.
 
 ### Claims falsified
 
@@ -274,7 +274,7 @@ Implemented 2026-12-28, phase by phase, tests red before code.
 ### Review round fixes (2026-12-28)
 
 - **Deviation 7 resolved (review blocker).** The hydrate walker had no `<with-data>` handling, so it resolved the subtree against the page's root type. The new `renderHydrateWithDataValidations` takes the subtree's validations from the element target (`renderNode` on the `<with-data>` element, which resolves the accessor scope and `<recurse>`), and emits no adoption for it. The subtree stays server-rendered HTML. This matches what the hydrated page did on `main`, where the forEach was silently dropped. Walking the subtree in the with-data scope was tried and rejected: it emits `hydrateForEach(vs1 => vs1, …)` against the root view state, because the hydrate runtime has no `withData` scope. Hydrating `with-data` subtrees remains a pre-existing gap, out of scope.
-- Red→green tests: `with-data scope (DL#296)`, where `indirect-recursion-2` has 0 hydrate validations (red: "resolved forEach type is not an array [forEach=.]"), plus a fixture-wide parity test: every fixture page that is clean on the element target is clean on hydrate, except 8 `<recurse>` pages that a hydrated page does not support (they failed on `main` too). A survey against `origin/main` showed that no fixture clean on hydrate there now fails, other than the invalid-binding fixtures and the two real errors below. `nested-btree` and `two-with-data` lost spurious root-scope errors.
+- Red→green tests: `with-data scope (DL#298)`, where `indirect-recursion-2` has 0 hydrate validations (red: "resolved forEach type is not an array [forEach=.]"), plus a fixture-wide parity test: every fixture page that is clean on the element target is clean on hydrate, except 8 `<recurse>` pages that a hydrated page does not support (they failed on `main` too). A survey against `origin/main` showed that no fixture clean on hydrate there now fails, other than the invalid-binding fixtures and the two real errors below. `nested-btree` and `two-with-data` lost spurious root-scope errors.
 - CHANGELOG notes the behaviour change: hydrate now reports real errors it used to hide (`contracts/page-with-keyed-headless-element`, `contracts/page-with-region-missing-parent`).
 - Tests: `compiler-jay-html` 1124/1124 passing (4 skipped).
 
@@ -287,3 +287,11 @@ Implemented 2026-12-28, phase by phase, tests red before code.
 - Red→green test: `keeps adopting refs inside the with-data subtree` compares the full hydrate output of `indirect-recursion-2` with the new fixture `generated-element-hydrate.ts` (red on the round-1 code: empty refs and `adoptElement('S0/0', {}, [])`).
 - Parity test: excluded fixtures are reported as skipped (explicit `needsProject` list for `plugin-styles/src/components/child`, the only page that throws standalone: plugin `brand-ds` not found; element-invalid pages skip via `context.skip()`), no more `.catch(() => undefined)`.
 - Tests: `compiler-jay-html` 1091 passed, 38 skipped (skips are the parity exclusions).
+
+### QA results (2026-12-28)
+
+Live check on a copy of the `smoke-test` example, using the branch's built `jay-stack` CLI and dev server:
+
+- **Invalid style binding** (`<div style="color: {title ^= 'x'}">{title}</div>`): `jay-stack validate` exits 1 with the parse error reported twice, once from the element compile and once with the `[SSR]` prefix. Merging the two is a separate effort. The dev server shows the same error in the browser error overlay. ✅
+- **Valid style binding** (`style="color: {color}"`): validate passes, and the page renders with computed colour `rgb(255, 0, 0)`. ✅
+- **Valid `with-data` recursive menu** (the `indirect-recursion-2` shape): validate reports no element, hydrate or SSR error for it. The page renders an empty list with this test's inline data. Its hydrate code is byte-identical to the code before this change, so the empty list does not come from this change. ⚠️ Rendering not verified.

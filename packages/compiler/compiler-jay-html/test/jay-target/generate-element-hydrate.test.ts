@@ -169,13 +169,13 @@ describe('generate jay-html element hydrate', () => {
         });
 
         /**
-         * Bug: the hydrate target dropped invalid attribute binding validations (Design Log #296).
+         * Bug: the hydrate target dropped invalid attribute binding validations (Design Log #298).
          * Expected: exactly one `Failed to parse expression` validation per invalid binding, on
          *   every hydrate branch, never duplicated by the forEach / if create bodies.
-         * Actual (before #296): 0 — `renderDynamicAttributes` kept only fragments with a dynamic
+         * Actual (before #298): 0 — `renderDynamicAttributes` kept only fragments with a dynamic
          *   import, and the walker filtered or rebuilt fragments without their validations.
          */
-        describe('invalid attribute bindings (DL#296)', () => {
+        describe('invalid attribute bindings (DL#298)', () => {
             const titleStyleError = /^Failed to parse expression \[color: \{title \^= 'x'\}\]/;
             const nameStyleError = /^Failed to parse expression \[color: \{name \^= 'x'\}\]/;
 
@@ -755,12 +755,12 @@ describe('generate jay-html element hydrate', () => {
     /**
      * Bug: the hydrate walker ignored `<with-data>`, so its body resolved against the page's
      *   root type — `forEach="."` under `<with-data accessor="tree">` failed as "not an array".
-     * Found in: DL#296 review — hydrate now surfaces subtree validations it used to drop, which
+     * Found in: DL#298 review — hydrate now surfaces subtree validations it used to drop, which
      *   exposed this on the documented recursive-menu pattern.
      * Expected: 0 validations, matching the element target.
      * Actual: "forEach directive - resolved forEach type is not an array [forEach=.]".
      */
-    describe('with-data scope (DL#296)', () => {
+    describe('with-data scope (DL#298)', () => {
         it('resolves forEach="." against the with-data accessor type', async () => {
             const hydrateFile = await readFileAndGenerateElementHydrateFile(
                 'recursive-html/indirect-recursion-2',
@@ -772,8 +772,8 @@ describe('generate jay-html element hydrate', () => {
          * Bug: returning only the element target's validations for a `<with-data>` subtree
          *   dropped its adoption code, so `menuItem` was neither registered nor adopted while the
          *   refs type still declared it.
-         * Found in: DL#296 review round 2.
-         * Expected: the subtree's ref is registered and adopted, as before DL#296.
+         * Found in: DL#298 review round 2.
+         * Expected: the subtree's ref is registered and adopted, as before DL#298.
          * Actual: `ReferencesManager.for(options, [], ...)` and `adoptElement('S0/0', {}, [])`.
          */
         it('keeps adopting refs inside the with-data subtree', async () => {
@@ -787,10 +787,10 @@ describe('generate jay-html element hydrate', () => {
     });
 
     /**
-     * DL#296: a page clean on the element target must not fail on the hydrate target, except
+     * DL#298: a page clean on the element target must not fail on the hydrate target, except
      * the pages using `<recurse>`, which a hydrated page does not support (each reports why).
      */
-    describe('validation parity with the element target (DL#296)', () => {
+    describe('validation parity with the element target (DL#298)', () => {
         const hydrateUnsupportedRecursion = new Set([
             'conditions/conditional-recursive-region',
             'recursive-html/binary-tree',
