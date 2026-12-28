@@ -433,7 +433,12 @@ function createVerifier(input: ComparePolicyInput): Verifier {
             if (decision.ruleId.endsWith(':designSystemOnly')) {
                 const roots = new Set([...parts.base, ...parts.cand].map((i) => rootOf(i.element)));
                 const copied = new Set([...roots].flatMap((r) => [...copies.copiedElements(r)]));
-                const carried = new Set([...roots].flatMap((r) => [...copies.carriedImports(r)]));
+                // Only a region that is still there brings imports, so not the templates in `copies`.
+                const candRoots = new Set(parts.cand.map((i) => rootOf(i.element)));
+                const candCopies = new RegionCopies(cand.provenance, candidateRoot, path);
+                const carried = new Set(
+                    [...candRoots].flatMap((r) => [...candCopies.carriedImports(r)]),
+                );
                 const diff = designDiff(
                     parts.base,
                     parts.cand,

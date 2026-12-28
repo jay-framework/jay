@@ -96,7 +96,10 @@ export class RegionCopies {
         return copied;
     }
 
-    /** The imports that `sync` copied from the templates of the regions into the page (DL#289). */
+    /**
+     * The imports that `sync` copied from the templates of the regions into the page (DL#289). Counts every
+     * template this instance has read, so use one that has only seen `root`.
+     */
     carriedImports(root: HTMLElement): Set<HTMLElement> {
         // Comparing a region loads its template, and those of the regions in it.
         regionsIn(root).forEach((region) => this.isCopy(region));
@@ -188,7 +191,13 @@ function importKey(el: HTMLElement, file: string): string {
             isPath(name) ? path.posix.join(path.posix.dirname(file), value) : value,
         ])
         .sort(([a], [b]) => a.localeCompare(b));
-    return JSON.stringify([attributes, importProps(el.rawText)]);
+    return JSON.stringify([attributes, importProps(el.rawText)], sortedKeys);
+}
+
+/** A `JSON.stringify` replacer: the order of keys has no meaning in props, the order of a list does. */
+function sortedKeys(_key: string, value: unknown): unknown {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 function importProps(text: string): unknown {
