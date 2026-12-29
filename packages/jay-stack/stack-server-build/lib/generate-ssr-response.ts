@@ -14,6 +14,7 @@ import {
 } from '@jay-framework/compiler-shared';
 import {
     asyncSwapScript,
+    inlineScriptJson,
     renderMarkdownBody,
     type RenderMarkdown,
     type ServerRenderContext,
@@ -654,9 +655,9 @@ function generateHydrationScript(
       ${projectInitImport}
       import { hydrate } from '${hydrateImportPath}';
       ${partImports}${slowViewStateDecl}
-      const viewState = ${JSON.stringify(defaultViewState)};
-${generatePromiseReconstruction(asyncOutcomes)}      const fastCarryForward = ${JSON.stringify(fastCarryForward)};
-      const trackByMap = ${JSON.stringify(trackByMap)};
+      const viewState = ${inlineScriptJson(defaultViewState)};
+${generatePromiseReconstruction(asyncOutcomes)}      const fastCarryForward = ${inlineScriptJson(fastCarryForward)};
+      const trackByMap = ${inlineScriptJson(trackByMap)};
 
       const target = document.getElementById('target');
       const rootElement = target.firstElementChild;

@@ -1,0 +1,14 @@
+name: Page
+tags:
+  - tag: slowText
+    type: data
+    dataType: string
+    phase: slow
+  - tag: fastText
+    type: data
+    dataType: string
+    phase: fast+interactive
+  - tag: carriedText
+    type: data
+    dataType: string
+    phase: fast+interactive

@@ -22,7 +22,7 @@ import {
 } from '@jay-framework/stack-server-runtime';
 import type { HeadTag } from '@jay-framework/fullstack-component';
 import { deepMergeViewStates } from '@jay-framework/view-state-merge';
-import { asyncSwapScript } from '@jay-framework/ssr-runtime';
+import { asyncSwapScript, inlineScriptJson } from '@jay-framework/ssr-runtime';
 import { buildImportMap } from './import-map';
 import { renderErrorPage, type ErrorFormat } from './render-error-page';
 import { getPageParts } from './page-parts';
@@ -329,7 +329,7 @@ export async function fetchPageRequest(
             // the page before the hydrate script runs. Only when long-request polling is enabled.
             const seedScript =
                 typeof actionPollAfterMs === 'number'
-                    ? `<script>window.__jay=window.__jay||{};window.__jay.actionSeed=${JSON.stringify(issueSeed())}</script>`
+                    ? `<script>window.__jay=window.__jay||{};window.__jay.actionSeed=${inlineScriptJson(issueSeed())}</script>`
                     : '';
             const headParts = [headTagsHtml, modulePreloads, cssLink, headScriptsHtml, seedScript]
                 .filter(Boolean)
@@ -344,7 +344,7 @@ ${titleTag}${[preconnectHtml, cssPreload, cssImportPreloads]
                 .map((l) => l + '\n')
                 .join(
                     '',
-                )}    <script type="importmap">${JSON.stringify({ imports: importMap })}</script>
+                )}    <script type="importmap">${inlineScriptJson({ imports: importMap })}</script>
 ${headParts}
   </head>
   <body>
@@ -375,8 +375,8 @@ ${headParts}
             const clientSlowVS = toClient(fullSlowViewState);
             const clientFastVS = toClient(fastViewState);
             const initArgs = route.routeClientBundlePath
-                ? `${JSON.stringify(clientSlowVS)}, ${JSON.stringify(clientFastVS)}, ${JSON.stringify(fastCarryForward)}, ${JSON.stringify(clientInitData)}`
-                : `${JSON.stringify(clientFastVS)}, ${JSON.stringify(fastCarryForward)}, ${JSON.stringify(clientInitData)}`;
+                ? `${inlineScriptJson(clientSlowVS)}, ${inlineScriptJson(clientFastVS)}, ${inlineScriptJson(fastCarryForward)}, ${inlineScriptJson(clientInitData)}`
+                : `${inlineScriptJson(clientFastVS)}, ${inlineScriptJson(fastCarryForward)}, ${inlineScriptJson(clientInitData)}`;
             const tTotal = Date.now() - t0;
             const tLoadMs = tLoad - tLoadStart;
             const serverTiming = {

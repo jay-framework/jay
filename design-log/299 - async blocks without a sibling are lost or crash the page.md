@@ -213,6 +213,7 @@ const literal = JSON.stringify(html).replace(/</g, '\\u003c');
 4. **A separate smoke page**, `/async-optional-blocks/`, instead of a group in `/async-data/`: before the fix this page stopped the server.
 5. **No production-server unit test.** The compiler fixtures cover the emitted templates, and the smoke test covers the real server.
 6. **Three `asyncSwapScript` tests replaced.** They matched the escaping text; the new ones run the script and compare the DOM.
+7. **The swap script uses `inlineScriptJson` (DL#300)** instead of its own `replace`. DL#300 merged first, and its merge order asks the second PR to switch. The output differs only for U+2028 and U+2029, which are now escaped too.
 
 ### Found on the way
 

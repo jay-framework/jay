@@ -1,4 +1,5 @@
 import { DevServerPagePart } from './load-page-parts';
+import { inlineScriptJson } from '@jay-framework/ssr-runtime';
 import type { TrackByMap } from '@jay-framework/view-state-merge';
 import type { PluginClientInitInfo } from '@jay-framework/stack-server-runtime';
 
@@ -14,12 +15,12 @@ export function generatePromiseReconstruction(
         outcomes
             .map((outcome) => {
                 if (outcome.status === 'resolved') {
-                    return `      viewState[${JSON.stringify(outcome.id)}] = Promise.resolve(${JSON.stringify(outcome.value)});`;
+                    return `      viewState[${inlineScriptJson(outcome.id)}] = Promise.resolve(${inlineScriptJson(outcome.value)});`;
                 } else {
                     const errMsg = outcome.value?.message ?? 'Unknown error';
                     // Handled here because a hydrated page may have no block that listens to it (DL#299).
-                    const property = `viewState[${JSON.stringify(outcome.id)}]`;
-                    return `      ${property} = Promise.reject(new Error(${JSON.stringify(errMsg)}));\n      ${property}.catch(() => {});`;
+                    const property = `viewState[${inlineScriptJson(outcome.id)}]`;
+                    return `      ${property} = Promise.reject(new Error(${inlineScriptJson(errMsg)}));\n      ${property}.catch(() => {});`;
                 }
             })
             .join('\n') + '\n'
@@ -120,7 +121,7 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
             const pluginData = clientInitData[plugin.name] || {};
             return `if (typeof jayInit${idx}._clientInit === 'function') {
         console.log('[DevServer] Running client init: ${plugin.name}');
-        await jayInit${idx}._clientInit(${JSON.stringify(pluginData)});
+        await jayInit${idx}._clientInit(${inlineScriptJson(pluginData)});
       }`;
         })
         .join('\n      ');
@@ -128,7 +129,7 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
     const projectInitCall = projectInit
         ? `if (typeof projectJayInit._clientInit === 'function') {
         console.log('[DevServer] Running client init: project');
-        const projectData = ${JSON.stringify(clientInitData['project'] || {})};
+        const projectData = ${inlineScriptJson(clientInitData['project'] || {})};
         await projectJayInit._clientInit(projectData);
       }`
         : '';
@@ -154,7 +155,7 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
 
     const slowViewStateDecl =
         enableAutomation && hasSlowViewState
-            ? `const slowViewState = ${JSON.stringify(slowViewState)};`
+            ? `const slowViewState = ${inlineScriptJson(slowViewState)};`
             : '';
 
     const actionBaseUrl = baseWithoutTrailingSlash(options.baseUrlPath);
@@ -163,7 +164,7 @@ ${clientParts.map((part) => '        ' + part.clientPart).join(',\n')}
     const actionBaseUrlScript = actionBaseUrl
         ? `<script type="module">
       import { setActionCallerOptions } from "@jay-framework/stack-client-runtime";
-      setActionCallerOptions({ baseUrl: ${JSON.stringify(actionBaseUrl)} });
+      setActionCallerOptions({ baseUrl: ${inlineScriptJson(actionBaseUrl)} });
     </script>
     `
         : '';
@@ -193,7 +194,7 @@ function baseWithoutTrailingSlash(baseUrlPath: string | undefined): string {
 export function buildPageReloadHmrScript(routePattern: string, reloadOnAnyPage = false): string {
     const isAffected = reloadOnAnyPage
         ? 'true'
-        : `data.routePatterns.includes(${JSON.stringify(routePattern)})`;
+        : `data.routePatterns.includes(${inlineScriptJson(routePattern)})`;
     return `
       if (import.meta.hot) {
         import.meta.hot.on('jay:page-reload', (data) => {
@@ -226,7 +227,7 @@ function buildFreezeScript(
     const pageReloadScript = routePattern
         ? `      // Targeted page reload (DL#280)${buildPageReloadHmrScript(routePattern, reloadOnAnyPage)}`
         : '';
-    const sourceFileLiteral = sourceFile ? JSON.stringify(sourceFile) : 'undefined';
+    const sourceFileLiteral = sourceFile ? inlineScriptJson(sourceFile) : 'undefined';
     return `
       // Page Freeze (DL#127, DL#128 iframe addendum)
       // Sticky embed mode: URL param sets a session cookie so in-iframe navigation preserves it
@@ -627,10 +628,10 @@ export async function generateClientScript(
       ${projectInitImport}
       import { render } from '${jayHtmlPath}';
       ${partImports}${slowViewStateDecl}
-      const viewState = ${JSON.stringify(defaultViewState)};
+      const viewState = ${inlineScriptJson(defaultViewState)};
 ${generatePromiseReconstruction(outcomes)}      
-      const fastCarryForward = ${JSON.stringify(fastCarryForward)};
-      const trackByMap = ${JSON.stringify(trackByMap)};
+      const fastCarryForward = ${inlineScriptJson(fastCarryForward)};
+      const trackByMap = ${inlineScriptJson(trackByMap)};
 ${clientInitExecution}
       const target = document.getElementById('target');
       const pageComp = makeCompositeJayComponent(render, viewState, fastCarryForward, ${compositeParts}, trackByMap)
