@@ -1,0 +1,21 @@
+<div jay-coordinate="S0/0">
+  <h1>Async In Table</h1>
+  <table class="rows">
+    <tbody jay-coordinate="S0/0/1/0">
+      <tr jay-async="rows:pending" jay-coordinate="S0/0/1/0/0">
+        <td>Loading rows</td>
+      </tr>
+    </tbody>
+  </table>
+  <table class="cells">
+    <tbody jay-coordinate="S0/0/2/0">
+      <template jay-async="cells:pending"></template>
+    </tbody>
+  </table>
+  <p class="paragraph" jay-coordinate="S0/0/3">
+    <span jay-async="note:pending" jay-coordinate="S0/0/3/0">Loading note</span><!--jc:S0/0/3/t0--> count 0 <button jay-coordinate="S0/0/3/2">+1</button>
+  </p>
+  <svg class="svg" width="200" height="30" jay-coordinate="S0/0/4">
+    <text x="0" y="20" jay-async="label:pending" jay-coordinate="S0/0/4/0">Loading label</text>
+  </svg>
+</div>

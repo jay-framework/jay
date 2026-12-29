@@ -20,12 +20,11 @@ export function renderToStream(vs: AsyncAmongDynamicViewState, ctx: ServerRender
     } else {
         w('<!--jc:S0/0/0/0-->');
     }
-    w('<div jay-async="p1:pending">');
     w('<span');
+    w(' jay-async="p1:pending"');
     w(' jay-coordinate="S0/0/0/1">');
     w('Loading');
     w('</span>');
-    w('</div>');
     onAsync(vs.p1, 'p1', {
         resolved: (vs1) =>
             '<span' + ' jay-coordinate="S0/0/0/2">' + escapeHtml(String(vs1)) + '</span>',

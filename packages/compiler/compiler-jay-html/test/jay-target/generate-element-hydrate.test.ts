@@ -296,6 +296,14 @@ describe('generate jay-html element hydrate', () => {
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
         });
+
+        // DL#301 — groups in a table, a paragraph, a select and an svg take no wrapper.
+        it('for async-in-table (DL#301)', async () => {
+            const folder = 'async/async-in-table';
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
     });
 
     describe('conditions', () => {

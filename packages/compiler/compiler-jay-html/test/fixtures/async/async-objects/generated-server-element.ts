@@ -27,11 +27,10 @@ export function renderToStream(vs: AsyncObjectsViewState, ctx: ServerRenderConte
     w(' jay-coordinate="S0/0/1">');
     w(escapeHtml(String(vs.o1?.n2)));
     w('</span>');
-    w('<div jay-async="po1:pending">');
     w('<div');
+    w(' jay-async="po1:pending"');
     w(' jay-coordinate="S0/0/2">');
     w('still loading the object');
-    w('</div>');
     w('</div>');
     onAsync(vs.po1, 'po1', {
         resolved: (vs1) =>

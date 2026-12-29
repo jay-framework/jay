@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix (DL#301):** on the server target a `when-loading` block is no longer wrapped in a
+  `<div jay-async>`; the attribute goes on the block's own element. In a table the browser moved the
+  wrapper out, and in a `<p>` it split the paragraph and broke hydration. Behaviour change: CSS that
+  matched the wrapper no longer applies; the client target never had it.
 - **Fix (DL#299):** on the server target a `when-resolved` or `when-rejected` block renders without a
   `when-loading` sibling; its content was dropped. An outcome with no block now shows nothing. Before, the
   loading content stayed in dev, and in production the response broke off.
