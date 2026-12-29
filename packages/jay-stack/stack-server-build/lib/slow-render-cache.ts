@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { inlineScriptJson } from '@jay-framework/ssr-runtime';
 
 const CACHE_TAG_START = '<script type="application/jay-cache">';
 const CACHE_TAG_END = '</script>';
@@ -50,7 +51,7 @@ function embedCacheMetadata(
     carryForward: object,
     sourcePath: string,
 ): string {
-    const metadata = JSON.stringify({ slowViewState, carryForward, sourcePath });
+    const metadata = inlineScriptJson({ slowViewState, carryForward, sourcePath });
     const cacheTag = `${CACHE_TAG_START}${metadata}${CACHE_TAG_END}`;
 
     // Insert as first child of <head>

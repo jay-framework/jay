@@ -17,7 +17,7 @@ import {
     type DiscoveryLinks,
 } from '@jay-framework/stack-server-runtime';
 import type { HeadTag } from '@jay-framework/fullstack-component';
-import { asyncSwapScript, renderMarkdownBody } from '@jay-framework/ssr-runtime';
+import { asyncSwapScript, inlineScriptJson, renderMarkdownBody } from '@jay-framework/ssr-runtime';
 import { buildImportMap } from './import-map';
 import { getLogger } from '@jay-framework/logger';
 
@@ -187,7 +187,7 @@ ${titleTag}${[preconnectHtml, cssPreload, cssImportPreloads]
                 .map((l) => l + '\n')
                 .join(
                     '',
-                )}    <script type="importmap">${JSON.stringify({ imports: importMap })}</script>
+                )}    <script type="importmap">${inlineScriptJson({ imports: importMap })}</script>
 ${headParts}
   </head>
   <body>
@@ -215,7 +215,7 @@ ${headParts}
                 const clientInitData = getClientInitData();
                 // DL#261: the client gets only the HTML of html-content values.
                 const clientVS = serverElement.toClientViewState?.(fullViewState) ?? fullViewState;
-                const initArgs = `${JSON.stringify({})}, ${JSON.stringify(clientVS)}, ${JSON.stringify({})}, ${JSON.stringify(clientInitData)}`;
+                const initArgs = `${inlineScriptJson({})}, ${inlineScriptJson(clientVS)}, ${inlineScriptJson({})}, ${inlineScriptJson(clientInitData)}`;
                 write(`
     <script type="module">
       import { init } from '${clientBundleUrl}';

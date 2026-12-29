@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix (DL#300):** a value that contains `</script>` or `<!--<script>` no longer ends the page's inline
+  script. Production pages, error pages and the dev server write page data escaped, and the client receives
+  it unchanged. In dev such a page answered 500.
 - **Fix (DL#294):** `jay-stack validate` reports a binding error once when several compile targets (element,
   SSR, Markdown) report the same message, and collapses a message one target repeats. Target prefixes remain
   only for target-specific messages, combined as `[SSR, Markdown]` when both report it.

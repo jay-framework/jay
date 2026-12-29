@@ -651,4 +651,25 @@ hydrationSuite(() => {
             },
         });
     });
+
+    /**
+     * Bug: a value containing `</script>` or `<!--<script>` ended the page's inline script.
+     * Found in: DL#300.
+     * Expected: the page hydrates and shows the text unchanged.
+     * Actual: 500, on every request, or on the cached request only for a slow value.
+     */
+    describe('13b. Script and comment tags in page data', () => {
+        const text = 'x</script><script>y</script><!--<script>\u2028y';
+        testFixture('13b-inline-script-data', {
+            hydrationChecks: async (page) => {
+                expect(await page.textContent('#target .slow')).toEqual(text);
+                expect(await page.textContent('#target .fast')).toEqual(text);
+                expect(await page.textContent('#target .carried')).toEqual(text);
+                const scriptTexts = await page.evaluate(() =>
+                    [...document.scripts].map((script) => script.textContent),
+                );
+                expect(scriptTexts.filter((script) => script === 'y')).toEqual([]);
+            },
+        });
+    });
 });
