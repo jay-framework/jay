@@ -121,24 +121,19 @@ describe('generate jay-html server element', () => {
         });
 
         /**
-         * Bug: the element target drops the parse failure of an invalid style binding.
-         * Found in: Design Log #253 implementation (pre-existing, element target).
+         * Bug: the element target dropped the parse failure of an invalid style binding.
+         * Found in: Design Log #253 implementation; fixed by Design Log #298.
          * Expected: one `Failed to parse expression` validation, equal to the server's.
-         * Actual: none — `renderStyleAttribute` destructures `{ declarations, hasDynamic }` from the
-         *   `styleDeclarations` fallback RenderFragment, takes the static `cssText` branch and
-         *   discards the fallback's validations.
-         * Marked `it.fails` until the element target is fixed (out of scope for Design Log #253).
+         * Actual (before #298): none — `renderStyleAttribute` destructured the `styleDeclarations`
+         *   fallback RenderFragment, took the static `cssText` branch and discarded its validations.
          */
-        it.fails(
-            'reports the same invalid style binding validation in the element target',
-            async () => {
-                const folder = 'basics/invalid-style-binding';
-                const elementFile = await readFileAndGenerateElementFile(folder);
-                const serverFile = await readFileAndGenerateServerElementFile(folder);
-                expect(elementFile.validations).toHaveLength(1);
-                expect(serverFile.validations).toEqual(elementFile.validations);
-            },
-        );
+        it('reports the same invalid style binding validation in the element target', async () => {
+            const folder = 'basics/invalid-style-binding';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            const serverFile = await readFileAndGenerateServerElementFile(folder);
+            expect(elementFile.validations).toHaveLength(1);
+            expect(serverFile.validations).toEqual(elementFile.validations);
+        });
 
         describe('reports every invalid binding in a file (DL#296)', () => {
             const firstMessageOfX = /^Failed to parse expression \[\{title \^= \\'x\\'\}\]/;

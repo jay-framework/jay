@@ -15,6 +15,22 @@ describe('generate jay-html element', () => {
             expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
         });
 
+        /**
+         * Bug: the element target drops the parse failure of an invalid style binding.
+         * Found in: Design Log #298 (recorded as an `it.fails` by Design Log #253).
+         * Expected: one `Failed to parse expression` validation and no `style` entry on the div.
+         * Actual: no validation; the raw binding is emitted as `style: {cssText: ...}`.
+         */
+        it('reports an invalid style binding as a validation and emits no style', async () => {
+            const folder = 'basics/invalid-style-binding';
+            const elementFile = await readFileAndGenerateElementFile(folder);
+            expect(elementFile.validations).toHaveLength(1);
+            expect(elementFile.validations[0]).toMatch(
+                /^Failed to parse expression \[color: \{title \^= 'x'\}\]/,
+            );
+            expect(await prettify(elementFile.val)).toEqual(await readFixtureElementFile(folder));
+        });
+
         it('for simple file with static text', async () => {
             const folder = 'basics/simple-static-text';
             const elementFile = await readFileAndGenerateElementFile(folder);

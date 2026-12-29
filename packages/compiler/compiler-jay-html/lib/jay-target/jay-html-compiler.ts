@@ -1,5 +1,6 @@
 import {
     Import,
+    ImportName,
     Imports,
     ImportsFor,
     isEnumType,
@@ -37,6 +38,7 @@ import {
     parseCondition,
     parentParamList,
     parseStyleDeclarations,
+    validationsOf,
     Variables,
 } from '../expressions/expression-compiler';
 import { camelCase } from '../case-utils';
@@ -191,7 +193,12 @@ export function tryRenderHtmlContentChild(
  * Parse style attribute and return either cssText (for fully static) or style object (with dynamic bindings)
  */
 function renderStyleAttribute(styleString: string, variables: Variables): RenderFragment {
-    const { declarations, hasDynamic } = parseStyleDeclarations(styleString, variables);
+    const parsed = parseStyleDeclarations(styleString, variables);
+    // An invalid binding emits no style; the file fails compilation on its validations.
+    const parseValidations = validationsOf(parsed);
+    if (parseValidations.length > 0)
+        return new RenderFragment('', Imports.none(), parseValidations);
+    const { declarations, hasDynamic } = parsed;
 
     // If fully static, use cssText for optimization
     if (!hasDynamic) {
@@ -254,10 +261,15 @@ export function renderAttributes(
         .map((_: string) => `{${_}}`);
 }
 
+/** An attribute fragment the hydrate target keeps: it binds dynamically or reports an error (DL#298). */
+function hasValidationsOrImport(fragment: RenderFragment, dynamicImport: ImportName): boolean {
+    return fragment.validations.length > 0 || fragment.imports.has(dynamicImport);
+}
+
 /**
  * Render only dynamic attributes for the hydrate target.
  * Static attributes are already in the DOM from SSR — no need to set them again.
- * Only emits da(), dp(), ba() bindings.
+ * Only emits da(), dp(), ba() bindings, plus the validations of invalid bindings.
  */
 export function renderDynamicAttributes(
     element: HTMLElement,
@@ -273,6 +285,7 @@ export function renderDynamicAttributes(
             const styleFragment = renderStyleAttribute(attributes[attrName], variables);
             // Style property bindings compile to dynamic properties (dp), not dynamic attributes
             if (
+                styleFragment.validations.length > 0 ||
                 styleFragment.imports.has(Import.dynamicAttribute) ||
                 styleFragment.imports.has(Import.dynamicProperty)
             ) {
@@ -284,7 +297,7 @@ export function renderDynamicAttributes(
                 attributes[attrName],
                 variables,
             );
-            if (classExpression.imports.has(Import.dynamicAttribute)) {
+            if (hasValidationsOrImport(classExpression, Import.dynamicAttribute)) {
                 renderedAttributes.push(classExpression.map((_) => `class: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === PROPERTY) {
@@ -293,7 +306,7 @@ export function renderDynamicAttributes(
                 attributes[attrName],
                 variables,
             );
-            if (attributeExpression.imports.has(Import.dynamicProperty)) {
+            if (hasValidationsOrImport(attributeExpression, Import.dynamicProperty)) {
                 renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
             }
         } else if (propertyMapping[attrCanonical]?.type === BOOLEAN_PROPERTY) {
@@ -304,7 +317,7 @@ export function renderDynamicAttributes(
                     attrValue,
                     variables,
                 );
-                if (attributeExpression.imports.has(Import.dynamicProperty)) {
+                if (hasValidationsOrImport(attributeExpression, Import.dynamicProperty)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
             }
@@ -318,7 +331,7 @@ export function renderDynamicAttributes(
                     attrValue,
                     variables,
                 );
-                if (attributeExpression.imports.has(Import.booleanAttribute)) {
+                if (hasValidationsOrImport(attributeExpression, Import.booleanAttribute)) {
                     renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
                 }
             }
@@ -328,7 +341,7 @@ export function renderDynamicAttributes(
                 attributes[attrName],
                 variables,
             );
-            if (attributeExpression.imports.has(Import.dynamicAttribute)) {
+            if (hasValidationsOrImport(attributeExpression, Import.dynamicAttribute)) {
                 renderedAttributes.push(attributeExpression.map((_) => `${attrKey}: ${_}`));
             }
         }
