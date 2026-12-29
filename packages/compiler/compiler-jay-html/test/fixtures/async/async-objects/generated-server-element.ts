@@ -46,6 +46,7 @@ export function renderToStream(vs: AsyncObjectsViewState, ctx: ServerRenderConte
             escapeHtml(String(vs1.pn2)) +
             '</span>' +
             '</div>',
+        rejected: () => '<template></template>',
     });
     w('</div>');
 }

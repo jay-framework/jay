@@ -29,8 +29,9 @@ import {
 import { camelCase } from '../case-utils';
 import { JayHeadlessImports, JayHtmlSourceFile } from './jay-html-source-file';
 import {
-    AsyncDirectiveTypes,
+    type AsyncGroup,
     checkAsync,
+    collectAsyncGroups,
     ensureSingleChildElement,
     getComponentName,
     isConditional,
@@ -846,41 +847,6 @@ function renderServerAttributesAsString(
     );
 }
 
-/**
- * Collect async directive groups from child nodes.
- * Groups when-loading, when-resolved, when-rejected by property name.
- */
-interface AsyncGroup {
-    propertyName: string;
-    loadingElement: HTMLElement | null;
-    resolvedElement: HTMLElement | null;
-    rejectedElement: HTMLElement | null;
-}
-
-function collectAsyncGroups(childNodes: Node[]): Map<string, AsyncGroup> {
-    const groups = new Map<string, AsyncGroup>();
-    for (const child of childNodes) {
-        if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
-        const el = child as HTMLElement;
-        const asyncDir = checkAsync(el);
-        if (!asyncDir.isAsync) continue;
-        const propName = el.getAttribute(asyncDir.directive);
-        if (!groups.has(propName)) {
-            groups.set(propName, {
-                propertyName: propName,
-                loadingElement: null,
-                resolvedElement: null,
-                rejectedElement: null,
-            });
-        }
-        const group = groups.get(propName);
-        if (asyncDir === AsyncDirectiveTypes.loading) group.loadingElement = el;
-        else if (asyncDir === AsyncDirectiveTypes.resolved) group.resolvedElement = el;
-        else if (asyncDir === AsyncDirectiveTypes.rejected) group.rejectedElement = el;
-    }
-    return groups;
-}
-
 function renderServerElementContent(
     element: HTMLElement,
     context: ServerContext,
@@ -1007,32 +973,17 @@ function renderServerElementContent(
                 hasInteractiveChildElements(childNodes) ||
                 hasMixedContentDynamicTextInteractive(childNodes, context.interactivePaths),
         };
-        // Collect async groups for this element's children
         const asyncGroups = collectAsyncGroups(childNodes);
-        const processedAsyncProps = new Set<string>();
 
         for (const child of childNodes) {
-            // Skip async resolved/rejected — they're handled when we encounter their loading sibling
-            if (child.nodeType === NodeType.ELEMENT_NODE) {
-                const asyncDir = checkAsync(child as HTMLElement);
-                if (
-                    asyncDir === AsyncDirectiveTypes.resolved ||
-                    asyncDir === AsyncDirectiveTypes.rejected
-                ) {
-                    continue;
-                }
-                if (asyncDir === AsyncDirectiveTypes.loading) {
-                    const propName = (child as HTMLElement).getAttribute(asyncDir.directive);
-                    if (processedAsyncProps.has(propName)) continue;
-                    processedAsyncProps.add(propName);
-
-                    const group = asyncGroups.get(propName);
-                    const asyncFragment = renderServerAsyncGroup(group, childContext);
-                    if (asyncFragment.rendered.trim()) {
-                        parts.push(asyncFragment);
-                    }
-                    continue;
-                }
+            // An async group is rendered once, at its anchor (DL#299).
+            const asyncType = checkAsync(child);
+            if (asyncType.isAsync) {
+                const group = asyncGroups.get(
+                    (child as HTMLElement).getAttribute(asyncType.directive),
+                );
+                if (group.anchor === child) parts.push(renderServerAsyncGroup(group, childContext));
+                continue;
             }
 
             const childFragment = renderServerNode(child, childContext);
@@ -1049,15 +1000,40 @@ function renderServerElementContent(
 }
 
 /**
+ * An empty node that is not displayed and is valid inside `<ul>`, `<table>` and `<p>` (DL#299).
+ */
+const EMPTY_ASYNC_CONTENT = `'<template></template>'`;
+
+/**
  * Render an async group: when-loading inline + onAsync() call with resolved/rejected templates.
+ *
+ * The group always takes exactly one node: the pending placeholder, then what replaces it. Without a
+ * `when-loading` the placeholder is an empty `<template>`, and an outcome with no block swaps in an
+ * empty one, so pending content never outlives its promise (DL#299).
  */
 function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): RenderFragment {
     const { variables, indent } = context;
     const propName = group.propertyName;
     const parts: RenderFragment[] = [];
 
+    if (group.duplicates.length > 0) {
+        // Reported to the file's collector: a fragment without output loses its validations (DL#296).
+        context.validations.report(
+            context.validations.at(group.anchor, 'async'),
+            [...new Set(group.duplicates)].map(
+                (directive) =>
+                    `${directive}="${propName}" is used on more than one sibling element. Wrap them in one element with ${directive}="${propName}"`,
+            ),
+        );
+        return RenderFragment.empty();
+    }
+
     // Parse the async accessor from the parent's variables
-    const asyncResult = validateAsyncAccessor(propName, 'when-loading', variables);
+    const asyncResult = validateAsyncAccessor(
+        propName,
+        checkAsync(group.anchor).directive,
+        variables,
+    );
     if (isValidationError(asyncResult)) return asyncResult;
     const asyncAccessor = asyncResult;
 
@@ -1072,6 +1048,8 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
         }
 
         parts.push(w(indent, `'</div>'`));
+    } else {
+        parts.push(w(indent, `'<template jay-async="${propName}:pending"></template>'`));
     }
 
     // 2. Build onAsync() call with resolved/rejected template functions
@@ -1105,6 +1083,8 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
         );
         templateImports = templateImports.plus(resolvedString.imports);
         templateValidations.push(...resolvedString.validations);
+    } else {
+        templateParts.push(`resolved: () => ${EMPTY_ASYNC_CONTENT}`);
     }
 
     if (group.rejectedElement) {
@@ -1131,6 +1111,8 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
         );
         templateImports = templateImports.plus(rejectedString.imports);
         templateValidations.push(...rejectedString.validations);
+    } else {
+        templateParts.push(`rejected: () => ${EMPTY_ASYNC_CONTENT}`);
     }
 
     // Emit onAsync call

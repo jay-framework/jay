@@ -1226,7 +1226,7 @@ Mark data properties as async using the `async` keyword in data scripts:
 
 ### Conditional Rendering for Async States
 
-Use special conditional attributes to handle different promise states:
+Use special conditional attributes to handle different promise states. Each block is optional and works without the others: a state with no block shows nothing. Use one block per state among sibling elements; to show several elements for one state, wrap them in one.
 
 #### Loading State
 

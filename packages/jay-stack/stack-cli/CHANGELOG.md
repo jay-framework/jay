@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix (DL#299):** a promise in the fast ViewState that rejects before the page renders no longer ends the
+  server process. An async value that contains a line break or `</script>` is shown; it stayed at "loading".
 - **Fix (DL#294):** `jay-stack validate` reports a binding error once when several compile targets (element,
   SSR, Markdown) report the same message, and collapses a message one target repeats. Target prefixes remain
   only for target-specific messages, combined as `[SSR, Markdown]` when both report it.

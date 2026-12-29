@@ -726,6 +726,79 @@ function registerAsyncDataHydrationTests(getServer: () => SmokeTestServer) {
     });
 }
 
+// DL#299 — each when-* block renders without its siblings, and an outcome with no block leaves nothing.
+function registerAsyncOptionalBlocksTests(getServer: () => SmokeTestServer) {
+    describe('/async-optional-blocks — optional when-* blocks (DL#299)', () => {
+        let browser: Browser;
+        let page: Page;
+        const warnings: string[] = [];
+        const errors: string[] = [];
+
+        const text = (selector: string) =>
+            page.evaluate(
+                (s) => document.querySelector(s)?.textContent?.replace(/[ ]+/g, ' ').trim(),
+                selector,
+            );
+
+        beforeAll(async () => {
+            browser = await chromium.launch();
+            page = await browser.newPage();
+            page.on('console', (msg) => {
+                if (msg.text().includes('[jay hydration]')) warnings.push(msg.text());
+                else if (msg.type() === 'error') errors.push(msg.text());
+            });
+            page.on('pageerror', (err) => errors.push(err.message));
+            await page.goto(`${getServer().url}/async-optional-blocks/`, {
+                waitUntil: 'networkidle',
+            });
+        }, 30000);
+
+        afterAll(async () => {
+            await browser?.close();
+        });
+
+        it('the response is a complete document', async () => {
+            const response = await fetch(`${getServer().url}/async-optional-blocks/`);
+            expect(response.status).toEqual(200);
+            expect((await response.text()).trimEnd()).toMatch(/<\/html>$/);
+        });
+
+        it('a when-loading alone disappears once the promise settles', async () => {
+            expect(await text('.loading-only')).toEqual('');
+        });
+
+        it('a when-resolved alone shows the value', async () => {
+            expect(await text('.mixed')).toEqual('note count 0 +1');
+        });
+
+        it('a value with quotes, a newline and a backslash is shown unchanged', async () => {
+            expect(await text('.lines')).toEqual(`it's "one"\ntwo \\ three`);
+        });
+
+        it('a rejection without when-rejected leaves nothing', async () => {
+            expect(await text('.broken')).toEqual('');
+        });
+
+        it('a when-rejected alone shows the error', async () => {
+            expect(await text('.broken-error')).toEqual('Error: down');
+        });
+
+        it('the page is interactive and the if appears before the note', async () => {
+            await page.click('.mixed button');
+            await page.waitForTimeout(50);
+            expect(await text('.mixed')).toEqual('Bnote count 1 +1');
+        });
+
+        it('no [jay hydration] warnings', () => {
+            expect(warnings).toEqual([]);
+        });
+
+        it('no console errors or page errors', () => {
+            expect(errors).toEqual([]);
+        });
+    });
+}
+
 // =========================================================================
 // DL#278 — page variants: /phases has page.b.jay-html beside page.jay-html, sharing page.ts and the
 // contract. Dev mode serves it for ?_jay_page_variant=b through slow, fast and interactive phases.
@@ -1323,6 +1396,7 @@ describe('Smoke Test', () => {
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
+        registerAsyncOptionalBlocksTests(() => server);
         registerMarkdownTwinTests(() => server);
         registerPreformattedTests(() => server);
         registerPageVariantTests(() => server);
@@ -1742,6 +1816,7 @@ describe('Smoke Test', () => {
         registerDeferredPollingTests(() => server);
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
+        registerAsyncOptionalBlocksTests(() => server);
         registerMarkdownTwinTests(() => server);
         registerPreformattedTests(() => server);
 

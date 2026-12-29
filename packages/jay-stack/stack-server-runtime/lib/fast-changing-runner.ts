@@ -5,6 +5,7 @@ import {
     phaseOutput,
 } from '@jay-framework/fullstack-component';
 import type { DevServerPagePart, HeadlessInstanceComponent } from './types';
+import { observeRejections } from './observe-rejections';
 import { resolveServices } from './services';
 import type { InstancePhaseData } from './instance-slow-render';
 import type { ForEachHeadlessInstance } from './types';
@@ -57,6 +58,7 @@ export async function renderFastChangingData(
                 ? await compDefinition.fastRender(partProps, partSlowlyCarryForward, ...services)
                 : await compDefinition.fastRender(partProps, ...services);
             if (fastRenderedPart.kind === 'PhaseOutput') {
+                observeRejections(fastRenderedPart.rendered);
                 if (!key) {
                     fastViewState = { ...fastViewState, ...fastRenderedPart.rendered };
                     fastCarryForward = { ...fastCarryForward, ...fastRenderedPart.carryForward };
@@ -122,6 +124,7 @@ export async function renderFastChangingData(
                     : await comp.compDefinition.fastRender(instanceProps, ...services);
 
                 if (fastResult.kind === 'PhaseOutput') {
+                    observeRejections(fastResult.rendered);
                     instanceViewStates[coordKey] = fastResult.rendered;
                     if (fastResult.carryForward) {
                         instanceCarryForwards[coordKey] = fastResult.carryForward;
@@ -195,6 +198,7 @@ export async function renderFastChangingData(
                         : await comp.compDefinition.fastRender(forEachProps, ...services);
 
                     if (fastResult.kind === 'PhaseOutput') {
+                        observeRejections(fastResult.rendered);
                         instanceViewStates[coord] = { ...slowVS, ...fastResult.rendered };
                         if (fastResult.carryForward) {
                             instanceCarryForwards[coord] = fastResult.carryForward;

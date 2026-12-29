@@ -167,6 +167,19 @@ describe('generate jay-html element hydrate', () => {
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
         });
+
+        // DL#299 — a when-* block works without its siblings: one placeholder per group, an empty one for a missing block.
+        it.each([
+            'async-resolved-only',
+            'async-rejected-only',
+            'async-split-parents',
+            'async-resolved-only-among-dynamic',
+        ])('for %s (DL#299)', async (name) => {
+            const folder = `async/${name}`;
+            const file = await readFileAndGenerateElementHydrateFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureElementHydrateFile(folder));
+        });
     });
 
     describe('conditions', () => {

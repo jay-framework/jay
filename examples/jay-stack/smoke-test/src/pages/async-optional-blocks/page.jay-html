@@ -1,0 +1,16 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+  <!-- DL#299: each when-* block works without the others -->
+  <div>
+    <h1>{title}</h1>
+    <div class="loading-only"><p when-loading="note">Loading note</p></div>
+    <div class="mixed"><b if="shown">B</b><span when-resolved="note">{.}</span> count {count} <button ref="bump">+1</button></div>
+    <div class="lines"><p when-loading="lines">Loading lines</p><p when-resolved="lines">{.}</p></div>
+    <div class="broken"><p when-loading="broken">Loading broken</p><p when-resolved="broken">{.}</p></div>
+    <div class="broken-error"><p when-rejected="broken">Error: {message}</p></div>
+  </div>
+</body>
+</html>

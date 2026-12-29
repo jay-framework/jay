@@ -103,4 +103,22 @@ hydrationSuite(() => {
             },
         });
     });
+
+    // DL#299 — each when-* block renders without its siblings, in its own place.
+    describe('11h. Async blocks without siblings', () => {
+        testFixture('11h-async-optional-blocks', {
+            hydrationChecks: async (page) => {
+                expect(await page.textContent('#target h1')).toEqual('Async Optional Test');
+                await page.waitForFunction(
+                    () =>
+                        document.querySelector('#target .second .resolved') !== null &&
+                        document.querySelector('#target .fourth .error') !== null,
+                    { timeout: 3000 },
+                );
+                expect(await page.textContent('#target .resolved')).toEqual('line one\nline two');
+                expect(await page.textContent('#target .error')).toEqual('Error: Failed to load');
+                expect(await page.$('#target .loading')).toBeNull();
+            },
+        });
+    });
 });

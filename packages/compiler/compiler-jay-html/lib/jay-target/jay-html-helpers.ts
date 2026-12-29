@@ -76,6 +76,47 @@ export function checkAsync(node: Node): AsyncDirectiveType {
     return AsyncDirectiveTypes.notAsync;
 }
 
+/** The `when-*` elements of one async property among sibling nodes. */
+export interface AsyncGroup {
+    propertyName: string;
+    /** The element whose position the group takes: `when-loading`, else the first `when-*` (DL#299). */
+    anchor: HTMLElement;
+    loadingElement?: HTMLElement;
+    resolvedElement?: HTMLElement;
+    rejectedElement?: HTMLElement;
+    /** Directives written more than once for the property. */
+    duplicates: string[];
+}
+
+/**
+ * Group sibling `when-*` elements by property name. The server writes one node per group at its anchor
+ * and hydrate emits one `STATIC` there, so both targets use this function.
+ */
+export function collectAsyncGroups(siblings: Node[]): Map<string, AsyncGroup> {
+    const groups = new Map<string, AsyncGroup>();
+    for (const sibling of siblings) {
+        const type = checkAsync(sibling);
+        if (!type.isAsync) continue;
+        const element = sibling as HTMLElement;
+        const propertyName = element.getAttribute(type.directive);
+        const group = groups.get(propertyName) ?? { propertyName, anchor: element, duplicates: [] };
+        groups.set(propertyName, group);
+        const key =
+            type === AsyncDirectiveTypes.loading
+                ? 'loadingElement'
+                : type === AsyncDirectiveTypes.resolved
+                  ? 'resolvedElement'
+                  : 'rejectedElement';
+        if (group[key]) {
+            group.duplicates.push(type.directive);
+            continue;
+        }
+        group[key] = element;
+        if (key === 'loadingElement') group.anchor = element;
+    }
+    return groups;
+}
+
 export function ensureSingleChildElement(node: Node): WithValidations<HTMLElement> {
     const elements = node.childNodes.filter((child) => child.nodeType === NodeType.ELEMENT_NODE);
     if (elements.length === 1) {

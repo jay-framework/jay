@@ -631,6 +631,26 @@ describe('generate jay-html server element', () => {
             expect(file.validations).toEqual([]);
             expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
         });
+
+        // DL#299 — a when-* block works without its siblings: one placeholder per group, an empty one for a missing block.
+        it.each([
+            'async-resolved-only',
+            'async-rejected-only',
+            'async-split-parents',
+            'async-resolved-only-among-dynamic',
+        ])('for %s (DL#299)', async (name) => {
+            const folder = `async/${name}`;
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
+        it('reports two sibling blocks for one state of a property (DL#299)', async () => {
+            const file = await readFileAndGenerateServerElementFile('async/async-duplicate-blocks');
+            expect(file.validations).toEqual([
+                'when-resolved="p1" is used on more than one sibling element. Wrap them in one element with when-resolved="p1"',
+            ]);
+        });
     });
 
     // DL#183 — the SSR-emitted coordinates for a root headless instance must match the
@@ -688,6 +708,7 @@ describe('generate jay-html server element', () => {
             'basics/preformatted',
             'basics/literal-braces',
             'async/async-among-dynamic',
+            'async/async-resolved-only-among-dynamic',
             'contracts/headless-instance-loose-text',
         ]) {
             it(`${folder}: hydrate coordinate comments are written by the server (DL#243)`, async () => {

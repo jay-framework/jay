@@ -1,0 +1,14 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+   async p1: string
+     </script>
+</head>
+<body>
+<div>
+    <h2 when-resolved="p1">{.}</h2>
+    <p when-resolved="p1">{.}</p>
+</div>
+</body>
+</html>

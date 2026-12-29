@@ -1,0 +1,19 @@
+<div jay-coordinate="S0/0">
+  <h1 jay-coordinate="S0/0/0">Async Optional Test</h1>
+  <section class="first" jay-coordinate="S0/0/1">
+    <div jay-async="message:pending">
+      <p class="loading" jay-coordinate="S0/0/1/0">Loading message...</p>
+    </div>
+  </section>
+  <section class="second" jay-coordinate="S0/0/2">
+    <template jay-async="message:pending"></template>
+  </section>
+  <section class="third" jay-coordinate="S0/0/3">
+    <div jay-async="broken:pending">
+      <p class="loading" jay-coordinate="S0/0/3/0">Loading...</p>
+    </div>
+  </section>
+  <section class="fourth" jay-coordinate="S0/0/4">
+    <template jay-async="broken:pending"></template>
+  </section>
+</div>

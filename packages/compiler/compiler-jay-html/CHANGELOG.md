@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fix (DL#299):** on the server target a `when-resolved` or `when-rejected` block renders without a
+  `when-loading` sibling; its content was dropped. An outcome with no block now shows nothing. Before, the
+  loading content stayed in dev, and in production the response broke off.
+- **New (DL#299):** two sibling blocks for the same state of one async property are a compile error on the
+  server target. Only the last one was rendered.
 - **Fix (DL#296):** the server and markdown targets report every invalid binding in a file, not just
   the first, and keep validations found before it (e.g. an unknown field in an `if`). Each binding is
   reported once. The output stays empty while any is reported.
