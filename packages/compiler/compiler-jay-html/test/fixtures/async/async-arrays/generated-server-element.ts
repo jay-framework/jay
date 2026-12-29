@@ -62,6 +62,7 @@ export function renderToStream(vs: AsyncArraysViewState, ctx: ServerRenderContex
                 )
                 .join('') +
             '</div>',
+        rejected: () => '<template></template>',
     });
     w('</div>');
 }

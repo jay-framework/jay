@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix (DL#299):** a promise in the fast ViewState that rejects before the page renders no longer ends the
+  server process. An async value that contains a line break or `</script>` is shown; it stayed at "loading".
 - **Fix (DL#300):** a value that contains `</script>` or `<!--<script>` no longer ends the page's inline
   script. Production pages, error pages and the dev server write page data escaped, and the client receives
   it unchanged. In dev such a page answered 500.

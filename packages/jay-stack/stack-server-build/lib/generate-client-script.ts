@@ -18,7 +18,9 @@ export function generatePromiseReconstruction(
                     return `      viewState[${inlineScriptJson(outcome.id)}] = Promise.resolve(${inlineScriptJson(outcome.value)});`;
                 } else {
                     const errMsg = outcome.value?.message ?? 'Unknown error';
-                    return `      viewState[${inlineScriptJson(outcome.id)}] = Promise.reject(new Error(${inlineScriptJson(errMsg)}));`;
+                    // Handled here because a hydrated page may have no block that listens to it (DL#299).
+                    const property = `viewState[${inlineScriptJson(outcome.id)}]`;
+                    return `      ${property} = Promise.reject(new Error(${inlineScriptJson(errMsg)}));\n      ${property}.catch(() => {});`;
                 }
             })
             .join('\n') + '\n'

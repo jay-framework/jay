@@ -35,8 +35,8 @@ import { pascalCase } from 'change-case';
 import { Contract } from '../contract';
 import { JayHeadlessImports } from './jay-html-source-file';
 import {
-    AsyncDirectiveTypes,
     checkAsync,
+    collectAsyncGroups,
     ensureSingleChildElement,
     getComponentName,
     isConditional,
@@ -440,7 +440,11 @@ function renderHydrateElementWalk(element: HTMLElement, context: HydrateContext)
                 }
                 if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
                 const htmlChild = child as HTMLElement;
-                const asyncPosition = renderAsyncGroupPosition(htmlChild, itemContext.indent);
+                const asyncPosition = renderAsyncGroupPosition(
+                    htmlChild,
+                    itemChildNodes,
+                    itemContext.indent,
+                );
                 if (asyncPosition) {
                     if (asyncPosition.rendered) {
                         childParts.push(asyncPosition.rendered);
@@ -1069,14 +1073,20 @@ const ${createComponentSymbol} = ${headlessImport.structural ? 'makePassthroughH
  */
 /**
  * DL#244 P2: the position of an async `when-*` element among adoptDynamicElement children. The server
- * renders a group's `when-loading` inline as one `<div jay-async="p:pending">`, which the swap script
- * later replaces 1:1, so the group is one `STATIC`; `when-resolved` / `when-rejected` have no SSR node.
+ * renders a group as one `jay-async="p:pending"` node at its anchor, which the swap script later
+ * replaces 1:1, so the group is one `STATIC` there and nothing at its other elements (DL#299).
  * `null` for a non-async element.
  */
-function renderAsyncGroupPosition(element: HTMLElement, indent: Indent): RenderFragment | null {
+function renderAsyncGroupPosition(
+    element: HTMLElement,
+    siblings: Node[],
+    indent: Indent,
+): RenderFragment | null {
     const asyncDirective = checkAsync(element);
     if (!asyncDirective.isAsync) return null;
-    if (asyncDirective !== AsyncDirectiveTypes.loading) return RenderFragment.empty();
+    const propertyName = element.getAttribute(asyncDirective.directive);
+    if (collectAsyncGroups(siblings).get(propertyName).anchor !== element)
+        return RenderFragment.empty();
     return new RenderFragment(`${indent.firstLine}STATIC`, Imports.for(Import.STATIC));
 }
 
@@ -1293,7 +1303,7 @@ function renderHydrateElementBody(
             }
             if (child.nodeType !== NodeType.ELEMENT_NODE) continue;
             const htmlChild = child as HTMLElement;
-            const asyncPosition = renderAsyncGroupPosition(htmlChild, indent);
+            const asyncPosition = renderAsyncGroupPosition(htmlChild, childNodes, indent);
             if (asyncPosition) {
                 if (asyncPosition.rendered) {
                     childParts.push(asyncPosition.rendered);

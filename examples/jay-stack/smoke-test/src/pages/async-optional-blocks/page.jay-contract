@@ -1,0 +1,38 @@
+name: Page
+tags:
+  - tag: title
+    type: data
+    dataType: string
+    phase: slow
+
+  - tag: note
+    type: data
+    dataType: string
+    phase: fast
+    async: true
+
+  - tag: lines
+    type: data
+    dataType: string
+    phase: fast
+    async: true
+
+  - tag: broken
+    type: data
+    dataType: string
+    phase: fast
+    async: true
+
+  - tag: shown
+    type: variant
+    dataType: boolean
+    phase: fast+interactive
+
+  - tag: count
+    type: data
+    dataType: number
+    phase: fast+interactive
+
+  - tag: bump
+    type: interactive
+    elementType: HTMLButtonElement

@@ -1,0 +1,13 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+   async p1: string
+     </script>
+</head>
+<body>
+<div>
+    <p when-rejected="p1">err {message}</p>
+</div>
+</body>
+</html>
