@@ -1,0 +1,14 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    items:
+        - id: string
+          name: string
+    </script>
+</head>
+<body>
+<ul><li forEach="items" trackBy="id" class="{missing}">a</li></ul>
+</body>
+</html>

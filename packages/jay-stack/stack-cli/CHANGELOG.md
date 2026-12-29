@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix (DL#294):** `jay-stack validate` reports a binding error once when several compile targets (element,
+  SSR, Markdown) report the same message, and collapses a message one target repeats. Target prefixes remain
+  only for target-specific messages, combined as `[SSR, Markdown]` when both report it.
 - **New (DL#292):** with `sourceEditing`, `jay:inspectResult` has `node.bound: { text, attributes }`: does the
   element's own text come from a binding, and which of its attributes do.
 - **Breaking (DL#291):** `jay-stack validate` reports `SCRIPT-IN-BODY` (error) for a `<script>` in the `<body>`,

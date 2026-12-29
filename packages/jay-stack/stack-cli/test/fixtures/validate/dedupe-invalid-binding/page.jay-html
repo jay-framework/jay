@@ -1,0 +1,11 @@
+<html>
+<head>
+    <script type="application/jay-data">
+        data:
+          name: string
+    </script>
+</head>
+<body>
+    <div>{name ^= 'x'}</div>
+</body>
+</html>
