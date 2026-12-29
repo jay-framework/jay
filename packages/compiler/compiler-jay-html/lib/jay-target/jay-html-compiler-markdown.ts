@@ -27,7 +27,7 @@ import {
     parseCondition,
     parseServerTargetCondition,
     parseServerTemplateExpression,
-    ServerTargetValidationError,
+    ServerValidations,
     Variables,
 } from '../expressions/expression-compiler';
 import { JayHeadlessImports, JayHtmlSourceFile } from './jay-html-source-file';
@@ -147,6 +147,8 @@ interface MarkdownContext {
     selected: boolean;
     /** The page has a `<main>`: landmark selection is on. */
     selectionMode: boolean;
+    /** Invalid-binding validations of the whole file, one per source location (DL#296). */
+    validations: ServerValidations;
 }
 
 function line(indent: Indent, code: string, imports: Imports = Imports.none()): RenderFragment {
@@ -221,6 +223,7 @@ function renderMarkdownText(node: Node, context: MarkdownContext): RenderFragmen
         decodedGrammarInput(text, options),
         context.variables,
         () => parseTextBinding(text, context.variables, options).validations,
+        context.validations.at(node, 'text'),
     );
     if (isDynamic)
         return line(context.indent, `md.text(${restoreBraceSentinels(fragment).rendered});`);
@@ -254,6 +257,7 @@ function renderMarkdownElement(element: HTMLElement, context: MarkdownContext): 
             condition,
             variables,
             () => parseCondition(condition, variables).validations,
+            context.validations.at(element, 'if'),
         );
         const body = renderMarkdownElementContent(element, { ...context, indent: inner });
         if (!body.rendered.trim()) return RenderFragment.empty();
@@ -315,6 +319,7 @@ function renderMarkdownElementContent(
             escapeForGrammar(text),
             context.variables,
             () => parseTextBinding(text, context.variables).validations,
+            context.validations.at(childNodes.length === 1 ? childNodes[0] : element, 'text'),
         );
         if (isDynamic)
             parts.push(
@@ -345,6 +350,7 @@ function renderOpen(element: HTMLElement, tag: string, context: MarkdownContext)
             escapeForGrammar(value),
             context.variables,
             () => [],
+            context.validations.at(element, name),
         );
         validations.push(...fragment.validations);
         attrs.push(
@@ -545,6 +551,7 @@ function renderMarkdownHeadlessInstance(
         ifCondition,
         context.variables,
         () => parseCondition(ifCondition, context.variables).validations,
+        context.validations.at(element, 'if'),
     );
     return new RenderFragment(
         `${indent.firstLine}if (${renderedCondition.rendered}) {\n${guarded}\n${indent.firstLine}}`,
@@ -578,15 +585,13 @@ export function generateMarkdownElementFile(jayFile: JayHtmlSourceFile): WithVal
         insideForEach: false,
         selected: !selectionMode,
         selectionMode,
+        validations: new ServerValidations(),
     };
 
-    let rendered: RenderFragment;
-    try {
-        rendered = renderMarkdownElement(rootElement.val as HTMLElement, context);
-    } catch (e) {
-        if (e instanceof ServerTargetValidationError) return new WithValidations('', e.validations);
-        throw e;
-    }
+    const rendered = renderMarkdownElement(rootElement.val as HTMLElement, context);
+    // DL#253 / DL#296: invalid bindings were reported to the collector; the file gets no output.
+    if (context.validations.messages.length > 0)
+        return new WithValidations('', [...rendered.validations, ...context.validations.messages]);
 
     const importParts: string[] = [];
     if (rendered.imports.has(Import.markdownOfServer)) importParts.push('markdownOf');

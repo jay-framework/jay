@@ -1,4 +1,5 @@
 import { prettify } from '@jay-framework/compiler-shared';
+import { UNSUPPORTED_TARGET_PARENT_MESSAGE } from '../../lib/expressions/expression-compiler';
 import {
     readFileAndGenerateServerElementFile,
     readFixtureServerElementFile,
@@ -138,6 +139,116 @@ describe('generate jay-html server element', () => {
                 expect(serverFile.validations).toEqual(elementFile.validations);
             },
         );
+
+        describe('reports every invalid binding in a file (DL#296)', () => {
+            const firstMessageOfX = /^Failed to parse expression \[\{title \^= \\'x\\'\}\]/;
+
+            /**
+             * Bug: the server target stops at the first invalid binding.
+             * Found in: Design Log #296.
+             * Expected: every invalid binding is reported, equal to the element target's list.
+             * Actual: only the first message — the DL#253 throw aborts the render.
+             */
+            it('reports an invalid text and an invalid class binding', async () => {
+                const folder = 'basics/invalid-two-bindings';
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(elementFile.validations).toHaveLength(2);
+                expect(serverFile.validations).toEqual(elementFile.validations);
+                expect(serverFile.val).toEqual('');
+            });
+
+            /**
+             * Bug: sole text children are parsed 2–3 times; each binding must report once.
+             * Found in: Design Log #296 (criterion 2).
+             * Expected: the element target's validations, one per binding.
+             * Actual: only the first message (throw).
+             */
+            describe.each([
+                'invalid-two-text-bindings-server',
+                'invalid-mixed-text-binding',
+                'invalid-pre-text-binding',
+                'invalid-text-binding-in-foreach',
+                'invalid-async-text-binding',
+                'invalid-async-data-jay-dynamic-static-child',
+                'invalid-same-binding-two-places',
+            ])('%s', (fixture) => {
+                it('reports the element validations once per binding', async () => {
+                    const folder = `basics/${fixture}`;
+                    const elementFile = await readFileAndGenerateElementFile(folder);
+                    const serverFile = await readFileAndGenerateServerElementFile(folder);
+                    expect(serverFile.validations).toEqual(elementFile.validations);
+                    expect(serverFile.val).toEqual('');
+                });
+            });
+
+            it('reports two identical bindings at two places twice', async () => {
+                const serverFile = await readFileAndGenerateServerElementFile(
+                    'basics/invalid-same-binding-two-places',
+                );
+                expect(serverFile.validations).toHaveLength(2);
+                expect(serverFile.validations[0]).toEqual(serverFile.validations[1]);
+            });
+
+            /**
+             * Bug: a data-jay-dynamic binding and its same-binding text child are one source
+             *   location and must report once (Design Log #296, TL;DR 7).
+             * Expected: exactly one text-style message.
+             * Actual (before DL#296): one message by throw; this pins the location key.
+             */
+            describe.each([
+                'invalid-data-jay-dynamic-static-child',
+                'invalid-data-jay-dynamic-same-child',
+                'invalid-async-data-jay-dynamic-same-child',
+            ])('%s', (fixture) => {
+                it('reports exactly one message', async () => {
+                    const serverFile = await readFileAndGenerateServerElementFile(
+                        `basics/${fixture}`,
+                    );
+                    expect(serverFile.validations).toHaveLength(1);
+                    expect(serverFile.validations[0]).toMatch(firstMessageOfX);
+                    expect(serverFile.val).toEqual('');
+                });
+            });
+
+            /**
+             * Bug: validations threaded on fragments before the first invalid binding are lost.
+             * Found in: Design Log #296 (Problem 2).
+             * Expected: the unknown-field message, then the parse failure.
+             * Actual: only the parse failure — the catch returns only the thrown validations.
+             */
+            it('keeps an earlier unknown-field validation before an invalid binding', async () => {
+                const folder = 'basics/unknown-field-before-invalid-binding';
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(serverFile.validations).toHaveLength(2);
+                expect(serverFile.validations[0]).toEqual(
+                    'the data field [nosuch] not found in Jay data',
+                );
+                expect(serverFile.validations[1]).toMatch(
+                    /^Failed to parse expression \[\{title \^= \\'y\\'\}\]: /,
+                );
+                expect(serverFile.validations).toEqual(elementFile.validations);
+                expect(serverFile.val).toEqual('');
+            });
+
+            describe('$parent bindings', () => {
+                it.each([
+                    ['parent-binding-top-level', 1],
+                    ['parent-binding-two-places', 2],
+                    ['parent-binding-sole-text', 1],
+                    ['parent-binding-data-jay-dynamic-same-child', 1],
+                ])('%s reports the message once per binding', async (fixture, count) => {
+                    const serverFile = await readFileAndGenerateServerElementFile(
+                        `basics/${fixture}`,
+                    );
+                    expect(serverFile.validations).toEqual(
+                        new Array(count).fill(UNSUPPORTED_TARGET_PARENT_MESSAGE),
+                    );
+                    expect(serverFile.val).toEqual('');
+                });
+            });
+        });
 
         /**
          * Out of scope for Design Log #253: the server target still drops non-parse validations
