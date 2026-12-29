@@ -1,4 +1,4 @@
-import { escapeHtml, escapeAttr } from '../lib';
+import { escapeHtml, escapeAttr, inlineScriptJson } from '../lib';
 
 describe('escapeHtml', () => {
     // P1: escapes ampersand
@@ -84,5 +84,24 @@ describe('escapeAttr', () => {
         const escaped = escapeAttr(xss);
         expect(escaped).not.toContain('"');
         expect(escaped).toBe('&quot; onmouseover=&quot;alert(1)');
+    });
+});
+
+describe('inlineScriptJson (DL#300)', () => {
+    it('escapes < and the line separators, and nothing else', () => {
+        expect(inlineScriptJson({ a: '</script> & <!-- "q" \u2028\u2029' })).toEqual(
+            '{"a":"\\u003c/script> & \\u003c!-- \\"q\\" \\u2028\\u2029"}',
+        );
+    });
+
+    it('is JSON of the same value', () => {
+        const value = {
+            '<key>': ['</script>', '<!--<script>', 'a\u2028b\u2029c', '\\u003c', null, 1],
+        };
+        expect(JSON.parse(inlineScriptJson(value))).toEqual(value);
+    });
+
+    it('writes undefined as undefined', () => {
+        expect(inlineScriptJson(undefined)).toEqual('undefined');
     });
 });
