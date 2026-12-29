@@ -41,6 +41,7 @@ import {
     getComponentName,
     isConditional,
     isForEach,
+    isWithData,
 } from './jay-html-helpers';
 import { Indent } from './indent';
 import {
@@ -119,13 +120,37 @@ interface HydrateContext {
  * Recursive tree walker for the hydrate compilation target.
  * Emits adoptText/adoptElement calls for dynamic nodes, skips static ones.
  */
-/** Merge multiple hydrate fragments, filtering out empty ones to avoid stray commas. */
+/**
+ * The hydrate walk resolves a `<with-data>` subtree in the page scope, so its validations are wrong
+ * there (and it cannot follow `<recurse>`). Keep the walk's generated code (adoption, refs, imports)
+ * and take the subtree's validations from the element target, which resolves it in the accessor's
+ * scope, so both targets report the same errors (DL#298).
+ */
+function renderHydrateWithData(element: HTMLElement, context: HydrateContext): RenderFragment {
+    const hydrateFragment = renderHydrateElementWalk(element, context);
+    const elementTargetFragment = renderNode(element, buildRenderContext(context));
+    return new RenderFragment(
+        hydrateFragment.rendered,
+        hydrateFragment.imports,
+        elementTargetFragment.validations,
+        hydrateFragment.refs,
+        hydrateFragment.recursiveRegions,
+        hydrateFragment.parentDepth,
+    );
+}
+
+/**
+ * Merge multiple hydrate fragments, filtering out empty ones to avoid stray commas.
+ * A filtered fragment still reports its validations (DL#298).
+ */
 function mergeHydrateFragments(fragments: RenderFragment[], combinator: string): RenderFragment {
+    const isEmpty = (fragment: RenderFragment) => fragment.rendered.trim().length === 0;
+    const emptyFragmentValidations = fragments.filter(isEmpty).flatMap((f) => f.validations);
     return fragments
-        .filter((f) => f.rendered.trim().length > 0)
+        .filter((fragment) => !isEmpty(fragment))
         .reduce(
             (prev, curr) => RenderFragment.merge(prev, curr, combinator),
-            RenderFragment.empty(),
+            new RenderFragment('', Imports.none(), emptyFragmentValidations),
         );
 }
 
@@ -187,6 +212,11 @@ function renderCreateBody(element: HTMLElement, context: RenderContext): RenderF
 }
 
 function renderHydrateElement(element: HTMLElement, context: HydrateContext): RenderFragment {
+    if (isWithData(element)) return renderHydrateWithData(element, context);
+    return renderHydrateElementWalk(element, context);
+}
+
+function renderHydrateElementWalk(element: HTMLElement, context: HydrateContext): RenderFragment {
     const renderContext = buildRenderContext(context);
 
     // --- Headless component instance (<jay:contract-name>) ---
@@ -266,11 +296,9 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
                 .plus(createElement.imports)
                 .plus(renderedCondition.imports)
                 .plus(childContent.imports),
-            [
-                ...renderedCondition.validations,
-                ...childContent.validations,
-                ...createElement.validations,
-            ],
+            // The create body compiles the same subtree, so it is the single source of the
+            // subtree's validations; the adopt walk would report them again (DL#298).
+            [...renderedCondition.validations, ...createElement.validations],
             childContent.refs,
         );
     }
@@ -564,11 +592,9 @@ function renderHydrateElement(element: HTMLElement, context: HydrateContext): Re
         const hydrateForEachFragment = new RenderFragment(
             `${indent.firstLine}hydrateForEach(${forEachFragment.rendered}, '${trackBy}', '${itemRootCoordForEach}',\n${indent.firstLine}    ${adoptBody},\n${indent.firstLine}    ${createName},${dependsOnParent ? `\n${indent.firstLine}    true,` : ''}\n${indent.firstLine})`,
             allImports,
-            [
-                ...forEachFragment.validations,
-                ...itemContent.validations,
-                ...createElement.validations,
-            ],
+            // The create body compiles the same item subtree, so it is the single source of the
+            // item's validations; the adopt walk would report them again (DL#298).
+            [...forEachFragment.validations, ...createElement.validations],
             mergeRefsTrees(itemContent.refs, itemRefFragment.refs),
             [],
             Math.max(forEachFragment.parentDepth, Math.max(0, bodyParentDepth - 1)),
@@ -1113,12 +1139,36 @@ function renderHydrateElementContent(
     coordinateOverride: string | null,
     forceAdopt: boolean = false,
 ): RenderFragment {
+    // Parse only dynamic attributes (static ones already in DOM from SSR)
+    const attributes = renderDynamicAttributes(element, renderContext);
+    const body = renderHydrateElementBody(
+        element,
+        attributes,
+        context,
+        renderContext,
+        coordinateOverride,
+        forceAdopt,
+    );
+    // The single exit for the element's own attribute validations (DL#298): every body return
+    // path reports them exactly once, so the body itself never reads `attributes.validations`.
+    return RenderFragment.merge(
+        new RenderFragment('', Imports.none(), attributes.validations),
+        body,
+    );
+}
+
+function renderHydrateElementBody(
+    element: HTMLElement,
+    attributes: RenderFragment,
+    context: HydrateContext,
+    renderContext: RenderContext,
+    coordinateOverride: string | null,
+    forceAdopt: boolean,
+): RenderFragment {
     const { variables, indent } = context;
     const refAttr = element.attributes.ref;
     const refName = refAttr ? camelCase(refAttr) : null;
 
-    // Parse only dynamic attributes (static ones already in DOM from SSR)
-    const attributes = renderDynamicAttributes(element, renderContext);
     const hasDynamicAttrs =
         attributes.imports.has(Import.dynamicAttribute) ||
         attributes.imports.has(Import.dynamicProperty) ||
@@ -1271,10 +1321,10 @@ function renderHydrateElementContent(
             ) {
                 // Dynamic child: render normally (produces hydrateForEach/hydrateConditional)
                 const frag = renderHydrateNode(child, context);
+                childValidations.push(...frag.validations);
                 if (frag.rendered.trim()) {
                     childParts.push(frag.rendered);
                     childImports = childImports.plus(frag.imports);
-                    childValidations.push(...frag.validations);
                     if (frag.refs) childRefs.push(frag.refs);
                     childParentDepth = Math.max(childParentDepth, frag.parentDepth);
                 }
@@ -1309,10 +1359,10 @@ function renderHydrateElementContent(
                               ? { ...context, positionalChild: true }
                               : context,
                       );
+                childValidations.push(...frag.validations);
                 if (frag.rendered.trim()) {
                     childParts.push(frag.rendered);
                     childImports = childImports.plus(frag.imports);
-                    childValidations.push(...frag.validations);
                     if (frag.refs) childRefs.push(frag.refs);
                     childParentDepth = Math.max(childParentDepth, frag.parentDepth);
                 } else {
@@ -1333,7 +1383,7 @@ function renderHydrateElementContent(
                 .plus(attributes.imports)
                 .plus(childImports)
                 .plus(renderedRef.imports),
-            [...attributes.validations, ...childValidations, ...renderedRef.validations],
+            [...childValidations, ...renderedRef.validations],
             mergeRefsTrees(...childRefs, renderedRef.refs),
             [],
             Math.max(childParentDepth, attributes.parentDepth),
@@ -1350,7 +1400,7 @@ function renderHydrateElementContent(
                 .plus(textFragment.imports.minus(Import.dynamicText))
                 .plus(renderedRef.imports)
                 .plus(attributes.imports),
-            [...textFragment.validations, ...renderedRef.validations, ...attributes.validations],
+            [...textFragment.validations, ...renderedRef.validations],
             renderedRef.refs,
             [],
             textFragment.parentDepth,
@@ -1371,11 +1421,7 @@ function renderHydrateElementContent(
                     .plus(textFragment.imports.minus(Import.dynamicText))
                     .plus(renderedRef.imports)
                     .plus(attributes.imports),
-                [
-                    ...textFragment.validations,
-                    ...renderedRef.validations,
-                    ...attributes.validations,
-                ],
+                [...textFragment.validations, ...renderedRef.validations],
                 renderedRef.refs,
                 [],
                 // DL#193 Capability A: carry the `$parent` climb up so enclosing forEach gates weaken.
@@ -1415,10 +1461,10 @@ function renderHydrateElementContent(
                 childNodes.map((child) => renderHydrateNode(child, context)),
                 ',\n',
             );
+            childValidations = children.validations;
             if (children.rendered.trim()) {
                 childrenRendered = `[${children.rendered}]`;
                 childImports = children.imports;
-                childValidations = children.validations;
                 childRefs = children.refs;
                 childParentDepth = children.parentDepth;
             }
@@ -1432,7 +1478,7 @@ function renderHydrateElementContent(
                 .plus(attributes.imports)
                 .plus(childImports)
                 .plus(renderedRef.imports),
-            [...attributes.validations, ...childValidations, ...renderedRef.validations],
+            [...childValidations, ...renderedRef.validations],
             mergeRefsTrees(...[childRefs, renderedRef.refs].filter(Boolean)),
             [],
             // DL#193 Phase 2a: carry the override binding's `$parent` climb up (attributes may

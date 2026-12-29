@@ -1,0 +1,10 @@
+name: InvalidStyleBindingNonInteractiveCondition
+tags:
+  - tag: slow-flag
+    type: data
+    dataType: boolean
+    phase: slow
+  - tag: title
+    type: data
+    dataType: string
+    phase: fast+interactive

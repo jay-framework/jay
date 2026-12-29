@@ -264,7 +264,7 @@ function renderMarkdownElement(element: HTMLElement, context: MarkdownContext): 
         return new RenderFragment(
             `${indent.firstLine}if (${renderedCondition.rendered}) {\n${body.rendered}\n${indent.firstLine}}`,
             body.imports,
-            [...renderedCondition.validations, ...body.validations],
+            body.validations,
         );
     }
 
@@ -341,7 +341,6 @@ function renderMarkdownElementContent(
 function renderOpen(element: HTMLElement, tag: string, context: MarkdownContext): RenderFragment {
     const kept = KEPT_ATTRIBUTES[tag] ?? [];
     const attrs: string[] = [];
-    const validations: string[] = [];
     for (const name of kept) {
         const value = element.getAttribute(name);
         if (value == null) continue;
@@ -352,7 +351,6 @@ function renderOpen(element: HTMLElement, tag: string, context: MarkdownContext)
             () => [],
             context.validations.at(element, name),
         );
-        validations.push(...fragment.validations);
         attrs.push(
             `${name}: ${isDynamic ? fragment.rendered : JSON.stringify(decodeHtmlEntities(value))}`,
         );
@@ -361,7 +359,6 @@ function renderOpen(element: HTMLElement, tag: string, context: MarkdownContext)
     return new RenderFragment(
         `${context.indent.firstLine}md.open(${JSON.stringify(tag)}${attrsCode});`,
         Imports.none(),
-        validations,
     );
 }
 
@@ -556,7 +553,7 @@ function renderMarkdownHeadlessInstance(
     return new RenderFragment(
         `${indent.firstLine}if (${renderedCondition.rendered}) {\n${guarded}\n${indent.firstLine}}`,
         children.imports,
-        [...renderedCondition.validations, ...children.validations],
+        children.validations,
     );
 }
 

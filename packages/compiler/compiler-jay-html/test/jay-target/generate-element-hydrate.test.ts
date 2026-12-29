@@ -1,8 +1,39 @@
-import { prettify } from '@jay-framework/compiler-shared';
+import fs from 'fs';
+import path from 'path';
+import { checkValidationErrors, prettify } from '@jay-framework/compiler-shared';
 import {
+    readAndParseJayFile,
+    readFileAndGenerateElementFile,
     readFileAndGenerateElementHydrateFile,
     readFixtureElementHydrateFile,
+    fixturesRoot,
 } from '../test-utils/file-utils';
+import { assignCoordinates } from '../../lib';
+// Imported after the package entry: loading this module first breaks the package's import cycle.
+import { renderHydrate } from '../../lib/jay-target/jay-html-compiler-hydrate';
+/**
+ * The hydrate walker's validations before `generateElementHydrateFile` collapses identical
+ * messages (DL#241) — the only place a duplicate report from the adopt and create bodies shows.
+ */
+async function hydrateWalkerValidations(folder: string): Promise<string[]> {
+    const jayFile = checkValidationErrors(await readAndParseJayFile(folder));
+    const headlessImports = jayFile.headlessImports?.filter((h) => !h.key) ?? [];
+    assignCoordinates(jayFile.body, {
+        headlessContractNames: new Set(headlessImports.map((h) => h.contractName)),
+    });
+    const { fragment } = renderHydrate(
+        jayFile.types,
+        jayFile.body,
+        jayFile.imports,
+        'Element',
+        'ElementPreRender',
+        'ElementRefs',
+        jayFile.headlessImports,
+        jayFile.contract,
+    );
+    return fragment.validations;
+}
+
 describe('generate jay-html element hydrate', () => {
     // DL#282 — each create body is declared once and referenced by the enclosing create bodies.
     describe('hoisted create callbacks (DL#282)', () => {
@@ -135,6 +166,91 @@ describe('generate jay-html element hydrate', () => {
             expect(hydrateFile.validations[0]).toMatch(
                 /^Failed to parse expression \[slowFlag ==\]/,
             );
+        });
+
+        /**
+         * Bug: the hydrate target dropped invalid attribute binding validations (Design Log #298).
+         * Expected: exactly one `Failed to parse expression` validation per invalid binding, on
+         *   every hydrate branch, never duplicated by the forEach / if create bodies.
+         * Actual (before #298): 0 — `renderDynamicAttributes` kept only fragments with a dynamic
+         *   import, and the walker filtered or rebuilt fragments without their validations.
+         */
+        describe('invalid attribute bindings (DL#298)', () => {
+            const titleStyleError = /^Failed to parse expression \[color: \{title \^= 'x'\}\]/;
+            const nameStyleError = /^Failed to parse expression \[color: \{name \^= 'x'\}\]/;
+
+            it.each([
+                ['a nested static element (!needsAdoption)', 'basics/invalid-style-binding-static'],
+                [
+                    'a root with a ref and static text (ref fallback)',
+                    'basics/invalid-style-binding-root-ref',
+                ],
+                ['a root with dynamic text (simple adoptText)', 'basics/invalid-style-binding'],
+                [
+                    'a nested element with dynamic text (simple adoptText)',
+                    'basics/invalid-style-binding-nested-text',
+                ],
+                [
+                    'a parent with an interactive forEach child (adoptDynamicElement)',
+                    'basics/invalid-style-binding-dynamic-children',
+                ],
+                [
+                    'an interactive conditional root (create body is the single source)',
+                    'basics/invalid-style-binding-interactive-condition',
+                ],
+                [
+                    'a non-interactive conditional child (guarded adoption)',
+                    'basics/invalid-style-binding-non-interactive-condition',
+                ],
+            ])('reports an invalid style binding once on %s', async (_name, folder) => {
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+                expect(hydrateFile.validations).toHaveLength(1);
+                expect(hydrateFile.validations[0]).toMatch(titleStyleError);
+            });
+
+            it('reports one validation per forEach item root (text and non-text)', async () => {
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                    'basics/invalid-style-binding-foreach',
+                );
+                expect(hydrateFile.validations).toHaveLength(2);
+                expect(hydrateFile.validations[0]).toMatch(
+                    /^Failed to parse expression \[color: \{name \^= 'x'\}\]/,
+                );
+                expect(hydrateFile.validations[1]).toMatch(
+                    /^Failed to parse expression \[color: \{name \^= 'y'\}\]/,
+                );
+            });
+
+            // The forEach / if create body is the single source for its subtree, so the adopt
+            // walk must not report the same binding again.
+            it.each([
+                ['forEach item roots', 'basics/invalid-style-binding-foreach', 2],
+                [
+                    'a nested element in a forEach item',
+                    'basics/invalid-style-binding-foreach-nested',
+                    1,
+                ],
+                [
+                    'an interactive conditional root',
+                    'basics/invalid-style-binding-interactive-condition',
+                    1,
+                ],
+            ])('does not duplicate the validation for %s', async (_name, folder, count) => {
+                expect(await hydrateWalkerValidations(folder)).toHaveLength(count);
+            });
+
+            it.each([
+                'basics/invalid-class-binding',
+                'basics/invalid-attribute-binding',
+                'basics/invalid-property-binding',
+                'basics/invalid-boolean-attribute-binding',
+                'basics/invalid-boolean-property-binding',
+            ])('reports the same validations as the element target for %s', async (folder) => {
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+                expect(elementFile.validations).toHaveLength(1);
+                expect(hydrateFile.validations).toEqual(elementFile.validations);
+            });
         });
 
         // DL#244 P1 — `{!flag}` and `{a . b}` are interactive text: adopted by coordinate, not frozen.
@@ -649,4 +765,83 @@ describe('generate jay-html element hydrate', () => {
             );
         });
     });
+    /**
+     * Bug: the hydrate walker ignored `<with-data>`, so its body resolved against the page's
+     *   root type — `forEach="."` under `<with-data accessor="tree">` failed as "not an array".
+     * Found in: DL#298 review — hydrate now surfaces subtree validations it used to drop, which
+     *   exposed this on the documented recursive-menu pattern.
+     * Expected: 0 validations, matching the element target.
+     * Actual: "forEach directive - resolved forEach type is not an array [forEach=.]".
+     */
+    describe('with-data scope (DL#298)', () => {
+        it('resolves forEach="." against the with-data accessor type', async () => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                'recursive-html/indirect-recursion-2',
+            );
+            expect(hydrateFile.validations).toEqual([]);
+        });
+
+        /**
+         * Bug: returning only the element target's validations for a `<with-data>` subtree
+         *   dropped its adoption code, so `menuItem` was neither registered nor adopted while the
+         *   refs type still declared it.
+         * Found in: DL#298 review round 2.
+         * Expected: the subtree's ref is registered and adopted, as before DL#298.
+         * Actual: `ReferencesManager.for(options, [], ...)` and `adoptElement('S0/0', {}, [])`.
+         */
+        it('keeps adopting refs inside the with-data subtree', async () => {
+            const hydrateFile = await readFileAndGenerateElementHydrateFile(
+                'recursive-html/indirect-recursion-2',
+            );
+            expect(await prettify(hydrateFile.val)).toEqual(
+                await readFixtureElementHydrateFile('recursive-html/indirect-recursion-2'),
+            );
+        });
+    });
+
+    /**
+     * DL#298: a page clean on the element target must not fail on the hydrate target, except
+     * the pages using `<recurse>`, which a hydrated page does not support (each reports why).
+     */
+    describe('validation parity with the element target (DL#298)', () => {
+        const hydrateUnsupportedRecursion = new Set([
+            'conditions/conditional-recursive-region',
+            'recursive-html/binary-tree',
+            'recursive-html/indirect-recursion',
+            'recursive-html/linked-list',
+            'recursive-html/nested-comments',
+            'recursive-html/simple-tree',
+            'recursive-html/tree-with-conditional',
+            'recursive-html/with-data-at-root',
+        ]);
+
+        // Pages that need a project around them (their plugin) do not compile standalone.
+        const needsProject = new Set(['plugin-styles/src/components/child']);
+        const skipped = (folder: string) =>
+            hydrateUnsupportedRecursion.has(folder) || needsProject.has(folder);
+
+        it.skip.each(fixtureFolders().filter(skipped))('%s', () => {});
+
+        it.for(fixtureFolders().filter((folder) => !skipped(folder)))(
+            '%s',
+            async (folder, context) => {
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                // Only pages clean on the element target are in scope for parity.
+                if (elementFile.validations.length > 0) context.skip();
+                const hydrateFile = await readFileAndGenerateElementHydrateFile(folder);
+                expect(hydrateFile.validations).toEqual([]);
+            },
+        );
+    });
 });
+
+/** Every fixture folder holding a `<folder-name>.jay-html` page. */
+function fixtureFolders(directory = fixturesRoot(), relativePath = ''): string[] {
+    return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+        if (!entry.isDirectory()) return [];
+        const folder = relativePath ? `${relativePath}/${entry.name}` : entry.name;
+        const fullPath = path.join(directory, entry.name);
+        const isPage = fs.existsSync(path.join(fullPath, `${entry.name}.jay-html`));
+        return [...(isPage ? [folder] : []), ...fixtureFolders(fullPath, folder)];
+    });
+}

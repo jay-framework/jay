@@ -1,0 +1,17 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    items:
+    -   id: string
+        name: string
+    </script>
+</head>
+<body>
+<div>
+    <ul><li forEach="items" trackBy="id" style="color: {name ^= 'x'}"><b>x</b></li></ul>
+    <ol><li forEach="items" trackBy="id" style="color: {name ^= 'y'}">{name}</li></ol>
+</div>
+</body>
+</html>
