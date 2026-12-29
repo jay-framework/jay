@@ -121,4 +121,40 @@ hydrationSuite(() => {
             },
         });
     });
+    // DL#301 — groups in a table, a paragraph and an svg stay in place: no <div> wrapper, and the swap
+    // keeps <tr>, <td> and the SVG namespace.
+    describe('11i. Async blocks in a table, a paragraph and an svg', () => {
+        testFixture('11i-async-in-table', {
+            hydrationChecks: async (page) => {
+                await page.waitForFunction(
+                    () => document.querySelector('#target [jay-async]') === null,
+                    { timeout: 3000 },
+                );
+                const texts = (selector: string) =>
+                    page.$$eval(selector, (els) => els.map((el) => el.textContent));
+                expect(await texts('#target .rows td')).toEqual(['row']);
+                expect(await texts('#target .cells td')).toEqual(['cells']);
+                expect(await page.textContent('#target .paragraph')).toEqual('note count 0 +1');
+                expect(
+                    await page.$$eval('#target .svg text', (els) =>
+                        els.map((el) => `${el.textContent} ${el instanceof SVGElement}`),
+                    ),
+                ).toEqual(['label true']);
+                expect(
+                    await page.$$eval('#target > div > *', (els) =>
+                        els.map((el) => el.tagName.toLowerCase()),
+                    ),
+                ).toEqual(['h1', 'table', 'table', 'p', 'svg']);
+            },
+            interactivityChecks: async (page) => {
+                await page.click('#target .paragraph button');
+                await page.waitForFunction(
+                    () =>
+                        document.querySelector('#target .paragraph')?.textContent ===
+                        'note count 1 +1',
+                    { timeout: 2000 },
+                );
+            },
+        });
+    });
 });

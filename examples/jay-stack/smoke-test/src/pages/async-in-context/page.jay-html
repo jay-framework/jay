@@ -1,0 +1,18 @@
+<html>
+<head>
+  <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+  <!-- DL#301: async blocks where the HTML parser rearranges the server's markup -->
+  <div>
+    <h1>{title}</h1>
+    <table class="table-rows"><tbody><tr when-loading="rows"><td>Loading rows</td></tr><tr when-resolved="rows"><td>{.}</td></tr></tbody></table>
+    <table class="table-resolved-only"><tbody><tr when-resolved="cells"><td>{.}</td></tr></tbody></table>
+    <table class="table-cell"><tbody><tr><td>first</td><td when-loading="cell">Loading cell</td><td when-resolved="cell">{.}</td></tr></tbody></table>
+    <p class="paragraph"><b if="shown">B</b><span when-loading="note">Loading note</span><span when-resolved="note">{.}</span> count {count} <button ref="bump">+1</button></p>
+    <select class="select"><option when-loading="choice">Loading choice</option><option when-resolved="choice">{.}</option></select>
+    <svg class="svg" width="200" height="30"><text x="0" y="20" when-loading="label">Loading label</text><text x="0" y="20" when-resolved="label">{.}</text></svg>
+    <ul class="list"><li when-loading="item">Loading item</li><li when-resolved="item">{.}</li></ul>
+  </div>
+</body>
+</html>

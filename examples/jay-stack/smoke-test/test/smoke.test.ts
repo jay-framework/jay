@@ -799,6 +799,110 @@ function registerAsyncOptionalBlocksTests(getServer: () => SmokeTestServer) {
     });
 }
 
+// DL#301 — async blocks where the HTML parser rearranges the server's markup: table parts, <p>,
+// <select> and <svg>. The <ul> list is the control that works.
+function registerAsyncInContextTests(getServer: () => SmokeTestServer) {
+    describe('/async-in-context — async blocks in tables, paragraphs, select and svg (DL#301)', () => {
+        let browser: Browser;
+        let page: Page;
+        const warnings: string[] = [];
+        const errors: string[] = [];
+
+        const texts = (selector: string) =>
+            page.evaluate(
+                (s) => [...document.querySelectorAll(s)].map((el) => el.textContent?.trim()),
+                selector,
+            );
+        const text = (selector: string) =>
+            page.evaluate(
+                (s) => document.querySelector(s)?.textContent?.replace(/\s+/g, ' ').trim(),
+                selector,
+            );
+
+        beforeAll(async () => {
+            browser = await chromium.launch();
+            page = await browser.newPage();
+            page.on('console', (msg) => {
+                if (msg.text().includes('[jay hydration]')) warnings.push(msg.text());
+                else if (msg.type() === 'error') errors.push(msg.text());
+            });
+            page.on('pageerror', (err) => errors.push(err.message));
+            await page.goto(`${getServer().url}/async-in-context/`, { waitUntil: 'networkidle' });
+            // The promises resolve after 500ms; wait until every placeholder is swapped.
+            await page.waitForFunction(() => document.querySelector('[jay-async]') === null, null, {
+                timeout: 5000,
+            });
+        }, 30000);
+
+        afterAll(async () => {
+            await browser?.close();
+        });
+
+        it('the response is a complete document', async () => {
+            const response = await fetch(`${getServer().url}/async-in-context/`);
+            expect(response.status).toEqual(200);
+            expect((await response.text()).trimEnd()).toMatch(/<\/html>$/);
+        });
+
+        it('no content lands between the blocks', async () => {
+            const stray = await page.evaluate(() =>
+                [...document.querySelector('#target > div')!.childNodes]
+                    .filter((node) => node.nodeType === Node.TEXT_NODE)
+                    .map((node) => node.textContent!.trim())
+                    .filter(Boolean),
+            );
+            expect(stray).toEqual([]);
+        });
+
+        it('a resolved row replaces the loading row in its table', async () => {
+            expect(await texts('.table-rows td')).toEqual(['row']);
+        });
+
+        it('a resolved row without when-loading is a row of its table', async () => {
+            expect(await texts('.table-resolved-only td')).toEqual(['cells']);
+        });
+
+        it('a resolved cell replaces the loading cell in its row', async () => {
+            expect(await texts('.table-cell td')).toEqual(['first', 'cell']);
+        });
+
+        it('the paragraph keeps its async block, text and button', async () => {
+            expect(await text('.paragraph')).toEqual('note count 0 +1');
+        });
+
+        it('the paragraph is interactive after hydration', async () => {
+            await page.click('.paragraph button');
+            await page.waitForTimeout(50);
+            expect(await text('.paragraph')).toEqual('Bnote count 1 +1');
+        });
+
+        it('a resolved option replaces the loading option', async () => {
+            expect(await texts('.select option')).toEqual(['choice']);
+        });
+
+        it('a resolved svg text is an svg element inside the svg', async () => {
+            const labels = await page.evaluate(() =>
+                [...document.querySelectorAll('.svg text')].map(
+                    (el) => `${el.textContent} ${el instanceof SVGElement}`,
+                ),
+            );
+            expect(labels).toEqual(['label true']);
+        });
+
+        it('a resolved list item replaces the loading item (control)', async () => {
+            expect(await texts('.list li')).toEqual(['item']);
+        });
+
+        it('no [jay hydration] warnings', () => {
+            expect(warnings).toEqual([]);
+        });
+
+        it('no console errors or page errors', () => {
+            expect(errors).toEqual([]);
+        });
+    });
+}
+
 // =========================================================================
 // DL#278 — page variants: /phases has page.b.jay-html beside page.jay-html, sharing page.ts and the
 // contract. Dev mode serves it for ?_jay_page_variant=b through slow, fast and interactive phases.
@@ -1397,6 +1501,7 @@ describe('Smoke Test', () => {
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
         registerAsyncOptionalBlocksTests(() => server);
+        registerAsyncInContextTests(() => server);
         registerMarkdownTwinTests(() => server);
         registerPreformattedTests(() => server);
         registerPageVariantTests(() => server);
@@ -1817,6 +1922,7 @@ describe('Smoke Test', () => {
         registerTextAdoptionHydrationTests(() => server);
         registerAsyncDataHydrationTests(() => server);
         registerAsyncOptionalBlocksTests(() => server);
+        registerAsyncInContextTests(() => server);
         registerMarkdownTwinTests(() => server);
         registerPreformattedTests(() => server);
 

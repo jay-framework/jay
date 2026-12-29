@@ -10,12 +10,11 @@ export function renderToStream(vs: AsyncSplitParentsViewState, ctx: ServerRender
     w(' jay-coordinate="S0/0">');
     w('<section');
     w(' jay-coordinate="S0/0/0">');
-    w('<div jay-async="p1:pending">');
     w('<p');
+    w(' jay-async="p1:pending"');
     w(' jay-coordinate="S0/0/0/0">');
     w('Loading');
     w('</p>');
-    w('</div>');
     onAsync(vs.p1, 'p1', {
         resolved: () => '<template></template>',
         rejected: () => '<template></template>',

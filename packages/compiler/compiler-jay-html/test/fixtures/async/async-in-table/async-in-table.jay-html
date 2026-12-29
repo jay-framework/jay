@@ -1,0 +1,21 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+   async rows: string
+   async cells: string
+   async note: string
+   async choice: string
+   async label: string
+     </script>
+</head>
+<body>
+<div>
+    <table><tbody><tr when-loading="rows"><td>Loading rows</td></tr><tr when-resolved="rows"><td>{.}</td></tr></tbody></table>
+    <table><tbody><tr when-resolved="cells"><td>{.}</td></tr></tbody></table>
+    <p><span when-loading="note">Loading note</span><span when-resolved="note">{.}</span> after</p>
+    <select><option when-loading="choice">Loading choice</option><option when-resolved="choice">{.}</option></select>
+    <svg><text when-loading="label">Loading label</text><text when-resolved="label">{.}</text></svg>
+</div>
+</body>
+</html>

@@ -845,7 +845,7 @@ function renderServerAttributesAsString(
 function renderServerElementContent(
     element: HTMLElement,
     context: ServerContext,
-    options?: { isRoot?: boolean },
+    options?: { isRoot?: boolean; asyncPending?: string },
 ): RenderFragment {
     const { variables, indent } = context;
 
@@ -924,6 +924,9 @@ function renderServerElementContent(
     const attrs = renderServerAttributes(element, context);
     if (attrs.rendered.trim()) {
         parts.push(attrs);
+    }
+    if (options?.asyncPending) {
+        parts.push(w(indent, `' jay-async="${options.asyncPending}:pending"'`));
     }
     if (coordTemplate !== null) {
         parts.push(w(indent, `' jay-coordinate="${coordTemplate}"${closeTag}'`));
@@ -1032,17 +1035,13 @@ function renderServerAsyncGroup(group: AsyncGroup, context: ServerContext): Rend
     if (isValidationError(asyncResult)) return asyncResult;
     const asyncAccessor = asyncResult;
 
-    // 1. Render when-loading inline with jay-async wrapper
+    // 1. Render when-loading inline, marked as the placeholder. No wrapper: a `<div>` is moved out of
+    // a table and closes a `<p>` (DL#301).
     if (group.loadingElement) {
-        parts.push(w(indent, `'<div jay-async="${propName}:pending">'`));
-
-        // Render the loading element's content (using parent variables — not resolved type)
-        const loadingContent = renderServerElementContent(group.loadingElement, context);
-        if (loadingContent.rendered.trim()) {
-            parts.push(loadingContent);
-        }
-
-        parts.push(w(indent, `'</div>'`));
+        // Uses the parent variables — not the resolved type
+        parts.push(
+            renderServerElementContent(group.loadingElement, context, { asyncPending: propName }),
+        );
     } else {
         parts.push(w(indent, `'<template jay-async="${propName}:pending"></template>'`));
     }

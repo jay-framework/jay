@@ -49,6 +49,80 @@ describe('asyncSwapScript', () => {
         });
     });
 
+    /**
+     * Bug: content swapped into a table lost its `<tr>` and `<td>` tags, and an SVG element became
+     *   an HTML element, because the script parsed it inside a `<div>`.
+     * Found in: DL#301.
+     * Expected: the element replaces the placeholder in place, with its tags and namespace.
+     * Actual: the bare text replaced the placeholder; `<text>` was an HTMLUnknownElement.
+     */
+    describe('keeps the element in its parent (DL#301)', () => {
+        /** Swaps `html` for the placeholder `before` inside `parent`, returns `parent`. */
+        function swappedIn(parent: string, before: string, html: string): Element {
+            const [open, close] = parent.split('|');
+            swapped(html, 'p1', open + before + close);
+            return document.querySelector('main')!.firstElementChild!;
+        }
+
+        it.each([
+            [
+                'a row in a tbody',
+                '<table><tbody>|</tbody></table>',
+                '<tr jay-async="p1:pending"><td>Loading</td></tr>',
+                '<tr><td>row</td></tr>',
+            ],
+            [
+                'a row in a tbody, no loading',
+                '<table><tbody>|</tbody></table>',
+                '<template jay-async="p1:pending"></template>',
+                '<tr><td>row</td></tr>',
+            ],
+            [
+                'a cell in a row',
+                '<table><tbody><tr>|</tr></tbody></table>',
+                '<td jay-async="p1:pending">Loading</td>',
+                '<td>cell</td>',
+            ],
+            [
+                'an item in a list',
+                '<ul>|</ul>',
+                '<li jay-async="p1:pending">Loading</li>',
+                '<li>item</li>',
+            ],
+            [
+                'an option in a select',
+                '<select>|</select>',
+                '<option jay-async="p1:pending">Loading</option>',
+                '<option>choice</option>',
+            ],
+            [
+                'a span in a paragraph',
+                '<p>|</p>',
+                '<span jay-async="p1:pending">Loading</span>',
+                '<span>note</span>',
+            ],
+            [
+                'an absent block',
+                '<table><tbody>|</tbody></table>',
+                '<tr jay-async="p1:pending"><td>Loading</td></tr>',
+                '<template></template>',
+            ],
+        ])('%s', (_name, parent, before, html) => {
+            const [open, close] = parent.split('|');
+            expect(swappedIn(parent, before, html).outerHTML).toEqual(open + html + close);
+        });
+
+        it('a text in an svg is an SVG element', () => {
+            const svg = swappedIn(
+                '<svg>|</svg>',
+                '<text jay-async="p1:pending">Loading</text>',
+                '<text x="0">label</text>',
+            );
+            expect(svg.outerHTML).toEqual('<svg><text x="0">label</text></svg>');
+            expect(svg.firstElementChild!.namespaceURI).toEqual('http://www.w3.org/2000/svg');
+        });
+    });
+
     it('triggers hydration callback', () => {
         const hydrated: string[] = [];
         (window as any).__jay = { hydrateAsync: (id: string) => hydrated.push(id) };

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix (DL#301):** async blocks in a table, a `<p>` or an `<svg>` show their content in place. A
+  resolved `<tr>` or `<td>` appeared as bare text, a paragraph was split and did not hydrate, and an SVG
+  `<text>` was not drawn. Rebuild the site to get the fix.
 - **Fix (DL#299):** a promise in the fast ViewState that rejects before the page renders no longer ends the
   server process. An async value that contains a line break or `</script>` is shown; it stayed at "loading".
 - **Fix (DL#300):** a value that contains `</script>` or `<!--<script>` no longer ends the page's inline

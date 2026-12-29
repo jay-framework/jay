@@ -35,12 +35,11 @@ export function renderToStream(vs: AsyncArraysViewState, ctx: ServerRenderContex
     if (vs.a1.length === 0) {
         w('<!--jc:S0/0/0-->');
     }
-    w('<div jay-async="pa1:pending">');
     w('<span');
+    w(' jay-async="pa1:pending"');
     w(' jay-coordinate="S0/0/1">');
     w('still loading');
     w('</span>');
-    w('</div>');
     onAsync(vs.pa1, 'pa1', {
         resolved: (vs1) =>
             '<div' +

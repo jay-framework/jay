@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script type="application/jay-data" contract="./page.jay-contract"></script>
+</head>
+<body>
+<div>
+    <h1>{title}</h1>
+    <table class="rows"><tbody><tr when-loading="rows"><td>Loading rows</td></tr><tr when-resolved="rows"><td>{.}</td></tr></tbody></table>
+    <table class="cells"><tbody><tr when-resolved="cells"><td>{.}</td></tr></tbody></table>
+    <p class="paragraph"><span when-loading="note">Loading note</span><span when-resolved="note">{.}</span> count {count} <button ref="bump">+1</button></p>
+    <svg class="svg" width="200" height="30"><text x="0" y="20" when-loading="label">Loading label</text><text x="0" y="20" when-resolved="label">{.}</text></svg>
+</div>
+</body>
+</html>

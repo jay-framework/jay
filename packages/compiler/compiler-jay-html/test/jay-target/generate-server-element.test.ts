@@ -695,6 +695,14 @@ describe('generate jay-html server element', () => {
             expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
         });
 
+        // DL#301 — groups in a table, a paragraph, a select and an svg take no wrapper.
+        it('for async-in-table (DL#301)', async () => {
+            const folder = 'async/async-in-table';
+            const file = await readFileAndGenerateServerElementFile(folder);
+            expect(file.validations).toEqual([]);
+            expect(await prettify(file.val)).toEqual(await readFixtureServerElementFile(folder));
+        });
+
         it('reports two sibling blocks for one state of a property (DL#299)', async () => {
             const file = await readFileAndGenerateServerElementFile('async/async-duplicate-blocks');
             expect(file.validations).toEqual([
