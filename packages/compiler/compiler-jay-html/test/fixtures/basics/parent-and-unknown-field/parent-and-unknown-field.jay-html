@@ -1,0 +1,14 @@
+<html>
+<head>
+    <script type="application/jay-data">
+data:
+    title: string
+    items:
+        - id: string
+          name: string
+    </script>
+</head>
+<body>
+<div><span>{$parent.missing}</span></div>
+</body>
+</html>

@@ -251,18 +251,73 @@ describe('generate jay-html server element', () => {
         });
 
         /**
-         * Out of scope for Design Log #253: the server target still drops non-parse validations
-         * (unknown fields). This guards that such files keep rendering. The server's
-         * `validations` are deliberately not asserted: `toEqual([])` would pin the known drop.
-         * TODO: when the server surfaces non-parse validations, assert them here (equal to the
-         * element target's unknown-field validation).
+         * Bug: the server target dropped non-parse validations (unknown fields) of a successful
+         *   parse, so it rendered a file the element target rejects.
+         * Found in: Design Log #297 (Problem).
+         * Expected: the element target's unknown-field message, once per binding, and empty output.
+         * Actual (before DL#297): no validations and a rendered body.
          */
-        it('keeps rendering a file with an unknown-field binding', async () => {
-            const folder = 'basics/server-unknown-field-binding';
-            const serverFile = await readFileAndGenerateServerElementFile(folder);
-            expect(serverFile.val).not.toEqual('');
-            expect(await prettify(serverFile.val)).toEqual(
-                await readFixtureServerElementFile(folder),
+        describe('unknown-field bindings (DL#297)', () => {
+            const unknownMissing = /^the data field \[missing\] not found in Jay data/;
+
+            it('reports an unknown-field attribute binding like the element target', async () => {
+                const folder = 'basics/server-unknown-field-binding';
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(serverFile.validations).toEqual(elementFile.validations);
+                expect(serverFile.validations).toHaveLength(1);
+                expect(serverFile.validations[0]).toMatch(unknownMissing);
+                expect(serverFile.val).toEqual('');
+            });
+
+            it.each([
+                'server-unknown-field-text',
+                // Unquoted `{missing ? a}` on purpose: `{missing ? 'a' : ''}` is not class-expression grammar (DL#297 deviation 3).
+                'server-unknown-field-class',
+                'server-unknown-field-style',
+                'server-unknown-field-forEach-sole-text',
+                'server-unknown-field-forEach-attribute',
+            ])('%s reports the element target message once', async (fixture) => {
+                const folder = `basics/${fixture}`;
+                const elementFile = await readFileAndGenerateElementFile(folder);
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(serverFile.validations).toEqual(elementFile.validations);
+                expect(serverFile.validations).toHaveLength(1);
+                expect(serverFile.validations[0]).toMatch(unknownMissing);
+                expect(serverFile.val).toEqual('');
+            });
+
+            it('reports an unknown-field condition once', async () => {
+                const folder = 'basics/server-unknown-field-if-only';
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(serverFile.validations).toEqual([
+                    'the data field [nosuch] not found in Jay data',
+                ]);
+                expect(serverFile.val).toEqual('');
+            });
+
+            it('reports only the $parent message for a $parent binding to an unknown field', async () => {
+                const folder = 'basics/parent-and-unknown-field';
+                const serverFile = await readFileAndGenerateServerElementFile(folder);
+                expect(serverFile.validations).toEqual([UNSUPPORTED_TARGET_PARENT_MESSAGE]);
+                expect(serverFile.val).toEqual('');
+            });
+
+            /**
+             * Known gap (DL#297 Implementation Results): the server target never parses headless
+             * instance props (it reads the instance ViewState by key), so no choke point sees them.
+             * Expected: the element target's message. Actual: none, and the file renders.
+             */
+            it.fails(
+                'reports a headless prop bound to an unknown field like the element target',
+                async () => {
+                    const folder = 'contracts/server-unknown-field-headless-prop';
+                    const elementFile = await readFileAndGenerateElementFile(folder);
+                    const serverFile = await readFileAndGenerateServerElementFile(folder);
+                    expect(elementFile.validations.length).toBeGreaterThan(0);
+                    expect(serverFile.validations).toEqual(elementFile.validations);
+                    expect(serverFile.val).toEqual('');
+                },
             );
         });
 
