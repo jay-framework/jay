@@ -18,7 +18,7 @@ function tagsToYaml(tags: SchemaTag[], indent: number = 0): string {
         if (tag.link) lines.push(`${pad}  link: ${tag.link}`);
         if (tag.description) {
             const desc = Array.isArray(tag.description) ? tag.description[0] : tag.description;
-            lines.push(`${pad}  description: ${desc}`);
+            lines.push(`${pad}  description: ${JSON.stringify(String(desc))}`);
         }
         if (tag.tags && tag.tags.length > 0) {
             lines.push(`${pad}  tags:`);

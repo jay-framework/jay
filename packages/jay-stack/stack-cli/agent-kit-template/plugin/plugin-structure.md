@@ -47,6 +47,9 @@ Rules `jay-stack validate-plugin` enforces:
   `devOnly` action is declared.
 - **`./client` required** iff a provided component has an interactive phase, or `contexts` is declared.
   Server-only and tools-only plugins need no `./client`.
+- **Region components are exported from `./client`,** if the plugin has that entry: the page's script imports the
+  component of each `<jay:…>` region. For one that renders on the server only, export it without its code from
+  `lib/index.client.ts`: `export const card = makeJayStackComponent().withProps<CardProps>();`
 - **Leak scan:** `dist/index.js` (the `.` entry) must contain no `@jay-framework/compiler-` import.
 
 ## plugin.yaml

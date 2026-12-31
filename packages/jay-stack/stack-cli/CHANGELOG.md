@@ -74,6 +74,8 @@ type="text/markdown">` tag. An unknown path asked for as markdown gets the 404 p
   New designer guide: `agent-kit/designer/markdown.md`.
 - **Behaviour change:** `createJayFetchHandler` now renders the 404 error page for unmatched paths, as
   `jay-stack serve` does, instead of plain `Not Found`.
+- **New:** `validate-plugin` reports a component that a page can use as a `<jay:…>` region but that the plugin's
+  `./client` entry doesn't export. The script of such a page failed in the browser.
 
 ## 0.26.8 (2026-12-06)
 

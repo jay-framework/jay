@@ -49,6 +49,7 @@
     "papaparse": "^5.4.1"
   },
   "devDependencies": {
+    "@jay-framework/compiler-jay-html": "workspace:^",
     "@jay-framework/dev-environment": "workspace:^",
     "@jay-framework/jay-stack-cli": "workspace:^",
     "@types/js-yaml": "^4.0.9",

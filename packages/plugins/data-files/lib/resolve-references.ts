@@ -66,7 +66,6 @@ export async function resolveReferences(
                         `Circular references are not supported in data files. Remove one of the references.`,
                 );
             }
-            visited.add(visitKey);
 
             const index = await getSlugIndex(linkPath, dataFile, linkedSchema.slugField);
             const referenced = index.get(value);
@@ -75,7 +74,8 @@ export async function resolveReferences(
                     referenced,
                     linkedSchema.tags,
                     linkPath,
-                    visited,
+                    // Not added to `visited` itself: other fields may link to the same item.
+                    new Set([...visited, visitKey]),
                     depth + 1,
                 );
             } else {

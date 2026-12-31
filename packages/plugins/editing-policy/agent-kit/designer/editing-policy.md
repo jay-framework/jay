@@ -85,6 +85,7 @@ add, remove and reorder marked elements in it, for example to let someone else e
   `line-height` and `letter-spacing` as an inline style, if the value is a design token (or a `var(…)` of one).
 - **`design`**: everything else in the page's markup and CSS, except `<script>`, which needs `code`. It includes
   `content`.
+- **`code`**: also a `javascript:` or `vbscript:` address, such as in the `href` of a link, and `srcdoc`.
 - **`design: designSystemOnly`**: adding regions of the design system as `jay-stack sync` writes them. Changing
   a region's markup or CSS after that needs `design: yes`. It includes `content` too.
 

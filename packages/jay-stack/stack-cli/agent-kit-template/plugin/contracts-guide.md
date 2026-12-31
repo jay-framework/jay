@@ -8,7 +8,7 @@ This file covers plugin-specific contract concerns. Contracts (`.jay-contract` f
 > an interactive phase (`.withInteractive(...)`) — or the plugin declares `contexts` — the package
 > must expose a `./client` export (`./dist/index.client.js`) for browser hydration. `validate-plugin`
 > detects interactivity by scanning the built server bundle and errors if `./client` is missing.
-> Server-only (slow/fast) component plugins need no `./client`. See
+> Server-only (slow/fast) component plugins need no `./client`, but if there is one, it exports them too. See
 > [plugin-structure.md](plugin-structure.md).
 
 ## Basic Structure

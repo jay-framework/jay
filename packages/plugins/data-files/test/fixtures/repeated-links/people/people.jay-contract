@@ -1,0 +1,10 @@
+name: people
+tags:
+  - tag: slug
+    type: data
+    dataType: string
+    meta:
+      slug: "true"
+  - tag: name
+    type: data
+    dataType: string

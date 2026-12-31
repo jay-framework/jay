@@ -65,6 +65,9 @@ capability matrix in [plugin-structure.md](plugin-structure.md)):
 - **`./client` required** iff a component has an interactive phase (detected by scanning the built
   server `.` bundle for the interactive mark) or `contexts` is declared. Server-only and tools-only
   plugins need no `./client`.
+- **Region components in `./client`** — if the plugin has a `./client` entry, it must export every component
+  that a page can use as a `<jay:…>` region, also one that renders on the server only. Otherwise the page's
+  script fails in the browser. A component with `withLoadParams` is for a page and isn't checked.
 - **Leak scan** — the serve entry `dist/index.js` must contain no `@jay-framework/compiler-` import.
   A compiler-using handler re-exported from `index.ts` fails this check; move it to `lib/tools.ts`.
 - **`devOnly`** — `actions[].devOnly` / `routes[].devOnly` must be booleans; a `devOnly` action
