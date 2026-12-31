@@ -1,11 +1,21 @@
 import { HTMLElement } from 'node-html-parser';
 import { align } from './align.js';
 import { chainKey, isExecutableScript, parseJayHtml, POLICY_ATTR, tagSignature } from './parts.js';
+import { codeAttributes } from './script-url.js';
 
-// Changed scripts, which are `code` (DL#291). A changed script counts as removed and added.
+// Changed scripts, which are `code` (DL#291). A changed script counts as removed and added. An address such
+// as `javascript:…` counts as a script.
 
 export function hasExecutableScript(source: string): boolean {
-    return parseJayHtml(source).querySelectorAll('script').some(isExecutableScript);
+    return parseJayHtml(source)
+        .querySelectorAll('*')
+        .some((el) => scriptKeys(el).length > 0);
+}
+
+/** The code that an element holds itself, as comparable strings. */
+function scriptKeys(el: HTMLElement): string[] {
+    if (isExecutableScript(el)) return [`${tagSignature(el)} ${el.rawText.trim()}`];
+    return codeAttributes(el);
 }
 
 /**
@@ -19,12 +29,8 @@ export function changedScriptChains(
 ): Map<string, string[]> {
     const scripts = (root: HTMLElement) =>
         root
-            .querySelectorAll('script')
-            .filter(isExecutableScript)
-            .map((el) => ({
-                key: `${tagSignature(el)} ${el.rawText.trim()}`,
-                chain: known(chainAround(el)),
-            }));
+            .querySelectorAll('*')
+            .flatMap((el) => scriptKeys(el).map((key) => ({ key, chain: known(chainAround(el)) })));
     const [b, c] = [scripts(base), scripts(cand)];
     const alignment = align(
         b.map((s) => s.key),

@@ -529,3 +529,11 @@ bundles plugin-validator via `vite build`.
 None material. The design's "validator entry split" framing was superseded (in-file, before
 implementation) by the broader runtime-vs-tools split covering commands / agent-kit / setup as well;
 implementation follows that resolved design.
+
+### ⚠️ Correction: region components in `./client` (2026-12-31)
+
+Part 2 rule 3 says that server-only components need no `./client` export. That is wrong for a plugin that has a `./client` entry for another reason: the script of a page imports the component of each `<jay:…>` region, and the import goes to `./client` if there is one (`plugin-client-import-resolver.ts:154-173` ✅ read). A page with a `markdown-content` region failed in Chromium with "does not provide an export named 'markdownContent'", and nothing on the page was interactive ✅ run.
+
+- `validate-plugin` reports a component that `./client` doesn't export (`validate-region-client-exports.ts`). It reads the built entries. A component with `withLoadParams` is for a page and is not reported, and neither is one whose definition it can't find.
+- `markdown` and `data-files` export their server-only components without code.
+- ⚠️ Assumed: a plugin without any `./client` entry stays as rule 3 says. The page then imports the server entry, which can only work if that has nothing of Node.js. Not tested in a browser.

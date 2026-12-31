@@ -46,8 +46,8 @@ Suggestion: Revert the change, or request an edit from a role that owns this par
 - **`content: no` / `design: no` / `code: no`** — that kind of change isn't allowed for your role here. Revert
   it, or move the work to a part/role that allows it. `code` covers every file that is not a page, a component's
   `.jay-html` or a stylesheet, also `package.json` and config. `design` covers CSS.
-- **`code: no` or `code:unset` on a `.jay-html`** — you added, changed or removed a `<script>`. Revert it, or ask
-  a developer.
+- **`code: no` or `code:unset` on a `.jay-html`** — you added, changed or removed a `<script>`, a `javascript:`
+  address or a `srcdoc`. Revert it, or ask a developer.
 - **A `css` change you can't make for the whole page** — wrap the rule in `@scope (.your-part)`, and add
   `to (.other-part)` if it contains a part that is not yours.
 - **`design: no` on a `content` change** — you added a content tag or a text style. Only the existing text,

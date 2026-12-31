@@ -1,0 +1,30 @@
+name: articles
+tags:
+  - tag: slug
+    type: data
+    dataType: string
+    meta:
+      slug: "true"
+  - tag: author
+    type: sub-contract
+    link: ../people/people.jay-contract
+  - tag: editor
+    type: sub-contract
+    link: ../people/people.jay-contract
+  - tag: related
+    type: sub-contract
+    link: ./articles.jay-contract
+  - tag: next
+    type: sub-contract
+    link: ./articles.jay-contract
+  - tag: reviews
+    type: sub-contract
+    repeated: true
+    trackBy: id
+    tags:
+      - tag: id
+        type: data
+        dataType: string
+      - tag: by
+        type: sub-contract
+        link: ../people/people.jay-contract

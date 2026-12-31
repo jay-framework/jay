@@ -825,3 +825,13 @@ Then `yarn confirm:changed`.
 - Fixed in review (PR #286): the template of a region that was removed, where `design: yes` allows that, still accepted its import elsewhere in the page (`-removed`); and props with their keys in another order counted as different (`-props-order`, `-props-list`).
 
 ⚠️ Changed by DL#293: §10, the browser library no longer has `parsePolicy` or `yaml`, and is minified (12.5 KB gzipped). The server parses the policy and sends it as JSON; `policy.file` returns `{ policy }`.
+
+### ⚠️ Correction: addresses that run code (2026-12-31)
+
+Q18 says that the policy doesn't look at the address of a link, because `validate` reports `javascript:` as an error. That was wrong as a guard: `compare` asks for a `validate` result only with `correctness.validate`, and `validate` misses an address that starts with a control character and can be told to allow one (`allow-javascript-url`; `validate-html-safety.ts:84-129` ✅ read). So a role with only `content: yes` could publish code that runs for visitors: `href="javascript:alert(1)"` gave one `content` change ✅ run.
+
+- **Now such an address is `code`, like a `<script>`,** next to the `content` or `design` change of the element. It counts when it is added, changed or removed, also in an added page or component (`lib/changes/script-url.ts`, used by `scripts.ts`).
+- **What counts:** `javascript:` and `vbscript:` in `href`, `xlink:href`, `src`, `action`, `formaction` and `data` of any element, and in `to`, `from`, `by` and `values` of `<set>` and `<animate>`. Spaces, control characters and entities are read as a browser does, and a binding counts as empty, so `{x}javascript:` is `code`. Any `srcdoc` is `code`, because its scripts run with the rights of the page.
+- **Not covered:** an address that comes from a binding as a whole, `data:` addresses (browsers don't open them from a link, and in a frame they have no access to the page), and props of regions with another name than these attributes. The known limit about `on…` attributes stays.
+- Tests: `test/script-url.test.ts` and the case `compare-roles/script-url`. `editing-policy` 963/963.
+- Claims falsified: Q18, "`validate` already reports" such an address "for every role".

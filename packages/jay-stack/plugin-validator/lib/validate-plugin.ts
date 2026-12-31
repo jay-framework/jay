@@ -12,6 +12,7 @@ import type { ValidatePluginOptions, ValidationResult, PluginContext } from './t
 import { checkComponentPropsAndParams } from './check-component-contract';
 import { validateAddMenuCatalog } from './validate-add-menu-catalog';
 import { validateAiditorSettings } from './validate-aiditor-settings';
+import { validateRegionClientExports } from './validate-region-client-exports';
 import { validateRouteJayHtmlTemplates } from './validate-route-jay-html-templates';
 import { checkGetActionsReadingCookies } from './check-get-actions-reading-cookies';
 
@@ -118,6 +119,16 @@ async function validatePluginPackage(
 
     // 9. Leak scan (DL#179): serve entry `.` must be compiler-free
     validateNoCompilerLeak(context, result);
+
+    // Components of <jay:…> regions must be in the client bundle
+    validateRegionClientExports(
+        context,
+        {
+            server: resolveEntryFile(context, '.'),
+            client: resolveEntryFile(context, './client'),
+        },
+        result,
+    );
 
     // 10. Route jay-html compile (Tier 1 generate stage — DL#73)
     await validateRouteJayHtmlTemplates(context, result);

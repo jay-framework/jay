@@ -1,0 +1,42 @@
+name: notes
+tags:
+  - tag: slug
+    type: data
+    dataType: string
+    description: Plain text
+    meta:
+      slug: "true"
+  - tag: colon
+    type: data
+    dataType: string
+    description: "Format: one line"
+  - tag: hash
+    type: data
+    dataType: string
+    description: "Shown as #1 # not a comment"
+  - tag: lines
+    type: data
+    dataType: string
+    description: |
+      First line
+      - tag: second
+  - tag: quotes
+    type: data
+    dataType: string
+    description: '"Quoted" \ it''s'
+  - tag: year
+    type: data
+    dataType: number
+    description: 2026
+  - tag: list
+    type: data
+    dataType: string
+    description: ["[first]", second]
+  - tag: nested
+    type: sub-contract
+    description: "{a}: b"
+    tags:
+      - tag: inner
+        type: data
+        dataType: string
+        description: "* a: b"

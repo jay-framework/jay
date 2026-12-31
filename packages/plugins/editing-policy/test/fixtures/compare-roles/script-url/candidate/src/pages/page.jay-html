@@ -1,0 +1,6 @@
+<html>
+<body>
+    <a href="javascript:alert(1)">Read more</a>
+    <section jay-policy="hero"><h2>A <a href=" java&#10;script&colon;alert(2)">B</a></h2></section>
+</body>
+</html>

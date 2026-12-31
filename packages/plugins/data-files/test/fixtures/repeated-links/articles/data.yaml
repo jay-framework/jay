@@ -1,0 +1,17 @@
+- slug: twice
+  author: jane
+  editor: jane
+  reviews:
+    - id: '1'
+      by: jane
+    - id: '2'
+      by: jane
+- slug: same-article-twice
+  related: twice
+  next: twice
+- slug: cycle-start
+  author: jane
+  related: twice
+  next: cycle-end
+- slug: cycle-end
+  next: cycle-start
